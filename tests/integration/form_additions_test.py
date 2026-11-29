@@ -280,3 +280,69 @@ def test_translation_card_requests_only_its_typed_additions(tmp_path: Path, monk
     blind = proof["semantic_comparison"]["blind_check"]
     assert blind["version"] == "form-additions-blind/1" and blind["result"] == "pass"
     assert report["file_export"]["exported"] == 0
+
+
+def test_mixed_rule_and_model_card_exports_only_with_complete_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rules decide rule-owned assertions; the requested addition also needs its model checks."""
+    import grammar_pipeline_test as fixtures
+    from grammar_pipeline_test import install_synthetic
+    from meaning_evidence_test import captured_answer, meaning_fixture
+
+    from latinitas_cards.acceptance import Acceptance, load_acceptance, save_acceptance
+    from latinitas_cards.pipeline_consumers import Analysis
+
+    monkeypatch.setattr(fixtures, "provider_answer", captured_answer)
+    profile, objectives = meaning_fixture(tmp_path, "en")
+    data = json.loads((tmp_path / "inputs.json").read_text())
+    data["entries"][0]["forms"] = data["entries"][0]["forms"][:1]
+    rebind(profile, data)
+    output = tmp_path / "workflow"
+    with synthetic_pipeline_http() as (url, sent, _):
+        configure_pipeline_http(profile, url)
+        settings = json.loads(profile.read_text())
+        settings["selection"]["entries"] = ["v"]
+        write(profile, settings)
+        # Isolated test-only enabled policy; production keeps policy_not_enabled.
+        install_synthetic(monkeypatch, profile, objectives, output / "run")
+        report = call("run", "--profile", str(profile), "--objectives", str(objectives), "--output", str(output))
+    root = output / "run"
+    assert len(sent) == 2 and report["file_export"]["exported"] == 1
+    (exported,) = report["file_export"]["cards"]
+    saved = load_run(root)
+    (card,), _ = current_cards(profile, saved.profile, saved.objectives, root)
+    assert (exported["note_id"], exported["card_key"]) == (card.claims.note_id, card.claims.card_key)
+    assert "I love" in next(output.glob("cards-*.csv")).read_text()
+    assert "No items are withheld." in (output / "review.md").read_text()
+    reader = card.claims.decisions[0].reader
+    rule = Analysis.read_json(card.analysis_path.read_bytes())
+    model, proofs = reader.model_checks()
+    assert {c.method for c in rule.checks} == {"rule"} and {c.id for c in model} == {
+        "blind/transport",
+        "semantic/translation",
+    }
+
+    def decide(checks: tuple[Any, ...]) -> tuple[str, str]:
+        decision = reader.decide_automatic(checks=(*rule.checks, *checks), stage_ids=(*rule.stage_ids, *proofs))
+        return decision.state, decision.reason
+
+    assert decide(model) == ("accepted", "accepted")
+    assert decide(tuple(c for c in model if c.method == "blind_model")) == ("withheld", "stale_evidence")
+    # Rule checks decide the reference-gloss translation, but recorded model checks cannot be dropped.
+    assert decide(()) == ("withheld", "stale_evidence")
+    stored = load_acceptance(card.claims.decisions[0].path)
+    save_acceptance(root / "copy.json", stored)
+    assert reader.read(root / "copy.json")[1].eligible
+    # A stored decision whose rule checks differ from the current analysis is not that card's decision.
+    forged = tuple(c.model_copy(update={"evidence": (EVIDENCE,)}) if c.method == "rule" else c for c in stored.checks)
+    save_acceptance(
+        root / "forged.json", Acceptance.create(**{**stored.model_dump(exclude={"decision_id"}), "checks": forged})
+    )
+    assert reader.read(root / "forged.json")[1].reason == "stale_evidence"
+    counter = load_stage(root, proofs[0])
+    for identity in counter.prerequisite_ids:
+        artifact = root / load_stage(root, identity).artifact  # type: ignore[operator]
+        if "result" in json.loads(artifact.read_bytes()):
+            artifact.write_bytes(artifact.read_bytes() + b" ")
+    assert decide(model)[0] == "withheld"

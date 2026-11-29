@@ -28,6 +28,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
   scoped hosted permission and cancellation; CSV files never apply changes to Anki.
 - `pipeline report` explains material yield with source links, grouped examples and
   versioned JSON, separating deferred work, processing failures and acceptance.
+- `pipeline run`/`resume` also write `review.md`, listing each withheld card by reason
+  with its preview, claims and next action, and print short counts with both paths.
 - `pipeline run` checks five selected bilingual lexical readings and finite grammar
   tables, with source-grounded meaning/clause diagnostics for bounded translation
   cards; unsupported claims and disabled-policy automatic exports remain withheld.

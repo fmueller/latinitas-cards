@@ -134,7 +134,12 @@ nesting too deep; setting a requested addition to `null` is a `contract_violatio
 Code then builds the unchanged internal `Assertion` record, taking identity, kind and
 selected sense from the task, never the model. The blind check and
 semantic comparison cover only the requested additions; rule-established assertions
-report `not_requested_from_model` instead of borrowing authority from agreement.
+get no model check and are decided by their own rule check, never by agreement. The
+card's form translation is the reference gloss, so its rule/reference check decides
+it; the model's typed translation only corroborates it, and the evidence the model
+cites is stored but not consumed. Model checks recorded for a card must still pass,
+and an automatic decision that drops them, or whose checks differ from the saved
+analysis plus the regenerated model checks, reads as `stale_evidence`.
 
 The same request builder serves `latinitas-json/1`, Ollama (`format` schema) and
 `openai-json-schema` (`latinitas_form_additions`, same strict subset projection).

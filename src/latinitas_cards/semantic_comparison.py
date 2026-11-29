@@ -46,8 +46,8 @@ def compare_source_answers(
 ) -> dict[str, object]:
     """Build only after the provider reader verifies both immutable invocations.
 
-    Only assertions the model task requested are compared; rule-owned ones report
-    not_requested_from_model instead of borrowing authority from agreement.
+    Only assertions the model task requested are compared. Rule-owned assertions get
+    no model check: their own rule check decides them, never model agreement.
     Meaning equivalence is limited to source-qualified utterances and projections;
     no general prose evaluator or alternative segmentation convention is installed.
     """
@@ -78,7 +78,7 @@ def compare_source_answers(
     if not complete:
         coverage_objections = (*coverage_objections, "incomplete_model_assertion_coverage")
     comparisons = []
-    for assertion in card.claims.assertions:
+    for assertion in (a for a in card.claims.assertions if a.id in expected_ids):
         answers = tuple(
             next((a for a in answer.assertions if a.id == assertion.id), None) for answer in (proposal, counter)
         )
@@ -96,9 +96,7 @@ def compare_source_answers(
             "segmentation": "segmentation_requires_convention_and_reconstruction_evidence",
             "explanation": "explanation_requires_clause_evidence",
         }.get(assertion.id, unsupported)
-        if assertion.id not in expected_ids:
-            reason = "not_requested_from_model"
-        elif assertion.id in expected:
+        if assertion.id in expected:
             kind = "segmentation" if assertion.id == "stem" else "label"
             if any(a is None for a in answers):
                 reason = "missing_model_assertion"
@@ -113,7 +111,7 @@ def compare_source_answers(
             else:
                 relation = "equivalent"
                 reason = "independently_attested_segmentation" if assertion.id == "stem" else unsupported
-        if assertion.id in expected_ids and any(assertion.id in result for result in meaning_results):
+        if any(assertion.id in result for result in meaning_results):
             dispositions = {result.get(assertion.id, "unresolved") for result in meaning_results}
             if dispositions == {"equivalent"} and not objections and not global_alternatives:
                 relation, reason = "equivalent", "independently_grounded_meaning_and_projection"

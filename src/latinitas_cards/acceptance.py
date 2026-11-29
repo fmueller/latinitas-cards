@@ -398,6 +398,8 @@ class AcceptanceReader:
     assertions: tuple[Assertion, ...]
     cells: tuple[ScopeCell, ...]
     policy_revision: str = "1"
+    # A pipeline card's analysis file; its stored automatic decisions must carry exactly its checks.
+    analysis: Path | None = None
 
     def model_checks(self) -> tuple[tuple[Check, ...], tuple[str, ...]]:
         """Regenerate complete-card model evidence, not eligibility or authority.
@@ -474,11 +476,34 @@ class AcceptanceReader:
             cells=self.cells,
             policy_revision=self.policy_revision,
         )
+        if eligibility.eligible and not self.current_checks(record):
+            eligibility = Eligibility(False, record.origin, "stale_evidence")
         if eligibility.eligible:
             return record
         return Acceptance.create(
             **{**record.model_dump(exclude={"decision_id"}), "state": "withheld", "reason": eligibility.reason}
         )
+
+    def current_checks(self, decision: Acceptance) -> bool:
+        """Whether a pipeline card's automatic decision carries exactly its current check set.
+
+        That set is the saved analysis checks plus the model checks regenerated from saved
+        calls. Rule checks alone decide rule-established content; recorded model checks
+        cannot be dropped, and none is required when the card has none.
+        """
+        if decision.origin != "automatic" or self.analysis is None:
+            return True
+        from .pipeline_consumers import Analysis
+
+        try:
+            analysis = Analysis.read_json(self.analysis.read_bytes())
+            if analysis.binding != self.binding or analysis.versions != self.versions:
+                return False
+            required = {a.id for a in self.assertions}
+            expected = (*analysis.checks, *self.model_checks()[0])
+            return decision.checks == tuple(c for c in expected if required.intersection(c.assertion_ids))
+        except (ValueError, OSError, TypeError, KeyError):
+            return False
 
     def read(self, path: Path) -> tuple[Acceptance, Eligibility]:
         decision = load_acceptance(path)
@@ -491,6 +516,8 @@ class AcceptanceReader:
             cells=self.cells,
             policy_revision=self.policy_revision,
         )
+        if eligibility.eligible and not self.current_checks(decision):
+            eligibility = Eligibility(False, decision.origin, "stale_evidence")
         return decision, eligibility
 
     def preview(self, path: Path) -> dict[str, object]:

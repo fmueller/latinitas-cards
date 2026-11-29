@@ -357,11 +357,15 @@ for index, record in enumerate(classify(root)):
     assert read(root, path) == record
 ```
 
-The schema is `latinitas-research-classification`, integer version 1. Its fixed
-`development-complete-evidence/1` criteria are development checks, not approved
-statistical study thresholds. `would_accept` means every assertion has source
-evidence, complete blind and semantic checks, no open alternatives or objections,
-and passes shared evidence validation. `would_withhold` retains missing evidence,
+The schema is `latinitas-research-classification`, integer version 2. Its fixed
+`development-complete-evidence/2` criteria are development checks, not approved
+statistical study thresholds. Every assertion needs source evidence and a passing
+rule or library check, and every recorded model check must pass; model agreement
+never stands in for a rule check. `would_accept` also needs the card's model proof
+(otherwise `missing_model_evidence`), every obligation passing with no open
+alternatives or objections, and shared evidence validation.
+Version 1 records required model checks for every assertion and no longer read back.
+`would_withhold` retains missing evidence,
 contradictions, ambiguous/compatible interpretations and unsupported siblings.
 `unscorable` retains known assertion slots when saved evidence cannot be processed
 or validated. An invalid source/run inventory raises rather than inventing slots;
@@ -814,10 +818,50 @@ uv run latinitas-cards pipeline report --run workflow/run --json
 The readable report groups reasons with representative source links, examples,
 origin, policy revision, alternatives, objections and evidence limitations. JSON
 preserves the unversioned execution diagnostics and adds `outcome_report`, with
-`schema_version: 3`, `record` and `details`. Schema 3 may report the
-`contract_violation` processing reason; historical reports with schema 1 or 2 (equal
-to their profile version) stay readable, and claiming that reason under them is
-rejected. The strict `record` follows the approved `latinitas-pipeline-report` shape;
+`schema_version: 4`, `record` and `details`. Schema 4 outcomes add the card's
+prompt/answer preview (`preview_prompt`, `preview_answer`, in the content language),
+one `claims` entry per assertion (stable `claim_id`, `state` `supported`,
+`conflicting` or `unchecked`, with applicable evidence, conflicting evidence and open
+findings), a `hold` (`none`, `policy_only`, `linguistic`, `implementation`,
+`installed_content`, `processing`) and a fixed `next_action`. Schema 3 added the
+`contract_violation` processing reason. Historical reports with schema 1 or 2 (equal
+to their profile version) or 3 stay readable without those fields; no preview is
+invented for them, and claiming a newer reason or field under an older schema is
+rejected.
+
+`pipeline run`, `resume` and an executing `stage` write `report.json` and `review.md` side by side
+in the run's output directory, both from the same validated, redacted snapshot and
+with the same private file mode. Each file is replaced atomically; the pair is not.
+The third line of `review.md` records the SHA-256 of the `report.json` it was rendered
+from, and the JSON output's `review` entry, also returned by `pipeline report`, reads
+`current`, `stale` (`report.json` changed after `review.md` was written, for example
+after an interrupted write), `missing` or `invalid`. Edits to the body of `review.md`
+are not detected; they change nothing.
+`pipeline report` only reads; rerunning a write operation regenerates both files.
+Without `--json`, those commands print short counts and both paths instead of the
+full report; `--json` stdout stays one JSON document:
+
+```text
+Pipeline run 132eb4eafe4c4a6593436561423606a6: completed
+Outcomes: 2 withheld
+Withheld by hold: 1 linguistic, 1 policy_only
+Report: workflow/report.json
+Review: workflow/review.md (current)
+File export only; not applied to Anki.
+```
+
+`review.md` lists every withheld card, grouped by reason and hold, with its preview,
+sources, supporting evidence, per-claim conflicts or open findings and next action,
+or states `No items are withheld.` A card held only by `policy_not_enabled` whose
+evidence checks pass is labeled a policy-only hold and stays withheld; a withdrawn
+policy gets its own hold. These labels change no eligibility. Untrusted source and model text appears only inside code
+spans with control, format, non-ASCII space and backslash characters shown as
+`\uXXXX`, so it cannot add headings, HTML, links, remote images or terminal controls.
+The file offers no commands or command templates; command-like text in it is quoted
+untrusted data, and editing it approves nothing. No recipe declares an optional
+model addition, so no optional omission is reported.
+
+The strict `record` follows the approved `latinitas-pipeline-report` shape;
 `details` holds counts, source links, examples, findings, processing problems and
 actual analysis/provider reuse for this invocation.
 The envelope schema is available as

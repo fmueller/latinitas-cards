@@ -3076,6 +3076,13 @@ def test_orchestrated_offline_stages_and_replay(tmp_path: Path) -> None:
     assert call("resume", "--run", str(root))["status"] == "cancelled"
 
 
+def as_historical(view: dict[str, Any], schema: int) -> dict[str, Any]:
+    """A report written before schema 4: no preview, claim, hold or next-action fields."""
+    added = {"preview_prompt", "preview_answer", "hold", "claims", "next_action"}
+    outcomes = [{k: v for k, v in o.items() if k not in added} for o in view["details"]["outcomes"]]
+    return {**view, "schema_version": schema, "details": {**view["details"], "outcomes": outcomes}}
+
+
 def report_call(*args: str) -> dict[str, Any]:
     result = call(*args)
     view = result["outcome_report"]
@@ -3456,6 +3463,9 @@ def test_pipeline_report_processing_failures_and_secret_redaction(
         stored = (output / "report.json").read_text()
         assert "arbitrary-secret-from-error" not in stored and secret not in stored
         assert "diagnostic_details_redacted" in stored
+        review = (output / "review.md").read_text()
+        assert "arbitrary-secret-from-error" not in review and secret not in review
+        assert "invalid_stage_artifact" in review
         assert report_call("report", "--run", str(root)) == failed
         human = runner.invoke(app, ["pipeline", "report", "--run", str(root)])
         assert human.exit_code == 0 and "processing_failed" in human.output
@@ -3505,23 +3515,27 @@ def test_pipeline_report_schema_rejects_invalid_version_and_counts(tmp_path: Pat
             PipelineReport.read_json(canonical({**view["record"], **mutation}))
     with pytest.raises(ValidationError):
         Reporting.read_json(canonical({**view, "details": {**view["details"], "counts": {"cards": -1}}}))
-    # Schema 3 adds the contract_violation reason; profile-versioned v1/v2 reports stay readable.
-    assert view["schema_version"] == 3
-    assert (
-        Reporting.read_json(canonical({**view, "schema_version": 1})).record
-        == Reporting.read_json(canonical(view)).record
-    )
-    flagged = json.loads(canonical(view))
+    # Schema 3 adds the contract_violation reason and 4 review outcomes; v1/v2 reports stay readable.
+    assert view["schema_version"] == 4
+    assert Reporting.read_json(canonical(as_historical(view, 1))).record == Reporting.read_json(canonical(view)).record
+    # Historical schemas never carry review fields, and current reports cannot drop them.
+    for mismatch in ({**view, "schema_version": 3}, as_historical(view, 4)):
+        with pytest.raises(ValueError, match="report_detail_schema_mismatch"):
+            Reporting.read_json(canonical(mismatch))
+    # An empty historical report fits either details class and stays readable.
+    empty = json.loads(canonical(as_historical(view, 3)))
+    empty["record"]["outcomes"] = empty["details"]["outcomes"] = []
+    assert Reporting.read_json(canonical(empty)).record.outcomes == ()
+    flagged = as_historical(view, 3)
     for row in (flagged["record"]["outcomes"][0], flagged["details"]["outcomes"][0]):
         row.update(outcome="processing_failed", reason="contract_violation")
     assert Reporting.read_json(canonical(flagged)).record.outcomes[0].reason == "contract_violation"
     with pytest.raises(ValueError, match="report_reason_schema_mismatch"):
         Reporting.read_json(canonical({**flagged, "schema_version": 1}))
     failed = [{"stage": "propose", "outcome": "processing_failed", "reason": "contract_violation"}]
+    legacy = as_historical(view, 1)
     with pytest.raises(ValueError, match="report_reason_schema_mismatch"):
-        Reporting.read_json(
-            canonical({**view, "schema_version": 1, "details": {**view["details"], "processing_outcomes": failed}})
-        )
+        Reporting.read_json(canonical({**legacy, "details": {**legacy["details"], "processing_outcomes": failed}}))
     view["record"]["version"] = "private-error-string"
     write(tmp_path / "workflow" / "report.json", result)
     bad = runner.invoke(app, ["pipeline", "report", "--run", str(tmp_path / "workflow" / "run"), "--json"])
@@ -3731,7 +3745,8 @@ def test_estimated_installed_pipeline_separates_usage_custody_and_authority(
         assert report["stages"]["export"][0]["reason"] == "isolated_artifact_not_learning_export"
         assert not list(output.glob("*.csv")) and "file_export" not in report
         root = output / "run"
-        assert json.loads((output / "report.json").read_text()) == call("report", "--run", str(root)) == report
+        saved = {**json.loads((output / "report.json").read_text()), "review": report["review"]}
+        assert saved == call("report", "--run", str(root)) == report and report["review"]["state"] == "current"
         resumed = call("resume", "--run", str(root), "--offline")
         assert resumed["accounting_provenance"] == report["accounting_provenance"]
         assert resumed["provider_calls"] == report["provider_calls"]
@@ -4044,7 +4059,10 @@ def test_historical_prompt_store_is_readable_but_not_reused(tmp_path: Path) -> N
             stored = call(
                 "run", "--profile", str(profile), "--objectives", str(objectives), "--output", str(base / "w")
             )
-        stored["outcome_report"]["schema_version"] = stored["outcome_report"]["record"]["version"]
+        stored["outcome_report"] = as_historical(
+            stored["outcome_report"], stored["outcome_report"]["record"]["version"]
+        )
+        stored.pop("review")
         write(base / "w" / "report.json", stored)
         return base / "w" / "run", stored
 
@@ -4052,7 +4070,9 @@ def test_historical_prompt_store_is_readable_but_not_reused(tmp_path: Path) -> N
         root, stored = historical(tmp_path / "kept", url)
         assert len(requests) == 2 and "proposal/1" in requests[0]["messages"][0]["content"]
         evidence = {p: p.read_bytes() for p in (*root.glob("*.*.json"), *(root / "stages").glob("*.json"))}
-        assert call("report", "--run", str(root)) == stored
+        # The hand-written historical report.json no longer matches review.md's digest.
+        read = call("report", "--run", str(root))
+        assert read.pop("review")["state"] == "stale" and read == stored
         # Stale calls are neither reused nor rewritten; the changed task needs its own calls.
         current = call("resume", "--run", str(root))
         assert len(requests) == 4 and "form-additions-proposal/1" in requests[2]["messages"][0]["content"]
@@ -4060,7 +4080,7 @@ def test_historical_prompt_store_is_readable_but_not_reused(tmp_path: Path) -> N
         assert [t["format"] for t in tasks] == ["latinitas-model-task"] * 2 + ["latinitas-form-additions-task"] * 2
         assert {r["reuse"] for r in current["stages"]["propose"]} == {"processed"}
         assert current["provider_calls"][:2] == stored["provider_calls"]
-        assert current["outcome_report"]["schema_version"] == 3
+        assert current["outcome_report"]["schema_version"] == 4
         assert all(p.read_bytes() == data for p, data in evidence.items())
 
         damaged, original = historical(tmp_path / "damaged", url)

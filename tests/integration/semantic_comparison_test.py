@@ -76,16 +76,13 @@ def test_source_comparison_proof_through_offline_consumers(tmp_path: Path, monke
         row = report["stages"]["counter_check"][0]
         proof = cast(dict[str, Any], stage_artifact(root, load_stage(root, row["stage_id"])))["semantic_comparison"]
         by_id = {item["assertion_id"]: item for item in proof["comparisons"]}
-        # The rule-checked target is not asked of the model, so agreement cannot vouch for it.
-        assert by_id["target"]["relation"] == "unresolved"
-        assert "not_requested_from_model" in by_id["target"]["check"]["objections"]
+        # Rule-owned assertions get no model check; only the requested addition is compared.
+        assert set(by_id) == {"translation"}
         assert proof["blind_check"]["assertion_ids"] == ["translation"]
         assert proof["versions"]["proposal_prompt"] == "form-additions-proposal/1"
         assert proof["versions"]["counter_prompt"] == "form-additions-blind/1"
         assert proof["versions"]["proposal_model"] and proof["versions"]["counter_model"]
         assert by_id["translation"]["relation"] == "unresolved"
-        assert by_id["source"]["check"]["result"] == "unresolved"
-        assert by_id["rendered"]["check"]["result"] == "unresolved"
         assert proof["relation"] == "unresolved" and proof["authorizes_acceptance"] is False
         assert report["file_export"]["exported"] == 0
         assert report["file_export"]["export_receipt"]["cards"] == []
@@ -308,18 +305,12 @@ def test_acceptance_reader_regenerates_complete_model_checks(tmp_path: Path, mon
         reader = destination.reader
         checks, stages = reader.model_checks()
         assert len(sent) == 2
-        assert {c.id for c in checks} == {
-            "blind/transport",
-            "semantic/source",
-            "semantic/target",
-            "semantic/translation",
-            "semantic/rendered",
-        }
+        # Model checks cover the requested addition only; rules own every other assertion.
+        assert {c.id for c in checks} == {"blind/transport", "semantic/translation"}
         blind = next(c for c in checks if c.method == "blind_model")
-        # The blind check covers the requested addition only; rules own every other assertion.
         assert blind.assertion_ids == ("translation",)
         assert blind.result == "pass"
-        target = next(c for c in checks if c.id == "semantic/target")
+        target = next(c for c in checks if c.id == "semantic/translation")
         assert all(c.result == "unresolved" for c in checks if c.id != blind.id)
         stored, eligibility = reader.read(destination.path)
         assert set(checks) <= set(stored.checks)
@@ -349,7 +340,7 @@ def test_acceptance_reader_regenerates_complete_model_checks(tmp_path: Path, mon
                 damaged_checks = tuple(c.model_copy(update={"version": "forged"}) if c == target else c for c in checks)
             elif damage == "forged_state":
                 damaged_checks = tuple(
-                    c.model_copy(update={"result": "pass", "objections": (), "alternatives": ()}) for c in checks
+                    c.model_copy(update={"result": "pass", "objections": (), "alternatives": ()}) for c in stored.checks
                 )
                 fields.update(state="accepted", reason="accepted")
             elif damage == "missing_graph":

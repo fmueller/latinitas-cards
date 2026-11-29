@@ -14,7 +14,7 @@ from .pipeline_consumers import Analysis, Rendered, current_cards, load_run
 class Obligation(Record):
     assertion_id: Text
     cell: ScopeCell
-    required: tuple[Literal["source_evidence", "blind_model", "semantic_comparison"], ...]
+    required: tuple[Literal["source_evidence", "rule_or_library"], ...]
     checks: tuple[Check, ...]
     result: Literal["pass", "withhold", "unscorable"]
     reasons: tuple[Text, ...]
@@ -22,10 +22,10 @@ class Obligation(Record):
 
 class Classification(Record):
     format: Literal["latinitas-research-classification"] = "latinitas-research-classification"
-    version: Literal[1] = 1
+    version: Literal[2] = 2
     implementation_sha256: Hash
     support_registry_sha256: Hash
-    criteria: Literal["development-complete-evidence/1"]
+    criteria: Literal["development-complete-evidence/2"]
     binding: Binding
     versions: Versions
     cells: tuple[ScopeCell, ...]
@@ -82,6 +82,7 @@ def _classify(root: Path, card: Rendered) -> Classification:
             cells=reader.cells,
         )
         reason = assessment.reason
+        # Research evaluates the model route: a card without its model proof is not scored as accepted.
         if reason == "accepted" and not model_checks:
             reason = "missing_model_evidence"
         if reason in ("stale_evidence", "binding_mismatch", "origin_mismatch", "missing_check_artifact"):
@@ -94,6 +95,8 @@ def _classify(root: Path, card: Rendered) -> Classification:
     obligations = []
     for assertion, cell in zip(reader.assertions, reader.cells, strict=True):
         own = tuple(c for c in checks if assertion.id in c.assertion_ids)
+        # Rule or library checks decide each assertion; recorded model checks must also pass.
+        ruled = any(c.method in ("rule", "library") for c in own)
         reasons = tuple(
             dict.fromkeys(
                 (
@@ -101,12 +104,7 @@ def _classify(root: Path, card: Rendered) -> Classification:
                     *(r for c in own for r in (*c.alternatives, *c.objections)),
                     *(f"assertion_alternative:{a}" for a in assertion.alternatives),
                     *(("missing_source_evidence",) if not assertion.evidence else ()),
-                    *(("missing_blind_model",) if not any(c.method == "blind_model" for c in own) else ()),
-                    *(
-                        ("missing_semantic_comparison",)
-                        if not any(c.method == "semantic_comparison" for c in own)
-                        else ()
-                    ),
+                    *(("missing_rule_or_library",) if not ruled else ()),
                     *failures,
                 )
             )
@@ -114,14 +112,14 @@ def _classify(root: Path, card: Rendered) -> Classification:
         passed = (
             bool(assertion.evidence)
             and not assertion.alternatives
-            and {"blind_model", "semantic_comparison"} <= {c.method for c in own}
+            and ruled
             and all(c.result == "pass" and not c.alternatives and not c.objections for c in own)
         )
         obligations.append(
             Obligation(
                 assertion_id=assertion.id,
                 cell=cell,
-                required=("source_evidence", "blind_model", "semantic_comparison"),
+                required=("source_evidence", "rule_or_library"),
                 checks=own,
                 result="unscorable" if failures else "pass" if passed else "withhold",
                 reasons=reasons,
@@ -130,7 +128,7 @@ def _classify(root: Path, card: Rendered) -> Classification:
     return Classification(
         implementation_sha256=implementation_digest(),
         support_registry_sha256=digest(SUPPORT_REGISTRY),
-        criteria="development-complete-evidence/1",
+        criteria="development-complete-evidence/2",
         binding=reader.binding,
         versions=reader.versions,
         cells=tuple(dict.fromkeys(reader.cells)),

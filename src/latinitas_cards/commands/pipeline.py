@@ -13,12 +13,21 @@ from ..pipeline_consumers import adapt, decide, export, handoff, load_run, load_
 from ..pipeline_orchestration import cancel, execute, prepare, reconcile_call, report
 from ..pipeline_profile import PipelineProfile, RecipeOverrides, load_pipeline_profile, resolve_recipes
 from ..pipeline_reporting import readable
+from ..pipeline_review import summary
 from ..reference_templates import REFERENCE_CARD_CSS
 from .claims import JsonOption, _emit, _error
 
 app = typer.Typer(help="Inspect or orchestrate evidence-gated grammar cards; explicit providers, never apply to Anki.")
 ProfileOption = Annotated[Path, typer.Option("--profile")]
 RunOption = Annotated[Path, typer.Option("--run")]
+
+
+def _show(result: dict[str, object], machine: bool) -> None:
+    """Pure JSON for --json; otherwise short counts and the report/review paths."""
+    if machine:
+        _emit(result, True)
+    else:
+        typer.echo(summary(result))
 
 
 @app.command(name="campaign")
@@ -187,7 +196,7 @@ def stage_command(
     """Execute one stage; proposal/check stages may call configured providers, never grant acceptance authority."""
     try:
         if (run / "execution.json").exists():
-            _emit(
+            _show(
                 execute(
                     run,
                     only=name,
@@ -222,7 +231,7 @@ def run_command(
     """Emit files, report and stage data; prepare-only allocates a run without requests."""
     try:
         root = prepare(profile, output, objectives, library_resources, offline=offline, local_only=local_only)
-        _emit(
+        _show(
             execute(
                 root,
                 only="ingest" if prepare_only else None,
@@ -252,7 +261,7 @@ def resume_command(
 ) -> None:
     """Reuse validated successes with persisted network restrictions; relaxing them requires a new run."""
     try:
-        _emit(
+        _show(
             execute(
                 run,
                 profile_path=profile,

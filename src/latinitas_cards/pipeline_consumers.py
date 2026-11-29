@@ -1096,9 +1096,11 @@ def current_cards(
                 ScopeCell(claim_class=a.kind, recipe=objective.recipe, language=profile.language, material=material)
                 for a in assertions
             )
-            reader = AcceptanceReader(root, binding, versions, assertions, cells, profile.policy.version)
             reference = digest({"note": note_id, "card": key})
             analysis_path = root / "analyses" / (reference + ".json")
+            reader = AcceptanceReader(
+                root, binding, versions, assertions, cells, profile.policy.version, analysis=analysis_path
+            )
             revision = (
                 hashlib.sha256(analysis_path.read_bytes()).hexdigest()
                 if resolve_decisions and analysis_path.exists()

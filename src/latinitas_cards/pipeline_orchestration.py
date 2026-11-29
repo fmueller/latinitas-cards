@@ -69,6 +69,7 @@ from .pipeline_consumers import (
 )
 from .pipeline_profile import PipelineProfile, load_pipeline_profile
 from .pipeline_reporting import build_report, safe_snapshot
+from .pipeline_review import pair_state, render
 from .providers import (
     Endpoint,
     HostedPermission,
@@ -1016,8 +1017,13 @@ def execute(
             report = safe_snapshot(report, secrets)
         except (ValueError, TypeError):
             raise ValueError("pipeline_report_redaction_or_validation_failed") from None
-        _atomic(Path(state.output) / "report.json", canonical(report))
-        return cast(dict[str, object], decode_json(canonical(report)))
+        # Both views come from this one validated snapshot; each file is replaced atomically,
+        # the pair is not, so a reader compares review.md's recorded digest with report.json.
+        data, output = canonical(report), Path(state.output)
+        review = render(report, hashlib.sha256(data).hexdigest()).encode()
+        _atomic(output / "report.json", data)
+        _atomic(output / "review.md", review)
+        return {**cast(dict[str, object], decode_json(data)), "review": pair_state(output, data)}
 
 
 def input_token_bound(endpoint: Endpoint) -> Callable[[bytes], int] | None:
@@ -1083,8 +1089,9 @@ def reconcile_call(
 
 def report(root: Path) -> dict[str, object]:
     try:
-        state = load_execution(root)
-        return safe_snapshot(decode_json((Path(state.output) / "report.json").read_bytes()))
+        output = Path(load_execution(root).output)
+        data = (output / "report.json").read_bytes()
+        return {**safe_snapshot(decode_json(data)), "review": pair_state(output, data)}
     except (OSError, ValueError, TypeError):
         # Validation errors can quote corrupted records or credential-bearing
         # exception text. The report command must not print those raw inputs.

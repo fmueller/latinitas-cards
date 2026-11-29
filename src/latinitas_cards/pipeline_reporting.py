@@ -11,8 +11,9 @@ from typing import Annotated, Literal, Self, cast
 
 from pydantic import Field, JsonValue, TypeAdapter, model_validator
 
-from .acceptance import load_stage, stage_artifact
-from .acceptance_records import Hash, Record, Text, canonical, decode_json, digest
+from .acceptance import assess_evidence, load_stage, stage_artifact
+from .acceptance_records import Assertion, Check, Hash, Record, Text, canonical, decode_json, digest
+from .claim_review import ClaimKind
 from .export_receipts import IMPORT_ACTION, Handoff
 from .pipeline_batches import Batches
 from .pipeline_consumers import (
@@ -63,6 +64,52 @@ class OutcomeDetails(Outcome):
     example: str
 
 
+type Hold = Literal[
+    "none", "policy_only", "policy_withdrawn", "linguistic", "implementation", "installed_content", "processing"
+]
+HOLD_LABELS: dict[str, str] = {
+    "none": "not held",
+    "policy_only": "policy-only hold; evidence checks passed",
+    "policy_withdrawn": "automatic policy withdrawn; evidence checks passed",
+    "linguistic": "linguistic hold; a claim is unchecked or contradicted",
+    "implementation": "implementation failure; saved evidence is stale or inconsistent",
+    "installed_content": "installed content needs manual resolution",
+    "processing": "processing failure; not a linguistic rejection",
+}
+NEXT_ACTIONS: dict[str, str] = {
+    "policy_only": "None required. Automatic acceptance policy is not enabled, so this card stays withheld.",
+    "policy_withdrawn": "Check installed_handoff for previously exported copies; this card stays withheld.",
+    "linguistic": "Check the listed claims against source and references; correct the inputs, then rerun.",
+    "implementation": "Resume or rerun the pipeline to rebuild the saved evidence.",
+    "installed_content": "Resolve the previously installed note manually; see installed_handoff.",
+    "processing": "Fix the processing problem, then resume the run.",
+    "deferred": "Resume the run to finish deferred work.",
+    "not_generated": "None. No supported recipe produced a card here.",
+    "accepted": "None.",
+}
+IMPLEMENTATION_REASONS = frozenset({"stale_evidence", "binding_mismatch", "origin_mismatch", "missing_check_artifact"})
+
+
+class ClaimOutcome(Record):
+    claim_id: Hash
+    assertion_id: Text
+    kind: ClaimKind
+    state: Literal["supported", "conflicting", "unchecked"]
+    applicable_evidence: tuple[Text, ...]
+    conflicting_evidence: tuple[Text, ...]
+    open_findings: tuple[Text, ...]
+
+
+class ReviewOutcome(OutcomeDetails):
+    """Schema 4: preview, claim states, hold kind and next action; never on older reports."""
+
+    preview_prompt: str
+    preview_answer: str
+    hold: Hold
+    claims: tuple[ClaimOutcome, ...]
+    next_action: Text
+
+
 class SourceUnits(Record):
     selected: Count
     attempted: Count
@@ -99,17 +146,25 @@ class ReportDetails(Record):
     reuse: dict[str, Count]
 
 
-REPORT_SCHEMA = 3  # Adds the contract_violation reason; 1/2 equal their profile's accounting version.
+class ReviewDetails(ReportDetails):
+    outcomes: tuple[ReviewOutcome, ...]
+
+
+# 3 adds the contract_violation reason; 4 adds review outcomes; 1/2 equal their profile's accounting version.
+REPORT_SCHEMA = 4
 
 
 class Reporting(Record):
     schema_version: Annotated[int, Field(strict=True, ge=1, le=REPORT_SCHEMA)]
     record: PipelineReport
-    details: ReportDetails
+    details: ReviewDetails | ReportDetails
 
     @model_validator(mode="after")
     def matching_projection(self) -> Self:
-        if self.schema_version < REPORT_SCHEMA:
+        # Empty outcomes fit either details class, so only rows decide the match.
+        if self.details.outcomes and (self.schema_version >= 4) != isinstance(self.details, ReviewDetails):
+            raise ValueError("report_detail_schema_mismatch")
+        if self.schema_version < 3:
             if self.schema_version != self.record.version:
                 raise ValueError("report accounting schema mismatch")
             if "contract_violation" in (
@@ -314,7 +369,7 @@ def build_report(
     input_url = (path.parent / inputs.path).resolve().as_uri()
     entry_links = {e.identity: f"{input_url}#/entries/{i}" for i, e in enumerate(source.data.entries)}
     pattern_links = {p.key: f"{input_url}#/patterns/{i}" for i, p in enumerate(source.data.patterns)}
-    outcomes: list[OutcomeDetails] = []
+    outcomes: list[ReviewOutcome] = []
     decisions: set[str] = set()
     works = {digest(c.objective) for c in cards}
     deferred_work = {s["work_id"] for s in skipped if s["reason"] == "processing_limit"}
@@ -351,13 +406,14 @@ def build_report(
         if skip.get("source_pattern") in pattern_links:
             links.append(pattern_links[skip["source_pattern"]])
         reason = skip["reason"]
+        kind = "deferred" if reason == "processing_limit" else "not_generated"
         outcomes.append(
-            OutcomeDetails(
+            ReviewOutcome(
                 source_identity="+".join(entries) or "recipe:" + skip["object_key"],
                 candidate_id=skip.get("candidate_key"),
                 card_key=None,
                 note_id=None,
-                outcome="deferred" if reason == "processing_limit" else "not_generated",
+                outcome=kind,
                 reason=_reason(reason),
                 related_ids=(skip["work_id"],) if "work_id" in skip else (),
                 source_links=tuple(links),
@@ -372,6 +428,11 @@ def build_report(
                 evidence=(),
                 limitations=("No candidate/card count inferred for unattempted or unavailable work.",),
                 example=skip["object_key"],
+                preview_prompt="",
+                preview_answer="",
+                hold="none",
+                claims=(),
+                next_action=NEXT_ACTIONS[kind],
             )
         )
     calls = cast(list[dict[str, object]], execution.get("provider_calls", []))
@@ -380,7 +441,7 @@ def build_report(
     if permission is not None:
         for key in ("max_calls", "max_tokens", "timeout_seconds"):
             hosted[key] = min(hosted[key], getattr(permission, key))
-    details = ReportDetails(
+    details = ReviewDetails(
         limits={
             "local": configured.model_dump(mode="json"),
             "hosted": hosted,
@@ -451,7 +512,7 @@ def _card_outcome(
     pattern_links: dict[str, str],
     decisions: set[str],
     findings: list[dict[str, object]],
-) -> OutcomeDetails:
+) -> ReviewOutcome:
     claims = {
         # Count a shared linguistic assertion once even when cards attach
         # different corroborating evidence. Decision commitments stay unchanged.
@@ -464,6 +525,8 @@ def _card_outcome(
     evidence = {f"{e.source}: {e.reference} ({e.version})" for a in card.claims.assertions for e in a.evidence}
     related: set[str] = set()
     limitations: set[str] = set()
+    checks: tuple[Check, ...] = ()
+    evidence_reason: str | None = None
     for row in findings:
         answer = row.get("answer")
         if isinstance(answer, dict):
@@ -473,6 +536,22 @@ def _card_outcome(
     for destination in card.claims.decisions:
         try:
             decision, _ = destination.reader.read(destination.path)
+            reader = destination.reader
+            if not checks:
+                checks = decision.checks
+                # assess reports a policy hold before the remaining evidence checks, which can mask them.
+                evidence_reason = assess_evidence(
+                    decision,
+                    root=reader.root,
+                    binding=reader.binding,
+                    versions=reader.versions,
+                    assertions=reader.assertions,
+                    cells=reader.cells,
+                ).reason
+                if evidence_reason == "accepted" and not reader.current_checks(decision):
+                    evidence_reason = "stale_evidence"
+                if evidence_reason in IMPLEMENTATION_REASONS:
+                    checks = ()  # Stale stored checks describe no current claim.
             decisions.add(decision.decision_id)
             related.add(decision.decision_id)
             related.update(decision.stage_ids)
@@ -493,7 +572,26 @@ def _card_outcome(
     links = [entry_links[e] for e in entries]
     if not isinstance(card.objective, FormObjective):
         links.append(pattern_links[card.objective.selection.pattern])
-    return OutcomeDetails(
+    hold: Hold = "none"
+    if kind == "processing_failed":
+        hold = "processing"
+    elif kind == "withheld":
+        policy = reason in ("policy_not_enabled", "policy_withdrawn")
+        if policy and evidence_reason == "accepted":
+            hold = "policy_only" if reason == "policy_not_enabled" else "policy_withdrawn"
+        elif reason == "installed_content_unresolved":
+            hold = "installed_content"
+        elif evidence_reason is None or (evidence_reason if policy else reason) in IMPLEMENTATION_REASONS:
+            hold = "implementation"
+        else:
+            hold = "linguistic"
+    if hold != "none":
+        action = NEXT_ACTIONS[hold]
+    elif kind in ("exported", "accepted_unselected"):
+        action = NEXT_ACTIONS["accepted"]
+    else:
+        action = NEXT_ACTIONS[kind]
+    return ReviewOutcome(
         source_identity=card.binding.source_identity,
         candidate_id=digest(card.objective),
         card_key=card.claims.card_key,
@@ -513,6 +611,32 @@ def _card_outcome(
         evidence=tuple(sorted(evidence)),
         limitations=tuple(sorted(limitations)),
         example=card.prompt,
+        preview_prompt=card.prompt,
+        preview_answer=card.answer,
+        hold=hold,
+        claims=tuple(_claim(a, claims[a.id], checks) for a in card.claims.assertions),
+        next_action=action,
+    )
+
+
+def _claim(assertion: Assertion, claim_id: str, checks: tuple[Check, ...]) -> ClaimOutcome:
+    own = [c for c in checks if assertion.id in c.assertion_ids]
+    failed = [c for c in own if c.result == "fail"]
+    passed = [c for c in own if c.result == "pass"]
+    open_checks = [c for c in own if c.result not in ("pass", "fail")]
+    return ClaimOutcome(
+        claim_id=claim_id,
+        assertion_id=assertion.id,
+        kind=assertion.kind,
+        state="conflicting" if failed else "supported" if own and not open_checks else "unchecked",
+        applicable_evidence=tuple(
+            sorted({f"{e.source}: {e.reference} ({e.version})" for c in passed for e in c.evidence})
+        ),
+        conflicting_evidence=tuple(sorted({f"{c.method}: {o}" for c in failed for o in c.objections or (c.result,)})),
+        open_findings=tuple(
+            sorted({f"{c.method}: {o}" for c in open_checks for o in c.objections or (c.result,)})
+            or (() if own else ("no current check",))
+        ),
     )
 
 
@@ -543,6 +667,11 @@ def readable(report: dict[str, object]) -> str:
         ),
         IMPORT_ACTION,
         str(report.get("coverage_limit", "")),
+        *(
+            (f"Review: {review['path']} ({review['state']})",)
+            if isinstance(review := report.get("review"), dict)
+            else ()
+        ),
     ]
     for (kind, reason, origin, policy, version), examples in sorted(groups.items()):
         example = examples[0]

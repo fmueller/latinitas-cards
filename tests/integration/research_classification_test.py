@@ -68,11 +68,11 @@ def test_research_complete_card_and_denial(
         assert not record.failures
         assert len(record.obligations) == len(record.assertions)
         if family == "form":
-            # Only the typed addition is model-checked; T-260 routes rule-owned assertions.
-            assert record.classification == "would_withhold", record
+            # Rule checks decide every assertion; the translation's model checks must pass too.
+            assert record.classification == "would_accept", record
             by_id = {o.assertion_id: o for o in record.obligations}
-            assert by_id.pop("translation").result == "pass"
-            assert all(o.result == "withhold" and "missing_blind_model" in o.reasons for o in by_id.values())
+            assert {c.method for c in by_id.pop("translation").checks} == {"rule", "blind_model", "semantic_comparison"}
+            assert all(o.result == "pass" and {c.method for c in o.checks} == {"rule"} for o in by_id.values())
         else:
             assert record.classification == "would_accept", record
             assert all(o.result == "pass" and o.checks for o in record.obligations)
@@ -119,7 +119,7 @@ def test_research_complete_card_and_denial(
             ("implementation_sha256", "0" * 64),
             ("support_registry_sha256", "1" * 64),
             ("obligations", []),
-            ("classification", "would_accept"),
+            ("classification", "would_withhold"),
         ):
             raw = json.loads(saved)
             raw[field] = value
@@ -200,8 +200,7 @@ def test_research_retains_every_failed_slot(tmp_path: Path, monkeypatch: pytest.
             return
         assert proof is not None and proof["relation"] != "equivalent", proof
         comparisons = {c["assertion_id"]: c for c in json.loads(canonical(proof))["comparisons"]}
-        assert comparisons["source"]["relation"] == comparisons["target"]["relation"] == "unresolved"
-        assert "not_requested_from_model" in comparisons["target"]["check"]["objections"]
+        assert set(comparisons) == {"translation"}
         translation = comparisons["translation"]
         expected = "unresolved" if case in ("ambiguous", "unsupported") else case
         assert translation["relation"] == expected
