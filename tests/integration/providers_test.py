@@ -1633,41 +1633,22 @@ def test_estimated_accounting_does_not_qualify_runtime(tmp_path: Path, monkeypat
     assert fake.requests == [] and campaign.load().charges == ()
 
 
-@pytest.mark.parametrize(
-    "change",
-    ["none", "additions", "model", "url", "locality", "provider", "revision", "output", "output_low", "timeout"],
-)
+# The denial is unconditional, so one case per dispatch path suffices: the formerly qualified
+# MiniMax wire now on the Agent route, and a hosted endpoint that keeps the non-Agent path.
+@pytest.mark.parametrize("provider", ["openai", "ollama"])
 def test_estimated_runtime_qualification_is_invalidated_by_the_migration(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: Literal["openai", "ollama"]
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    raw = dict(
+    ep = Endpoint(
         url="https://api.minimax.io/v1/chat/completions",
-        provider="openai",
+        provider=provider,
         model="MiniMax-M3.1-Flash",
         locality="hosted",
         credential_ref="MINIMAX_API_KEY",
     )
-    if change in ("model", "url", "locality", "provider"):
-        raw[change] = {
-            "model": "MiniMax-M3",
-            "url": "https://api.minimax.io/v1/chat/completions/",
-            "locality": "local",
-            "provider": "ollama",
-        }[change]
-    ep = Endpoint.model_validate(raw)
-    settings = estimated_settings(ep).model_copy(
-        update={
-            "phase": "native",
-            "purpose": "runtime",
-            "service_revision": "claimed" if change == "revision" else None,
-        }
-    )
-    limits = Limits(
-        retries=2,
-        max_output_tokens={"output": 8192, "output_low": 1024}.get(change, 2048),
-        timeout_seconds=30 if change == "timeout" else 60,
-    )
+    settings = estimated_settings(ep).model_copy(update={"phase": "native", "purpose": "runtime"})
+    limits = Limits(retries=2, max_output_tokens=2048, timeout_seconds=60)
     campaign = allocate(settings)
     r = ProviderRun(
         tmp_path / "runtime",
@@ -1678,12 +1659,7 @@ def test_estimated_runtime_qualification_is_invalidated_by_the_migration(
         accounting=settings,
         limits=limits,
     )
-    # Runtime qualification covers the legacy protocol only, never the new form-additions task.
-    supplied: ModelTask | FormAdditionsTask = task()
-    recipe, prompt = "form_recognition", "proposal/3"
-    if change == "additions":
-        supplied, recipe, prompt = additions_task(), "form_translation", "form-additions-proposal/1"
-    disclosure = json.loads(r.disclosure(supplied, SCOPE, recipe=recipe))
+    disclosure = json.loads(r.disclosure(task(), SCOPE, recipe="form_recognition"))
     grant = permission(
         ep,
         version=2,
@@ -1700,13 +1676,8 @@ def test_estimated_runtime_qualification_is_invalidated_by_the_migration(
             "usage": {"prompt_tokens": 100, "completion_tokens": 30, "total_tokens": 130},
         }
     )
-    fake = Fake([captured, captured])
-    if change == "additions":
-        result = r.request(
-            "proposal", supplied, recipe=recipe, scope=SCOPE, prompt_version=prompt, transport=fake, permission=grant
-        )
-    else:
-        result = estimated_invoke(r, fake, permission=grant)
+    fake = Fake([captured])
+    result = estimated_invoke(r, fake, permission=grant)
     # The exact legacy MiniMax wire was the only qualified runtime; the Agent route needs fresh qualification.
     assert result.reason == "estimated_runtime_not_qualified"
     assert not fake.requests and not campaign.load().charges

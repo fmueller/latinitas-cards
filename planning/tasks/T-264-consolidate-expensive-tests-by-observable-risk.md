@@ -1,14 +1,14 @@
 ---
 id: T-264-consolidate-expensive-tests-by-observable-risk
 title: Consolidate expensive tests by observable risk
-status: todo
+status: completed
 priority: medium
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
     - T-260-route-new-claims-and-write-safe-grouped-review
     - T-261-add-explicit-whole-card-human-review-through-the
     - T-263-adopt-the-approved-pydantic-ai-boundary
-updated_at: "2026-11-28T23:54:21Z"
+updated_at: "2026-11-29T20:07:17Z"
 ---
 
 # T-264-consolidate-expensive-tests-by-observable-risk Consolidate expensive tests by observable risk
@@ -30,3 +30,5 @@ F7 of approved Rules-first card plan revision 8 (base c007067). Task creation is
 After authorization use implementing-changes with focused cohort and regression probes plus relevant lint/types/guards. Report unmeasured coverage honestly. F8 runs one full final integrated Ruff/mypy/pytest chain and verifies final CI; workers do not each wait for CI or rerun the entire suite.
 
 ## Implementation Notes
+
+- 2026-11-29T20:07:17Z: verification pass

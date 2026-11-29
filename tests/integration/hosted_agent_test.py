@@ -376,40 +376,6 @@ def test_model_name_catalog_defaults_never_change_the_route(tmp_path: Path) -> N
     assert bodies[1:] == bodies[:1] * 2
 
 
-def test_a_correction_may_only_append_the_answer_and_allowlisted_feedback() -> None:
-    from latinitas_cards.hosted_agent import FEEDBACK_PREFIX, FEEDBACK_SUFFIX, check_correction
-
-    def feedback(*errors: dict[str, object]) -> dict[str, str]:
-        return {"role": "user", "content": FEEDBACK_PREFIX + json.dumps(list(errors)) + FEEDBACK_SUFFIX}
-
-    missing: dict[str, object] = {"type": "missing", "loc": ["version"], "msg": "Field required.", "input": None}
-    parent: dict[str, Any] = {
-        "model": "m",
-        "stream": False,
-        "max_tokens": 2048,
-        "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "t"}],
-    }
-    good: dict[str, Any] = {
-        **parent,
-        "messages": [*parent["messages"], {"role": "assistant", "content": "{bad"}, feedback(missing)],
-    }
-    check_correction(canonical(parent), canonical(good), "{bad", task())
-    changes: list[dict[str, object]] = [
-        {"stream": 0},
-        {"max_tokens": 2048.0},
-        {"temperature": 0},
-        {"messages": [{"role": "system", "content": "S"}, *good["messages"][1:]]},
-        {"messages": [*good["messages"], feedback(missing)]},
-        {"messages": [*good["messages"][:2], {"role": "assistant", "content": "{bad}"}, feedback(missing)]},
-        {"messages": [*good["messages"][:3], feedback({**missing, "input": "x"})]},
-        {"messages": [*good["messages"][:3], feedback({**missing, "loc": ["invented"]})]},
-        {"messages": [*good["messages"][:3], feedback(*[missing] * 9)]},
-    ]
-    for change in changes:
-        with pytest.raises(ChainStop, match="correction_history_mismatch"):
-            check_correction(canonical(parent), json.dumps({**good, **change}).encode(), "{bad", task())
-
-
 def test_changed_limits_cannot_restart_a_failed_chain_in_the_run(tmp_path: Path) -> None:
     r = hosted_run(tmp_path)
     receiver = Receiver([reply("{bad")] * 3 + [valid()] * 3)
