@@ -6,7 +6,7 @@ priority: medium
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
     - T-200-evaluate-held-out-automatic-acceptance-against
-updated_at: "2026-11-27T16:41:12Z"
+updated_at: "2026-11-29T00:08:48Z"
 ---
 
 # T-201-validate-real-pipeline-and-linux-anki-desktop Validate real pipeline and Linux Anki Desktop journeys
@@ -60,6 +60,27 @@ budget or approval blocks this task; preserve failed/unknown charges and never b
 admission to obtain evidence. Do not use protected/native campaign capacity for
 unrecorded development calls.
 
+### Approved rules-first acceptance amendment — 2026-11-28
+
+The maintainer approved Rules-first card plan revision 8. This dated amendment
+explicitly supersedes two clauses of the 2026-11-27 amendment above: the conditional
+"M2 task if M1 adopts" prerequisite, because Pydantic AI adoption is now required, and
+"No re-block or reason rewrite is assumed", because T-258 re-blocked this task once
+through supported Taskrail commands to rewrite its reason. All other text above stays
+in force as history and requirement.
+
+The block reason now requires independent acceptance of
+T-250-verify-integrated-post-trial-fixes-on-current,
+T-263-adopt-the-approved-pydantic-ai-boundary (actual migration with installed offline
+controls) and T-265-verify-the-integrated-rules-first-package-and (integrated gate,
+exact-head CI and finite development replay). These are reason-latch prerequisites,
+not dependency edges. Only the coordinator may unblock, after recording their exact
+independent acceptance evidence and candidate. The hard dependency on T-200, the order
+T-200 → T-201 → T-202 → T-203 → T-204, maintainer-only T-205 publication and every
+qualification/native criterion above remain. T-265's development replay is not
+qualification, native acceptance or release evidence. Migrated endpoint/model/settings
+requalification follows the 2026-11-27 qualification paragraph, applied to T-263.
+
 ## Verification Notes
 
 Use independent expected results from kit/protocol. Run the full mandatory ruff/mypy/
@@ -69,3 +90,5 @@ No publication permission is granted.
 ## Implementation Notes
 
 - 2026-11-27T16:41:12Z: Approved post-trial latch: require independent acceptance of T-250-verify-integrated-post-trial-fixes-on-current and the M2 task if M1 adopts before coordinator unblocks; preserve T200 and all qualification/native gates.
+- 2026-11-29T00:08:48Z: Rules-first revision 8 (T-258): supported unblock only to rewrite the reason latch; immediately re-blocked. T-200 hard dependency verified blocked beforehand.
+- 2026-11-29T00:08:48Z: Rules-first post-trial latch: require independent acceptance of T-250-verify-integrated-post-trial-fixes-on-current, T-263-adopt-the-approved-pydantic-ai-boundary and T-265-verify-the-integrated-rules-first-package-and before coordinator unblocks; reason latch, not dependency edges; preserve T200 and all qualification/native gates.

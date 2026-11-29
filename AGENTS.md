@@ -101,9 +101,11 @@ taskrail coverage               # spec coverage / orphan / drift signals
 
 Do not hand-edit `planning/STATE.md`; go through the CLI. New work needs a task
 (`taskrail task new --title ... --area <spec-anchor>`) so no change bypasses a spec heading.
-Run `taskrail verify`/`complete` only after the mandatory ruff/mypy/pytest chain passes, and
-never paste a concrete `planning/artifacts/...` path into a committed note — `validate`
-rejects committed references to gitignored artifact paths; cite the verify run timestamp.
+Run `taskrail verify`/`complete` only after the mandatory ruff/mypy/pytest chain passes
+(or, inside an integration-owned package, the focused gates described under Local
+Validation), and never paste a concrete `planning/artifacts/...` path into a committed
+note — `validate` rejects committed references to gitignored artifact paths; cite the
+verify run timestamp.
 
 Repo-agnostic tracked-work skills are installed under `.claude/skills/` and `.agents/skills/`
 (`taskrail init --with-skills`).
@@ -186,6 +188,21 @@ do not require repeating the full gate when its executable inputs are unchanged,
 but changed documentation/data consumed by tests invalidates those test results:
 rerun the affected contract tests before reusing the remaining evidence.
 Record which final code state was tested and distinguish passed from skipped checks.
+
+Exception for a spec-named package with an integration owner, such as the
+rules-first package T-258–T-265 (see `specs/v0.5.0.md#whole-spec-acceptance-and-final-checks`):
+each worker uses implementing-changes with focused tests, relevant lint/type/guard
+checks, simplification and independent review, then commits, verifies and
+completes on that evidence with integrated acceptance recorded as pending. The
+integration owner (T-265 for that package) runs the full chain above on the
+final combined code and owns exact-head CI; workers do not rerun the whole
+suite or wait for per-task CI. Every push gets a CI subscription, and package-caused
+red CI is assigned to an owner immediately; a dependent worker on the same files
+must not treat its baseline as sound while that failure is unowned. Hooks stay
+installed and are never bypassed. For package workers this exception overrides the
+installed implementing-changes push-time widening to the full suite; do not edit
+the synced skill. Example receipt: "Focused checks passed on
+<revision>; integrated Ruff → mypy → pytest and exact-head CI pending with T-265."
 
 Documentation/planning-only work needs relevant structural checks and affected
 documentation/spec contract tests, not the entire Python suite. Run

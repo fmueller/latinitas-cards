@@ -1,0 +1,40 @@
+---
+id: T-265-verify-the-integrated-rules-first-package-and
+title: Verify the integrated rules-first package and bounded ten-card replay
+status: todo
+priority: high
+spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
+dependencies:
+    - T-258-commit-approved-rules-first-contracts-and
+    - T-259-bind-typed-form-additions-to-deterministic-forms
+    - T-260-route-new-claims-and-write-safe-grouped-review
+    - T-261-add-explicit-whole-card-human-review-through-the
+    - T-262-prove-the-bounded-pydantic-ai-adoption-boundary
+    - T-263-adopt-the-approved-pydantic-ai-boundary
+    - T-264-consolidate-expensive-tests-by-observable-risk
+updated_at: "2026-11-28T23:54:21Z"
+---
+
+# T-265-verify-the-integrated-rules-first-package-and Verify the integrated rules-first package and bounded ten-card replay
+
+## Description
+
+F8 of approved Rules-first card plan revision 8 (base c007067); related anchor: specs/v0.5.0.md#domain-specific-confidence-calibration. Task creation is not execution or inference authorization. Own final combined-code local gate, exact-head CI, fresh finite development campaign and card report. Q18=A: wait for actual migration and F1–F7; no current-transport fallback replay if F5/F6 is blocked. Earlier independent work may continue.
+
+## Acceptance
+
+- Freeze the integrated candidate after running uv run ruff check → uv run mypy → uv run pytest -v. Executable fixes invalidate that result: diagnose with focused checks, then rerun the full chain from the start on final code. Verify all applicable CI for the exact final head, fix package-caused failures, and retain explicit ownership of intermediate red CI; no per-worker CI wait.
+- Preregister the same ten private German-instruction entries īnsula, domina, amīca, via, silva, puella, amāre, laudāre, bonus and magnus from 01_Sprachen::Latein, excluding Stammformen, unrelated decks and history, plus at most eight representative cases. Before calls freeze each recipe/features, required LLM additions or none, independently derived form/cue/unresolved expectation, licensed references and checking authority. Cover preserved quantity, unsupported ending breakdown and ambiguity. A translation needs supported meaning, not arbitrary exact wording. Rule-only cases make no calls.
+- Use reference-backed checking of new linguistic claims; answer-free independent checking is not model agreement as Latin ground truth. Unsupported claims stay unresolved without mandatory owner grading. Preserve source fields. Keep phrase/curated goldens offline. This is development evidence, not T200 protected holdout or statistical release accuracy.
+- Create one fresh development allocation, not leftover historical campaign capacity. MiniMax at most 80 attempts; Go broker at most 64; combined at most 144 including generation, independent checks and all retries. No borrowing route capacity or second campaign to evade caps. One baseline and at most one diagnosed-fix replay; stop rather than force a pass. At most 8192 output tokens and 60 seconds per call.
+- Enforce a finite MiniMax reservation bound derived from the frozen calls and conservative price/token bounds, within permission-v2's maximum 25000000 microdollars. No additional user-set MiniMax cap is inferred. If it cannot fit, reduce calls within approved scope or report blocked; do not enlarge binary limits.
+- Use the reviewed GPT-5.6 Luna Go route if available; any changed model requires reviewed protocol/profile/cost facts, not extra smoke calls. Maintain a separate cumulative Go ledger ≤US$10 including prior related spending/unknown reservations. Establish subscription/Extra Usage exposure and conservative dollar bounds before dispatch; never enable overage or use quota percentages as dollar evidence. If no safe bound exists, stop Go evaluation. Go broker is a prompt/contract comparison, not migrated application transport or native-schema qualification.
+- Only separately authorized execution may use the approved scoped MiniMax/Luna routes without repeated run approvals. No inference during task creation or implementation smokes; disclose exact private fields and requests. Preserve permission/accounting/qualification admission, A1-equivalent installed offline controls and unknown-stop rules. Unknown outcomes retain full reservations with no automatic refund/retry until supported reconciliation.
+- Regenerate per-card German previews and report.json/review.md with expected/actual form/cue, parsing versus linguistic outcomes, optional omissions, substantive/policy-only holds, models/protocol/settings, call/usage/reservation totals and unresolved limitations. Every rendered claim is supported or its card withheld. A blocked/missing evaluation is not a pass.
+- Development custody remains non-exportable even after human review. No native import, automatic-policy enablement, publication or learning acceptance follows from this replay. Preserve T200 → T201 → T202 → T203 → T204 and maintainer T205; F8 is a T201 reason-latch prerequisite, not a substitute for release/native qualification.
+
+## Verification Notes
+
+After separate execution authorization use implementing-changes where fixes are needed, focused diagnosis and final exact-state full gate. Record final head, test outcomes/skips, exact-head CI, preregistered references/matrix and all paid attempts/unknowns. Artifact paths under gitignored planning/artifacts must not be committed; cite verification timestamps. Delivery and inference require the current scoped authorization, not task status.
+
+## Implementation Notes
