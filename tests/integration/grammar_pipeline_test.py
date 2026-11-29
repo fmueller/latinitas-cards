@@ -3545,6 +3545,9 @@ def test_pipeline_report_schema_rejects_invalid_version_and_counts(tmp_path: Pat
     write(tmp_path / "workflow" / "report.json", result)
     legacy = call("report", "--run", str(tmp_path / "workflow" / "run"))
     assert "outcome_report" not in legacy and "SYNTHETIC_OLD_TOKEN" not in canonical(legacy).decode()
+    human = runner.invoke(app, ["pipeline", "report", "--run", str(tmp_path / "workflow" / "run")])
+    assert human.exit_code == 0 and "SYNTHETIC_OLD_TOKEN" not in human.output
+    assert f"Report: {tmp_path / 'workflow' / 'report.json'}" in human.output and "Review: " in human.output
 
 
 def test_pipeline_report_links_confirmed_phrase_passages(tmp_path: Path) -> None:

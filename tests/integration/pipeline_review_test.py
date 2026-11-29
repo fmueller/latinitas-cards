@@ -6,7 +6,15 @@ import re
 from pathlib import Path
 
 import pytest
-from grammar_pipeline_test import call, configure_pipeline_http, rebind, runner, synthetic_pipeline_http, write
+from grammar_pipeline_test import (
+    as_historical,
+    call,
+    configure_pipeline_http,
+    rebind,
+    runner,
+    synthetic_pipeline_http,
+    write,
+)
 from markdown_it import MarkdownIt
 from meaning_evidence_test import captured_answer, meaning_fixture
 
@@ -73,7 +81,23 @@ def test_mixed_run_writes_matching_inert_review(tmp_path: Path, monkeypatch: pyt
     edited = review.read_bytes()
     report.write_bytes(report.read_bytes() + b"\n")
     assert call("report", "--run", str(output / "run"))["review"]["state"] == "stale"
-    assert review.read_bytes() == edited
+    # Human report leads with the same short counts and both paths, without writing either file.
+    stored = report.read_bytes()
+    summary = runner.invoke(app, ["pipeline", "report", "--run", str(output / "run")]).stdout.splitlines()[:6]
+    assert f"Report: {report}" in summary and f"Review: {review} (stale)" in summary
+    assert "Withheld by hold: 1 linguistic, 1 policy_only" in summary
+    assert report.read_bytes() == stored and review.read_bytes() == edited
+    # A historical report states that holds were not recorded instead of reporting none.
+    historical = json.loads(stored)
+    historical["outcome_report"] = as_historical(historical["outcome_report"], 3)
+    historical["outcome_report"]["record"]["run_id"] += "\u202e\u2028"
+    write(report, historical)
+    printed = runner.invoke(app, ["pipeline", "report", "--run", str(output / "run")]).stdout
+    summary = printed.splitlines()[:6]
+    assert "Withheld by hold: not recorded in report v3" in summary and f"Report: {report}" in summary
+    # Bidi overrides and Unicode line separators are shown escaped, as in review.md.
+    assert "\u202e" not in printed and "\u2028" not in printed and "\\u202e\\u2028" in printed
+    report.write_bytes(stored)
     review.write_text("edited\n")
     assert call("report", "--run", str(output / "run"))["review"]["state"] == "invalid"
     review.unlink()

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import unicodedata
 from collections import Counter
 from pathlib import Path
 from typing import Annotated, Literal, Self, cast
@@ -667,11 +668,6 @@ def readable(report: dict[str, object]) -> str:
         ),
         IMPORT_ACTION,
         str(report.get("coverage_limit", "")),
-        *(
-            (f"Review: {review['path']} ({review['state']})",)
-            if isinstance(review := report.get("review"), dict)
-            else ()
-        ),
     ]
     for (kind, reason, origin, policy, version), examples in sorted(groups.items()):
         example = examples[0]
@@ -693,5 +689,9 @@ def readable(report: dict[str, object]) -> str:
             "File export only; not applied to Anki. No mandatory per-card review.",
         )
     )
-    controls = {i: f"\\u{i:04x}" for i in (*range(32), *range(127, 160))}
-    return "\n".join(line.translate(controls) for line in lines)
+    return "\n".join(map(terminal, lines))
+
+
+def terminal(line: str) -> str:
+    """Show control, format and separator characters, including bidi overrides, as \\uXXXX on the terminal."""
+    return "".join(c if c == " " or unicodedata.category(c)[0] not in "CZ" else f"\\u{ord(c):04x}" for c in line)

@@ -839,7 +839,10 @@ after an interrupted write), `missing` or `invalid`. Edits to the body of `revie
 are not detected; they change nothing.
 `pipeline report` only reads; rerunning a write operation regenerates both files.
 Without `--json`, those commands print short counts and both paths instead of the
-full report; `--json` stdout stays one JSON document:
+full report, and `pipeline report` prints the same summary followed by its reason
+groups (a historical report says its holds were not recorded; a legacy snapshot
+without outcomes prints only a legacy notice and both paths); `--json` stdout stays
+one JSON document:
 
 ```text
 Pipeline run 132eb4eafe4c4a6593436561423606a6: completed

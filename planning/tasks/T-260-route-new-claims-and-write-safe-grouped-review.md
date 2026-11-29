@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.0.md#outcome-reports-and-anki-acceptance-metadata
 dependencies:
     - T-259-bind-typed-form-additions-to-deterministic-forms
-updated_at: "2026-11-29T06:42:19Z"
+updated_at: "2026-11-29T07:05:28Z"
 ---
 
 # T-260-route-new-claims-and-write-safe-grouped-review Route new claims and write safe grouped review reports
@@ -67,3 +67,12 @@ Use implementing-changes after authorization, with focused mixed-check reconstru
 - Focused checks passed on the T-260 commit; integrated Ruff -> mypy -> pytest
   and exact-head CI pending with T-265.
 - 2026-11-29T06:42:19Z: verification pass
+- Corrected after acceptance review (spec "Readable review reports": "Terminal
+  output gives short counts and both paths"): human `pipeline report` now begins
+  with the same short summary as run/resume/stage (counts, holds, both paths)
+  and then the reason groups. A historical report says its holds were not
+  recorded; a legacy snapshot prints its notice and both paths. The command
+  still only reads. Terminal output now escapes every Unicode control, format
+  and separator character (bidi overrides included), matching review.md.
+  Follow-up: `readable()`'s legacy branch is now unreachable but kept as a guard.
+- 2026-11-29T07:05:28Z: verification pass

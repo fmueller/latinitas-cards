@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import cast
 
 from .acceptance_records import canonical
-from .pipeline_reporting import HOLD_LABELS, Reporting, ReviewDetails, ReviewOutcome
+from .pipeline_reporting import HOLD_LABELS, Reporting, ReviewDetails, ReviewOutcome, terminal
 
 DIGEST = re.compile(r"^Report digest \(`report\.json` SHA-256\): `([0-9a-f]{64})`$", re.MULTILINE)
 
@@ -104,17 +104,28 @@ def pair_state(output: Path, report: bytes) -> dict[str, str]:
 
 def summary(result: dict[str, object]) -> str:
     """Short terminal counts and both paths; details stay in the files."""
-    view = Reporting.read_json(canonical(result["outcome_report"]))
     review = cast(dict[str, str], result["review"])
-    outcomes = Counter(o.outcome for o in view.details.outcomes)
-    holds = Counter(o.hold for o in view.details.outcomes if isinstance(o, ReviewOutcome) and o.outcome == "withheld")
-    lines = [
-        f"Pipeline run {view.record.run_id}: {result.get('status')}",
-        "Outcomes: " + (", ".join(f"{n} {k}" for k, n in sorted(outcomes.items())) or "none"),
-        "Withheld by hold: " + (", ".join(f"{n} {k}" for k, n in sorted(holds.items())) or "none"),
-        f"Report: {Path(review['path']).with_name('report.json')}",
-        f"Review: {review['path']} ({review['state']})",
-        "File export only; not applied to Anki.",
-    ]
-    controls = {i: f"\\u{i:04x}" for i in (*range(32), *range(127, 160))}
-    return "\n".join(line.translate(controls) for line in lines)
+    path = Path(review["path"])
+    paths = [f"Report: {path.with_name('report.json')}", f"Review: {path} ({review['state']})"]
+    if "outcome_report" not in result:
+        lines = ["Legacy execution diagnostics only; no versioned outcome report. Use --json.", *paths]
+    else:
+        view = Reporting.read_json(canonical(result["outcome_report"]))
+        outcomes = Counter(o.outcome for o in view.details.outcomes)
+        holds = Counter(
+            o.hold for o in view.details.outcomes if isinstance(o, ReviewOutcome) and o.outcome == "withheld"
+        )
+        held = (
+            ", ".join(f"{n} {k}" for k, n in sorted(holds.items())) or "none"
+            if view.schema_version >= 4
+            else f"not recorded in report v{view.schema_version}"
+        )
+        status = result.get("status")
+        lines = [
+            f"Pipeline run {view.record.run_id}: {status if isinstance(status, str) else 'status unknown'}",
+            "Outcomes: " + (", ".join(f"{n} {k}" for k, n in sorted(outcomes.items())) or "none"),
+            f"Withheld by hold: {held}",
+            *paths,
+            "File export only; not applied to Anki.",
+        ]
+    return "\n".join(map(terminal, lines))

@@ -296,7 +296,9 @@ def report_command(run: RunOption, machine: JsonOption = False) -> None:
         if machine:
             _emit(result, True)
         else:
-            typer.echo(readable(result))
+            # Short counts and both paths first; current-format reason groups follow as details.
+            details = "\n\n" + readable(result) if "outcome_report" in result else ""
+            typer.echo(summary(result) + details)
     except (OSError, ValueError) as error:
         _error(error, machine)
 
