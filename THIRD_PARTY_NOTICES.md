@@ -32,7 +32,7 @@ The default runtime resolves these direct packages from `uv.lock`:
 - `typer` 0.27.3 — MIT
 - `zstandard` 0.25.0 — BSD-3-Clause
 - `pydantic-ai-slim[openai]` 2.77.0 — MIT; it adds 21 transitive packages (MIT, BSD-3-Clause,
-  Apache-2.0, ISC and MPL-2.0 `certifi`), listed in
+  Apache-2.0, Apache-2.0 AND CNRI-Python `regex`, ISC and MPL-2.0 `certifi`), listed in
   [the migration inventory](docs/v0.5.0-pydantic-ai-migration-inventory.md). The version-by-version
   audit above predates them and is refreshed at release.
 

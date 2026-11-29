@@ -984,10 +984,11 @@ def _write(path: Path, data: bytes) -> None:
         os.close(fd)
 
 
-def _denied(reason: str) -> Literal["failed", "cancelled", "deferred"]:
+def _denied(reason: str, started: bool) -> Literal["failed", "cancelled", "deferred"]:
+    """Only an unstarted chain can resume later; one with any call can never restart in its run."""
     if reason.startswith("cancelled"):
         return "cancelled"
-    return "failed" if reason == "request_byte_limit" else "deferred"
+    return "failed" if started or reason == "request_byte_limit" else "deferred"
 
 
 @dataclass
@@ -1589,13 +1590,29 @@ class ProviderRun:
                 rate=rate,
                 spent_steps=spent,
             )
+            failed_write = False
             try:
-                answer = run_chain(self, state)
-            except ChainStop as stop:
-                if state.open:
-                    self._chain_finish(state, "failed", stop.reason)
-                return Result(stop.state, stop.reason, state.last_call_id)
-            self._chain_finish(state, "succeeded", None)
+                try:
+                    answer = run_chain(self, state)
+                except ChainStop as stop:
+                    if state.open:
+                        self._chain_finish(state, "failed", stop.reason)
+                    if stop.reason != "local_persistence_failed":
+                        return Result(stop.state, stop.reason, state.last_call_id)
+                    failed_write = True
+                else:
+                    self._chain_finish(state, "succeeded", None)
+            except OSError:
+                failed_write = True
+            if failed_write:
+                # A local record failed: mark the latest call unknown so the run's own abandonment can
+                # close its pending charge and the chain cannot restart; nothing retries.
+                if state.parent is not None and state.parent.call_id == state.last_call_id:
+                    with contextlib.suppress(OSError):
+                        self._chain_replace(
+                            state.parent.model_copy(update={"state": "unknown", "reason": "local_persistence_failed"})
+                        )
+                return Result("unknown", "local_persistence_failed", state.last_call_id)
             assert state.parent is not None
             return Result("succeeded", "transport_only_not_acceptance", state.parent.call_id, answer)
 
@@ -1672,7 +1689,7 @@ class ProviderRun:
         if why is not None:
             if state.open:
                 self._chain_finish(state, "failed", "correction_not_sent:" + why)
-            raise ChainStop(why, _denied(why))
+            raise ChainStop(why, _denied(why, state.last_call_id is not None))
         opened = state.open
         if opened:
             self._chain_finish(state, "failed", "repairable_output")
@@ -1685,7 +1702,7 @@ class ProviderRun:
                 if state.cancel.wait(_backoff(dispatch)):
                     raise ChainStop("cancelled_during_backoff", "cancelled")
                 if why := self._chain_admission(state, body):
-                    raise ChainStop(why, _denied(why))
+                    raise ChainStop(why, _denied(why, started=True))
             raw = self._chain_dispatch(state, body, parent, step, dispatch)
             if raw is not None:
                 state.parent_body = body
@@ -1771,11 +1788,12 @@ class ProviderRun:
             if reason:
                 if parent is not None and dispatch == 0:
                     self._chain_replace(parent.model_copy(update={"reason": "correction_not_sent:" + reason}))
-                raise ChainStop(reason, "deferred")
-        _write(self.root / request_path, body)
-        _write(self.root / f"{call_id}.scope.json", canonical(state.scope))
+                raise ChainStop(reason, _denied(reason, state.last_call_id is not None))
+        # Record the reserved call before its artifacts, so a failed write leaves an abandonable call.
         self._save(ledger.model_copy(update={"calls": (*ledger.calls, call)}))
         state.last_call_id = call_id
+        _write(self.root / request_path, body)
+        _write(self.root / f"{call_id}.scope.json", canonical(state.scope))
         call = call.model_copy(update={"state": "sent"})
         self._chain_replace(call)
 
@@ -1793,7 +1811,7 @@ class ProviderRun:
         permitted = self._permitted(ep, state.task, state.scope, permission, state.root_request_sha256)
         if not permitted or state.rate is not None and not state.rate.applicable(digest(ep)) or state.cancel.is_set():
             record("cancelled", "not_dispatched")
-            raise ChainStop("not_dispatched", "cancelled" if state.cancel.is_set() else "deferred")
+            raise ChainStop("not_dispatched", "cancelled" if state.cancel.is_set() else "failed")
         started = time.monotonic()
         timing = None
         try:
@@ -1914,13 +1932,15 @@ class ProviderRun:
             if call_id not in ledger.abandoned:
                 if self.campaign:
                     charge = next(c for c in self.campaign.load().charges if c.call_id == call_id)
-                    self.campaign.finish(
-                        call_id,
-                        state="abandoned",
-                        usage=charge.usage,
-                        stop_reason=charge.stop_reason,
-                        elapsed_milliseconds=charge.elapsed_milliseconds,
-                    )
+                    # A charge that already reached its outcome keeps it; abandonment only closes open charges.
+                    if charge.state in ("pending", "unknown"):
+                        self.campaign.finish(
+                            call_id,
+                            state="abandoned",
+                            usage=charge.usage,
+                            stop_reason=charge.stop_reason,
+                            elapsed_milliseconds=charge.elapsed_milliseconds,
+                        )
                 self._save(ledger.model_copy(update={"abandoned": (*ledger.abandoned, call_id)}))
 
     def reconcile(

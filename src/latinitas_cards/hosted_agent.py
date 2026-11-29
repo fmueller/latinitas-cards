@@ -261,7 +261,11 @@ def run_chain(run: ProviderRun, state: _Chain) -> ModelAnswer:
         if state.parent_body is not None:
             assert state.content is not None
             check_correction(state.parent_body, body, state.content, task)
-        return run._chain_send(state, body)
+        try:
+            return run._chain_send(state, body)
+        except OSError:
+            # A local write failed while the chain held the run locks: review, never retry or relabel.
+            raise ChainStop("local_persistence_failed", "unknown") from None
 
     agent = _agent(state.endpoint, state.route, task, state.chain.max_corrections, send)
 

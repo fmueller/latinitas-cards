@@ -406,6 +406,52 @@ def test_the_application_bounds_sends_when_the_library_would_allow_more(
     assert len(list(r.root.glob("*.request.json"))) == 3
 
 
+def test_a_divergent_sdk_correction_body_is_never_sent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Negative control: unsanitized SDK feedback makes the corrective body diverge, so it stops unsent."""
+    import latinitas_cards.hosted_agent as hosted_agent
+
+    monkeypatch.setattr(hosted_agent, "sanitized", lambda errors, fields: errors)
+    r = hosted_run(tmp_path)
+    receiver = Receiver([shaped(objections="SECRET-REJECTED-VALUE"), valid()])
+    result = invoke(r, receiver)
+    assert (result.state, result.reason) == ("failed", "correction_history_mismatch")
+    assert len(receiver.requests) == 1 and receiver.outputs == [valid()]
+    assert len(list(r.root.glob("*.request.json"))) == 1
+
+
+def test_a_retry_denied_after_a_transient_attempt_fails_the_chain(tmp_path: Path) -> None:
+    r = hosted_run(tmp_path, limits=Limits(retries=1))
+    receiver = Receiver([TransportFailure("transient"), valid()])
+    result = invoke(r, receiver, permission=grant(r, max_calls=1), cancel=RecordedWaits())
+    assert (result.state, result.reason, len(receiver.requests)) == ("failed", "budget_exhausted", 1)
+
+
+def test_authority_lost_after_reservation_fails_without_sending(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r, campaign, permission = estimated_run(tmp_path, monkeypatch)
+    permitted, checks = ProviderRun._permitted, [0]
+
+    def expires_during_reservation(self: ProviderRun, *args: Any) -> bool:
+        checks[0] += 1
+        return checks[0] == 1 and permitted(self, *args)
+
+    monkeypatch.setattr(ProviderRun, "_permitted", expires_during_reservation)
+    receiver = Receiver([valid()])
+    result = r.request(
+        "proposal",
+        task(),
+        recipe="form_recognition",
+        scope=SCOPE,
+        prompt_version="proposal/3",
+        transport=receiver,
+        permission=permission,
+    )
+    # The reserved call is recorded, so the chain cannot restart: failed, not resumable deferred work.
+    assert (result.state, result.reason, receiver.requests) == ("failed", "not_dispatched", [])
+    assert [c.state for c in campaign.load().charges] == ["cancelled"]
+
+
 def test_nine_attempts_at_most_with_three_sends(tmp_path: Path) -> None:
     r = hosted_run(tmp_path, limits=Limits(retries=2))
     transient = [TransportFailure("transient"), TransportFailure("transient")]
@@ -473,7 +519,7 @@ def test_budget_and_expiry_deny_the_correction_before_send(tmp_path: Path, monke
     r = hosted_run(tmp_path / "budget")
     receiver = Receiver([shaped(extra="x"), valid()])
     result = invoke(r, receiver, permission=grant(r, max_calls=1))
-    assert (result.state, result.reason, len(receiver.requests)) == ("deferred", "budget_exhausted", 1)
+    assert (result.state, result.reason, len(receiver.requests)) == ("failed", "budget_exhausted", 1)
     assert [c.reason for c in chain(r)] == ["correction_not_sent:budget_exhausted"]
 
     later = [False]
@@ -492,7 +538,7 @@ def test_budget_and_expiry_deny_the_correction_before_send(tmp_path: Path, monke
     permission = grant(r)
     monkeypatch.setattr(provider_module, "datetime", Clock)
     result = invoke(r, expiring, permission=permission)
-    assert (result.state, result.reason) == ("deferred", "permission_or_scope")
+    assert (result.state, result.reason) == ("failed", "permission_or_scope")
     assert [c.reason for c in chain(r)] == ["correction_not_sent:permission_or_scope"]
 
 
@@ -674,15 +720,15 @@ def test_route_initial_and_corrective_bodies_match_frozen_goldens(tmp_path: Path
     assert bodies == json.loads(GOLDENS.read_text())
 
 
-@pytest.mark.parametrize("campaign_calls", [2, 1])
-def test_estimated_accounting_reserves_each_correction_before_send(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, campaign_calls: int
-) -> None:
+def estimated_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **limits: int
+) -> tuple[ProviderRun, Any, HostedPermission]:
+    """A run with estimated accounting, a fresh synthetic campaign and a matching version-4 grant."""
     from providers_test import allocate, estimated_settings
 
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     settings = estimated_settings(GENERIC)
-    campaign = allocate(settings, calls=campaign_calls)
+    campaign = allocate(settings, **limits)
     r = ProviderRun(
         tmp_path / "run",
         run_id="synthetic-run",
@@ -692,7 +738,6 @@ def test_estimated_accounting_reserves_each_correction_before_send(
         accounting=settings,
         limits=Limits(retries=0),
     )
-    disclosed = json.loads(r.disclosure(task(), SCOPE, recipe="form_recognition"))
     permission = grant(
         r,
         version=4,
@@ -701,8 +746,15 @@ def test_estimated_accounting_reserves_each_correction_before_send(
         max_microdollars=25000000,
         max_execution_seconds=86400,
         possible_existing_credits_use=True,
-        input_sha256s=[*disclosed["input_sha256s"], *disclosed["request_sha256s"]],
     )
+    return r, campaign, permission
+
+
+@pytest.mark.parametrize("campaign_calls", [2, 1])
+def test_estimated_accounting_reserves_each_correction_before_send(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, campaign_calls: int
+) -> None:
+    r, campaign, permission = estimated_run(tmp_path, monkeypatch, calls=campaign_calls)
     receiver = Receiver([shaped(extra="x"), valid()])
     result = r.request(
         "proposal",
@@ -719,9 +771,89 @@ def test_estimated_accounting_reserves_each_correction_before_send(
         assert [c.state for c in charges] == ["failed", "succeeded"]
         assert [c.reservation.request_sha256 for c in charges] == [c.request_sha256 for c in chain(r)]
     else:
-        assert (result.state, result.reason) == ("deferred", "campaign_budget_exhausted")
+        # The chain already has a call and cannot restart in this run, so the card fails, not defers.
+        assert (result.state, result.reason) == ("failed", "campaign_budget_exhausted")
         assert len(receiver.requests) == 1 and [c.state for c in charges] == ["failed"]
         assert [c.reason for c in chain(r)] == ["correction_not_sent:campaign_budget_exhausted"]
+
+
+@pytest.mark.parametrize("artifact", [".request.json", ".response.json"])
+def test_local_persistence_failure_after_reservation_is_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, artifact: str
+) -> None:
+    r, campaign, permission = estimated_run(tmp_path, monkeypatch)
+    write = provider_module._write
+
+    def full_disk(path: Path, data: bytes) -> None:
+        if path.name.endswith(artifact):
+            raise OSError(28, "No space left on device")
+        write(path, data)
+
+    monkeypatch.setattr(provider_module, "_write", full_disk)
+    receiver = Receiver([valid(), valid()])
+
+    def send() -> Result:
+        return r.request(
+            "proposal",
+            task(),
+            recipe="form_recognition",
+            scope=SCOPE,
+            prompt_version="proposal/3",
+            transport=receiver,
+            permission=permission,
+        )
+
+    sends = 1 if artifact == ".response.json" else 0
+    result = send()
+    # A reserved charge whose local record could not be completed is never a model rejection.
+    (charge,) = campaign.load().charges
+    assert (result.state, result.reason, result.call_id) == ("unknown", "local_persistence_failed", charge.call_id)
+    assert charge.state == "pending" and len(receiver.requests) == sends
+    monkeypatch.setattr(provider_module, "_write", write)
+    retry = send()
+    assert (retry.state, retry.reason) == ("unknown", "chain_not_restartable")
+    # The run ledger names the reserved call, so the run's own abandonment closes it without a refund.
+    r.abandon(charge.call_id)
+    assert [c.state for c in campaign.load().charges] == ["abandoned"] and len(receiver.requests) == sends
+
+
+@pytest.mark.parametrize("outputs", [[valid()], [reply("{bad")], [reply("{bad")] * 3])
+def test_a_failed_final_record_is_unknown_not_a_crash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outputs: list[bytes]
+) -> None:
+    r, campaign, permission = estimated_run(tmp_path, monkeypatch)
+    from latinitas_cards.hosted_accounting import Campaign
+
+    finish = Campaign.finish
+
+    def full_disk(self: Any, call_id: str, *, state: Any, **outcome: Any) -> None:
+        if state in ("succeeded", "failed") and outcome["usage"] is not None and len(receiver.requests) == len(outputs):
+            raise OSError(28, "No space left on device")
+        finish(self, call_id, state=state, **outcome)
+
+    monkeypatch.setattr(Campaign, "finish", full_disk)
+    receiver = Receiver(list(outputs))
+
+    def send() -> Result:
+        return r.request(
+            "proposal",
+            task(),
+            recipe="form_recognition",
+            scope=SCOPE,
+            prompt_version="proposal/3",
+            transport=receiver,
+            permission=permission,
+        )
+
+    result = send()
+    last = campaign.load().charges[-1]
+    assert (result.state, result.reason, result.call_id) == ("unknown", "local_persistence_failed", last.call_id)
+    assert last.state == "pending" and len(receiver.requests) == len(outputs)
+    monkeypatch.setattr(Campaign, "finish", finish)
+    retry = send()
+    assert (retry.state, retry.reason) == ("unknown", "chain_not_restartable")
+    r.abandon(last.call_id)
+    assert campaign.load().charges[-1].state == "abandoned" and len(receiver.requests) == len(outputs)
 
 
 def test_cancellation_during_backoff_and_chain_deadline_send_nothing_more(
@@ -760,6 +892,6 @@ def test_cancellation_during_backoff_and_chain_deadline_send_nothing_more(
 
     r = hosted_run(tmp_path / "deadline", limits=Limits(retries=2))
     result = invoke(r, slow, cancel=RecordedWaits())
-    assert (result.state, result.reason) == ("deferred", "chain_deadline")
+    assert (result.state, result.reason) == ("failed", "chain_deadline")
     assert len(sent) == 4 and steps == [(0, valid())]
     assert chain(r)[-1].reason == "correction_not_sent:chain_deadline"
