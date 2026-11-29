@@ -1,12 +1,12 @@
 ---
 id: T-262-prove-the-bounded-pydantic-ai-adoption-boundary
 title: Prove the bounded Pydantic AI adoption boundary offline
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.0.md#cli-orchestration-and-provider-boundaries
 dependencies:
     - T-259-bind-typed-form-additions-to-deterministic-forms
-updated_at: "2026-11-28T23:54:21Z"
+updated_at: "2026-11-29T09:38:44Z"
 ---
 
 # T-262-prove-the-bounded-pydantic-ai-adoption-boundary Prove the bounded Pydantic AI adoption boundary offline
@@ -29,3 +29,20 @@ F5 of approved Rules-first card plan revision 8 (base c007067). Task creation is
 After authorization use implementing-changes for the bounded prototype/receipt scope and focused offline controls. Independently review the exact adoption boundary and receipt. No application MiniMax/Go/OpenAI inference or credentials are needed for this task. Preserve historical evidence. A receipt may honestly be blocked; completion status alone does not accept it or release F6's latch.
 
 ## Implementation Notes
+
+Receipt: docs/v0.5.0-f5-pydantic-ai-receipt.md, with the executed prototype and
+outputs in docs/v0.5.0-f5-pydantic-ai-prototype/. Evaluated exact
+pydantic-ai-slim[openai]==2.77.0 (wheel 83642b33, tag v2.77.0 at 435f94ca) on
+CPython 3.13.5 and 3.14.7 in a loopback-only namespace: one prototype, one
+targeted correction, identical behavior signatures. As a request builder the
+library kept every exercised control (unchanged ProviderRun, ledger, campaign,
+HTTPTransport and strict reader) and reproduced MiniMax and prompted-OpenAI
+bytes for the tested model names, but adds 76 glue lines and 21 packages
+against 38 (option b, native wire change) or about 2-6 (option a) removed
+lines. Verdict: no simplifying adoption found; adoption pending a maintainer
+decision among options (a), (b) and (c); CP-1 and CP-2 not recommended. T-249
+receipt unchanged. Simplifier and high-tier independent review with challenge
+verifiers; all findings fixed or disclosed. Completion is not receipt
+acceptance; T-263 stays blocked. Integrated Ruff -> mypy -> pytest and
+exact-head CI pending with T-265 (verify run 20261129T093844Z).
+- 2026-11-29T09:38:44Z: verification pass

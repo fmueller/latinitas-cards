@@ -1,0 +1,22 @@
+native wrapper equal except schema: True True
+o1-mini openai ['messages'] ['user', 'user']
+o1-mini openai-json-schema ['messages', 'response_format'] ['user', 'user']
+ft:gpt-4o-mini:org::x openai equal ['system', 'user']
+ft:gpt-4o-mini:org::x openai-json-schema ['response_format'] ['system', 'user']
+gpt-5.5 openai equal ['system', 'user']
+gpt-5.5 openai-json-schema ['response_format'] ['system', 'user']
+o3 openai equal ['system', 'user']
+o3 openai-json-schema ['response_format'] ['system', 'user']
+CP-3 alternative equal: False equal without today's titles: True
+network events: []
+native wrapper equal except schema: True True
+o1-mini openai ['messages'] ['user', 'user']
+o1-mini openai-json-schema ['messages', 'response_format'] ['user', 'user']
+ft:gpt-4o-mini:org::x openai equal ['system', 'user']
+ft:gpt-4o-mini:org::x openai-json-schema ['response_format'] ['system', 'user']
+gpt-5.5 openai equal ['system', 'user']
+gpt-5.5 openai-json-schema ['response_format'] ['system', 'user']
+o3 openai equal ['system', 'user']
+o3 openai-json-schema ['response_format'] ['system', 'user']
+CP-3 alternative equal: False equal without today's titles: True
+network events: []

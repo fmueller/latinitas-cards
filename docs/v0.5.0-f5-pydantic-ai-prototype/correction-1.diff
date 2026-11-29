@@ -1,0 +1,53 @@
+--- proto.py (run 1, dab25551)
++++ proto.py (correction 1, 547b8e91)
+@@ -347,18 +347,13 @@
+             "path": self.path,
+             "headers": sorted(k.lower() for k in self.headers),
+         }
+-        root, campaign = CURRENT.get("root"), CURRENT.get("campaign")
+-        if root is not None and snapshot["port"] == 443:
+-            ledger = json.loads((root / "provider-ledger.json").read_bytes())
+-            last = ledger["calls"][-1]
+-            snapshot["ledger_state_at_arrival"] = last["state"]
+-            snapshot["artifact_equals_received"] = (root / last["request_artifact"]).read_bytes() == body
+-            snapshot["ledger_request_sha_matches"] = last["request_sha256"] == hashlib.sha256(body).hexdigest()
+-        if campaign is not None and snapshot["port"] == 443:
+-            snapshot["charge_state_at_arrival"] = campaign.load().charges[-1].state
+         snapshot["authorization_is_credential"] = self.headers.get("Authorization") == f"Bearer {SECRET}"
+         snapshot["sha256"] = hashlib.sha256(body).hexdigest()
+-        RECEIVED.append(snapshot)
++        RECEIVED.append(snapshot)  # Correction 1: count the arrival before any durable-state read can fail.
++        try:
++            self._durable(snapshot, body)
++        except Exception as exc:
++            snapshot["state_read_error"] = type(exc).__name__
+         if Mode.cancel is not None:
+             Mode.cancel.set()
+         if Mode.delay:
+@@ -371,6 +366,17 @@
+             self.end_headers()
+             self.wfile.write(Mode.response)
+
++    def _durable(self, snapshot: dict[str, Any], body: bytes) -> None:
++        root, campaign = CURRENT.get("root"), CURRENT.get("campaign")
++        if root is not None and snapshot["port"] == 443:
++            ledger = json.loads((root / "provider-ledger.json").read_bytes())
++            last = ledger["calls"][-1]
++            snapshot["ledger_state_at_arrival"] = last["state"]
++            snapshot["artifact_equals_received"] = (root / last["request_artifact"]).read_bytes() == body
++            snapshot["ledger_request_sha_matches"] = last["request_sha256"] == hashlib.sha256(body).hexdigest()
++        if campaign is not None and snapshot["port"] == 443:
++            snapshot["charge_state_at_arrival"] = campaign.load().charges[-1].state
++
+     def do_CONNECT(self) -> None:
+         RECEIVED.append({"port": self.server.server_address[1], "path": "CONNECT " + self.path})
+         self.send_error(502)
+@@ -691,6 +697,8 @@
+         "import_seconds": {"product": round(_t1 - _t0, 2), "library": round(_t2 - _t1, 2)},
+         "egress_probe": None,
+     }
++    result["import_network_events"] = list(NET)  # Correction 1: report, not discard, import-phase events.
++    PHASE[0] = "probe"
+     try:
+         socket.create_connection(("1.1.1.1", 443), timeout=2)
+         result["egress_probe"] = "CONNECTED"

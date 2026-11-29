@@ -1,0 +1,1025 @@
+{
+ "egress_probe": "errno 101",
+ "home_state_root": "<work>/home3.13/.local/state/latinitas-cards/hosted-campaigns",
+ "hosted": {
+  "blind_user_message": {
+   "answer_absent": true,
+   "user_is_canonical_task": true
+  },
+  "body_over_1MiB": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "unknown"
+   ],
+   "elapsed_s": 1.67,
+   "ledger_calls": [
+    [
+     "unknown",
+     "unknown"
+    ]
+   ],
+   "reason": "unknown",
+   "receiver_sends": 1,
+   "response_artifacts": 0,
+   "state": "unknown"
+  },
+  "campaign_budget_exhausted": {
+   "charges": [
+    "succeeded"
+   ],
+   "counter_check": [
+    "deferred",
+    "campaign_budget_exhausted"
+   ],
+   "proposal": [
+    "succeeded",
+    "transport_only_not_acceptance"
+   ],
+   "receiver_sends": 1
+  },
+  "cancel_in_flight": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "unknown"
+   ],
+   "elapsed_s": 1.68,
+   "ledger_calls": [
+    [
+     "unknown",
+     "unknown"
+    ]
+   ],
+   "reason": "unknown",
+   "receiver_sends": 1,
+   "response_artifacts": 0,
+   "state": "unknown"
+  },
+  "connection_refused_transient": {
+   "arrivals": [],
+   "charges": [
+    "failed",
+    "failed",
+    "failed"
+   ],
+   "elapsed_s": 7.31,
+   "ledger_calls": [
+    [
+     "failed",
+     "transient"
+    ],
+    [
+     "failed",
+     "transient"
+    ],
+    [
+     "failed",
+     "transient"
+    ]
+   ],
+   "reason": "transient",
+   "receiver_sends": 0,
+   "response_artifacts": 0,
+   "state": "failed"
+  },
+  "credential_reflected_escaped": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "unknown"
+   ],
+   "elapsed_s": 1.69,
+   "ledger_calls": [
+    [
+     "unknown",
+     "unknown"
+    ]
+   ],
+   "reason": "unknown",
+   "receiver_sends": 1,
+   "response_artifacts": 0,
+   "state": "unknown"
+  },
+  "duplicate_key_in_answer": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "failed"
+   ],
+   "elapsed_s": 1.63,
+   "ledger_calls": [
+    [
+     "failed",
+     "malformed_output"
+    ]
+   ],
+   "reason": "malformed_output",
+   "receiver_sends": 1,
+   "response_artifacts": 1,
+   "state": "failed"
+  },
+  "duplicate_key_in_envelope": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "unknown"
+   ],
+   "elapsed_s": 1.73,
+   "ledger_calls": [
+    [
+     "unknown",
+     "unknown"
+    ]
+   ],
+   "reason": "unknown",
+   "receiver_sends": 1,
+   "response_artifacts": 0,
+   "state": "unknown"
+  },
+  "finish_length_parseable": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "failed"
+   ],
+   "elapsed_s": 1.72,
+   "ledger_calls": [
+    [
+     "failed",
+     "malformed_output"
+    ]
+   ],
+   "reason": "malformed_output",
+   "receiver_sends": 1,
+   "response_artifacts": 1,
+   "state": "failed"
+  },
+  "http_500": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "unknown"
+   ],
+   "elapsed_s": 1.77,
+   "ledger_calls": [
+    [
+     "unknown",
+     "unknown"
+    ]
+   ],
+   "reason": "unknown",
+   "receiver_sends": 1,
+   "response_artifacts": 1,
+   "state": "unknown"
+  },
+  "infinity_in_envelope": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "unknown"
+   ],
+   "elapsed_s": 1.66,
+   "ledger_calls": [
+    [
+     "unknown",
+     "unknown"
+    ]
+   ],
+   "reason": "unknown",
+   "receiver_sends": 1,
+   "response_artifacts": 0,
+   "state": "unknown"
+  },
+  "nan_in_answer": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "failed"
+   ],
+   "elapsed_s": 1.69,
+   "ledger_calls": [
+    [
+     "failed",
+     "malformed_output"
+    ]
+   ],
+   "reason": "malformed_output",
+   "receiver_sends": 1,
+   "response_artifacts": 1,
+   "state": "failed"
+  },
+  "non_json_content": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "failed"
+   ],
+   "elapsed_s": 1.65,
+   "ledger_calls": [
+    [
+     "failed",
+     "malformed_output"
+    ]
+   ],
+   "reason": "malformed_output",
+   "receiver_sends": 1,
+   "repeat": [
+    "failed",
+    "malformed_output"
+   ],
+   "response_artifacts": 1,
+   "state": "failed"
+  },
+  "permission_without_request_hash": {
+   "arrivals": [],
+   "charges": [],
+   "elapsed_s": 0.5,
+   "ledger_calls": [],
+   "reason": "permission_or_scope",
+   "receiver_sends": 0,
+   "response_artifacts": 0,
+   "state": "deferred"
+  },
+  "proxy_environment_ignored": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "succeeded"
+   ],
+   "elapsed_s": 1.74,
+   "ledger_calls": [
+    [
+     "succeeded",
+     null
+    ]
+   ],
+   "reason": "transport_only_not_acceptance",
+   "received_equals_disclosed": true,
+   "receiver_sends": 1,
+   "response_artifacts": 1,
+   "state": "succeeded",
+   "trap_requests": []
+  },
+  "redirect_307": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "unknown"
+   ],
+   "elapsed_s": 1.72,
+   "ledger_calls": [
+    [
+     "unknown",
+     "unknown"
+    ]
+   ],
+   "reason": "unknown",
+   "receiver_sends": 1,
+   "response_artifacts": 1,
+   "state": "unknown"
+  },
+  "refusal": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "failed"
+   ],
+   "elapsed_s": 1.65,
+   "ledger_calls": [
+    [
+     "failed",
+     "malformed_output"
+    ]
+   ],
+   "reason": "malformed_output",
+   "receiver_sends": 1,
+   "response_artifacts": 1,
+   "state": "failed"
+  },
+  "slow_4s_deadline_2s": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "unknown"
+   ],
+   "elapsed_s": 2.19,
+   "ledger_calls": [
+    [
+     "unknown",
+     "deadline_exceeded"
+    ]
+   ],
+   "reason": "deadline_exceeded",
+   "receiver_sends": 1,
+   "response_artifacts": 0,
+   "state": "unknown"
+  },
+  "tool_call": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "failed"
+   ],
+   "elapsed_s": 1.64,
+   "ledger_calls": [
+    [
+     "failed",
+     "malformed_output"
+    ]
+   ],
+   "reason": "malformed_output",
+   "receiver_sends": 1,
+   "response_artifacts": 1,
+   "state": "failed"
+  },
+  "two_choices": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "failed"
+   ],
+   "elapsed_s": 1.78,
+   "ledger_calls": [
+    [
+     "failed",
+     "malformed_output"
+    ]
+   ],
+   "reason": "malformed_output",
+   "receiver_sends": 1,
+   "response_artifacts": 1,
+   "state": "failed"
+  },
+  "untrusted_tls_certificate": {
+   "arrivals": [],
+   "charges": [
+    "failed"
+   ],
+   "elapsed_s": 1.7,
+   "ledger_calls": [
+    [
+     "failed",
+     "failed"
+    ]
+   ],
+   "reason": "failed",
+   "receiver_sends": 0,
+   "response_artifacts": 0,
+   "state": "failed"
+  },
+  "valid": {
+   "arrivals": [
+    {
+     "artifact_equals_received": true,
+     "authorization_is_credential": true,
+     "charge_state_at_arrival": "pending",
+     "headers": [
+      "accept-encoding",
+      "authorization",
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "ledger_request_sha_matches": true,
+     "ledger_state_at_arrival": "sent",
+     "path": "/v1/chat/completions",
+     "port": 443,
+     "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef"
+    }
+   ],
+   "charges": [
+    "succeeded"
+   ],
+   "elapsed_s": 1.73,
+   "ledger_calls": [
+    [
+     "succeeded",
+     null
+    ]
+   ],
+   "reason": "transport_only_not_acceptance",
+   "received_equals_disclosed": true,
+   "receiver_sends": 1,
+   "repeat": [
+    "succeeded",
+    "reused_transport_only_not_acceptance"
+   ],
+   "response_artifacts": 1,
+   "state": "succeeded"
+  }
+ },
+ "import_network_events": [],
+ "import_seconds": {
+  "library": 0.87,
+  "product": 0.28
+ },
+ "lazy_modules_loaded": [
+  "genai_prices"
+ ],
+ "local": {
+  "latinitas-json/1": {
+   "byte_equal_to_current": true,
+   "receiver_sends": 1,
+   "response_format": null,
+   "state": "succeeded"
+  },
+  "ollama": {
+   "byte_equal_to_current": true,
+   "receiver_sends": 1,
+   "response_format": null,
+   "state": "succeeded"
+  },
+  "openai": {
+   "byte_equal_to_current": true,
+   "receiver_sends": 1,
+   "response_format": {
+    "type": "json_object"
+   },
+   "state": "succeeded"
+  }
+ },
+ "non_loopback_parent_events": [],
+ "offline": {
+  "cloze_exported": true,
+  "exit_codes": {
+   "generate": 0,
+   "preview": 0,
+   "validate": 0
+  },
+  "socket_attempts": [],
+  "strict_reader_offline": true
+ },
+ "openssl": "OpenSSL 3.5.7 9 Jun 2026",
+ "python": "3.13.5",
+ "wire": {
+  "build_network_events": [],
+  "minimax/additions/counter_check": {
+   "byte_equal": true,
+   "credential_absent": true,
+   "deterministic": true,
+   "disclosure_digest_equals_raw_sha": true,
+   "sha256": "abc1d8755fa89e452d806bda07cb600a91d2cd169e0d5f32e9d899f0b2be8835",
+   "top_keys": [
+    "max_completion_tokens",
+    "messages",
+    "model",
+    "reasoning_effort",
+    "stream"
+   ]
+  },
+  "minimax/additions/proposal": {
+   "byte_equal": true,
+   "credential_absent": true,
+   "deterministic": true,
+   "disclosure_digest_equals_raw_sha": true,
+   "sha256": "ab1a1c479fb6fb20e25651a1c6738b71e18528562ee9a24f23457c4fa9330e1e",
+   "top_keys": [
+    "max_completion_tokens",
+    "messages",
+    "model",
+    "reasoning_effort",
+    "stream"
+   ]
+  },
+  "minimax/model_task/counter_check": {
+   "byte_equal": true,
+   "credential_absent": true,
+   "deterministic": true,
+   "disclosure_digest_equals_raw_sha": true,
+   "sha256": "6c7b98d925598140d60f943b01a4525bd33f4bef996dcd5bb7d8874add2c8dd3",
+   "top_keys": [
+    "max_completion_tokens",
+    "messages",
+    "model",
+    "reasoning_effort",
+    "stream"
+   ]
+  },
+  "minimax/model_task/proposal": {
+   "byte_equal": true,
+   "credential_absent": true,
+   "deterministic": true,
+   "disclosure_digest_equals_raw_sha": true,
+   "sha256": "a4fcf4ce85a8a000d2bf37eff8c8fe8051a0b489a9e1c52166159a0a958ce6ef",
+   "top_keys": [
+    "max_completion_tokens",
+    "messages",
+    "model",
+    "reasoning_effort",
+    "stream"
+   ]
+  },
+  "openai_native/additions/counter_check": {
+   "byte_equal": false,
+   "credential_absent": true,
+   "deterministic": true,
+   "differs": [
+    "response_format"
+   ],
+   "disclosure_digest_equals_raw_sha": true,
+   "messages_equal": true,
+   "schema_keywords_only_new": [
+    "const",
+    "minItems",
+    "minLength",
+    "pattern"
+   ],
+   "schema_keywords_only_old": [
+    "enum",
+    "title"
+   ],
+   "schema_wrapper_keys": {
+    "new": [
+     "name",
+     "schema",
+     "strict"
+    ],
+    "old": [
+     "name",
+     "schema",
+     "strict"
+    ]
+   },
+   "sha256": "e71fb32b8e65fed14f1da92e8318fca5bd9e35934db32dab3fbd995032533268",
+   "top_keys": [
+    "max_tokens",
+    "messages",
+    "model",
+    "response_format",
+    "stream"
+   ]
+  },
+  "openai_native/additions/proposal": {
+   "byte_equal": false,
+   "credential_absent": true,
+   "deterministic": true,
+   "differs": [
+    "response_format"
+   ],
+   "disclosure_digest_equals_raw_sha": true,
+   "messages_equal": true,
+   "schema_keywords_only_new": [
+    "const",
+    "minItems",
+    "minLength",
+    "pattern"
+   ],
+   "schema_keywords_only_old": [
+    "enum",
+    "title"
+   ],
+   "schema_wrapper_keys": {
+    "new": [
+     "name",
+     "schema",
+     "strict"
+    ],
+    "old": [
+     "name",
+     "schema",
+     "strict"
+    ]
+   },
+   "sha256": "0414ea6dbfaac1367880aca606bc39ef9371384dcda0920805643ad7195d1ea2",
+   "top_keys": [
+    "max_tokens",
+    "messages",
+    "model",
+    "response_format",
+    "stream"
+   ]
+  },
+  "openai_native/model_task/counter_check": {
+   "byte_equal": false,
+   "credential_absent": true,
+   "deterministic": true,
+   "differs": [
+    "response_format"
+   ],
+   "disclosure_digest_equals_raw_sha": true,
+   "messages_equal": true,
+   "schema_keywords_only_new": [
+    "const",
+    "minItems",
+    "minLength",
+    "pattern"
+   ],
+   "schema_keywords_only_old": [
+    "title"
+   ],
+   "schema_wrapper_keys": {
+    "new": [
+     "name",
+     "schema",
+     "strict"
+    ],
+    "old": [
+     "name",
+     "schema",
+     "strict"
+    ]
+   },
+   "sha256": "10b933f5c3e9ef73df97726facc5d6fa139327984a0a4df81f8dcfada0da2517",
+   "top_keys": [
+    "max_tokens",
+    "messages",
+    "model",
+    "response_format",
+    "stream"
+   ]
+  },
+  "openai_native/model_task/proposal": {
+   "byte_equal": false,
+   "credential_absent": true,
+   "deterministic": true,
+   "differs": [
+    "response_format"
+   ],
+   "disclosure_digest_equals_raw_sha": true,
+   "messages_equal": true,
+   "schema_keywords_only_new": [
+    "const",
+    "minItems",
+    "minLength",
+    "pattern"
+   ],
+   "schema_keywords_only_old": [
+    "title"
+   ],
+   "schema_wrapper_keys": {
+    "new": [
+     "name",
+     "schema",
+     "strict"
+    ],
+    "old": [
+     "name",
+     "schema",
+     "strict"
+    ]
+   },
+   "sha256": "e8c7137f880e4bb1c3aef1719f79f9d462fda29aa95aa1f4c812bcba12057736",
+   "top_keys": [
+    "max_tokens",
+    "messages",
+    "model",
+    "response_format",
+    "stream"
+   ]
+  },
+  "openai_prompted/additions/counter_check": {
+   "byte_equal": true,
+   "credential_absent": true,
+   "deterministic": true,
+   "disclosure_digest_equals_raw_sha": true,
+   "sha256": "e27d23da39fae2a9c78b3b5d02fae7f87921ca01c04567ea3324b559173992ba",
+   "top_keys": [
+    "max_tokens",
+    "messages",
+    "model",
+    "response_format",
+    "stream"
+   ]
+  },
+  "openai_prompted/additions/proposal": {
+   "byte_equal": true,
+   "credential_absent": true,
+   "deterministic": true,
+   "disclosure_digest_equals_raw_sha": true,
+   "sha256": "241e0300c38d90cb5a8caeab77e2f6ae2e1d77a79189fa548d614b4569d7ae6c",
+   "top_keys": [
+    "max_tokens",
+    "messages",
+    "model",
+    "response_format",
+    "stream"
+   ]
+  },
+  "openai_prompted/model_task/counter_check": {
+   "byte_equal": true,
+   "credential_absent": true,
+   "deterministic": true,
+   "disclosure_digest_equals_raw_sha": true,
+   "sha256": "136e0489641e50d568d93a35287f41b1f78bded9fff152e055eefd56241d6c71",
+   "top_keys": [
+    "max_tokens",
+    "messages",
+    "model",
+    "response_format",
+    "stream"
+   ]
+  },
+  "openai_prompted/model_task/proposal": {
+   "byte_equal": true,
+   "credential_absent": true,
+   "deterministic": true,
+   "disclosure_digest_equals_raw_sha": true,
+   "sha256": "82264e6dd777417af815ec904553ad5eb3e26c8069202cb40d2f8f4f8793c0a2",
+   "top_keys": [
+    "max_tokens",
+    "messages",
+    "model",
+    "response_format",
+    "stream"
+   ]
+  },
+  "sdk_capture_invocations": {
+   "captured_exc_retries0": 1,
+   "captured_exc_sdk_default2": 1,
+   "connect_error_retries0": 1,
+   "connect_error_sdk_default2": 3
+  },
+  "sdk_header_names": [
+   "accept",
+   "accept-encoding",
+   "authorization",
+   "connection",
+   "content-length",
+   "content-type",
+   "host",
+   "user-agent",
+   "x-stainless-arch",
+   "x-stainless-async",
+   "x-stainless-lang",
+   "x-stainless-os",
+   "x-stainless-package-version",
+   "x-stainless-read-timeout",
+   "x-stainless-retry-count",
+   "x-stainless-runtime",
+   "x-stainless-runtime-version"
+  ]
+ }
+}
