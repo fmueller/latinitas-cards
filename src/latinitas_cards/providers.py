@@ -824,12 +824,24 @@ class ChainStop(Exception):  # noqa: N818 - an outcome, not an error report
 
 # Keys that would restate or change rule-fixed task facts; neither answer schema has them.
 _OVERRIDE_KEYS = frozenset(
-    {"binding", "target", "form", "surface", "features", "cue", "sense_key", "recipe", "objective", "requested"}
+    {
+        "binding",
+        "bindings",
+        "target",
+        "form",
+        "surface",
+        "features",
+        "cue",
+        "sense_key",
+        "recipe",
+        "objective",
+        "requested",
+    }
 )
 
 
 def _unsafe(text: str) -> bool:
-    return bool(_CONTROL.search(text)) or any(unicodedata.category(c) in ("Cf", "Zl", "Zp") for c in text)
+    return bool(_CONTROL.search(text)) or any(unicodedata.category(c) in ("Cf", "Cs", "Zl", "Zp") for c in text)
 
 
 def _identity_values(task: Task) -> dict[str, str]:
@@ -843,13 +855,20 @@ def _identity_values(task: Task) -> dict[str, str]:
 
 
 _LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)(?:(")(\s*:)?)?', re.DOTALL)
+_ESCAPE = re.compile(r"\\u([0-9a-fA-F]{4})")
+_OVERRIDE_KEY = re.compile(r'(?<!\\)"(?:' + "|".join(sorted(_OVERRIDE_KEYS)) + r')"\s*:')
 
 
 def _screen_literals(content: str, task: Task) -> None:
     """Terminal hazards stay terminal inside invalid JSON: unsafe escaped text and override keys.
 
-    Each string literal is decoded for screening only; nothing here is accepted or repaired.
+    Each string literal is decoded for screening only; nothing here is accepted or repaired. Escapes
+    and override keys are also found without literal alignment, so a stray quote cannot hide them.
     """
+    if any(_unsafe(chr(int(code, 16))) for code in _ESCAPE.findall(content)):
+        raise ChainStop("unsafe_content")
+    if _OVERRIDE_KEY.search(content):
+        raise ChainStop("identity_override")
     literals = list(_LITERAL.finditer(content))
     expected = _identity_values(task)
     for index, match in enumerate(literals):
@@ -893,15 +912,27 @@ def chain_content(raw: bytes, task: Task) -> str:
     choices = data.get("choices") if isinstance(data, dict) else None
     if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
         raise ChainStop("invalid_envelope")
+    # Envelope fields both readers check, stricter than the SDK; other optional fields are not compared.
+    assert isinstance(data, dict)
+    message = choices[0].get("message")
+    if not (
+        isinstance(data.get("id"), str)
+        and data.get("object") == "chat.completion"
+        and type(data.get("created")) is int
+        and isinstance(data.get("model"), str)
+        and type(choices[0].get("index")) is int
+        and isinstance(message, dict)
+        and message.get("role") == "assistant"
+    ):
+        raise ChainStop("invalid_envelope")
     if choices[0].get("finish_reason") != "stop":
         raise ChainStop("incomplete_output")
-    message = choices[0].get("message")
-    if not isinstance(message, dict) or any(message.get(k) for k in ("tool_calls", "function_call", "refusal")):
+    if any(message.get(k) for k in ("tool_calls", "function_call", "refusal")):
         raise ChainStop("tools_or_refusal")
     content = message.get("content")
     if not isinstance(content, str) or not content.strip():
         raise ChainStop("empty_output")
-    if "```" in content:
+    if "```" in content or "~~~" in content:
         raise ChainStop("fenced_output")
     if _unsafe(content):
         raise ChainStop("unsafe_content")
@@ -984,6 +1015,11 @@ class _Chain:
     usage: Usage | None = None
     elapsed_milliseconds: int = 0
     last_call_id: str | None = None  # The latest attempted dispatch, for reports and reconciliation.
+    spent_steps: int = 0  # Steps earlier superseded chains of this role/card used in the run.
+
+    def exhausted(self) -> bool:
+        """The open parent is the role/card's last permitted step."""
+        return self.parent is not None and self.spent_steps + self.parent.step >= self.chain.max_corrections
 
 
 class ProviderRun:
@@ -1515,17 +1551,19 @@ class ProviderRun:
             done = next((c for c in previous if c.state == "succeeded"), None)
             if done is not None:
                 return self._completed(ep, task, scope, done)
-            # A failed or interrupted chain for this role/card never restarts in this run, even under
-            # changed limits, endpoint or scope, so no fresh allowance appears. A superseded completed
-            # chain may be followed by a new one, which consumes the remaining budget.
+            # A failed or interrupted chain never restarts in this run, even under changed limits,
+            # endpoint or scope. A superseded completed chain may be followed by a new one, which only
+            # gets the role/card's remaining steps: at most three sends and nine attempts per run.
+            root_task_sha256 = digest(task)
             slot = [
                 c
                 for c in ledger.calls
-                if isinstance(c, ChainCall) and (c.role, c.root_task_sha256) == (role, digest(task))
+                if isinstance(c, ChainCall) and (c.role, c.root_task_sha256) == (role, root_task_sha256)
             ]
             unfinished = [c for c in slot if not any(o.stage_id == c.stage_id and o.state == "succeeded" for o in slot)]
-            if unfinished:
-                last = unfinished[-1]
+            spent = len({(c.stage_id, c.step) for c in slot})
+            if unfinished or spent > chain.max_corrections:
+                last = (unfinished or slot)[-1]
                 return Result(
                     "unknown" if last.state in ("prepared", "sent", "unknown") else "failed",
                     "chain_not_restartable",
@@ -1549,6 +1587,7 @@ class ProviderRun:
                 chain=chain,
                 deadline=time.monotonic() + chain.max_chain_seconds,
                 rate=rate,
+                spent_steps=spent,
             )
             try:
                 answer = run_chain(self, state)
@@ -1625,7 +1664,7 @@ class ProviderRun:
         A correction's parent is classified repairable only once the correction is admitted;
         otherwise it records why the correction was not sent. The caller holds the run locks.
         """
-        if state.open and state.parent is not None and state.parent.step >= state.chain.max_corrections:
+        if state.open and state.exhausted():
             # The application, not the library's retry setting, bounds a chain to three sends.
             self._chain_finish(state, "failed", "correction_limit")
             raise ChainStop("correction_limit")

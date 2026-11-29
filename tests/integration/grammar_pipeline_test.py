@@ -3,7 +3,7 @@
 import csv
 import hashlib
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -4065,9 +4065,10 @@ def chat_envelope(raw: bytes) -> bytes:
     )
 
 
-def test_public_pipeline_agent_corrects_each_role_independently(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def hosted_pipeline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, message: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]
+) -> tuple[Callable[[], dict[str, Any]], list[dict[str, Any]]]:
+    """A prepared all-hosted public run; each sent body is answered with message(body, valid answer)."""
     from latinitas_cards import pipeline_orchestration as workflow
     from latinitas_cards.providers import Endpoint
 
@@ -4094,17 +4095,30 @@ def test_public_pipeline_agent_corrects_each_role_independently(
             decoded = json.loads(body)
             sent.append(decoded)
             valid = json.loads(json.loads(provider_answer(decoded))["choices"][0]["message"]["content"])
-            proposal = "form-additions-proposal/1" in decoded["messages"][0]["content"]
-            if proposal and len(decoded["messages"]) == 2:
-                # A wrong JSON scalar type: repairable shape, never accepted or coerced.
-                valid = {**valid, "version": "1"}
-            content = canonical(valid).decode()
-            return chat_envelope(canonical({"choices": [{"finish_reason": "stop", "message": {"content": content}}]}))
+            reply = {"choices": [{"finish_reason": "stop", "message": message(decoded, valid)}]}
+            return chat_envelope(canonical(reply))
 
     monkeypatch.setattr(workflow, "HTTPTransport", Receiver)
     monkeypatch.setattr(workflow, "input_token_bound", lambda endpoint: len)
     root = output / "run"
-    result = call("resume", "--run", str(root), "--allow-hosted", str(grant))
+    return lambda: call("resume", "--run", str(root), "--allow-hosted", str(grant)), sent
+
+
+def is_proposal(body: dict[str, Any]) -> bool:
+    return "form-additions-proposal/1" in body["messages"][0]["content"]
+
+
+def test_public_pipeline_agent_corrects_each_role_independently(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def message(body: dict[str, Any], valid: dict[str, Any]) -> dict[str, Any]:
+        if is_proposal(body) and len(body["messages"]) == 2:
+            # A wrong JSON scalar type: repairable shape, never accepted or coerced.
+            valid = {**valid, "version": "1"}
+        return {"content": canonical(valid).decode()}
+
+    resume, sent = hosted_pipeline(tmp_path, monkeypatch, message)
+    result = resume()
     assert len(sent) == 3 and len(result["provider_calls"]) == 3
     proposal, correction, blind = sent
     assert correction["messages"][:2] == proposal["messages"] and len(correction["messages"]) == 4
@@ -4117,9 +4131,41 @@ def test_public_pipeline_agent_corrects_each_role_independently(
     ]
     assert result["stages"]["propose"][0]["call_id"] == calls[1]["call_id"]
     assert result["stages"]["counter_check"][0]["call_id"] == calls[2]["call_id"]
-    resumed = call("resume", "--run", str(root), "--allow-hosted", str(grant))
+    resumed = resume()
     assert len(sent) == 3 and resumed["provider_calls"] == calls
     assert {r["reuse"] for r in resumed["stages"]["propose"]} == {"reused"}
+
+
+@pytest.mark.parametrize(
+    "case,expected",
+    [
+        (
+            "three_invalid",
+            [(0, "failed", "repairable_output"), (1, "failed", "repairable_output"), (2, "failed", "correction_limit")],
+        ),
+        ("near_cap", [(0, "failed", "correction_not_sent:request_byte_limit")]),
+        ("refusal", [(0, "failed", "tools_or_refusal")]),
+    ],
+)
+def test_public_pipeline_agent_stops_a_proposal_chain(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str, expected: list[tuple[int, str, str]]
+) -> None:
+    def message(body: dict[str, Any], valid: dict[str, Any]) -> dict[str, Any]:
+        if not is_proposal(body):
+            return {"content": canonical(valid).decode()}
+        if case == "three_invalid":
+            return {"content": "{bad"}
+        if case == "near_cap":
+            return {"content": canonical({**valid, "extra": "x" * 15000}).decode()}
+        return {"content": canonical(valid).decode(), "refusal": "no"}
+
+    resume, sent = hosted_pipeline(tmp_path, monkeypatch, message)
+    calls = [c for c in resume()["provider_calls"] if c["role"] == "proposal"]
+    assert [(c["step"], c["state"], c["reason"]) for c in calls] == expected
+    assert sum(is_proposal(body) for body in sent) == len(expected)
+    # A stopped chain never restarts in the run.
+    assert [c for c in resume()["provider_calls"] if c["role"] == "proposal"] == calls
+    assert sum(is_proposal(body) for body in sent) == len(expected)
 
 
 def test_historical_prompt_store_is_readable_but_not_reused(tmp_path: Path) -> None:

@@ -106,8 +106,11 @@ Malformed JSON, wrong shapes and control characters other than tab and line brea
 inside form values are `malformed_output`. A
 well-formed form answer that ignores its explicit direction, prompt template, stem
 line, literal stem concatenation or target surface is a separate `contract_violation`
-failure. Both are retained, charged failures without repair or retry; neither
-checks Latin correctness or explanatory prose. Credential-bearing reflected responses
+failure. Both are retained, charged failures. Local and legacy routes never repair
+or retry them; hosted `openai`/`openai-json-schema` routes re-prompt invalid JSON or
+answer shape at most twice per role/card (see the
+[migration inventory](v0.5.0-pydantic-ai-migration-inventory.md)), and contract
+violations stay terminal. Neither checks Latin correctness or explanatory prose. Credential-bearing reflected responses
 (including supported JSON decoding layers) are rejected before persistence. Other raw responses are retained separately;
 they are untrusted evidence, not instructions or acceptance records.
 
@@ -142,7 +145,8 @@ and an automatic decision that drops them, or whose checks differ from the saved
 analysis plus the regenerated model checks, reads as `stale_evidence`.
 
 The same request builder serves `latinitas-json/1`, Ollama (`format` schema) and
-`openai-json-schema` (`latinitas_form_additions`, same strict subset projection).
+local `openai-json-schema` (`latinitas_form_additions`, same strict subset projection);
+hosted `openai`/`openai-json-schema` bodies are prepared by the pinned Pydantic AI Agent.
 Phrase tasks and stored legacy `proposal/3`/`blind/3` form evidence keep their
 existing protocol and nested-JSON reader. Changed task, prompt and answer identities
 change every request hash, so old permissions, completed calls and estimated runtime
@@ -240,7 +244,8 @@ omit claims, or repair malformed responses to fit. Truncation and invalid schema
 remain failures. More capacity does not fix wrong senses, recipes, segmentation
 or unsupported claims; agreement still grants no acceptance authority.
 
-Hosted estimated requests require permission version `2`, including all version-1
+Hosted estimated requests require permission version `4` (version `2` before the
+correction chain; version `3` is the guaranteed-mode equivalent), including all version-1
 scope/request commitments, the exact accounting record, effective `Limits` digest,
 permission microdollar/execution-second ceilings and
 `possible_existing_credits_use: true`. Permission binds purpose and estimator, not

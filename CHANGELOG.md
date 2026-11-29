@@ -6,13 +6,12 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Added
 
-- Hosted OpenAI-compatible pipeline calls now run through Pydantic AI, which may
-  re-prompt each role/card up to twice after invalid JSON or answer shape; the report
-  lists every rejected attempt. Hosted runs need a new version 3/4 permission.
+- Hosted OpenAI-compatible pipeline calls may re-prompt each role/card up to twice
+  after invalid JSON or answer shape; every attempt is recorded and charged.
 - Pipeline profiles, including estimated-accounting ones, can set `processing.retries`
   up to 2; only connection failures that sent no request retry, each separately charged.
 - Development pipeline profiles can select up to 8192 output tokens per call;
-  defaults stay at 2048, with unchanged total budgets and runtime qualification.
+  defaults stay at 2048, with unchanged total budgets.
 - Provider profiles can opt into strict OpenAI-compatible JSON Schema output;
   MiniMax Chat uses prompt-only formatting with strict local answer validation.
 - A disposable offline walkthrough covers resumable grammar runs, curated review
@@ -71,9 +70,10 @@ Notable user-facing changes to Latinitas Cards are documented here.
 ### Limitations
 
 - Guaranteed `pipeline run` accounting still requires a proven input-token bound;
-  estimated mode is explicit opt-in, not linguistic or export authority. Only the
-  declared MiniMax wire/settings qualify for estimated runtime dispatch; synthetic
+  estimated mode is explicit opt-in, not linguistic or export authority; synthetic
   checks retained wrong Latin answers. Offline/local-only restrictions persist on resume.
+- Hosted OpenAI-compatible runs started before the re-prompt change cannot resume;
+  start a new run with fresh permission. Estimated runtime dispatch is unavailable until requalified.
 
 ## [0.4.0] - 2026-11-01
 

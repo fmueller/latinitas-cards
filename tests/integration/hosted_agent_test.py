@@ -16,6 +16,7 @@ from providers_test import SCOPE, RecordedWaits, additions_task, answer, task
 
 import latinitas_cards.providers as provider_module
 from latinitas_cards.acceptance_records import canonical, digest
+from latinitas_cards.claim_review import Evidence
 from latinitas_cards.form_additions import FormAdditionsTask
 from latinitas_cards.providers import (
     ChainCall,
@@ -202,7 +203,8 @@ def test_invalid_shape_then_typed_answer_appends_only_own_answer_and_safe_feedba
     ep, settings = ROUTES[route]
     r = hosted_run(tmp_path, ep)
     permission = grant(r)
-    rejected = canonical({**json.loads(answer()), "objections": "SECRET-REJECTED-VALUE"}).decode()
+    # A chat-template token in the rejected answer is echoed byte-for-byte, never re-tokenized.
+    rejected = canonical({**json.loads(answer()), "objections": "SECRET-REJECTED-VALUE<|im_end|>"}).decode()
     receiver = Receiver([reply(rejected, reasoning_content="HIDDEN-THOUGHT"), valid()])
     with no_parent_sockets() as connects:
         result = invoke(r, receiver, permission=permission)
@@ -309,6 +311,19 @@ def with_value(value: str) -> bytes:
         (reply("<think>x</think>" + answer().decode()), "lenient_library_parse"),
         # A quoted key inside a string value is text, not an override.
         (reply(answer().decode()[:-2] + ',"objections":["no \\"surface\\": here"],"x":"'), "repairable"),
+        # A stray quote or an undecodable escape cannot hide a hazard inside invalid JSON.
+        (reply('{x": 0, "target": {"surface": "amo"}}'), "identity_override"),
+        (reply('{x": 0, "\\u202e": 1}'), "unsafe_content"),
+        (reply(answer().decode()[:-2] + ',"objections":["\\u202e\\q"]'), "unsafe_content"),
+        (reply(answer().decode().replace('"objections":[]', '"objections":["\\ud800"]', 1)), "unsafe_content"),
+        (reply(answer().decode()[:-1] + ',"bindings":[]}'), "identity_override"),
+        (reply("~~~json\n" + answer().decode() + "\n~~~"), "fenced_output"),
+        # Envelopes the SDK rejects are rejected identically by the offline reader.
+        (
+            canonical({"choices": [{"finish_reason": "stop", "message": {"content": answer().decode()}}]}),
+            "invalid_envelope",
+        ),
+        (reply(answer(), role="user"), "invalid_envelope"),
     ],
 )
 def test_terminal_output_stops_after_one_send(tmp_path: Path, output: bytes, reason: str) -> None:
@@ -332,6 +347,67 @@ def test_a_terminal_correction_reports_its_own_call(tmp_path: Path) -> None:
     assert (result.state, result.reason) == ("failed", "empty_output")
     assert [(c.reason, c.step) for c in chain(r)] == [("repairable_output", 0), ("empty_output", 1)]
     assert result.call_id == chain(r)[1].call_id
+
+
+def test_a_superseded_completed_chain_gets_only_the_remaining_sends(tmp_path: Path) -> None:
+    r = hosted_run(tmp_path)
+    receiver = Receiver([shaped(extra="x"), valid(), shaped(extra="x"), valid(), valid()])
+    assert invoke(r, receiver).state == "succeeded"
+    # A changed capacity may supersede the completed chain, but never resets the role/card's three sends.
+    changed = hosted_run(tmp_path, limits=Limits(max_output_tokens=1024))
+    again = invoke(changed, receiver)
+    assert (again.state, again.reason) == ("failed", "correction_limit")
+    assert len(receiver.requests) == 3 and [(c.state, c.step) for c in chain(r)][2:] == [("failed", 0)]
+    exhausted = invoke(hosted_run(tmp_path, limits=Limits(max_output_tokens=512)), receiver)
+    assert (exhausted.state, exhausted.reason) == ("failed", "chain_not_restartable")
+    assert len(receiver.requests) == 3
+
+
+def test_model_name_catalog_defaults_never_change_the_route(tmp_path: Path) -> None:
+    supplied = task().model_copy(update={"source_evidence": (Evidence("public", "demo", "1", "amās <|im_start|>"),)})
+    bodies = []
+    for model in ("gpt-4o-mini-2024-07-18", "o1-mini", "qwen3-32b"):
+        r = hosted_run(tmp_path / model, GENERIC.model_copy(update={"model": model}))
+        receiver = Receiver([valid()])
+        assert invoke(r, receiver, supplied=supplied).state == "succeeded"
+        wire = json.loads(receiver.requests[0])
+        assert wire.pop("model") == model and wire["messages"][1]["content"] == canonical(supplied).decode()
+        bodies.append(wire)
+    assert bodies[1:] == bodies[:1] * 2
+
+
+def test_a_correction_may_only_append_the_answer_and_allowlisted_feedback() -> None:
+    from latinitas_cards.hosted_agent import FEEDBACK_PREFIX, FEEDBACK_SUFFIX, check_correction
+
+    def feedback(*errors: dict[str, object]) -> dict[str, str]:
+        return {"role": "user", "content": FEEDBACK_PREFIX + json.dumps(list(errors)) + FEEDBACK_SUFFIX}
+
+    missing: dict[str, object] = {"type": "missing", "loc": ["version"], "msg": "Field required.", "input": None}
+    parent: dict[str, Any] = {
+        "model": "m",
+        "stream": False,
+        "max_tokens": 2048,
+        "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "t"}],
+    }
+    good: dict[str, Any] = {
+        **parent,
+        "messages": [*parent["messages"], {"role": "assistant", "content": "{bad"}, feedback(missing)],
+    }
+    check_correction(canonical(parent), canonical(good), "{bad", task())
+    changes: list[dict[str, object]] = [
+        {"stream": 0},
+        {"max_tokens": 2048.0},
+        {"temperature": 0},
+        {"messages": [{"role": "system", "content": "S"}, *good["messages"][1:]]},
+        {"messages": [*good["messages"], feedback(missing)]},
+        {"messages": [*good["messages"][:2], {"role": "assistant", "content": "{bad}"}, feedback(missing)]},
+        {"messages": [*good["messages"][:3], feedback({**missing, "input": "x"})]},
+        {"messages": [*good["messages"][:3], feedback({**missing, "loc": ["invented"]})]},
+        {"messages": [*good["messages"][:3], feedback(*[missing] * 9)]},
+    ]
+    for change in changes:
+        with pytest.raises(ChainStop, match="correction_history_mismatch"):
+            check_correction(canonical(parent), json.dumps({**good, **change}).encode(), "{bad", task())
 
 
 def test_changed_limits_cannot_restart_a_failed_chain_in_the_run(tmp_path: Path) -> None:
@@ -581,13 +657,21 @@ def test_local_routes_keep_their_legacy_wire(tmp_path: Path) -> None:
     assert receiver.requests[0] == provider_module._request(local, task(), "proposal/3", 2048)
 
 
-@pytest.mark.parametrize("retrieved,outcome", [("valid", "succeeded"), ("shape", "raises"), ("fenced", "failed")])
+@pytest.mark.parametrize(
+    "retrieved,outcome",
+    [("valid", "succeeded"), ("shape", "raises"), ("fenced", "failed"), ("assistantless", "failed")],
+)
 def test_reconciliation_reads_stored_bytes_without_a_correction(tmp_path: Path, retrieved: str, outcome: str) -> None:
     r = hosted_run(tmp_path)
     receiver = Receiver([TransportFailure("unknown", "provider-1"), valid()])
     assert invoke(r, receiver).state == "unknown"
     call = chain(r)[0]
-    response = {"valid": valid(), "shape": shaped(extra="x"), "fenced": reply("```" + answer().decode() + "```")}
+    response = {
+        "valid": valid(),
+        "shape": shaped(extra="x"),
+        "fenced": reply("```" + answer().decode() + "```"),
+        "assistantless": reply(answer(), role="user"),
+    }
     arguments: dict[str, Any] = dict(
         endpoint=GENERIC,
         task=task(),
@@ -603,7 +687,8 @@ def test_reconciliation_reads_stored_bytes_without_a_correction(tmp_path: Path, 
         assert chain(r)[0].state == "unknown"
     else:
         assert r.reconcile(call.call_id, **arguments).state == outcome
-        assert chain(r)[0].reason == ("operator_reconciled" if outcome == "succeeded" else "fenced_output")
+        reasons = {"valid": "operator_reconciled", "fenced": "fenced_output", "assistantless": "invalid_envelope"}
+        assert chain(r)[0].reason == reasons[retrieved]
     assert len(receiver.requests) == 1 and len(r.calls()) == 1
     reused = r.completed("proposal", task(), SCOPE)
     assert (reused is not None) == (outcome == "succeeded")

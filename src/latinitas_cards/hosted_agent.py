@@ -147,15 +147,18 @@ def check_correction(parent: bytes, body: bytes, content: str, task: Task) -> No
     old, new = decode_json(parent), decode_json(body)
     assert isinstance(old, dict)
     messages = new.get("messages") if isinstance(new, dict) else None
-    if (
-        not isinstance(new, dict)
-        or {k: v for k, v in new.items() if k != "messages"} != {k: v for k, v in old.items() if k != "messages"}
-        or not isinstance(messages, list)
-        or messages[:-2] != old["messages"]
-        or len(messages) != len(old["messages"]) + 2
-        or messages[-2] != {"role": "assistant", "content": content}
-        or not _feedback_ok(messages[-1], _fields(task))
-    ):
+    try:
+        # Canonical bytes, not Python equality: false, 0 and 0.0 or 2048 and 2048.0 are different wires.
+        same = (
+            isinstance(new, dict)
+            and isinstance(messages, list)
+            and len(messages) == len(old["messages"]) + 2
+            and canonical({**new, "messages": messages[:-2]}) == canonical(old)
+            and canonical(messages[-2]) == canonical({"role": "assistant", "content": content})
+        )
+    except (TypeError, ValueError):
+        same = False
+    if not same or not _feedback_ok(cast(list[object], messages)[-1], _fields(task)):
         raise ChainStop("correction_history_mismatch")
 
 
@@ -191,6 +194,8 @@ def _agent(
         openai_chat_supports_max_completion_tokens=route.token_field == "max_completion_tokens",
         openai_supports_reasoning=route.reasoning_effort is not None,
         openai_chat_send_back_thinking_parts=False,
+        openai_system_prompt_role=None,
+        may_tokenize_special_tokens_in_content=False,
         deprecation=None,  # Model-name catalog metadata neither warns on stdout/stderr nor changes the route.
     )
     model = OpenAIChatModel(endpoint.model, provider=OpenAIProvider(openai_client=client), profile=profile)
@@ -289,8 +294,7 @@ def run_chain(run: ProviderRun, state: _Chain) -> ModelAnswer:
     except ChainStop:
         raise
     except Exception:
-        exhausted = state.open and state.parent is not None and state.parent.step == state.chain.max_corrections
-        raise ChainStop("correction_limit" if exhausted else "library_rejected_output") from None
+        raise ChainStop("correction_limit" if state.open and state.exhausted() else "library_rejected_output") from None
     if len(mapped) != 1:
         raise ChainStop("library_rejected_output")
     return mapped[0]
