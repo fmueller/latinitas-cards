@@ -1,13 +1,13 @@
 ---
 id: T-263-adopt-the-approved-pydantic-ai-boundary
 title: Adopt the approved Pydantic AI boundary
-status: blocked
+status: todo
 priority: high
 spec_ref: specs/v0.5.0.md#cli-orchestration-and-provider-boundaries
 dependencies:
     - T-260-route-new-claims-and-write-safe-grouped-review
     - T-262-prove-the-bounded-pydantic-ai-adoption-boundary
-updated_at: "2026-11-28T23:54:21Z"
+updated_at: "2026-11-29T15:57:33Z"
 ---
 
 # T-263-adopt-the-approved-pydantic-ai-boundary Adopt the approved Pydantic AI boundary
@@ -41,3 +41,4 @@ After approval and separate execution authorization use implementing-changes and
 ## Implementation Notes
 
 - 2026-11-28T23:54:21Z: Rules-first F6 acceptance latch: require independently accepted exact F5 feasibility receipt and any necessary separately approved and independently reviewed control amendment before coordinator unblocks. Completion status alone is insufficient; task creation authorizes no execution.
+- 2026-11-29T15:57:33Z: Maintainer approved exact full Pydantic AI migration revision 3 and D1-D3 on 2026-11-29, and separately authorized commit/push to main and continuation of the sequential implementation queue. Independent Opus 5.5 medium Gate 1 and Gate 2 acceptance covers archive SHA256 d1e6f41afc2d0fc1b32b4ebd6632fd1eaf1493113ae13be130699214192fff48 at base 20188db494a16e92a37a8fa6d80067dd39c2d9c6; approved package committed as 8395dd2cb45093e134dc60205baec4cfd127828d. Supersedes the builder-only latch, not runtime safeguards. Implementation stays offline; independent vertical-slice acceptance precedes shared-format pushes. T-264 and T-265 retain existing dependencies and final integration ownership.
