@@ -111,6 +111,38 @@ checks Latin correctness or explanatory prose. Credential-bearing reflected resp
 (including supported JSON decoding layers) are rejected before persistence. Other raw responses are retained separately;
 they are untrusted evidence, not instructions or acceptance records.
 
+### Typed form additions (T-259)
+
+Form cards no longer send the whole-card `latinitas-model-task`. Rules and corroborated
+references fix the target, grammatical stem, source anchors, cue and final layout
+(`form_recipes.derive_form` and the `pipeline_consumers` renderer). A recipe declares
+the additions it needs in `form_additions.RECIPE_ADDITIONS`; a recipe without any is
+rule-only and makes **zero calls** (stage reason `rule_only_no_model_additions`). Today
+only `form_translation` and `ppp_translation` request one addition, `translation`.
+
+Those cards send a `latinitas-form-additions-task` (version 1) with the bound form
+facts and requested additions, under `form-additions-proposal/1` and
+`form-additions-blind/1`. The model returns a `latinitas-form-additions-answer` with
+nested objects and arrays (`additions.translation.readings` is an array of single-line
+strings); JSON inside strings, card markup and extra fields are not part of the schema.
+One strict reader rejects duplicate keys, nonfinite numbers, unknown fields (including
+attempted `target`, `surface` or `cue` overrides), wrong nested types and coerced
+scalars as `malformed_output`, without repair; omitting a requested addition is a
+`contract_violation`. Code then builds the unchanged internal `Assertion` record, taking
+identity, kind and selected sense from the task, never the model. The blind check and
+semantic comparison cover only the requested additions; rule-established assertions
+report `not_requested_from_model` instead of borrowing authority from agreement.
+
+The same request builder serves `latinitas-json/1`, Ollama (`format` schema) and
+`openai-json-schema` (`latinitas_form_additions`, same strict subset projection).
+Phrase tasks and stored legacy `proposal/3`/`blind/3` form evidence keep their
+existing protocol and nested-JSON reader. Changed task, prompt and answer identities
+change every request hash, so old permissions, completed calls and estimated runtime
+qualification (which covers only the legacy MiniMax protocol) do not apply; historical
+stores stay readable and charged. A stem-only `Stamm/Basis` line keeps its `unverified`
+segmentation record; when no literal split is attested, the cell's own bound derivation
+evidence supports that stem record without claiming an ending.
+
 `compare_answers` preserves top-level and per-assertion alternatives and objections.
 It recognizes only complete structural identity without open alternatives/objections;
 other readings remain unresolved, not contradictions inferred from string inequality.

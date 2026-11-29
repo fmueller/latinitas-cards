@@ -49,6 +49,9 @@ Notable user-facing changes to Latinitas Cards are documented here.
   retaining earlier receipts and charges and requiring fresh exact hosted permission.
 - `pipeline run` model requests (`proposal/3`, `blind/3`) state answer shapes once and
   more precisely, without reusing answer field names; they need fresh permission.
+- `pipeline run` keeps rule-derived forms, stems, cues and layout: production, recognition
+  and cloze cards make no model calls, and translation cards ask only for typed nested
+  readings (`form-additions-proposal/1`, `form-additions-blind/1`), with fresh permission.
 - Focused answer-evidence disclosures in Anki Desktop use Enter/Space to toggle
   without grading the card; ordinary review shortcuts outside them are unchanged.
 - German cards render withheld-status explanations, blank markers and reference

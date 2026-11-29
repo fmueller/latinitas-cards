@@ -18,7 +18,9 @@ import pytest
 import latinitas_cards.providers as provider_module
 from latinitas_cards.acceptance_records import Binding, canonical, digest
 from latinitas_cards.claim_review import Evidence
+from latinitas_cards.form_additions import FormAdditionsTask, FormFacts, requested
 from latinitas_cards.hosted_accounting import Campaign, CampaignAllocation, EstimatedAccounting, Pricing
+from latinitas_cards.phrase_inputs import Features
 from latinitas_cards.pipeline_profile import EstimatedProcessing
 from latinitas_cards.providers import (
     Endpoint,
@@ -64,6 +66,23 @@ def task() -> ModelTask:
             }
         },
         source_evidence=(Evidence("public", "demo", "1", "amās"),),
+        reference_constraints=(),
+    )
+
+
+def additions_task() -> FormAdditionsTask:
+    return FormAdditionsTask(
+        format="latinitas-form-additions-task",
+        version=1,
+        task_sha256=digest("task"),
+        binding=task().binding,
+        recipe="form_translation",
+        sense_key="sense",
+        form=FormFacts(
+            surface="amās", features=Features.model_validate(task().target["features"]), source_role="other"
+        ),
+        requested=requested("form_translation"),
+        source_evidence=task().source_evidence,
         reference_constraints=(),
     )
 
@@ -874,6 +893,62 @@ def test_strict_output_still_fails_closed(tmp_path: Path, failure: str) -> None:
     assert r.calls()[0].reason == reason
 
 
+@pytest.mark.parametrize(
+    "control,reason",
+    [
+        ("valid", None),
+        ("unverified", None),
+        ("components", "contract_violation"),
+        ("unverified_ending", "contract_violation"),
+        ("ending_first", "contract_violation"),
+        ("other_surface", "contract_violation"),
+        ("sound_change", "malformed_output"),
+    ],
+)
+def test_legacy_segmentation_answers_keep_their_contract(tmp_path: Path, control: str, reason: str | None) -> None:
+    # Historical stores still reconcile legacy whole-card form answers through this reader.
+    objective: dict[str, object] = {"recipe": "form_recognition", "direction": "recognition", "presentation": {}}
+    objective["assertions"] = [{"id": "target", "kind": "label"}, {"id": "stem", "kind": "segmentation"}]
+    supplied = task().model_copy(update={"objective": canonical(objective).decode()})
+    components = [{"role": "stem", "text": "amā"}, {"role": "personal-ending", "text": "mus"}]
+    stem: dict[str, Any] = dict(
+        convention="bennett-present-stem/1", components=components, operation="concatenation", surface="amāmus"
+    )
+    if control == "unverified":
+        stem.update(operation="unverified", components=[components[0], {"role": "personal-ending", "text": None}])
+    elif control == "components":
+        components[0]["text"] = "ama"
+    elif control == "unverified_ending":
+        stem["operation"] = "unverified"
+    elif control == "ending_first":
+        stem["components"] = components[::-1]
+    elif control == "other_surface":
+        stem.update(surface="amās", components=[components[0], {"role": "personal-ending", "text": "s"}])
+    elif control == "sound_change":
+        stem["operation"] = "lengthening"
+    inner = json.loads(answer())
+    structured = inner["assertions"][0]
+    target = {**TARGET, "surface": "amāmus"}
+    inner["assertions"] = [
+        {**structured, "id": "target", "value": canonical(target).decode()},
+        {**structured, "id": "stem", "kind": "segmentation", "value": canonical(stem).decode()},
+    ]
+    fake = Fake([canonical(inner)])
+    result = run(tmp_path).request(
+        "proposal",
+        supplied,
+        recipe="form_recognition",
+        scope=SCOPE,
+        prompt_version="proposal/3",
+        transport=fake,
+        token_bound=len,
+    )
+    if reason is None:
+        assert result.state == "succeeded", result
+    else:
+        assert result.state == "failed" and result.reason == reason and result.answer is None
+
+
 def test_structured_answer_may_copy_tabs_and_line_breaks(tmp_path: Path) -> None:
     objective = {
         "recipe": "form_recognition",
@@ -1502,7 +1577,8 @@ def test_estimated_accounting_does_not_qualify_runtime(tmp_path: Path, monkeypat
 
 
 @pytest.mark.parametrize(
-    "change", ["none", "model", "url", "locality", "provider", "revision", "output", "output_low", "timeout"]
+    "change",
+    ["none", "additions", "model", "url", "locality", "provider", "revision", "output", "output_low", "timeout"],
 )
 def test_minimax_estimated_runtime_admission_is_installed_and_exact(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
@@ -1545,7 +1621,12 @@ def test_minimax_estimated_runtime_admission_is_installed_and_exact(
         accounting=settings,
         limits=limits,
     )
-    disclosure = json.loads(r.disclosure(task(), SCOPE, recipe="form_recognition"))
+    # Runtime qualification covers the legacy protocol only, never the new form-additions task.
+    supplied: ModelTask | FormAdditionsTask = task()
+    recipe, prompt = "form_recognition", "proposal/3"
+    if change == "additions":
+        supplied, recipe, prompt = additions_task(), "form_translation", "form-additions-proposal/1"
+    disclosure = json.loads(r.disclosure(supplied, SCOPE, recipe=recipe))
     grant = permission(
         ep,
         version=2,
@@ -1563,7 +1644,12 @@ def test_minimax_estimated_runtime_admission_is_installed_and_exact(
         }
     )
     fake = Fake([captured, captured])
-    result = estimated_invoke(r, fake, permission=grant)
+    if change == "additions":
+        result = r.request(
+            "proposal", supplied, recipe=recipe, scope=SCOPE, prompt_version=prompt, transport=fake, permission=grant
+        )
+    else:
+        result = estimated_invoke(r, fake, permission=grant)
     if change != "none":
         assert result.reason == "estimated_runtime_not_qualified"
         assert not fake.requests and not campaign.load().charges

@@ -44,15 +44,11 @@ from .acceptance_records import (
 from .acceptance_registry import SUPPORT_REGISTRY
 from .claim_review import Evidence
 from .deck_evidence import CHECKER, DeckTask, analyze_deck
+from .form_additions import RECIPE_ADDITIONS, FormAdditionsTask, FormFacts, requested
 from .html_text import source_html_to_text
 from .latin_library import LocalStanza
-from .phrase_inputs import Features
 from .pipeline_batches import _atomic, run_lock
 from .pipeline_consumers import (
-    FORM_ASSERTION_VALUE_CONTRACTS,
-    FORM_DIRECTIONS,
-    FORM_PRESENTATION,
-    FORM_RENDERED_CONTRACTS,
     Analysis,
     FormObjective,
     Objectives,
@@ -63,8 +59,6 @@ from .pipeline_consumers import (
     _decide,
     _entry,
     _export,
-    _feature_terms,
-    _features,
     _form,
     _versions,
     current_cards,
@@ -76,7 +70,6 @@ from .pipeline_consumers import (
 from .pipeline_profile import PipelineProfile, load_pipeline_profile
 from .pipeline_reporting import build_report, safe_snapshot
 from .providers import (
-    PROMPT_VERSIONS,
     Endpoint,
     HostedPermission,
     HTTPTransport,
@@ -86,7 +79,9 @@ from .providers import (
     Role,
     Scope,
     Span,
+    Task,
     compare_answers,
+    prompt_versions,
 )
 from .semantic_comparison import compare_source_answers
 
@@ -125,7 +120,7 @@ class Execution(Record):
 
 class RequestContext(Record):
     endpoint: Endpoint
-    task: ModelTask
+    task: ModelTask | FormAdditionsTask
     recipe: Text
     scope: tuple[Scope, ...]
 
@@ -232,8 +227,11 @@ def prepare(
     return root
 
 
-def _task(card: Rendered, source: Source, profile: PipelineProfile) -> tuple[ModelTask, tuple[Scope, ...]]:
+def _task(card: Rendered, source: Source, profile: PipelineProfile) -> tuple[Task, tuple[Scope, ...]] | None:
+    """The card's answer-free model task, or None for a rule-only form card."""
     objective = card.objective
+    if isinstance(objective, FormObjective) and not RECIPE_ADDITIONS.get(card.recipe):
+        return None
     bindings = (
         ((objective.entry, objective.sense, objective.form, objective.anchors),)
         if isinstance(objective, FormObjective)
@@ -291,16 +289,28 @@ def _task(card: Rendered, source: Source, profile: PipelineProfile) -> tuple[Mod
                 language=profile.language,
             )
         )
+    binding = card.binding.model_copy(update={"config_sha256": _config(profile)})
+    if isinstance(objective, FormObjective):
+        assert objective.form is not None
+        form = _form(source, _entry(source, objective.entry, objective.sense)[0], objective.form)
+        # Rules fixed every other card field; the task carries only facts and the requested additions.
+        additions = FormAdditionsTask(
+            format="latinitas-form-additions-task",
+            version=1,
+            task_sha256=binding.task_sha256,
+            binding=binding,
+            recipe=cast(Literal["form_translation", "ppp_translation"], card.recipe),
+            sense_key=objective.sense,
+            form=FormFacts(surface=form.text, features=form.features, source_role=form.source_role),
+            requested=requested(card.recipe),
+            source_evidence=tuple(dict.fromkeys(evidence)),
+            reference_constraints=(),
+        )
+        return additions, tuple(dict.fromkeys(scopes))
     registry = SupportRegistry.read_json(canonical(SUPPORT_REGISTRY))
     keys = next(e.target for e in registry.entries if e.recipe == card.recipe)
-    features = objective.target if isinstance(objective, FormObjective) else None
-    if (
-        isinstance(objective, FormObjective)
-        and objective.form
-        and objective.recipe not in ("verb_production", "noun_declension", "adjective_declension")
-    ):
-        features = _form(source, _entry(source, objective.entry, objective.sense)[0], objective.form).features
-    elif not isinstance(objective, FormObjective) and objective.target:
+    features = None
+    if objective.target:
         selected_binding = next(b for b in objective.selection.bindings if b.role == objective.target)
         features = _form(
             source, _entry(source, selected_binding.entry, selected_binding.sense)[0], selected_binding.form
@@ -309,84 +319,48 @@ def _task(card: Rendered, source: Source, profile: PipelineProfile) -> tuple[Mod
     values: dict[str, JsonValue] = {
         "meaning": profile.language,
         "features": feature_values,
-        "context": objective.context if isinstance(objective, FormObjective) else "selected controlled phrase",
+        "context": "selected controlled phrase",
         **feature_values,
     }
     target: dict[str, JsonValue] = {key: values[key] for key in keys}
-    binding = card.binding.model_copy(update={"config_sha256": _config(profile)})
-    if isinstance(objective, FormObjective):
-        assert features is not None
-        direction = FORM_DIRECTIONS[card.recipe]
-        contracts = {**FORM_ASSERTION_VALUE_CONTRACTS, "rendered": FORM_RENDERED_CONTRACTS[direction]}
-        request_objective = canonical(
-            {
-                "recipe": card.recipe,
-                "direction": direction,
-                "selected_form": objective.form,
-                "sense_key": objective.sense,
-                "anchors": objective.anchors,
-                "context": objective.context,
-                "distinction": objective.distinction,
-                "presentation": _presentation(card, source, profile.language, features),
-                # Only recognition answers spell out feature labels; other templates have no unfilled features.
-                **({"feature_terms": _feature_terms(source.deck)} if direction == "recognition" else {}),
-                "feature_order": tuple(Features.model_fields),
-                "assertions": tuple(
-                    {
-                        "id": a.id,
-                        "kind": a.kind,
-                        "value_contract": contracts.get(
-                            a.id,
-                            "Plain translated text for the selected sense."
-                            if a.kind == "translation"
-                            else "Plain explanatory prose, independently supported by evidence.",
-                        ),
-                    }
-                    for a in card.claims.assertions
-                ),
-            }
-        ).decode()
-    else:
-        pattern = next(p for p in source.data.patterns if p.key == objective.selection.pattern)
-        supplied_pattern = canonical(pattern).decode()
+    pattern = next(p for p in source.data.patterns if p.key == objective.selection.pattern)
+    supplied_pattern = canonical(pattern).decode()
+    evidence.append(
+        Evidence("unverified-phrase-pattern", source.scope + "/" + card.binding.source_identity, "1", supplied_pattern)
+    )
+    scopes.append(
+        Scope(
+            source_identity=card.binding.source_identity,
+            fields=("phrase-input/pattern",),
+            spans=(Span(start=0, end=len(supplied_pattern)),),
+            language=profile.language,
+        )
+    )
+    contexts = objective.reference.contexts if card.recipe == "phrase_translation" else ()
+    for context in contexts:
         evidence.append(
-            Evidence(
-                "unverified-phrase-pattern", source.scope + "/" + card.binding.source_identity, "1", supplied_pattern
-            )
+            Evidence("unverified-phrase-context", source.scope + "/" + card.binding.source_identity, "1", context)
         )
         scopes.append(
             Scope(
                 source_identity=card.binding.source_identity,
-                fields=("phrase-input/pattern",),
-                spans=(Span(start=0, end=len(supplied_pattern)),),
+                fields=("phrase-objective/context",),
+                spans=(Span(start=0, end=len(context)),),
                 language=profile.language,
             )
         )
-        contexts = objective.reference.contexts if card.recipe == "phrase_translation" else ()
-        for context in contexts:
-            evidence.append(
-                Evidence("unverified-phrase-context", source.scope + "/" + card.binding.source_identity, "1", context)
-            )
-            scopes.append(
-                Scope(
-                    source_identity=card.binding.source_identity,
-                    fields=("phrase-objective/context",),
-                    spans=(Span(start=0, end=len(context)),),
-                    language=profile.language,
-                )
-            )
-        request_objective = canonical(
-            {
-                "recipe": card.recipe,
-                "family": pattern.family,
-                "function_words": pattern.function_words,
-                "bindings": objective.selection.bindings,
-                "contexts": contexts,
-                "target": objective.target,
-                "distinction": objective.distinction,
-                "assertions": tuple({"id": a.id, "kind": a.kind} for a in card.claims.assertions),
-            }
-        ).decode()
+    request_objective = canonical(
+        {
+            "recipe": card.recipe,
+            "family": pattern.family,
+            "function_words": pattern.function_words,
+            "bindings": objective.selection.bindings,
+            "contexts": contexts,
+            "target": objective.target,
+            "distinction": objective.distinction,
+            "assertions": tuple({"id": a.id, "kind": a.kind} for a in card.claims.assertions),
+        }
+    ).decode()
     # Repeated entries or contexts share identical evidence and scopes; distinct equal-length contexts share a scope.
     evidence, scopes = list(dict.fromkeys(evidence)), list(dict.fromkeys(scopes))
     task = ModelTask(
@@ -401,30 +375,6 @@ def _task(card: Rendered, source: Source, profile: PipelineProfile) -> tuple[Mod
     )
     task.validate_recipe(card.recipe)
     return task, tuple(scopes)
-
-
-def _presentation(card: Rendered, source: Source, language: str, features: Features) -> dict[str, str]:
-    """Only the direction's templates, with values the task already fixes filled in."""
-    objective = cast(FormObjective, card.objective)
-    direction = FORM_DIRECTIONS[card.recipe]
-    templates = FORM_PRESENTATION[language]
-
-    def literal(text: str) -> str:
-        return text.replace("{", "{{").replace("}", "}}")
-
-    prompt = templates[direction + "_prompt"].replace("{features}", literal(_features(features, source.deck)))
-    if objective.context:
-        placeholder = "{context}" if direction == "cloze" else "{context_or_surface}"
-        prompt = prompt.replace(placeholder, literal(objective.context))
-    entry = _entry(source, objective.entry, objective.sense)[0]
-    if direction == "production" and objective.form and _form(source, entry, objective.form).source_role == "ppp":
-        prompt += "\n" + literal(templates["ppp_suffix"])
-    presentation = {direction + "_prompt": prompt}
-    if direction == "translation":
-        presentation["translation_answer"] = templates["translation_answer"]
-    if any(a.id == "stem" for a in card.claims.assertions):
-        presentation["stem_line"] = templates["stem_line"]
-    return presentation
 
 
 def _stage(root: Path, state: Execution, card: Rendered, name: StageName, envelope: dict[str, object]) -> str:
@@ -570,11 +520,11 @@ def _summary(
     name: StageName,
     rows: list[dict[str, object]],
     *,
-    binding: Binding | None = None,
+    card: Rendered | None = None,
     prerequisites: tuple[str, ...] = (),
 ) -> str:
-    binding = binding or Binding.model_validate(source.data.binding)
-    versions = _versions(profile)
+    binding = card.binding if card else Binding.model_validate(source.data.binding)
+    versions = card.versions if card else _versions(profile)
     envelope = {
         "effective_profile": profile,
         "outcomes": [{key: value for key, value in row.items() if key != "reuse"} for row in rows],
@@ -631,7 +581,10 @@ def _model_envelope(
             update={"processing": profile.processing.model_copy(update={"max_output_tokens": max_output_tokens})}
         )
     source = load_source(Path(saved.profile_path), profile)
-    task, scope = _task(card, source, profile)
+    built = _task(card, source, profile)
+    if built is None:
+        raise ValueError("rule-only card has no model invocation")
+    task, scope = built
     provider = _provider(root, load_execution(root), profile)
     result = provider.completed(role, task, scope)
     if result is None or result.answer is None:
@@ -860,11 +813,14 @@ def execute(
             report["status"] = "failed"
         llm_off = offline or not any(provider.endpoints.values())
         disclosures: list[object] = []
-        tasks: dict[tuple[str, str], tuple[ModelTask, tuple[Scope, ...]]] = {}
+        tasks: dict[tuple[str, str], tuple[Task, tuple[Scope, ...]]] = {}
         if not llm_off:
             for card in cards:
-                task, scope = _task(card, source, profile)
-                tasks[card.claims.note_id, card.claims.card_key] = task, scope
+                built = _task(card, source, profile)
+                if built is None:
+                    continue
+                tasks[card.claims.note_id, card.claims.card_key] = built
+                task, scope = built
                 disclosures.append(decode_json(provider.disclosure(task, scope, recipe=card.recipe)))
             disclosure_text = canonical(
                 {"run_id": state.run_id, "config_sha256": _config(profile), "tasks": disclosures}
@@ -917,6 +873,8 @@ def execute(
                         row["analysis_sha256"] = hashlib.sha256(card.analysis_path.read_bytes()).hexdigest()
                     elif llm_off:
                         row = {"state": "not_requested", "reason": "LLM-off"}
+                    elif (card.claims.note_id, card.claims.card_key) not in tasks:
+                        row = {"state": "not_requested", "reason": "rule_only_no_model_additions"}
                     else:
                         task, scope = tasks[card.claims.note_id, card.claims.card_key]
                         role: Role = "proposal" if name == "propose" else "counter_check"
@@ -941,7 +899,7 @@ def execute(
                                 task,
                                 recipe=card.recipe,
                                 scope=scope,
-                                prompt_version=PROMPT_VERSIONS[role],
+                                prompt_version=prompt_versions(task)[role],
                                 transport=HTTPTransport(credential),
                                 token_bound=bound,
                                 permission=permission,
@@ -982,7 +940,7 @@ def execute(
                         profile,
                         name,
                         [row],
-                        binding=card.binding,
+                        card=card,
                         prerequisites=prerequisites,
                     )
                     # Retain the damaged commitment: replay cannot replace it

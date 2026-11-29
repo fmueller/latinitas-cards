@@ -18,10 +18,11 @@ from latinitas_cards.acceptance import check_envelope, save_stage
 from latinitas_cards.acceptance_records import Binding, Check, StageName, canonical, digest
 from latinitas_cards.claim_review import Evidence
 from latinitas_cards.cli import app
+from latinitas_cards.form_additions import PROMPT_VERSIONS as FORM_ADDITIONS_PROMPTS
 from latinitas_cards.grammar_layout import GRAMMAR_LAYOUT, LAYOUT_SHA256
 from latinitas_cards.phrase_inputs import PhraseInputV2
 from latinitas_cards.pipeline_consumers import Analysis, Rendered, current_cards, input_binding, load_run
-from latinitas_cards.pipeline_profile import PipelineProfile, RecipeOverrides, resolve_recipes
+from latinitas_cards.pipeline_profile import RECIPES, PipelineProfile, RecipeOverrides, resolve_recipes
 from latinitas_cards.profile import DeckProfile, SourceIdentityConfig
 from latinitas_cards.providers import PROMPT_VERSIONS
 
@@ -2449,7 +2450,10 @@ def test_attested_paradigms_produce_bounded_target_and_stem_evidence(tmp_path: P
         )
         assert checks["target"].result == "pass"
         assert any("Bennett" in e.source and "sha256" in e.version for e in checks["target"].evidence)
-        stem_supported = json.loads(target.value)["surface"] in {"amās", "amāmus", "amātis", "portārum", "portās"}
+        surface = json.loads(target.value)["surface"]
+        # Attested literal splits pass, and so do stem-only lines the cell's derivation supports
+        # (amant: amā, no ending); adjectives and the empty-ending ablative portā stay unsupported.
+        stem_supported = card.objective.entry in ("v", "n") and surface != "portā"
         assert (checks["stem"].result == "pass") == stem_supported
         assert all(c.result != "pass" for c in analysis.checks if c.id not in ("target", "stem"))
         assert {a.id for a in analysis.assertions} == {i for c in analysis.checks for i in c.assertion_ids}
@@ -3541,6 +3545,17 @@ def test_pipeline_report_links_confirmed_phrase_passages(tmp_path: Path) -> None
 
 def provider_answer(body: dict[str, Any]) -> bytes:
     task = json.loads(body["messages"][1]["content"])
+    if task["format"] == "latinitas-form-additions-task":
+        additions = {"translation": {"readings": ["synthetic-only"], "evidence": [EVIDENCE]}}
+        content = dict(
+            format="latinitas-form-additions-answer",
+            version=1,
+            task_sha256=task["task_sha256"],
+            additions=additions,
+            alternatives=[],
+            objections=[],
+        )
+        return canonical({"choices": [{"finish_reason": "stop", "message": {"content": canonical(content).decode()}}]})
     answer = dict(
         format="latinitas-model-answer",
         version=1,
@@ -3608,6 +3623,13 @@ def configure_pipeline_http(profile: Path, url: str, *, calls: int = 200) -> Non
     raw = json.loads(profile.read_text())
     endpoint = dict(url=url, provider="openai", model="gpt-4o-mini-2024-07-18", locality="local", credential_ref=None)
     raw["providers"] = dict(proposal=endpoint, counter_check=endpoint)
+    # Rule-only production cards make no calls; a translation card needs a model addition.
+    overrides = raw["recipe_overrides"]
+    model_recipes = ("form_translation", "ppp_translation", *(r for r in RECIPES if r.startswith("phrase_")))
+    if not set(raw["recipes"]) & set(model_recipes) and "form_translation" not in overrides["exclude"]:
+        overrides["include"] = [*overrides["include"], "form_translation"]
+        parsed = RecipeOverrides(include=tuple(overrides["include"]), exclude=tuple(overrides["exclude"]))
+        raw["recipes"] = list(resolve_recipes(raw["preset"], parsed))
     raw["selection"]["entries"] = ["n"]
     raw["processing"].update(max_source_units=1, max_calls=calls)
     write(profile, raw)
@@ -3810,8 +3832,8 @@ def test_orchestrated_http_success_lost_response_resume_and_offline(
         assert len(requests) == 2 and report["file_export"]["exported"] == 0
         assert [r["state"] for r in report["provider_calls"]] == ["succeeded", "succeeded"]
         assert json.loads(requests[0]["messages"][1]["content"]) == json.loads(requests[1]["messages"][1]["content"])
-        assert "proposal/3" in requests[0]["messages"][0]["content"]
-        assert "blind/3" in requests[1]["messages"][0]["content"]
+        assert "form-additions-proposal/1" in requests[0]["messages"][0]["content"]
+        assert "form-additions-blind/1" in requests[1]["messages"][0]["content"]
         assert "synthetic-only" not in requests[1]["messages"][1]["content"]
         call("resume", "--run", str(root))
         call("resume", "--run", str(root), "--offline")
@@ -3871,11 +3893,12 @@ def test_orchestrated_changed_source_reuses_unrelated_calls(tmp_path: Path) -> N
         configure_pipeline_http(profile, url)
         raw = json.loads(profile.read_text())
         raw["selection"]["entries"] = ["n", "v"]
-        raw["processing"]["max_source_units"] = 3
+        raw["processing"]["max_source_units"] = None
         write(profile, raw)
         output = tmp_path / "workflow"
         first = call("run", "--profile", str(profile), "--objectives", str(objectives), "--output", str(output))
-        assert len(requests) == 6
+        before = len(requests)
+        assert before == 2 * sum(r.get("state") == "succeeded" for r in first["stages"]["propose"])
         data = json.loads((tmp_path / "inputs.json").read_text())
         data["entries"][0]["senses"][0]["valency"]["subject"] = "accusative"
         rebind(profile, data)
@@ -3888,8 +3911,10 @@ def test_orchestrated_changed_source_reuses_unrelated_calls(tmp_path: Path) -> N
             "--reconcile-receipt",
             first["file_export"]["receipt_id"],
         )
-        assert len(requests) == 8
-        assert len(resumed["provider_calls"]) == 8
+        # Only the changed entry's translation cards call again; the others reuse their calls.
+        changed = sum(r.get("reuse") == "processed" for r in resumed["stages"]["propose"])
+        assert (before, changed) == (14, 2) and len(requests) == before + 2 * changed
+        assert len(resumed["provider_calls"]) == len(requests)
         assert resumed["file_export"]["exported"] == 0
         assert {c["call_id"] for c in first["provider_calls"]} <= {c["call_id"] for c in resumed["provider_calls"]}
 
@@ -3965,7 +3990,7 @@ def test_orchestrated_permission_exact_requests_and_renewal(tmp_path: Path, monk
     assert len(sent) == 2
     # A later prompt/checker revision changes every request; the prior grant cannot dispatch it.
     with pytest.MonkeyPatch.context() as revision:
-        revision.setitem(PROMPT_VERSIONS, "proposal", "proposal/next")
+        revision.setitem(FORM_ADDITIONS_PROMPTS, "proposal", "form-additions-proposal/next")
         revised = call("resume", "--run", str(root), "--allow-hosted", str(grant))
     assert len(sent) == 2 and revised["stages"]["propose"][0]["reason"] == "permission_or_scope"
     assert revised["provider_calls"] == changed["provider_calls"]
@@ -3976,47 +4001,32 @@ def test_orchestrated_permission_exact_requests_and_renewal(tmp_path: Path, monk
 
 
 def test_historical_prompt_store_is_readable_but_not_reused(tmp_path: Path) -> None:
-    """Stores in the unchanged 72fdf19 file layout, with a profile-versioned report.
-
-    Their requests carry that baseline's version labels and objective layout: every
-    presentation template, a repeated answer contract and no direction.
-    """
+    """A store written by the legacy whole-card protocol stays readable; new calls start fresh."""
     from latinitas_cards import pipeline_orchestration as workflow
-    from latinitas_cards.pipeline_consumers import FORM_PRESENTATION, _feature_terms
-    from latinitas_cards.providers import ANSWER_CONTRACT
+    from latinitas_cards.providers import ANSWER_CONTRACT, ModelTask
 
     current_task = workflow._task
-    # The baseline's own value contracts, so form objectives are byte-identical to that commit's.
-    contracts = {
-        "stem": "JSON object {convention, components, operation, surface}. components is an ordered array of "
-        "{role, text} objects: stem then personal-ending (verb) or case-ending (noun/adjective). "
-        "Use bennett-present-stem/1 for verbs, bennett-declensional-stem/1 for nouns, or "
-        "bounded-generator-base/1 for adjectives. operation is concatenation when component texts "
-        "reconstruct the Latin surface; otherwise unverified with ending text null.",
-        "rendered": "JSON object {prompt, answer}, both strings: independently construct the whole visible card, "
-        "using presentation templates. Production cue: second anchor for a verb with two anchors, otherwise "
-        "first anchor, otherwise mapped lemma. Add ppp_suffix as a new prompt line for PPP production. "
-        "Production/cloze answer begins with the Latin surface. Translation joins readings with ' / '. "
-        "Recognition joins distinct feature displays for all same-surface source forms with newlines, "
-        "prefixed by 'PPP — ' for PPP. Feature displays use feature_order, omit nulls, and join "
-        "'label: value' terms with '; '. Append stem_line if stem is listed, then independently supported "
-        "explanation and caveat clauses in assertion order, each on a new answer line. "
-        "Templates specify fixed presentation only; solve their placeholders independently.",
-        "source": "JSON object {entry, sense}: the supplied entry and its selected sense object, "
-        "not just the sense key.",
-    }
 
     def baseline_task(card: Rendered, source: Any, profile: PipelineProfile) -> Any:
-        task, scopes = current_task(card, source, profile)
-        objective = json.loads(task.objective)
-        if objective.pop("direction", None):
-            objective["presentation"] = FORM_PRESENTATION[profile.language]
-            objective["selected_sense"] = objective.pop("sense_key")
-            objective["feature_terms"] = _feature_terms(source.deck)
-            for assertion in objective["assertions"]:
-                assertion["value_contract"] = contracts.get(assertion["id"], assertion["value_contract"])
-        objective["answer_contract"] = ANSWER_CONTRACT
-        return task.model_copy(update={"objective": canonical(objective).decode()}), scopes
+        built = current_task(card, source, profile)
+        assert built is not None
+        task, scopes = built
+        objective = {
+            "recipe": card.recipe,
+            "answer_contract": ANSWER_CONTRACT,
+            "assertions": [{"id": a.id, "kind": a.kind} for a in card.claims.assertions],
+        }
+        legacy = ModelTask(
+            format="latinitas-model-task",
+            version=1,
+            task_sha256=task.task_sha256,
+            binding=task.binding,
+            objective=canonical(objective).decode(),
+            target={"meaning": profile.language},
+            source_evidence=task.source_evidence,
+            reference_constraints=(),
+        )
+        return legacy, scopes
 
     def historical(base: Path, url: str) -> tuple[Path, dict[str, Any]]:
         profile, objectives, _ = fixture(base)
@@ -4024,6 +4034,9 @@ def test_historical_prompt_store_is_readable_but_not_reused(tmp_path: Path) -> N
         with pytest.MonkeyPatch.context() as before:
             before.setitem(PROMPT_VERSIONS, "proposal", "proposal/1")
             before.setitem(PROMPT_VERSIONS, "counter_check", "blind/1")
+            # The card's own versions named that legacy protocol too.
+            before.setitem(FORM_ADDITIONS_PROMPTS, "proposal", "proposal/1")
+            before.setitem(FORM_ADDITIONS_PROMPTS, "counter_check", "blind/1")
             before.setattr(workflow, "_task", baseline_task)
             stored = call(
                 "run", "--profile", str(profile), "--objectives", str(objectives), "--output", str(base / "w")
@@ -4039,11 +4052,9 @@ def test_historical_prompt_store_is_readable_but_not_reused(tmp_path: Path) -> N
         assert call("report", "--run", str(root)) == stored
         # Stale calls are neither reused nor rewritten; the changed task needs its own calls.
         current = call("resume", "--run", str(root))
-        assert len(requests) == 4 and "proposal/3" in requests[2]["messages"][0]["content"]
-        layouts = [json.loads(json.loads(r["messages"][1]["content"])["objective"]) for r in requests]
-        assert all("answer_contract" in o and "direction" not in o for o in layouts[:2])
-        assert all("answer_contract" not in o and "direction" in o for o in layouts[2:])
-        assert len(layouts[0]["presentation"]) > len(layouts[2]["presentation"])
+        assert len(requests) == 4 and "form-additions-proposal/1" in requests[2]["messages"][0]["content"]
+        tasks = [json.loads(r["messages"][1]["content"]) for r in requests]
+        assert [t["format"] for t in tasks] == ["latinitas-model-task"] * 2 + ["latinitas-form-additions-task"] * 2
         assert {r["reuse"] for r in current["stages"]["propose"]} == {"processed"}
         assert current["provider_calls"][:2] == stored["provider_calls"]
         assert current["outcome_report"]["schema_version"] == 3
@@ -4456,7 +4467,9 @@ def test_orchestrated_corrupt_wrapper_is_branch_local(tmp_path: Path, reselect: 
             assert len(failed) == 1 and failed[0]["note_id"] == damaged.claims.note_id
             assert failed[0]["reason"] == "prerequisite_artifact_invalid"
         proposed = call("stage", "propose", "--run", str(root))
-        assert len(requests) == len(healthy)
+        # Rule-only production siblings make no calls; only translation cards request additions.
+        healthy = [r for r in healthy if r["card_key"].startswith("form_translation")]
+        assert healthy and len(requests) == len(healthy)
         if not reselect:
             blocked = [r for r in proposed["stages"]["propose"] if r["note_id"] == damaged.claims.note_id]
             assert len(blocked) == 1 and blocked[0]["state"] == "deferred"

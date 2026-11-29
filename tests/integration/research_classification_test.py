@@ -65,11 +65,18 @@ def test_research_complete_card_and_denial(
             assert report["provider_calls"][0]["state"] == "failed"
             assert report["file_export"]["exported"] == 0
             return
-        assert record.classification == "would_accept", record
         assert not record.failures
         assert len(record.obligations) == len(record.assertions)
-        assert all(o.result == "pass" and o.checks for o in record.obligations)
-        assert all(c.result == "pass" for c in record.checks)
+        if family == "form":
+            # Only the typed addition is model-checked; T-260 routes rule-owned assertions.
+            assert record.classification == "would_withhold", record
+            by_id = {o.assertion_id: o for o in record.obligations}
+            assert by_id.pop("translation").result == "pass"
+            assert all(o.result == "withhold" and "missing_blind_model" in o.reasons for o in by_id.values())
+        else:
+            assert record.classification == "would_accept", record
+            assert all(o.result == "pass" and o.checks for o in record.obligations)
+            assert all(c.result == "pass" for c in record.checks)
         assert len(sent) == 2
         assert sent[0]["messages"][1]["content"] == sent[1]["messages"][1]["content"]
         destination = tmp_path / "research.json"
@@ -112,7 +119,7 @@ def test_research_complete_card_and_denial(
             ("implementation_sha256", "0" * 64),
             ("support_registry_sha256", "1" * 64),
             ("obligations", []),
-            ("classification", "would_withhold"),
+            ("classification", "would_accept"),
         ):
             raw = json.loads(saved)
             raw[field] = value
@@ -156,18 +163,15 @@ def test_research_retains_every_failed_slot(tmp_path: Path, monkeypatch: pytest.
     def answer(body: dict[str, Any]) -> bytes:
         wrapper = json.loads(captured_answer(body))
         response = json.loads(wrapper["choices"][0]["message"]["content"])
-        translation = next(a for a in response["assertions"] if a["id"] == "translation")
         if case == "incomplete":
-            response["assertions"] = [a for a in response["assertions"] if a["id"] != "translation"]
+            response["additions"]["translation"] = None
         else:
-            translation["value"] = {
-                "contradiction": "we love",
-                "compatible_alternatives": "I feel love",
-                "ambiguous": "I love / we love",
-                "unsupported": "An uninterpreted utterance.",
+            response["additions"]["translation"]["readings"] = {
+                "contradiction": ["we love"],
+                "compatible_alternatives": ["I feel love"],
+                "ambiguous": ["I love", "we love"],
+                "unsupported": ["An uninterpreted utterance."],
             }[case]
-            if case == "ambiguous":
-                translation["alternatives"] = ["we love"]
         wrapper["choices"][0]["message"]["content"] = canonical(response).decode()
         return canonical(wrapper)
 
@@ -188,15 +192,21 @@ def test_research_retains_every_failed_slot(tmp_path: Path, monkeypatch: pytest.
         run = load_run(root)
         card = current_cards(profile, run.profile, run.objectives, root)[0][0]
         proof = read_source_comparison(root, card)
+        if case == "incomplete":
+            # Omitting a requested addition is a processing failure before any blind call.
+            assert proof is None and len(sent) == 1
+            assert [(c["state"], c["reason"]) for c in report["provider_calls"]] == [("failed", "contract_violation")]
+            assert classify(root)[0].classification == "would_withhold"
+            return
         assert proof is not None and proof["relation"] != "equivalent", proof
-        if case != "incomplete":
-            comparisons = {c["assertion_id"]: c for c in json.loads(canonical(proof))["comparisons"]}
-            assert comparisons["source"]["relation"] == comparisons["target"]["relation"] == "equivalent"
-            translation = comparisons["translation"]
-            expected = "unresolved" if case in ("ambiguous", "unsupported") else case
-            assert translation["relation"] == expected
-            reason = "bounded_meaning_" + ("unresolved" if case == "unsupported" else case)
-            assert reason in translation["check"]["objections"]
+        comparisons = {c["assertion_id"]: c for c in json.loads(canonical(proof))["comparisons"]}
+        assert comparisons["source"]["relation"] == comparisons["target"]["relation"] == "unresolved"
+        assert "not_requested_from_model" in comparisons["target"]["check"]["objections"]
+        translation = comparisons["translation"]
+        expected = "unresolved" if case in ("ambiguous", "unsupported") else case
+        assert translation["relation"] == expected
+        reason = "bounded_meaning_" + ("unresolved" if case == "unsupported" else case)
+        assert reason in translation["check"]["objections"]
         record = classify(root)[0]
         assert record.classification == "would_withhold"
         assert [o.assertion_id for o in record.obligations] == [a.id for a in record.assertions]
@@ -204,13 +214,7 @@ def test_research_retains_every_failed_slot(tmp_path: Path, monkeypatch: pytest.
         assert target.result == "withhold"
         semantic = next(c for c in target.checks if c.method == "semantic_comparison")
         assert semantic.result == ("fail" if case == "contradiction" else "unresolved")
-        expected_reason = (
-            "incomplete_model_assertion_coverage"
-            if case == "incomplete"
-            else "bounded_meaning_unresolved"
-            if case == "unsupported"
-            else "bounded_meaning_" + case
-        )
+        expected_reason = "bounded_meaning_unresolved" if case == "unsupported" else "bounded_meaning_" + case
         assert expected_reason in target.reasons
         assert report["file_export"]["exported"] == 0 and len(sent) == 2
     assert read_source_comparison(root, card) == proof

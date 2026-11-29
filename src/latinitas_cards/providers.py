@@ -35,6 +35,9 @@ from .acceptance_policy import SupportRegistry
 from .acceptance_records import Assertion, Binding, Hash, Record, Text, Timestamp, canonical, decode_json, digest
 from .acceptance_registry import SUPPORT_REGISTRY
 from .claim_review import Evidence
+from .form_additions import CONTRACT as FORM_ADDITIONS_CONTRACT
+from .form_additions import PROMPT_VERSIONS as FORM_ADDITIONS_PROMPTS
+from .form_additions import ContractViolation, FormAdditionsAnswer, FormAdditionsTask, canonical_assertions
 from .hosted_accounting import Campaign, Charge, EstimatedAccounting, Reservation, reported_usage
 from .phrase_inputs import Features
 
@@ -432,21 +435,30 @@ def _strict_schema(value: JsonValue) -> JsonValue:
     return value
 
 
-def _request(endpoint: Endpoint, task: ModelTask, prompt_version: str, output: int) -> bytes:
+type Task = ModelTask | FormAdditionsTask
+
+
+def prompt_versions(task: Task) -> dict[Role, str]:
+    return FORM_ADDITIONS_PROMPTS if isinstance(task, FormAdditionsTask) else PROMPT_VERSIONS
+
+
+def _request(endpoint: Endpoint, task: Task, prompt_version: str, output: int) -> bytes:
     # Both roles solve the same proposal-free task. Model/source data cannot alter
     # the installed instruction, endpoint, headers, output cap or destinations.
+    additions = isinstance(task, FormAdditionsTask)
+    contract = FORM_ADDITIONS_CONTRACT if additions else ANSWER_CONTRACT
     if endpoint.provider == "latinitas-json/1":
         return canonical(
             {
                 "model": endpoint.model,
                 "prompt_version": prompt_version,
-                "instruction": ANSWER_CONTRACT,
+                "instruction": contract,
                 "task": task,
                 "max_output_tokens": output,
             }
         )
-    instruction = "Return only one JSON object that matches the answer schema below. " + ANSWER_CONTRACT + " "
-    schema = ModelAnswer.model_json_schema()
+    instruction = "Return only one JSON object that matches the answer schema below. " + contract + " "
+    schema = (FormAdditionsAnswer if additions else ModelAnswer).model_json_schema()
     messages = [
         {"role": "system", "content": instruction + prompt_version + "\n" + canonical(schema).decode()},
         {"role": "user", "content": canonical(task).decode()},
@@ -466,7 +478,7 @@ def _request(endpoint: Endpoint, task: ModelTask, prompt_version: str, output: i
         response_options["response_format"] = {
             "type": "json_schema",
             "json_schema": {
-                "name": "latinitas_model_answer",
+                "name": "latinitas_form_additions" if additions else "latinitas_model_answer",
                 "strict": True,
                 "schema": _strict_schema(schema),
             },
@@ -486,10 +498,6 @@ def _request(endpoint: Endpoint, task: ModelTask, prompt_version: str, output: i
             **response_options,
         }
     )
-
-
-class ContractViolation(ValueError):
-    """A well-formed answer breaks its task's deterministic exercise contract."""
 
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")  # Tab, LF and CR may be copied text.
@@ -624,7 +632,7 @@ def _exercise_contract(task: ModelTask, answer: ModelAnswer) -> None:
             raise ContractViolation("answer line 2 must be the stem line")
 
 
-def _answer(endpoint: Endpoint, raw: bytes, task: ModelTask) -> ModelAnswer:
+def _answer(endpoint: Endpoint, raw: bytes, task: Task) -> ModelAnswer:
     if endpoint.provider != "latinitas-json/1":
         data = decode_json(raw)
         if not isinstance(data, dict):
@@ -651,6 +659,16 @@ def _answer(endpoint: Endpoint, raw: bytes, task: ModelTask) -> ModelAnswer:
         if not isinstance(text, str):
             raise ValueError("missing answer")
         raw = text.encode()
+    if isinstance(task, FormAdditionsTask):
+        additions = FormAdditionsAnswer.read_json(raw)
+        return ModelAnswer(
+            format="latinitas-model-answer",
+            version=1,
+            task_sha256=additions.task_sha256,
+            assertions=canonical_assertions(task, additions),
+            alternatives=additions.alternatives,
+            objections=additions.objections,
+        )
     answer = ModelAnswer.read_json(raw)
     if answer.task_sha256 != task.task_sha256:
         raise ValueError("response task mismatch")
@@ -747,12 +765,12 @@ class ProviderRun:
         with self._lock():
             return self._load().calls
 
-    def completed(self, role: Role, task: ModelTask, scope: tuple[Scope, ...]) -> Result | None:
+    def completed(self, role: Role, task: Task, scope: tuple[Scope, ...]) -> Result | None:
         """Validate an exact completed invocation without dispatch or renewed spending."""
         endpoint = self.endpoints[role]
         if endpoint is None:
             return None
-        body = _request(endpoint, task, PROMPT_VERSIONS[role], self.limits.max_output_tokens)
+        body = _request(endpoint, task, prompt_versions(task)[role], self.limits.max_output_tokens)
         identity = self._identity(role, endpoint, body, scope)
         with self._lock():
             for call in reversed(self._load().calls):
@@ -765,11 +783,11 @@ class ProviderRun:
         return None
 
     def disclosure(
-        self, task: ModelTask, scope: tuple[Scope, ...], *, recipe: str, retention: str = "provider policy unknown"
+        self, task: Task, scope: tuple[Scope, ...], *, recipe: str, retention: str = "provider policy unknown"
     ) -> str:
         task.validate_recipe(recipe)
         requests = {
-            role: decode_json(_request(ep, task, PROMPT_VERSIONS[role], self.limits.max_output_tokens))
+            role: decode_json(_request(ep, task, prompt_versions(task)[role], self.limits.max_output_tokens))
             for role, ep in self.endpoints.items()
             if ep is not None
         }
@@ -806,7 +824,7 @@ class ProviderRun:
     def _permitted(
         self,
         ep: Endpoint,
-        task: ModelTask,
+        task: Task,
         scope: tuple[Scope, ...],
         permission: HostedPermission | None,
         request_sha256: str,
@@ -859,7 +877,7 @@ class ProviderRun:
     def request(
         self,
         role: Role,
-        task: ModelTask,
+        task: Task,
         *,
         recipe: str,
         scope: tuple[Scope, ...],
@@ -882,11 +900,11 @@ class ProviderRun:
         if ep is None:
             return Result("deferred", "missing_endpoint")
         try:
-            task = ModelTask.read_json(canonical(task))
+            task = type(task).read_json(canonical(task))
             task.validate_recipe(recipe)
         except ValueError:
             return Result("deferred", "invalid_recipe_target")
-        if prompt_version != PROMPT_VERSIONS[role]:
+        if prompt_version != prompt_versions(task)[role]:
             return Result("deferred", "unsupported_prompt_version")
         body = _request(ep, task, prompt_version, self.limits.max_output_tokens)
         request_sha256 = hashlib.sha256(body).hexdigest()
@@ -894,8 +912,10 @@ class ProviderRun:
             return Result("deferred", "permission_or_scope")
         rate = None
         if self.accounting:
+            # Runtime qualification covers only the legacy protocol it was established for.
             if self.accounting.purpose == "runtime" and not (
-                _minimax_chat(ep)
+                not isinstance(task, FormAdditionsTask)
+                and _minimax_chat(ep)
                 and self.accounting.service_revision is None
                 and self.limits.max_output_tokens == 2048
                 and self.limits.timeout_seconds == 60
@@ -1138,7 +1158,7 @@ class ProviderRun:
             }
         )
 
-    def _answer(self, endpoint: Endpoint, raw: bytes, task: ModelTask) -> ModelAnswer:
+    def _answer(self, endpoint: Endpoint, raw: bytes, task: Task) -> ModelAnswer:
         if self.accounting and endpoint.provider == "latinitas-json/1":
             data = decode_json(raw)
             if isinstance(data, dict):
@@ -1153,7 +1173,7 @@ class ProviderRun:
             raise ValueError("artifact digest mismatch")
         return raw
 
-    def _completed(self, endpoint: Endpoint, task: ModelTask, scope: tuple[Scope, ...], call: Call) -> Result:
+    def _completed(self, endpoint: Endpoint, task: Task, scope: tuple[Scope, ...], call: Call) -> Result:
         if self.campaign:
             campaign = self.campaign.load()
             if digest(endpoint) in campaign.invalidated_endpoints:
@@ -1199,7 +1219,7 @@ class ProviderRun:
         call_id: str,
         *,
         endpoint: Endpoint,
-        task: ModelTask,
+        task: Task,
         request_sha256: str,
         provider_request_id: str,
         response: bytes,

@@ -43,8 +43,10 @@ from .export_receipts import (
     ReceiptCardRef,
     invalidated_cards,
 )
+from .form_additions import PROMPT_VERSIONS as FORM_ADDITIONS_PROMPTS
+from .form_additions import RECIPE_ADDITIONS
 from .form_evidence import attested_segmentation, contextual_ppp
-from .form_recipes import RULE_VERSION, derive_form, form_translations
+from .form_recipes import RULE_VERSION, DerivedForm, derive_form, form_translations
 from .grammar_layout import COLUMNS, GRAMMAR_LAYOUT, LAYOUT_SHA256
 from .html_text import source_html_to_text
 from .identity import ResolvedSourceIdentity, derive_latinitas_id, resolve_source_identities
@@ -57,7 +59,7 @@ from .pipeline_profile import PipelineProfile, RecipeOverrides, load_pipeline_pr
 from .preview_export import serialize_anki_csv
 from .principal_parts import PrincipalPartParseSuccess, parse_principal_parts
 from .profile import DeckProfile, load_profile
-from .providers import PROMPT_VERSIONS
+from .providers import PROMPT_VERSIONS, Role
 from .sources import CanonicalSourceRecord, read_source_records
 from .terminology import feature_name, feature_value
 
@@ -307,64 +309,6 @@ FORM_PRESENTATION = {
 }
 
 
-FORM_DIRECTIONS = {
-    "verb_production": "production",
-    "noun_declension": "production",
-    "adjective_declension": "production",
-    "form_translation": "translation",
-    "ppp_translation": "translation",
-    "form_recognition": "recognition",
-    "ppp_recognition": "recognition",
-    "form_cloze": "cloze",
-}
-FORM_ASSERTION_VALUE_CONTRACTS = {
-    "source": (
-        "JSON object {entry, sense}: entry is the whole entry object from the unverified-form-entry evidence, "
-        "not its lemma; sense is the object in entry.senses whose key is objective.sense_key."
-    ),
-    "target": (
-        "JSON object {surface, features, source_role, anchors, rule}, plus context only for a contextual "
-        "recognition/cloze task. surface is Latin; features uses canonical feature names and values, with "
-        "unspecified features null. source_role is the selected form's role, or derived if none is selected. "
-        "anchors contains the full supplied form objects in selected anchor order (or []). "
-        "rule is null without derivation; otherwise identify the applicable derivation: "
-        "regular-first-present-active/1, regular-first-declension/1 or regular-us-a-um/1. "
-        "A selected PPP can anchor an adjective derivation while retaining its source_role."
-    ),
-    "stem": (
-        "JSON object {convention, components, operation, surface}. components is an ordered array of "
-        "{role, text} objects: stem then personal-ending (verb) or case-ending (noun/adjective). "
-        "Use bennett-present-stem/1 (infinitive without -re) for verbs, bennett-declensional-stem/1 for nouns, "
-        "or bounded-generator-base/1 (masculine nominative without -us) for adjectives, including an adjective "
-        "derived from a PPP. "
-        "surface is the target surface. Copy Latin literally, including long-vowel marks. "
-        "operation is concatenation only when stem text + ending text equals surface exactly; "
-        "otherwise unverified with ending text null. Examples: vocāre 1st plural is "
-        "vocā + mus = vocāmus; vocō is stem vocā, ending null, unverified. porta genitive plural is "
-        "portā + rum = portārum; porta is stem portā, ending null, unverified."
-    ),
-}
-_RENDERED_ANSWERS = {
-    "production": "Production cue: second anchor for a verb with two anchors, otherwise first anchor, otherwise "
-    "mapped lemma. answer line 1 is the Latin target surface; if stem_line is supplied, line 2 is stem_line "
-    "with the stem component text.",
-    "translation": "answer begins with translation_answer, joining readings with ' / '.",
-    "recognition": "answer joins distinct feature displays for all same-surface source forms with newlines, "
-    "prefixed by 'PPP — ' for PPP. Feature displays use feature_order, omit nulls, and join 'label: value' "
-    "terms with '; '.",
-    "cloze": "answer line 1 is the Latin target surface.",
-}
-FORM_RENDERED_CONTRACTS = {
-    direction: "JSON object {prompt, answer}, both strings: independently construct the whole visible card. "
-    "prompt is the supplied prompt template with each remaining placeholder replaced by the value you solve "
-    "independently; keep all other template text exactly. "
-    + text
-    + " Then add independently supported explanation and caveat clauses in assertion order, each on a new "
-    "answer line."
-    for direction, text in _RENDERED_ANSWERS.items()
-}
-
-
 def _assertion(
     identity: str,
     kind: Literal["label", "translation", "segmentation", "explanation"],
@@ -519,6 +463,26 @@ def source_role_target(
     return expected, constraints, reason
 
 
+def _segmentation(derived: DerivedForm) -> dict[str, object]:
+    """The stem record; it claims an ending only where the surface literally continues the stem."""
+    concatenates = derived.surface.startswith(derived.stem)
+    # The derivation, not the entry, selects the convention: a PPP anchors an adjective derivation.
+    convention, ending = {
+        "regular-first-present-active/1": ("bennett-present-stem/1", "personal-ending"),
+        "regular-first-declension/1": ("bennett-declensional-stem/1", "case-ending"),
+        "regular-us-a-um/1": ("bounded-generator-base/1", "case-ending"),
+    }[derived.rule]
+    return {
+        "convention": convention,
+        "components": [
+            {"role": "stem", "text": derived.stem},
+            {"role": ending, "text": derived.surface[len(derived.stem) :] if concatenates else None},
+        ],
+        "operation": "concatenation" if concatenates else "unverified",
+        "surface": derived.surface,
+    }
+
+
 def source_claims(
     source: Source, objective: FormObjective | PhraseObjective, versions: Versions, root: Path | None = None
 ) -> tuple[dict[str, object], tuple[Evidence, ...], str]:
@@ -542,6 +506,15 @@ def source_claims(
         )
     except ProcessingUnavailable:
         return expected, constraints, reason
+    if stem is None:
+        # A stem-only line asserts no literal split: the attested cell's own derivation
+        # supports an unverified record, never an ending without breakdown evidence.
+        anchors = tuple(str(cast(dict[str, object], a)["text"]) for a in cast(list[object], target["anchors"]))
+        derived = derive_form(entry.pos, anchors, Features.model_validate(target["features"]))
+        record = _segmentation(derived)
+        attested = (derived.surface, derived.rule) == (target["surface"], target["rule"])
+        if attested and record["operation"] == "unverified":
+            stem, references = record, (derived.evidence,)
     if stem is not None:
         expected["stem"] = stem
         constraints = tuple(dict.fromkeys((*constraints, *references)))
@@ -768,23 +741,7 @@ def _render_form(
         )
     if derived:
         answer += "\n" + presentation["stem_line"].format(stem=derived.stem)
-        concatenates = surface.startswith(derived.stem)
-        # The derivation, not the entry, selects the convention: a PPP anchors an adjective derivation.
-        convention, ending = {
-            "regular-first-present-active/1": ("bennett-present-stem/1", "personal-ending"),
-            "regular-first-declension/1": ("bennett-declensional-stem/1", "case-ending"),
-            "regular-us-a-um/1": ("bounded-generator-base/1", "case-ending"),
-        }[derived.rule]
-        segmentation = {
-            "convention": convention,
-            "components": [
-                {"role": "stem", "text": derived.stem},
-                {"role": ending, "text": surface[len(derived.stem) :] if concatenates else None},
-            ],
-            "operation": "concatenation" if concatenates else "unverified",
-            "surface": surface,
-        }
-        assertions.append(_assertion("stem", "segmentation", canonical(segmentation).decode(), evidence))
+        assertions.append(_assertion("stem", "segmentation", canonical(_segmentation(derived)).decode(), evidence))
     if objective.explanation:
         answer += "\n" + objective.explanation
         assertions.append(_assertion("explanation", "explanation", objective.explanation, evidence))
@@ -908,15 +865,16 @@ def _render_phrase(
     )
 
 
-def _versions(profile: PipelineProfile) -> Versions:
+def _versions(profile: PipelineProfile, prompts: dict[Role, str] | None = PROMPT_VERSIONS) -> Versions:
+    """prompts is the card's model protocol, or None for a rule-only card."""
     current = implementation_digest()
     proposal, counter = profile.providers.proposal, profile.providers.counter_check
-    model_path = proposal is not None and counter is not None
+    model_path = prompts is not None and proposal is not None and counter is not None
     return Versions(
         producer="grammar-recipes/1:" + current,
         analyzer=RULE_VERSION,
-        proposal_prompt=PROMPT_VERSIONS["proposal"] if model_path else None,
-        counter_prompt=PROMPT_VERSIONS["counter_check"] if model_path else None,
+        proposal_prompt=prompts["proposal"] if prompts and model_path else None,
+        counter_prompt=prompts["counter_check"] if prompts and model_path else None,
         checker="grammar-card/1:" + current,
         comparison="source-role-comparison/1:" + current,
         policy=profile.policy.id,
@@ -989,7 +947,6 @@ def current_cards(
     ):
         raise ValueError("explicit grammar-v1 layout installation/migration required")
     source = load_source(profile_path, profile)
-    versions = _versions(profile)
     selected: list[FormObjective | PhraseObjective] = [*objectives.forms, *objectives.phrases]
     explicit = {(o.entry, o.form, o.recipe) for o in objectives.forms}
     selected.extend(
@@ -1049,6 +1006,10 @@ def current_cards(
             skipped.append({**work, "object_key": objective.object_key, "reason": "processing_limit"})
             continue
         processed += 1
+        prompts: dict[Role, str] | None = PROMPT_VERSIONS
+        if isinstance(objective, FormObjective):
+            prompts = FORM_ADDITIONS_PROMPTS if RECIPE_ADDITIONS.get(objective.recipe) else None
+        versions = _versions(profile, prompts)
         try:
             if isinstance(objective, FormObjective):
                 prompt, answer, assertions, material, identity = _render_form(source, objective, profile.language)

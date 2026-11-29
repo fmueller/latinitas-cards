@@ -6,10 +6,11 @@ from typing import Literal
 
 from .acceptance import check_envelope
 from .acceptance_records import Assertion, Check, decode_json, digest
+from .form_additions import FormAdditionsTask
 from .meaning_evidence import meaning_checks
 from .phrase_inputs import Features
 from .pipeline_consumers import Rendered, Source, source_claims
-from .providers import PROMPT_VERSIONS, Call, ModelAnswer, ModelTask
+from .providers import Call, ModelAnswer, Task, prompt_versions
 
 VERSION = "source-role-comparison/1"
 type Relation = Literal["equivalent", "compatible_alternatives", "contradiction", "unresolved"]
@@ -37,7 +38,7 @@ def _content(assertion: Assertion) -> dict[str, object] | None:
 def compare_source_answers(
     source: Source,
     card: Rendered,
-    task: ModelTask,
+    task: Task,
     proposal: ModelAnswer,
     counter: ModelAnswer,
     proposal_call: Call,
@@ -57,7 +58,12 @@ def compare_source_answers(
         meanings, references = meaning_checks(source, card, assertions, expected)
         meaning_results.append(meanings)
         constraints = tuple(dict.fromkeys((*constraints, *references)))
-    expected_ids = {a.id for a in card.claims.assertions}
+    # A form-additions task asks only for its additions; rules own every other assertion.
+    expected_ids = (
+        {r.name for r in task.requested}
+        if isinstance(task, FormAdditionsTask)
+        else {a.id for a in card.claims.assertions}
+    )
     proposal_ids = [a.id for a in proposal.assertions]
     counter_ids = [a.id for a in counter.assertions]
     complete = (
@@ -89,7 +95,9 @@ def compare_source_answers(
             "segmentation": "segmentation_requires_convention_and_reconstruction_evidence",
             "explanation": "explanation_requires_clause_evidence",
         }.get(assertion.id, unsupported)
-        if assertion.id in expected:
+        if assertion.id not in expected_ids:
+            reason = "not_requested_from_model"
+        elif assertion.id in expected:
             kind = "segmentation" if assertion.id == "stem" else "label"
             if any(a is None for a in answers):
                 reason = "missing_model_assertion"
@@ -104,7 +112,7 @@ def compare_source_answers(
             else:
                 relation = "equivalent"
                 reason = "independently_attested_segmentation" if assertion.id == "stem" else unsupported
-        if any(assertion.id in result for result in meaning_results):
+        if assertion.id in expected_ids and any(assertion.id in result for result in meaning_results):
             dispositions = {result.get(assertion.id, "unresolved") for result in meaning_results}
             if dispositions == {"equivalent"} and not objections and not global_alternatives:
                 relation, reason = "equivalent", "independently_grounded_meaning_and_projection"
@@ -162,9 +170,9 @@ def compare_source_answers(
     }
     blind_check = Check(
         id="blind/transport",
-        assertion_ids=tuple(a.id for a in card.claims.assertions),
+        assertion_ids=tuple(a.id for a in card.claims.assertions if a.id in expected_ids),
         method="blind_model",
-        version=PROMPT_VERSIONS["counter_check"],
+        version=prompt_versions(task)["counter_check"],
         result="pass" if complete and not global_objections and not global_alternatives else "unresolved",
         evidence=task.source_evidence,
         alternatives=global_alternatives,

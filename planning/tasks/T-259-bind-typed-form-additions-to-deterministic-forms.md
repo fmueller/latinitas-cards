@@ -1,12 +1,12 @@
 ---
 id: T-259-bind-typed-form-additions-to-deterministic-forms
 title: Bind typed form additions to deterministic forms and cues
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.0.md#grammar-exercise-library
 dependencies:
     - T-258-commit-approved-rules-first-contracts-and
-updated_at: "2026-11-28T23:54:21Z"
+updated_at: "2026-11-29T02:38:10Z"
 ---
 
 # T-259-bind-typed-form-additions-to-deterministic-forms Bind typed form additions to deterministic forms and cues
@@ -31,3 +31,24 @@ Own form-task wire schema, builders, canonicalization and deterministic renderer
 After execution is authorized, use implementing-changes and F1's focused worker gates: discriminating target/cue/quantity, nested-output, zero-call and legacy compatibility tests. Offline fixtures only; no live provider calls to prove a wire-schema change. F3 owns claim-routing/check reconstruction and reporting after this contract; F5 may prototype against it separately. The final combined full suite belongs to F8, not every worker.
 
 ## Implementation Notes
+
+- New `form_additions` protocol (`latinitas-form-additions-task`/`-answer` v1,
+  `form-additions-proposal/1`, `form-additions-blind/1`): models supply only
+  recipe-declared additions (currently `translation` for `form_translation` and
+  `ppp_translation`); code canonicalizes them into unchanged `Assertion` records.
+  Legacy `latinitas-model-task` `proposal/3`/`blind/3` stays for phrase tasks and
+  historical stores.
+- Rule-only form recipes make zero calls and record no prompt or model identity.
+- Handoff to T-260: rule-owned form assertions are `not_requested_from_model`, so
+  form cards stay withheld until T-260 routes rule-owned checks; T-259 must not
+  ship without T-260.
+- Open maintainer/T-260 question: once an attested cell matches, the stem rule
+  check compares the renderer's derivation with the same derivation, and the
+  derivation citation carries no content hash. Decide whether this is "bound
+  derivation-rule evidence".
+- Deferred: the run-level stage summary still records `proposal/3`/`blind/3`
+  (unchanged from base); one run-level `Versions` cannot express mixed protocols.
+- Design question for T-260: the model translation addition corroborates but
+  does not replace the reference-gloss translation; check it is not a redundant
+  model check where glosses already supply the translation.
+- 2026-11-29T02:38:10Z: verification pass

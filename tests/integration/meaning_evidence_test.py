@@ -178,8 +178,23 @@ def captured_answer(body: dict[str, Any], paraphrase: bool = False) -> bytes:
     from grammar_pipeline_test import EVIDENCE
 
     task = json.loads(body["messages"][1]["content"])
-    objective = json.loads(task["objective"])
     language = task["binding"]["language"]
+    if task["format"] == "latinitas-form-additions-task":
+        # This loopback fixture qualifies only the captured amō first-person cell.
+        assert task["form"]["surface"] == "amō" and task["sense_key"] == "love"
+        additions = {
+            "translation": {"readings": ["I love" if language == "en" else "ich liebe"], "evidence": [EVIDENCE]}
+        }
+        content = dict(
+            format="latinitas-form-additions-answer",
+            version=1,
+            task_sha256=task["task_sha256"],
+            additions=additions,
+            alternatives=[],
+            objections=[],
+        )
+        return canonical({"choices": [{"finish_reason": "stop", "message": {"content": canonical(content).decode()}}]})
+    objective = json.loads(task["objective"])
     supplied = {
         e["reference"].rsplit("/", 1)[-1]: json.loads(e["text"])
         for e in task["source_evidence"]
@@ -187,157 +202,119 @@ def captured_answer(body: dict[str, Any], paraphrase: bool = False) -> bytes:
     }
     values: dict[str, str] = {}
     senses = {}
-    if objective["recipe"] == "form_translation":
-        entry = next(iter(supplied.values()))["entry"]
-        form = next(f for f in entry["forms"] if f["key"] == objective["selected_form"])
-        sense = next(s for s in entry["senses"] if s["key"] == objective["sense_key"])
-        # This loopback fixture qualifies only the captured amō first-person cell.
-        assert form["text"] == "amō" and sense["key"] == "love"
-        translation = "I love" if language == "en" else "ich liebe"
-        explanation = (
-            ("This is an active present indicative form." if paraphrase else "The verb is present indicative active.")
-            if language == "en"
-            else (
-                "Dies ist eine aktive Präsensform im Indikativ."
-                if paraphrase
-                else "Das Verb steht im Präsens Indikativ Aktiv."
-            )
+    pattern = next(json.loads(e["text"]) for e in task["source_evidence"] if e["source"] == "unverified-phrase-pattern")
+    family = objective["family"]
+    components = {}
+    for b in objective["bindings"]:
+        item = supplied[b["entry"]]
+        entry = item["entry"]
+        sense = next(s for s in entry["senses"] if s["key"] == b["sense"])
+        components[b["role"]] = dict(
+            identity=item["identity"],
+            entry=entry,
+            sense=sense,
+            form=next(f for f in entry["forms"] if f["key"] == b["form"]),
         )
-        caveat = (
-            "No claim of exhaustive contextual interpretation is made."
-            if language == "en"
-            else "Eine vollständige kontextuelle Deutung wird nicht behauptet."
-        )
-        values["source"] = canonical(dict(entry=entry, sense=sense)).decode()
-        values["target"] = canonical(
-            dict(
-                surface=form["text"], features=form["features"], source_role=form["source_role"], anchors=[], rule=None
-            )
-        ).decode()
-        values.update(translation=translation, explanation=explanation)
-        for a in objective["assertions"]:
-            if a["id"].startswith("caveat-"):
-                values[a["id"]] = caveat
-        prompt = objective["presentation"]["translation_prompt"].format(surface=form["text"])
-        answer = objective["presentation"]["translation_answer"].format(translations=translation)
-        answer += "\n" + explanation + "\n" + caveat
-        selected_sense = sense["key"]
-    else:
-        pattern = next(
-            json.loads(e["text"]) for e in task["source_evidence"] if e["source"] == "unverified-phrase-pattern"
-        )
-        family = objective["family"]
-        components = {}
-        for b in objective["bindings"]:
-            item = supplied[b["entry"]]
-            entry = item["entry"]
-            sense = next(s for s in entry["senses"] if s["key"] == b["sense"])
-            components[b["role"]] = dict(
-                identity=item["identity"],
-                entry=entry,
-                sense=sense,
-                form=next(f for f in entry["forms"] if f["key"] == b["form"]),
-            )
-            senses[b["role"]] = sense["key"]
-        # Known literal composition from the request's Latin roles and senses.
-        assert {r: c["sense"]["key"] for r, c in components.items()} == {
-            "preposition-noun": {"object": "gate"},
-            "noun-genitive": {"head": "gate", "dependent": "garden"},
-            "adjective-noun": {"head": "garden", "modifier": "good"},
-            "verb-noun": {"subject": "boy", "object": "gate", "verb": "love"},
-        }[family]
-        translations = {
-            "preposition-noun": {
-                "en": ("with a gate", "together with a gate"),
-                "de": ("mit einem Tor", "zusammen mit einem Tor"),
-            },
-            "noun-genitive": {
-                "en": ("the gate of the garden", "the garden's gate"),
-                "de": ("das Tor des Gartens", "des Gartens Tor"),
-            },
-            "adjective-noun": {
-                "en": ("a good garden", "a garden that is good"),
-                "de": ("ein guter Garten", "ein Garten, der gut ist"),
-            },
-            "verb-noun": {
-                "en": ("the boy loves the gate", "the gate is loved by the boy"),
-                "de": ("der Junge liebt das Tor", "das Tor wird vom Jungen geliebt"),
-            },
+        senses[b["role"]] = sense["key"]
+    # Known literal composition from the request's Latin roles and senses.
+    assert {r: c["sense"]["key"] for r, c in components.items()} == {
+        "preposition-noun": {"object": "gate"},
+        "noun-genitive": {"head": "gate", "dependent": "garden"},
+        "adjective-noun": {"head": "garden", "modifier": "good"},
+        "verb-noun": {"subject": "boy", "object": "gate", "verb": "love"},
+    }[family]
+    translations = {
+        "preposition-noun": {
+            "en": ("with a gate", "together with a gate"),
+            "de": ("mit einem Tor", "zusammen mit einem Tor"),
+        },
+        "noun-genitive": {
+            "en": ("the gate of the garden", "the garden's gate"),
+            "de": ("das Tor des Gartens", "des Gartens Tor"),
+        },
+        "adjective-noun": {
+            "en": ("a good garden", "a garden that is good"),
+            "de": ("ein guter Garten", "ein Garten, der gut ist"),
+        },
+        "verb-noun": {
+            "en": ("the boy loves the gate", "the gate is loved by the boy"),
+            "de": ("der Junge liebt das Tor", "das Tor wird vom Jungen geliebt"),
+        },
+    }
+    translation = translations[family][language][int(paraphrase)]
+    explanations = {
+        "preposition-noun": (
+            "Cum governs the ablative and expresses accompaniment here.",
+            "Cum regiert den Ablativ und drückt hier Begleitung aus.",
+        ),
+        "noun-genitive": (
+            "The genitive relates the gate to the garden without specifying the kind of relation.",
+            "Der Genitiv setzt das Tor zum Garten in Beziehung, ohne die Art der Beziehung festzulegen.",
+        ),
+        "adjective-noun": (
+            "Bonus agrees with hortus in case, number and gender.",
+            "Bonus stimmt mit hortus in Kasus, Numerus und Genus überein.",
+        ),
+        "verb-noun": (
+            "Puer is the subject and portam is the object of amat.",
+            "Puer ist das Subjekt und portam das Objekt von amat.",
+        ),
+    }
+    contributions = {
+        "preposition-noun": {"object": ("accompaniment: gate", "Begleitung: Tor")},
+        "noun-genitive": {
+            "head": ("head: gate", "Bezugswort: Tor"),
+            "dependent": ("genitive relation: garden", "Genitivbeziehung: Garten"),
+        },
+        "adjective-noun": {
+            "head": ("head: garden", "Bezugswort: Garten"),
+            "modifier": ("quality: good", "Eigenschaft: gut"),
+        },
+        "verb-noun": {
+            "subject": ("lover: boy", "Liebender: Junge"),
+            "object": ("loved entity: gate", "geliebtes Objekt: Tor"),
+            "verb": ("present active love", "lieben im Präsens Aktiv"),
+        },
+    }
+    index = int(language == "de")
+    explanation = explanations[family][index]
+    roles = {r: v[index] for r, v in contributions[family].items()}
+    values.update(
+        {
+            "construction": canonical(dict(pattern=pattern, components=components)).decode(),
+            "translation-0": translation,
+            "explanation-0": explanation,
+            "roles-0": canonical(roles).decode(),
         }
-        translation = translations[family][language][int(paraphrase)]
-        explanations = {
-            "preposition-noun": (
-                "Cum governs the ablative and expresses accompaniment here.",
-                "Cum regiert den Ablativ und drückt hier Begleitung aus.",
-            ),
-            "noun-genitive": (
-                "The genitive relates the gate to the garden without specifying the kind of relation.",
-                "Der Genitiv setzt das Tor zum Garten in Beziehung, ohne die Art der Beziehung festzulegen.",
-            ),
-            "adjective-noun": (
-                "Bonus agrees with hortus in case, number and gender.",
-                "Bonus stimmt mit hortus in Kasus, Numerus und Genus überein.",
-            ),
-            "verb-noun": (
-                "Puer is the subject and portam is the object of amat.",
-                "Puer ist das Subjekt und portam das Objekt von amat.",
-            ),
-        }
-        contributions = {
-            "preposition-noun": {"object": ("accompaniment: gate", "Begleitung: Tor")},
-            "noun-genitive": {
-                "head": ("head: gate", "Bezugswort: Tor"),
-                "dependent": ("genitive relation: garden", "Genitivbeziehung: Garten"),
-            },
-            "adjective-noun": {
-                "head": ("head: garden", "Bezugswort: Garten"),
-                "modifier": ("quality: good", "Eigenschaft: gut"),
-            },
-            "verb-noun": {
-                "subject": ("lover: boy", "Liebender: Junge"),
-                "object": ("loved entity: gate", "geliebtes Objekt: Tor"),
-                "verb": ("present active love", "lieben im Präsens Aktiv"),
-            },
-        }
-        index = int(language == "de")
-        explanation = explanations[family][index]
-        roles = {r: v[index] for r, v in contributions[family].items()}
-        values.update(
-            {
-                "construction": canonical(dict(pattern=pattern, components=components)).decode(),
-                "translation-0": translation,
-                "explanation-0": explanation,
-                "roles-0": canonical(roles).decode(),
-            }
-        )
-        order = {
-            "preposition-noun": ("object",),
-            "noun-genitive": ("head", "dependent"),
-            "adjective-noun": ("head", "modifier"),
-            "verb-noun": ("subject", "object", "verb"),
-        }[family]
-        text = " ".join([*pattern["function_words"], *(components[r]["form"]["text"] for r in order)])
-        prompt = text + (
-            "\nTranslate, then compare with the reference."
-            if language == "en"
-            else "\nÜbersetze und vergleiche anschließend mit der Referenz."
-        )
-        for context in objective["contexts"]:
-            prompt += "\n" + context
-        count = sum(a["kind"] == "translation" for a in objective["assertions"])
-        answer = "\n".join(
-            ("Reading " if language == "en" else "Lesart ") + str(i + 1) + ": " + translation + "\n" + explanation
-            for i in range(count)
-        )
-        for i in range(1, count):
-            for name in ("translation", "explanation", "roles"):
-                values[f"{name}-{i}"] = values[f"{name}-0"]
-        answer += (
-            "\nSelf-assessment: compare the meaning, not the exact wording."
-            if language == "en"
-            else "\nSelbsteinschätzung: Vergleiche den Sinn, nicht den genauen Wortlaut."
-        )
-        selected_sense = canonical(senses).decode()
+    )
+    order = {
+        "preposition-noun": ("object",),
+        "noun-genitive": ("head", "dependent"),
+        "adjective-noun": ("head", "modifier"),
+        "verb-noun": ("subject", "object", "verb"),
+    }[family]
+    text = " ".join([*pattern["function_words"], *(components[r]["form"]["text"] for r in order)])
+    prompt = text + (
+        "\nTranslate, then compare with the reference."
+        if language == "en"
+        else "\nÜbersetze und vergleiche anschließend mit der Referenz."
+    )
+    for context in objective["contexts"]:
+        prompt += "\n" + context
+    count = sum(a["kind"] == "translation" for a in objective["assertions"])
+    answer = "\n".join(
+        ("Reading " if language == "en" else "Lesart ") + str(i + 1) + ": " + translation + "\n" + explanation
+        for i in range(count)
+    )
+    for i in range(1, count):
+        for name in ("translation", "explanation", "roles"):
+            values[f"{name}-{i}"] = values[f"{name}-0"]
+    answer += (
+        "\nSelf-assessment: compare the meaning, not the exact wording."
+        if language == "en"
+        else "\nSelbsteinschätzung: Vergleiche den Sinn, nicht den genauen Wortlaut."
+    )
+    selected_sense = canonical(senses).decode()
     values["rendered"] = canonical(dict(prompt=prompt, answer=answer)).decode()
     assertions = [
         dict(
@@ -363,8 +340,8 @@ def captured_answer(body: dict[str, Any], paraphrase: bool = False) -> bytes:
 
 @pytest.mark.parametrize(
     "family,language",
+    # Form cards request only typed additions; whole-card form model checks route through T-260.
     [
-        ("form", "en"),
         ("preposition-noun", "de"),
         ("noun-genitive", "en"),
         ("adjective-noun", "de"),
@@ -388,15 +365,10 @@ def test_complete_public_comparison_and_saved_reuse(
 
     monkeypatch.setattr(fixtures, "provider_answer", respond)
     profile, objectives = meaning_fixture(tmp_path, language, family)
-    # Avoid unrelated automatic infinitive objectives in this loopback journey.
-    if family == "form":
-        data = json.loads((tmp_path / "inputs.json").read_text())
-        data["entries"][0]["forms"] = data["entries"][0]["forms"][:1]
-        rebind(profile, data)
     with synthetic_pipeline_http() as (url, sent, _):
         configure_pipeline_http(profile, url)
         settings = json.loads(profile.read_text())
-        settings["selection"]["entries"] = ["v"] if family == "form" else []
+        settings["selection"]["entries"] = []
         write(profile, settings)
         output = tmp_path / "workflow"
         report = call("run", "--profile", str(profile), "--objectives", str(objectives), "--output", str(output))
@@ -415,23 +387,17 @@ def test_complete_public_comparison_and_saved_reuse(
         objective = json.loads(task["objective"])
         assert "answer_contract" not in objective
         assert canonical(sent[1]).decode().count(ANSWER_CONTRACT.split(".")[0]) == 1
-        assert ("direction" in objective) == (family == "form")
-        if family != "form":
-            assert json.loads(task["objective"])["contexts"] == [CONTEXTS[family][language]]
-            assert [e["text"] for e in task["source_evidence"] if e["source"] == "unverified-phrase-context"] == [
-                CONTEXTS[family][language]
-            ]
+        assert "direction" not in objective
+        assert json.loads(task["objective"])["contexts"] == [CONTEXTS[family][language]]
+        assert [e["text"] for e in task["source_evidence"] if e["source"] == "unverified-phrase-context"] == [
+            CONTEXTS[family][language]
+        ]
         assert "independently_grounded" not in sent[1]["messages"][1]["content"]
     before = {p: p.read_bytes() for p in (root / "stages").glob("*.json")}
     assert call("resume", "--run", str(root))["file_export"]["exported"] == 0
     assert len(sent) == 2 and all(p.read_bytes() == data for p, data in before.items())
     # Only after successful unchanged reuse, exercise custody/dependency denial.
-    if family == "form":
-        response = next(root.rglob("*.response.json"))
-        response.write_bytes(response.read_bytes() + b" ")
-        with pytest.raises(ValueError):
-            card.claims.decisions[0].reader.model_checks()
-    elif family == "preposition-noun":
+    if family == "preposition-noun":
         from latinitas_cards import latin_library
 
         changed = tmp_path / "reference.html"
@@ -463,6 +429,14 @@ def test_complete_public_comparison_and_saved_reuse(
             read_acceptance_model_checks(root, card.binding, card.versions, changed_assertions)
 
 
+def _translation_passes(root: Path) -> bool:
+    """The model-checked addition passes; whole-card routing of rule-owned assertions belongs to T-260."""
+    from latinitas_cards.research_classification import classify
+
+    (record,) = classify(root)
+    return next(o for o in record.obligations if o.assertion_id == "translation").result == "pass"
+
+
 @pytest.mark.parametrize("initial_cap,cap", [(2048, 8192), (8192, 8191)])
 def test_completed_pipeline_capacity_migration_preserves_history(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, initial_cap: int, cap: int
@@ -474,7 +448,6 @@ def test_completed_pipeline_capacity_migration_preserves_history(
     from latinitas_cards.acceptance_records import digest
     from latinitas_cards.hosted_accounting import Campaign
     from latinitas_cards.providers import Endpoint, Limits
-    from latinitas_cards.research_classification import classify
 
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     profile, objectives = meaning_fixture(tmp_path, "en")
@@ -541,7 +514,7 @@ def test_completed_pipeline_capacity_migration_preserves_history(
 
     grant(prepared)
     first = call("resume", "--run", str(root), "--allow-hosted", str(grant_path))
-    assert len(sent) == 2 and classify(root)[0].classification == "would_accept", first["stages"]
+    assert len(sent) == 2 and _translation_passes(root), first["stages"]
     charges = campaign.load().charges
     receipts = {p: p.read_bytes() for p in (root / "providers").rglob("*.response.json")}
     assert len(receipts) == 2 and len(charges) == 2
@@ -554,7 +527,7 @@ def test_completed_pipeline_capacity_migration_preserves_history(
     assert denied["stages"]["propose"][0]["reason"] == "permission_or_scope"
     grant(denied)
     call("resume", "--run", str(root), "--allow-hosted", str(grant_path))
-    assert len(sent) == 4 and classify(root)[0].classification == "would_accept"
+    assert len(sent) == 4 and _translation_passes(root)
     assert [body["max_tokens"] for body in sent[-2:]] == [cap, cap]
     assert sent[-2]["messages"][1] == sent[-1]["messages"][1]
     assert campaign.load().charges[: len(charges)] == charges
@@ -562,7 +535,7 @@ def test_completed_pipeline_capacity_migration_preserves_history(
     raw["processing"]["max_output_tokens"] = initial_cap
     write(profile, raw)
     restored = call("resume", "--run", str(root), "--profile", str(profile))
-    assert len(sent) == 4 and classify(root)[0].classification == "would_accept"
+    assert len(sent) == 4 and _translation_passes(root)
     assert len(restored["provider_calls"]) == 4
     # A stale capacity is not a waiver for damaged historical response custody.
     checker_call = restored["stages"]["counter_check"][0]["call_id"]

@@ -49,7 +49,9 @@ def test_phrase_public_source_encodings_preserve_independent_support(tmp_path: P
     parsed = PipelineProfile.read_json(profile.read_bytes())
     source = load_source(profile, parsed)
     card = current_cards(profile, parsed, Objectives.read_json(objectives.read_bytes()), tmp_path)[0][0]
-    task, scopes = _task(card, source, parsed)
+    built = _task(card, source, parsed)
+    assert built is not None
+    task, scopes = built
     assert task.reference_constraints == () and scopes
     expected, _, reason = source_claims(source, card.objective, card.versions)
     assert "construction" in expected, reason
@@ -67,12 +69,16 @@ def test_phrase_counter_task_exposes_input_facts_not_expected_proof(tmp_path: Pa
     from latinitas_cards.pipeline_consumers import Objectives
     from latinitas_cards.pipeline_orchestration import _task
     from latinitas_cards.pipeline_profile import PipelineProfile
+    from latinitas_cards.providers import ModelTask
 
     profile, objectives, _ = bennett_phrase_fixture(tmp_path, "noun-genitive")
     parsed = PipelineProfile.read_json(profile.read_bytes())
     source = load_source(profile, parsed)
     card = current_cards(profile, parsed, Objectives.read_json(objectives.read_bytes()), tmp_path)[0][0]
-    task, scope = _task(card, source, parsed)
+    built = _task(card, source, parsed)
+    assert built is not None
+    task, scope = built
+    assert isinstance(task, ModelTask)
     supplied = {
         e.reference.rsplit("/", 1)[-1]: json.loads(e.text)
         for e in task.source_evidence
