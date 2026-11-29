@@ -24,6 +24,7 @@ from .pipeline_consumers import (
     _selected,
     _selection_snapshot,
     current_cards,
+    human_destination,
     installed_handoff,
     load_run,
     load_source,
@@ -88,7 +89,9 @@ NEXT_ACTIONS: dict[str, str] = {
     "not_generated": "None. No supported recipe produced a card here.",
     "accepted": "None.",
 }
-IMPLEMENTATION_REASONS = frozenset({"stale_evidence", "binding_mismatch", "origin_mismatch", "missing_check_artifact"})
+IMPLEMENTATION_REASONS = frozenset(
+    {"stale_evidence", "binding_mismatch", "origin_mismatch", "missing_check_artifact", "invalid_review_provenance"}
+)
 
 
 class ClaimOutcome(Record):
@@ -315,7 +318,7 @@ def build_report(
                 )
     if "decide" not in stages and "decide" in index:
         for card in cards:
-            if card.analysis_path.exists() and card.claims.decisions[0].path.name != "unanalysed.json":
+            if card.analysis_path.exists() and not human_destination(card):
                 try:
                     _analysis_decision(card)
                 except (OSError, ValueError, TypeError):

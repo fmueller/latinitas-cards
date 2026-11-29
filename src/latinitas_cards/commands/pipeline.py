@@ -9,6 +9,7 @@ from ..acceptance_presentation import ACCEPTANCE_FIELDS, confirm_installation, l
 from ..acceptance_records import canonical
 from ..grammar_layout import GRAMMAR_FIELDS, GRAMMAR_LAYOUT, LAYOUT_SHA256
 from ..hosted_accounting import Campaign, CampaignAllocation
+from ..human_review import packet, record
 from ..pipeline_consumers import adapt, decide, export, handoff, load_run, load_source, preview
 from ..pipeline_orchestration import cancel, execute, prepare, reconcile_call, report
 from ..pipeline_profile import PipelineProfile, RecipeOverrides, load_pipeline_profile, resolve_recipes
@@ -20,6 +21,8 @@ from .claims import JsonOption, _emit, _error
 app = typer.Typer(help="Inspect or orchestrate evidence-gated grammar cards; explicit providers, never apply to Anki.")
 ProfileOption = Annotated[Path, typer.Option("--profile")]
 RunOption = Annotated[Path, typer.Option("--run")]
+NoteOption = Annotated[str, typer.Option("--note-id")]
+CardOption = Annotated[str, typer.Option("--card-key")]
 
 
 def _show(result: dict[str, object], machine: bool) -> None:
@@ -176,6 +179,56 @@ def export_command(
                 output_limit=output_limit,
                 after_receipt=after_receipt,
                 reconcile_receipt=reconcile_receipt,
+            ),
+            machine,
+        )
+    except (OSError, ValueError) as error:
+        _error(error, machine)
+
+
+@app.command(name="review-packet")
+def review_packet_command(
+    run: RunOption, note_id: NoteOption, card_key: CardOption, machine: JsonOption = False
+) -> None:
+    """Show one complete current card, its reviewed_sha256 and an inert evidence template; records nothing."""
+    try:
+        _emit(packet(run, note_id, card_key), machine)
+    except (OSError, ValueError) as error:
+        _error(error, machine)
+
+
+@app.command(name="review")
+def review_command(
+    run: RunOption,
+    note_id: NoteOption,
+    card_key: CardOption,
+    reviewed_sha256: Annotated[str, typer.Option("--reviewed-sha256")],
+    decision: Annotated[Literal["accepted", "withheld"], typer.Option("--decision")],
+    evidence: Annotated[Path, typer.Option("--evidence")],
+    reviewer: Annotated[str, typer.Option("--reviewer")],
+    reason: Annotated[str, typer.Option("--reason")],
+    attest_human_review: Annotated[
+        bool,
+        typer.Option(
+            "--attest-human-review",
+            help="State that you, the named reviewer, checked this exact card. Procedural; it cannot be verified.",
+        ),
+    ] = False,
+    machine: JsonOption = False,
+) -> None:
+    """Record your own decision on one complete card. Agents may prepare evidence, never this judgment."""
+    try:
+        _emit(
+            record(
+                run,
+                note_id=note_id,
+                card_key=card_key,
+                sha256=reviewed_sha256,
+                decision=decision,
+                evidence_path=evidence,
+                reviewer=reviewer,
+                reason=reason,
+                attested=attest_human_review,
             ),
             machine,
         )

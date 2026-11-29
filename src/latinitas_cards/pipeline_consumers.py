@@ -1109,7 +1109,11 @@ def current_cards(
             path = root / "decisions" / reference / (revision + ".json")
             claims = CardClaims(note_id, key, assertions, (DecisionSource(reader, path),))
             human_path = path.with_name("unanalysed.json")
-            if resolve_decisions and human_path.exists():
+            reviewed = review_path(root, path.parent, binding, versions, assertions)
+            if resolve_decisions and reviewed.exists():
+                # An explicit review of exactly this content decides this card alone, accepted or withheld.
+                claims = CardClaims(note_id, key, assertions, (DecisionSource(reader, reviewed),))
+            elif resolve_decisions and human_path.exists():
                 try:
                     if load_acceptance(human_path).origin == "human":
                         decision, eligibility = reader.read(human_path)
@@ -1118,7 +1122,7 @@ def current_cards(
                 except (ValueError, OSError, TypeError):
                     pass
             index_path = root / "stage-index.json"
-            if revision != "unanalysed" and claims.decisions[0].path != human_path and index_path.exists():
+            if revision != "unanalysed" and claims.decisions[0].path == path and index_path.exists():
                 index = decode_json(index_path.read_bytes())
                 if not isinstance(index, dict):
                     raise ValueError("invalid automatic stage index")
@@ -1165,6 +1169,39 @@ def current_cards(
         if recipe not in available
     )
     return tuple(rendered), tuple(skipped)
+
+
+def reviewed_sha256(binding: Binding, assertions: tuple[Assertion, ...]) -> str:
+    return digest({"binding": binding, "assertions": assertions})
+
+
+def review_run_id(root: Path) -> str:
+    """The run's export-receipt identity, so a copied or moved store is another run."""
+    return digest(str(root.resolve()))
+
+
+def review_path(
+    root: Path, card_decisions: Path, binding: Binding, versions: Versions, assertions: tuple[Assertion, ...]
+) -> Path:
+    """Where the whole-card review command stores its immutable decision.
+
+    The key covers run, content and implementation versions (not automatic policy), so a
+    code, model or run change makes an earlier review unreachable and the card reviewable again.
+    """
+    key = digest(
+        {
+            "run_id": review_run_id(root),
+            "reviewed_sha256": reviewed_sha256(binding, assertions),
+            "versions": versions.model_dump(exclude={"policy", "policy_sha256"}),
+        }
+    )
+    return card_decisions / f"review-{key}.json"
+
+
+def human_destination(card: Rendered) -> bool:
+    """Whether the card reads a human (or not yet analysed) decision instead of its automatic one."""
+    name = card.claims.decisions[0].path.name
+    return name == "unanalysed.json" or name.startswith("review-")
 
 
 def adapt(
@@ -1229,7 +1266,7 @@ def _decide(root: Path, profile_path: Path | None) -> dict[str, object]:
     for card in cards:
         destination = card.claims.decisions[0]
         path = card.analysis_path
-        if not path.exists() or destination.path.name == "unanalysed.json":
+        if not path.exists() or human_destination(card):
             continue
         try:
             comparison = read_source_comparison(root, card)

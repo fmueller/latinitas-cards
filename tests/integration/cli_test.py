@@ -357,6 +357,8 @@ def test_command_callbacks_are_split_into_command_modules() -> None:
         "cancel",
         "report",
         "reconcile-call",
+        "review-packet",
+        "review",
     }
     commands.remove(pipeline)
     commands.extend(pipeline.commands.values())

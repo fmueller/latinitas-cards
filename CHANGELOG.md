@@ -42,6 +42,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
   evidence and whole-card automatic exports stay withheld.
 - `pipeline export` records acceptance-bound card identities; `pipeline handoff`
   lists unresolved prior exports and manual actions without changing Anki.
+- `pipeline review` records your attested decision on one complete card shown by
+  `pipeline review-packet`; an accepted card then exports as human-reviewed.
 
 ### Fixed
 

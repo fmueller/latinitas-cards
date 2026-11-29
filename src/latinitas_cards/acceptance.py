@@ -246,7 +246,7 @@ def assess(
             return result("binding_mismatch")
         # A human approval does not acquire or lose authority through automatic
         # policy changes. Its own check commitments remain exact and immutable.
-        reason = model_check_reason(decision, root, binding, versions, assertions)
+        reason = model_check_reason(decision, root, binding, versions, assertions) or review_reason(root, decision)
         if reason:
             return result(reason)
         if decision.origin == "automatic":
@@ -299,7 +299,7 @@ def assess_evidence(
             or decision.versions.model_dump(exclude=exclusions) != versions.model_dump(exclude=exclusions)
         ):
             return result("binding_mismatch")
-        reason = model_check_reason(decision, root, binding, versions, assertions)
+        reason = model_check_reason(decision, root, binding, versions, assertions) or review_reason(root, decision)
         if reason:
             return result(reason)
         if any(c.material == "curated/1" for c in cells):
@@ -382,6 +382,13 @@ def model_check_reason(
     if not expected_checks or model_checks != expected_checks or not set(proof_ids) <= set(decision.stage_ids):
         return "stale_evidence"
     return None
+
+
+def review_reason(root: Path, decision: Acceptance) -> str | None:
+    """Provenance is required only for decisions made by the whole-card review command."""
+    from .human_review import provenance_reason
+
+    return provenance_reason(root, decision)
 
 
 @dataclass(frozen=True)
