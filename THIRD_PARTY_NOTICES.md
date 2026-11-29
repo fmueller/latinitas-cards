@@ -31,6 +31,10 @@ The default runtime resolves these direct packages from `uv.lock`:
 - `click` 8.5.0 — BSD-3-Clause
 - `typer` 0.27.3 — MIT
 - `zstandard` 0.25.0 — BSD-3-Clause
+- `pydantic-ai-slim[openai]` 2.77.0 — MIT; it adds 21 transitive packages (MIT, BSD-3-Clause,
+  Apache-2.0, ISC and MPL-2.0 `certifi`), listed in
+  [the migration inventory](docs/v0.5.0-pydantic-ai-migration-inventory.md). The version-by-version
+  audit above predates them and is refreshed at release.
 
 Their transitive runtime packages and the development group are recorded individually in
 the audit. Development-only packages are notices for source distributions and development

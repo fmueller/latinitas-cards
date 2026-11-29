@@ -441,7 +441,7 @@ def _translation_passes(root: Path) -> bool:
 def test_completed_pipeline_capacity_migration_preserves_history(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, initial_cap: int, cap: int
 ) -> None:
-    from grammar_pipeline_test import configure_pipeline_http
+    from grammar_pipeline_test import chat_envelope, configure_pipeline_http
     from providers_test import allocate, estimated_settings, permission
 
     from latinitas_cards import pipeline_orchestration as workflow
@@ -480,7 +480,7 @@ def test_completed_pipeline_capacity_migration_preserves_history(
             assert tokens <= 2048
             answer["usage"] = dict(prompt_tokens=100, completion_tokens=tokens, total_tokens=100 + tokens)
             sent.append(decoded)
-            return canonical(answer)
+            return chat_envelope(canonical(answer))
 
     monkeypatch.setattr(workflow, "HTTPTransport", Transport)
     output = tmp_path / "workflow"
@@ -496,7 +496,8 @@ def test_completed_pipeline_capacity_migration_preserves_history(
             grant_path,
             permission(
                 endpoint,
-                version=2,
+                version=4,
+                correction_chain=disclosed["correction_chain"],
                 run_id=report["run_id"],
                 config_sha256=disclosed["sent_task"]["binding"]["config_sha256"],
                 input_sha256s=[*disclosed["input_sha256s"], *disclosed["request_sha256s"]],

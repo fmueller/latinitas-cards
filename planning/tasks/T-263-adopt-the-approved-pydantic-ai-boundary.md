@@ -1,13 +1,13 @@
 ---
 id: T-263-adopt-the-approved-pydantic-ai-boundary
 title: Adopt the approved Pydantic AI boundary
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.0.md#cli-orchestration-and-provider-boundaries
 dependencies:
     - T-260-route-new-claims-and-write-safe-grouped-review
     - T-262-prove-the-bounded-pydantic-ai-adoption-boundary
-updated_at: "2026-11-29T15:57:33Z"
+updated_at: "2026-11-29T17:40:06Z"
 ---
 
 # T-263-adopt-the-approved-pydantic-ai-boundary Adopt the approved Pydantic AI boundary
@@ -42,3 +42,5 @@ After approval and separate execution authorization use implementing-changes and
 
 - 2026-11-28T23:54:21Z: Rules-first F6 acceptance latch: require independently accepted exact F5 feasibility receipt and any necessary separately approved and independently reviewed control amendment before coordinator unblocks. Completion status alone is insufficient; task creation authorizes no execution.
 - 2026-11-29T15:57:33Z: Maintainer approved exact full Pydantic AI migration revision 3 and D1-D3 on 2026-11-29, and separately authorized commit/push to main and continuation of the sequential implementation queue. Independent Opus 5.5 medium Gate 1 and Gate 2 acceptance covers archive SHA256 d1e6f41afc2d0fc1b32b4ebd6632fd1eaf1493113ae13be130699214192fff48 at base 20188db494a16e92a37a8fa6d80067dd39c2d9c6; approved package committed as 8395dd2cb45093e134dc60205baec4cfd127828d. Supersedes the builder-only latch, not runtime safeguards. Implementation stays offline; independent vertical-slice acceptance precedes shared-format pushes. T-264 and T-265 retain existing dependencies and final integration ownership.
+- 2026-11-29T17:39:12Z: Vertical-slice checkpoint accepted. Reviewed candidate: base 5ef509da3d82236532e181b45cdda5d53e6dd85c plus working-tree diff (`git diff 5ef509d -- . ':!planning'`) SHA256 38d16e0ec231b6de08bb91bca3ae6c92edf46ceb5b8a50335f1924069c93da59, verified 2026-11-29T17:36:00Z-17:39:12Z on CPython 3.14.7 and 3.13.5 with pydantic-ai-slim[openai]==2.77.0. Independent read-only QA ran the public `pipeline run --prepare-only`/`resume --allow-hosted` path on loopback receivers: shape error then typed answer with an answer-free blind role; three invalid outputs stop at three arrivals with a fourth fixture unused; restart, including changed timeout/output/model profiles with fresh grants, sends nothing (chain_not_restartable); the ledger shows `sent` and the committed request equals received bytes inside the receiver; near-cap history ends correction_not_sent:request_byte_limit; refusal/duplicate/override and hazards inside invalid JSON stop after one send; real-worker TLS deadline and cancellation leave unknown and no descendant; a widened library retry/UsageLimits still gets three sends (correction_limit, no fourth artifact); no parent-process socket connect and no placeholder credential in bodies or artifacts. A first QA round on diff 7d344e32 rejected the slice: changed limits gave a failed chain a fresh allowance. Fixed with a run/role/root-task slot guard, then accepted on 346c82bc and confirmed on the final 38d16e0e. Milestone 3 routes (native CP-3, generic json_object, MiniMax without response_format) were in the same candidate and checkpoint; golden initial/corrective bodies are frozen per route. Runtime findings on the exact pin: default retry feedback echoes rejected input values (sanitized to allowlisted metadata before send); terminal exceptions from the bridge and output validator escape run_sync unchanged, never as ModelRetry; reasoning_content is not echoed with send-back disabled; no tokenizer, price-update or telemetry network access; run_sync drives its loop on the caller thread inside the existing run/campaign locks; the model-name deprecation catalog is disabled in the explicit profile. Removed/retained inventory: docs/v0.5.0-pydantic-ai-migration-inventory.md. Limitations: safe extra fields get generic "Invalid value." feedback; in invalid JSON a non-string format or truncated task_sha256 value stays repairable (the strict reader still rejects it); lenient_library_parse and correction_history_mismatch remain defensive; no live endpoint, native-schema or MiniMax qualification.
+- 2026-11-29T17:40:06Z: verification pass

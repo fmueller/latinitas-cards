@@ -21,6 +21,7 @@ dependencies = [
     "click>=8.1,<8.6",
     "typer>=0.19.2,<0.28.0",
     "zstandard (>=0.25.0,<0.26.0)",
+    "pydantic-ai-slim[openai]==2.77.0",
 ]
 
 [project.urls]

@@ -1637,7 +1637,7 @@ def test_estimated_accounting_does_not_qualify_runtime(tmp_path: Path, monkeypat
     "change",
     ["none", "additions", "model", "url", "locality", "provider", "revision", "output", "output_low", "timeout"],
 )
-def test_minimax_estimated_runtime_admission_is_installed_and_exact(
+def test_estimated_runtime_qualification_is_invalidated_by_the_migration(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
@@ -1707,30 +1707,9 @@ def test_minimax_estimated_runtime_admission_is_installed_and_exact(
         )
     else:
         result = estimated_invoke(r, fake, permission=grant)
-    if change != "none":
-        assert result.reason == "estimated_runtime_not_qualified"
-        assert not fake.requests and not campaign.load().charges
-        return
-    assert result.state == "succeeded"
-    assert estimated_invoke(r, fake, role="counter_check", permission=grant).state == "succeeded"
-    wires = [json.loads(body) for body in fake.requests]
-    assert len(wires) == 2
-    assert wires[0]["messages"][1] == wires[1]["messages"][1]
-    assert json.loads(wires[1]["messages"][1]["content"]) == json.loads(canonical(task()))
-    for wire in wires:
-        rules = wire["messages"][0]["content"].split("\n", 1)[0]
-        assert rules.count("selected_sense") == 1 and "MiniMax" not in rules
-        assert set(wire) == {
-            "model",
-            "messages",
-            "stream",
-            "max_completion_tokens",
-            "reasoning_effort",
-        }
-        assert wire["model"] == "MiniMax-M3.1-Flash" and wire["stream"] is False
-        assert wire["max_completion_tokens"] == 2048 and wire["reasoning_effort"] == "low"
-        assert "response_format" not in wire
-    assert len(campaign.load().charges) == 2
+    # The exact legacy MiniMax wire was the only qualified runtime; the Agent route needs fresh qualification.
+    assert result.reason == "estimated_runtime_not_qualified"
+    assert not fake.requests and not campaign.load().charges
 
 
 @pytest.mark.parametrize("migration", ["wire", "output"])
@@ -1762,10 +1741,12 @@ def test_minimax_historical_wire_stays_readable_and_charged(
 
     def grant(r: ProviderRun) -> HostedPermission:
         disclosed = json.loads(r.disclosure(task(), SCOPE, recipe="form_recognition"))
+        chain = {"correction_chain": disclosed["correction_chain"]} if "correction_chain" in disclosed else {}
         return permission(
             ep,
             run_id=r.run_id,
-            version=2,
+            version=4 if chain else 2,
+            **chain,
             accounting=settings.model_dump(mode="json"),
             effective_limits_sha256=digest(limits),
             max_microdollars=25000000,
@@ -1789,6 +1770,8 @@ def test_minimax_historical_wire_stays_readable_and_charged(
         }
     )
     with monkeypatch.context() as old:
+        # Before the Agent migration, hosted chat used the custom wire.
+        old.setattr(provider_module, "hosted_route", lambda endpoint: None)
         old.setattr(provider_module, "_request", historical_request)
         r = opened()
         old_grant = grant(r)
@@ -1809,23 +1792,39 @@ def test_minimax_historical_wire_stays_readable_and_charged(
     assert (reopened.root / "provider-ledger.json").read_bytes() == old_ledger
     assert campaign.load().charges == (old_charge,)
     assert reopened.completed("proposal", task(), SCOPE) is None
-    fake = Fake([reply])
-    assert estimated_invoke(reopened, fake, permission=old_grant).reason == "permission_or_scope"
+    fake = Fake([reply_envelope(reply)])
+    # An old in-progress run never resumes into the migrated route, with old or fresh chain authority.
+    for authority in (old_grant, grant(reopened)):
+        assert estimated_invoke(reopened, fake, permission=authority).reason == "legacy_hosted_run_requires_new_run"
     assert not fake.requests and reopened.calls() == (old_call,)
-    fresh_grant = grant(reopened)
-    assert estimated_invoke(reopened, fake, permission=fresh_grant).state == "succeeded"
+    other = opened(tmp_path / "other-run", run_id="other-run")
+    assert estimated_invoke(other, fake, permission=grant(other)).state == "succeeded"
     assert len(fake.requests) == 1 and "response_format" not in json.loads(fake.requests[0])
     assert json.loads(fake.requests[0])["max_completion_tokens"] == limits.max_output_tokens
-    new_call = reopened.calls()[1]
+    new_call = other.calls()[0]
     assert new_call.request_sha256 != old_call.request_sha256 and new_call.stage_id != old_call.stage_id
     assert reopened.calls()[0] == old_call and campaign.load().charges[0] == old_charge
     assert campaign.load().charges[1].reservation.output_tokens == limits.max_output_tokens
-    assert len(campaign.load().charges) == 2
-    assert estimated_invoke(reopened, fake, role="counter_check", permission=fresh_grant).reason == "budget_exhausted"
-    other = opened(tmp_path / "other-run", run_id="other-run")
-    result = estimated_invoke(other, fake, permission=grant(other))
+    # The new run consumes the campaign's remaining capacity; it gets no fresh allowance.
+    result = estimated_invoke(other, fake, role="counter_check", permission=grant(other))
     assert result.state == "deferred" and result.reason == "campaign_budget_exhausted"
     assert len(fake.requests) == 1 and len(campaign.load().charges) == 2
+
+
+def reply_envelope(raw: bytes) -> bytes:
+    """The complete chat-completion envelope the SDK requires on migrated routes."""
+    data = json.loads(raw)
+    choice = data["choices"][0]
+    return canonical(
+        {
+            **data,
+            "id": "synthetic",
+            "object": "chat.completion",
+            "created": 1,
+            "model": "synthetic",
+            "choices": [{**choice, "index": 0, "message": {"role": "assistant", **choice["message"]}}],
+        }
+    )
 
 
 @pytest.mark.parametrize("outcome", ["usage_ok", "usage_above", "contract_violation"])

@@ -6,6 +6,9 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Added
 
+- Hosted OpenAI-compatible pipeline calls now run through Pydantic AI, which may
+  re-prompt each role/card up to twice after invalid JSON or answer shape; the report
+  lists every rejected attempt. Hosted runs need a new version 3/4 permission.
 - Pipeline profiles, including estimated-accounting ones, can set `processing.retries`
   up to 2; only connection failures that sent no request retry, each separately charged.
 - Development pipeline profiles can select up to 8192 output tokens per call;

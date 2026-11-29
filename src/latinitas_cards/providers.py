@@ -10,6 +10,7 @@ import contextlib
 import fcntl
 import hashlib
 import http.client
+import json
 import math
 import multiprocessing
 import os
@@ -19,6 +20,7 @@ import socket
 import ssl
 import string
 import time
+import unicodedata
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -38,7 +40,7 @@ from .claim_review import Evidence
 from .form_additions import CONTRACT as FORM_ADDITIONS_CONTRACT
 from .form_additions import PROMPT_VERSIONS as FORM_ADDITIONS_PROMPTS
 from .form_additions import ContractViolation, FormAdditionsAnswer, FormAdditionsTask, canonical_assertions
-from .hosted_accounting import Campaign, Charge, EstimatedAccounting, Reservation, reported_usage
+from .hosted_accounting import Campaign, Charge, EstimatedAccounting, Pricing, Reservation, Usage, reported_usage
 from .phrase_inputs import Features
 
 type Role = Literal["proposal", "counter_check"]
@@ -111,9 +113,76 @@ class Scope(Record):
     language: Literal["de", "en"]
 
 
+MAX_REQUEST_BYTES: Literal[16384] = 16384
+HOSTED_LIBRARY: Literal["pydantic-ai-slim==2.77.0"] = "pydantic-ai-slim==2.77.0"
+
+
+class RouteProfile(Record):
+    """The frozen wire profile of a migrated hosted route; library model-name defaults never apply."""
+
+    format: Literal["latinitas-hosted-route"] = "latinitas-hosted-route"
+    version: Literal[1] = 1
+    library: Literal["pydantic-ai-slim==2.77.0"] = HOSTED_LIBRARY
+    output_mode: Literal["native", "prompted"]
+    response_format: Literal["json_schema", "json_object"] | None
+    token_field: Literal["max_tokens", "max_completion_tokens"]
+    reasoning_effort: Literal["low"] | None
+    projection: Literal["cp-3"] | None
+
+
+def hosted_route(endpoint: Endpoint) -> RouteProfile | None:
+    """Hosted OpenAI-compatible chat routes run through the Agent; everything else keeps its own path."""
+    if endpoint.locality != "hosted" or endpoint.provider not in ("openai", "openai-json-schema"):
+        return None
+    if endpoint.provider == "openai-json-schema":
+        return RouteProfile(
+            output_mode="native",
+            response_format="json_schema",
+            token_field="max_tokens",
+            reasoning_effort=None,
+            projection="cp-3",
+        )
+    minimax = urlsplit(endpoint.url).hostname in ("api.minimax.io", "api.minimaxi.com")
+    flash = _minimax_chat(endpoint)
+    return RouteProfile(
+        output_mode="prompted",
+        response_format=None if minimax else "json_object",
+        token_field="max_completion_tokens" if flash else "max_tokens",
+        reasoning_effort="low" if flash else None,
+        projection=None,
+    )
+
+
+class CorrectionChain(Record):
+    """Disclosed authority for one role/card chain: an initial request plus bounded corrections.
+
+    A correction may only append that role's preceding admitted answer and one allowlisted
+    validation-feedback message to its unchanged parent request.
+    """
+
+    format: Literal["latinitas-correction-chain"] = "latinitas-correction-chain"
+    version: Literal[1] = 1
+    library: Literal["pydantic-ai-slim==2.77.0"] = HOSTED_LIBRARY
+    max_corrections: int = Field(default=2, ge=0, le=2)
+    max_presend_retries: int = Field(ge=0, le=2)
+    max_request_bytes: Literal[16384] = MAX_REQUEST_BYTES
+    max_chain_seconds: int = Field(gt=0, le=600)
+    feedback: Literal["allowlisted-validation-feedback/1"] = "allowlisted-validation-feedback/1"
+    history: Literal["append-admitted-answer-and-feedback/1"] = "append-admitted-answer-and-feedback/1"
+
+
+def correction_chain(limits: Limits) -> CorrectionChain:
+    # Every send and pre-send backoff (at most 4 seconds per step) of at most three output steps.
+    steps = 3
+    return CorrectionChain(
+        max_presend_retries=limits.retries,
+        max_chain_seconds=steps * ((limits.retries + 1) * limits.timeout_seconds + 4),
+    )
+
+
 class HostedPermission(Record):
     format: Literal["latinitas-hosted-permission"]
-    version: Literal[1, 2]
+    version: Literal[1, 2, 3, 4]
     permission_id: Hash
     run_id: Text
     endpoint_sha256s: tuple[Hash, ...]
@@ -129,19 +198,30 @@ class HostedPermission(Record):
 
     @model_validator(mode="after")
     def commitment(self) -> Self:
-        if (self.version == 2) != isinstance(self, EstimatedHostedPermission):
-            raise ValueError("estimated accounting requires permission version 2")
+        if (self.version in (2, 4)) != isinstance(self, EstimatedHostedPermission):
+            raise ValueError("estimated accounting requires permission version 2 or 4")
+        if (self.version in (3, 4)) != (self.chain() is not None):
+            raise ValueError("correction-chain authority requires permission version 3 or 4")
         if self.permission_id != digest(self.model_dump(mode="json", exclude={"permission_id"})):
             raise ValueError("permission digest mismatch")
         if datetime.fromisoformat(self.confirmed_at) >= datetime.fromisoformat(self.expires_at):
             raise ValueError("permission expires before confirmation")
         return self
 
+    def chain(self) -> CorrectionChain | None:
+        return cast(CorrectionChain | None, getattr(self, "correction_chain", None))
+
     @classmethod
     def read_json(cls, data: bytes | str) -> Self:
         raw = decode_json(data)
-        if cls is HostedPermission and isinstance(raw, dict) and raw.get("version") == 2:
-            return cast(Self, EstimatedHostedPermission.read_json(data))
+        version = raw.get("version") if isinstance(raw, dict) else None
+        if cls is HostedPermission and version in (2, 3, 4):
+            subclasses: dict[object, type[HostedPermission]] = {
+                2: EstimatedHostedPermission,
+                3: ChainPermission,
+                4: EstimatedChainPermission,
+            }
+            return cast(Self, subclasses[version].read_json(data))
         return super().read_json(data)
 
 
@@ -151,6 +231,18 @@ class EstimatedHostedPermission(HostedPermission):
     max_microdollars: int = Field(gt=0, le=25000000)
     max_execution_seconds: int = Field(gt=0, le=86400)
     possible_existing_credits_use: Literal[True]
+
+
+class ChainPermission(HostedPermission):
+    """Version 3: guaranteed-mode authority that also covers the disclosed correction chain."""
+
+    correction_chain: CorrectionChain
+
+
+class EstimatedChainPermission(EstimatedHostedPermission):
+    """Version 4: estimated-accounting authority that also covers the disclosed correction chain."""
+
+    correction_chain: CorrectionChain
 
 
 class ModelTask(Record):
@@ -224,7 +316,7 @@ def compare_answers(proposal: ModelAnswer, counter: ModelAnswer) -> Comparison:
 
 class Call(Record):
     format: Literal["latinitas-call"] = "latinitas-call"
-    version: Literal[1] = 1
+    version: Literal[1, 2] = 1
     call_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     stage_id: Hash
     endpoint_sha256: Hash
@@ -239,11 +331,31 @@ class Call(Record):
     provider_request_id: Text | None
     reason: Text | None
 
+    @model_validator(mode="after")
+    def chained(self) -> Self:
+        if (self.version == 2) != isinstance(self, ChainCall):
+            raise ValueError("correction-chain attempts require call version 2")
+        return self
+
+
+class ChainCall(Call):
+    """One dispatch of a correction chain, bound to its root task/request and its parent send."""
+
+    version: Literal[1, 2] = 2
+    role: Role
+    route_sha256: Hash
+    chain_sha256: Hash
+    root_task_sha256: Hash
+    root_request_sha256: Hash
+    parent_call_id: str | None = Field(pattern=r"^[0-9a-f]{32}$")
+    step: int = Field(ge=0, le=2)
+    dispatch: int = Field(ge=0, le=2)
+
 
 class Ledger(Record):
     run_id: Text
     config_sha256: Hash
-    calls: tuple[Call, ...]
+    calls: tuple[ChainCall | Call, ...]
     abandoned: tuple[Text, ...]
 
     @model_validator(mode="after")
@@ -442,6 +554,20 @@ def prompt_versions(task: Task) -> dict[Role, str]:
     return FORM_ADDITIONS_PROMPTS if isinstance(task, FormAdditionsTask) else PROMPT_VERSIONS
 
 
+def instruction(task: Task, prompt_version: str) -> str:
+    """The installed system instruction of every chat protocol, including the answer schema."""
+    contract = FORM_ADDITIONS_CONTRACT if isinstance(task, FormAdditionsTask) else ANSWER_CONTRACT
+    schema = answer_type(task).model_json_schema()
+    return (
+        "Return only one JSON object that matches the answer schema below. "
+        + contract
+        + " "
+        + prompt_version
+        + "\n"
+        + canonical(schema).decode()
+    )
+
+
 def _request(endpoint: Endpoint, task: Task, prompt_version: str, output: int) -> bytes:
     # Both roles solve the same proposal-free task. Model/source data cannot alter
     # the installed instruction, endpoint, headers, output cap or destinations.
@@ -457,10 +583,9 @@ def _request(endpoint: Endpoint, task: Task, prompt_version: str, output: int) -
                 "max_output_tokens": output,
             }
         )
-    instruction = "Return only one JSON object that matches the answer schema below. " + contract + " "
     schema = (FormAdditionsAnswer if additions else ModelAnswer).model_json_schema()
     messages = [
-        {"role": "system", "content": instruction + prompt_version + "\n" + canonical(schema).decode()},
+        {"role": "system", "content": instruction(task, prompt_version)},
         {"role": "user", "content": canonical(task).decode()},
     ]
     if endpoint.provider == "ollama":
@@ -660,24 +785,157 @@ def _answer(endpoint: Endpoint, raw: bytes, task: Task) -> ModelAnswer:
             if not isinstance(text, str):
                 raise ValueError("missing answer")
             raw = text.encode()
-        if isinstance(task, FormAdditionsTask):
-            additions = FormAdditionsAnswer.read_json(raw)
-            return ModelAnswer(
-                format="latinitas-model-answer",
-                version=1,
-                task_sha256=additions.task_sha256,
-                assertions=canonical_assertions(task, additions),
-                alternatives=additions.alternatives,
-                objections=additions.objections,
-            )
-        answer = ModelAnswer.read_json(raw)
-        if answer.task_sha256 != task.task_sha256:
-            raise ValueError("response task mismatch")
-        _exercise_contract(task, answer)
+        return typed_answer(task, answer_type(task).read_json(raw))
     except RecursionError:
         # Pathologically nested output is malformed, not a transport failure.
         raise ValueError("answer nested too deep") from None
-    return answer
+
+
+def answer_type(task: Task) -> type[ModelAnswer] | type[FormAdditionsAnswer]:
+    return FormAdditionsAnswer if isinstance(task, FormAdditionsTask) else ModelAnswer
+
+
+def typed_answer(task: Task, typed: ModelAnswer | FormAdditionsAnswer) -> ModelAnswer:
+    """Deterministic domain mapping of a strictly typed answer, shared by every protocol."""
+    if isinstance(typed, FormAdditionsAnswer):
+        assert isinstance(task, FormAdditionsTask)
+        return ModelAnswer(
+            format="latinitas-model-answer",
+            version=1,
+            task_sha256=typed.task_sha256,
+            assertions=canonical_assertions(task, typed),
+            alternatives=typed.alternatives,
+            objections=typed.objections,
+        )
+    if isinstance(task, FormAdditionsTask) or typed.task_sha256 != task.task_sha256:
+        raise ValueError("response task mismatch")
+    _exercise_contract(task, typed)
+    return typed
+
+
+class ChainStop(Exception):  # noqa: N818 - an outcome, not an error report
+    """A terminal correction-chain outcome. Deliberately not ValueError, so no validator turns it into a retry."""
+
+    def __init__(self, reason: str, state: Literal["failed", "unknown", "cancelled", "deferred"] = "failed") -> None:
+        self.reason = reason
+        self.state = state
+        super().__init__(reason)
+
+
+# Keys that would restate or change rule-fixed task facts; neither answer schema has them.
+_OVERRIDE_KEYS = frozenset(
+    {"binding", "target", "form", "surface", "features", "cue", "sense_key", "recipe", "objective", "requested"}
+)
+
+
+def _unsafe(text: str) -> bool:
+    return bool(_CONTROL.search(text)) or any(unicodedata.category(c) in ("Cf", "Zl", "Zp") for c in text)
+
+
+def _identity_values(task: Task) -> dict[str, str]:
+    """Answer keys an output may restate only with the task's own value."""
+    return {
+        "task_sha256": task.task_sha256,
+        "format": "latinitas-form-additions-answer"
+        if isinstance(task, FormAdditionsTask)
+        else "latinitas-model-answer",
+    }
+
+
+_LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)(?:(")(\s*:)?)?', re.DOTALL)
+
+
+def _screen_literals(content: str, task: Task) -> None:
+    """Terminal hazards stay terminal inside invalid JSON: unsafe escaped text and override keys.
+
+    Each string literal is decoded for screening only; nothing here is accepted or repaired.
+    """
+    literals = list(_LITERAL.finditer(content))
+    expected = _identity_values(task)
+    for index, match in enumerate(literals):
+        try:
+            text = json.loads('"' + match[1] + '"')
+        except ValueError:
+            text = match[1]
+        if _unsafe(text):
+            raise ChainStop("unsafe_content")
+        if not match[3]:
+            continue
+        if text in _OVERRIDE_KEYS:
+            raise ChainStop("identity_override")
+        # Compare an identity key only with a complete string value that directly follows it.
+        following = literals[index + 1] if index + 1 < len(literals) else None
+        if (
+            text in expected
+            and following is not None
+            and not content[match.end() : following.start()].strip()
+            and following[2]
+            and not following[3]
+        ):
+            try:
+                value = json.loads('"' + following[1] + '"')
+            except ValueError:
+                continue
+            if value != expected[text]:
+                raise ChainStop("identity_override")
+
+
+def chain_content(raw: bytes, task: Task) -> str:
+    """Application raw preflight for migrated routes; returns admitted content, never a typed answer.
+
+    Terminal envelope/content hazards raise ChainStop before the library sees them. Content
+    with invalid JSON syntax or schema shape is returned unchanged for strict typed validation.
+    """
+    try:
+        data = decode_json(raw)
+    except (ValueError, RecursionError):
+        raise ChainStop("invalid_envelope") from None
+    choices = data.get("choices") if isinstance(data, dict) else None
+    if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+        raise ChainStop("invalid_envelope")
+    if choices[0].get("finish_reason") != "stop":
+        raise ChainStop("incomplete_output")
+    message = choices[0].get("message")
+    if not isinstance(message, dict) or any(message.get(k) for k in ("tool_calls", "function_call", "refusal")):
+        raise ChainStop("tools_or_refusal")
+    content = message.get("content")
+    if not isinstance(content, str) or not content.strip():
+        raise ChainStop("empty_output")
+    if "```" in content:
+        raise ChainStop("fenced_output")
+    if _unsafe(content):
+        raise ChainStop("unsafe_content")
+    try:
+        value = decode_json(content)
+    except json.JSONDecodeError:
+        _screen_literals(content, task)
+        return content  # Repairable syntax: never repaired or partially parsed here.
+    except (ValueError, RecursionError):
+        raise ChainStop("duplicate_or_nonfinite") from None
+    if any(_unsafe(text) for text in _strings(value)):
+        raise ChainStop("unsafe_content")
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, dict):
+            if _OVERRIDE_KEYS & set(item):
+                raise ChainStop("identity_override")
+            pending.extend(item.values())
+        elif isinstance(item, list):
+            pending.extend(item)
+    if isinstance(value, dict) and any(
+        key in value and value[key] != want for key, want in _identity_values(task).items()
+    ):
+        raise ChainStop("identity_override")
+    return content
+
+
+def chain_answer(raw: bytes, task: Task) -> ModelAnswer:
+    """Offline read of a stored migrated response: the runtime preflight and the same strict output class."""
+    try:
+        return typed_answer(task, answer_type(task).read_json(chain_content(raw, task)))
+    except RecursionError:
+        raise ValueError("answer nested too deep") from None
 
 
 def _write(path: Path, data: bytes) -> None:
@@ -693,6 +951,39 @@ def _write(path: Path, data: bytes) -> None:
         os.fsync(fd)
     finally:
         os.close(fd)
+
+
+def _denied(reason: str) -> Literal["failed", "cancelled", "deferred"]:
+    if reason.startswith("cancelled"):
+        return "cancelled"
+    return "failed" if reason == "request_byte_limit" else "deferred"
+
+
+@dataclass
+class _Chain:
+    """One dispatching role/card correction chain; the durable ledger stays authoritative."""
+
+    role: Role
+    endpoint: Endpoint
+    task: Task
+    scope: tuple[Scope, ...]
+    permission: HostedPermission | None
+    transport: Transport
+    token_bound: Callable[[bytes], int] | None
+    cancel: Event
+    identity: str
+    route: RouteProfile
+    chain: CorrectionChain
+    deadline: float
+    rate: Pricing | None
+    root_request_sha256: str | None = None
+    parent: ChainCall | None = None  # The latest sent call.
+    parent_body: bytes | None = None
+    content: str | None = None  # The parent's admitted content.
+    open: bool = False  # The parent awaits typed validation.
+    usage: Usage | None = None
+    elapsed_milliseconds: int = 0
+    last_call_id: str | None = None  # The latest attempted dispatch, for reports and reconciliation.
 
 
 class ProviderRun:
@@ -770,6 +1061,13 @@ class ProviderRun:
         endpoint = self.endpoints[role]
         if endpoint is None:
             return None
+        if hosted_route(endpoint) is not None:
+            chain_identity = self._chain_identity(role, endpoint, task, scope)
+            with self._lock():
+                for call in self._load().calls:
+                    if isinstance(call, ChainCall) and call.stage_id == chain_identity and call.state == "succeeded":
+                        return self._completed(endpoint, task, scope, call)
+            # Historical legacy-wire calls stay readable below; they never authorize a new dispatch.
         body = _request(endpoint, task, prompt_versions(task)[role], self.limits.max_output_tokens)
         identity = self._identity(role, endpoint, body, scope)
         with self._lock():
@@ -787,13 +1085,24 @@ class ProviderRun:
     ) -> str:
         task.validate_recipe(recipe)
         requests = {
-            role: decode_json(_request(ep, task, prompt_versions(task)[role], self.limits.max_output_tokens))
+            role: decode_json(self._initial_body(role, ep, task))
             for role, ep in self.endpoints.items()
             if ep is not None
         }
+        routes = {role: route for role, ep in self.endpoints.items() if ep is not None and (route := hosted_route(ep))}
         return canonical(
             {
                 "endpoints": self.endpoints,
+                **(
+                    {
+                        "hosted_routes": routes,
+                        "correction_chain": correction_chain(self.limits),
+                        "corrections": "Pydantic AI may re-prompt each role/card at most twice after invalid JSON "
+                        "or answer shape, appending only that role's own answer and allowlisted error metadata.",
+                    }
+                    if routes
+                    else {}
+                ),
                 "sent_task": task,
                 "data_scope": scope,
                 "limits": self.limits,
@@ -820,6 +1129,14 @@ class ProviderRun:
                 "retention": "Owner-only local run artifacts; remote retention: " + retention,
             }
         ).decode()
+
+    def _initial_body(self, role: Role, endpoint: Endpoint, task: Task) -> bytes:
+        route = hosted_route(endpoint)
+        if route is None:
+            return _request(endpoint, task, prompt_versions(task)[role], self.limits.max_output_tokens)
+        from .hosted_agent import initial_body
+
+        return initial_body(endpoint, route, task, role, self.limits.max_output_tokens)
 
     def _permitted(
         self,
@@ -906,24 +1223,23 @@ class ProviderRun:
             return Result("deferred", "invalid_recipe_target")
         if prompt_version != prompt_versions(task)[role]:
             return Result("deferred", "unsupported_prompt_version")
+        route = hosted_route(ep)
+        if route is not None:
+            return self._chain_request(
+                role, ep, route, task, scope, transport, token_bound, permission, cancel or Event()
+            )
         body = _request(ep, task, prompt_version, self.limits.max_output_tokens)
         request_sha256 = hashlib.sha256(body).hexdigest()
         if not self._permitted(ep, task, scope, permission, request_sha256):
             return Result("deferred", "permission_or_scope")
         rate = None
         if self.accounting:
-            # Runtime qualification covers only the legacy protocol it was established for.
-            if self.accounting.purpose == "runtime" and not (
-                not isinstance(task, FormAdditionsTask)
-                and _minimax_chat(ep)
-                and self.accounting.service_revision is None
-                and self.limits.max_output_tokens == 2048
-                and self.limits.timeout_seconds == 60
-            ):
+            # Runtime qualification covered only the legacy MiniMax wire, which now runs through the Agent.
+            if self.accounting.purpose == "runtime":
                 return Result("deferred", "estimated_runtime_not_qualified")
             if token_bound is not None:
                 return Result("deferred", "accounting_mode_conflict")
-            if len(body) > 16384:
+            if len(body) > MAX_REQUEST_BYTES:
                 return Result("deferred", "request_byte_limit")
             rate = next((p for p in self.accounting.pricing if p.applicable(digest(ep))), None)
             if rate is None:
@@ -1147,6 +1463,359 @@ class ProviderRun:
                     return Result("cancelled", "cancelled_during_backoff", call_id)
         raise AssertionError("bounded attempt loop must return")
 
+    def _chain_identity(self, role: Role, endpoint: Endpoint, task: Task, scope: tuple[Scope, ...]) -> str:
+        """Stable per run/role/card: its counters and history never reset on restart."""
+        return digest(
+            {
+                "role": role,
+                "endpoint": endpoint,
+                "route": hosted_route(endpoint),
+                "chain": correction_chain(self.limits),
+                "task": task,
+                "prompt_version": prompt_versions(task)[role],
+                "max_output_tokens": self.limits.max_output_tokens,
+                "scope": scope,
+                **({"accounting": self.accounting} if self.accounting else {}),
+            }
+        )
+
+    def _chain_request(
+        self,
+        role: Role,
+        ep: Endpoint,
+        route: RouteProfile,
+        task: Task,
+        scope: tuple[Scope, ...],
+        transport: Transport,
+        token_bound: Callable[[bytes], int] | None,
+        permission: HostedPermission | None,
+        cancel: Event,
+    ) -> Result:
+        from .hosted_agent import run_chain  # Only a migrated hosted dispatch imports the library.
+
+        rate = None
+        if self.accounting:
+            # Qualification covered the legacy wire only; the migrated route needs fresh qualification.
+            if self.accounting.purpose == "runtime":
+                return Result("deferred", "estimated_runtime_not_qualified")
+            if token_bound is not None:
+                return Result("deferred", "accounting_mode_conflict")
+            rate = next((p for p in self.accounting.pricing if p.applicable(digest(ep))), None)
+            if rate is None:
+                return Result("deferred", "missing_applicable_pricing")
+        elif token_bound is None:
+            return Result("deferred", "missing_token_bound")
+        chain = correction_chain(self.limits)
+        identity = self._chain_identity(role, ep, task, scope)
+        with self._lock(), self.campaign.lock() if self.campaign else contextlib.nullcontext():
+            ledger = self._load()
+            if any(type(c) is Call and c.endpoint_sha256 == digest(ep) for c in ledger.calls):
+                return Result("deferred", "legacy_hosted_run_requires_new_run")
+            previous = [c for c in ledger.calls if isinstance(c, ChainCall) and c.stage_id == identity]
+            done = next((c for c in previous if c.state == "succeeded"), None)
+            if done is not None:
+                return self._completed(ep, task, scope, done)
+            # A failed or interrupted chain for this role/card never restarts in this run, even under
+            # changed limits, endpoint or scope, so no fresh allowance appears. A superseded completed
+            # chain may be followed by a new one, which consumes the remaining budget.
+            slot = [
+                c
+                for c in ledger.calls
+                if isinstance(c, ChainCall) and (c.role, c.root_task_sha256) == (role, digest(task))
+            ]
+            unfinished = [c for c in slot if not any(o.stage_id == c.stage_id and o.state == "succeeded" for o in slot)]
+            if unfinished:
+                last = unfinished[-1]
+                return Result(
+                    "unknown" if last.state in ("prepared", "sent", "unknown") else "failed",
+                    "chain_not_restartable",
+                    last.call_id,
+                )
+            if any(
+                c.state in ("sent", "prepared", "unknown") and c.call_id not in ledger.abandoned for c in ledger.calls
+            ):
+                return Result("deferred", "in_flight_unknown")
+            state = _Chain(
+                role=role,
+                endpoint=ep,
+                task=task,
+                scope=scope,
+                permission=permission,
+                transport=transport,
+                token_bound=token_bound,
+                cancel=cancel,
+                identity=identity,
+                route=route,
+                chain=chain,
+                deadline=time.monotonic() + chain.max_chain_seconds,
+                rate=rate,
+            )
+            try:
+                answer = run_chain(self, state)
+            except ChainStop as stop:
+                if state.open:
+                    self._chain_finish(state, "failed", stop.reason)
+                return Result(stop.state, stop.reason, state.last_call_id)
+            self._chain_finish(state, "succeeded", None)
+            assert state.parent is not None
+            return Result("succeeded", "transport_only_not_acceptance", state.parent.call_id, answer)
+
+    def _chain_limits(self, state: _Chain) -> tuple[int, int, int]:
+        max_calls, max_tokens, timeout = self.limits.max_calls, self.limits.max_tokens, self.limits.timeout_seconds
+        if state.permission is not None:
+            max_calls = min(max_calls, state.permission.max_calls)
+            max_tokens = min(max_tokens, state.permission.max_tokens)
+            timeout = min(timeout, state.permission.timeout_seconds)
+        return max_calls, max_tokens, timeout
+
+    def _chain_bound(self, state: _Chain, body: bytes) -> int | None:
+        bound = 2 * len(body) + 8192 if self.accounting else cast(Callable[[bytes], int], state.token_bound)(body)
+        return bound if type(bound) is int and bound > 0 else None
+
+    def _chain_admission(self, state: _Chain, body: bytes) -> str | None:
+        """Every check that can deny an actual prepared body before anything is reserved for it."""
+        if state.cancel.is_set():
+            return "cancelled_before_dispatch"
+        if len(body) > state.chain.max_request_bytes:
+            return "request_byte_limit"
+        max_calls, max_tokens, timeout = self._chain_limits(state)
+        if time.monotonic() + timeout > state.deadline:
+            return "chain_deadline"
+        request_sha256 = state.root_request_sha256 or hashlib.sha256(body).hexdigest()
+        if (
+            state.permission is None
+            or state.permission.chain() != state.chain
+            or not self._permitted(state.endpoint, state.task, state.scope, state.permission, request_sha256)
+        ):
+            return "permission_or_scope"
+        bound = self._chain_bound(state, body)
+        if bound is None:
+            return "invalid_token_bound"
+        ledger = self._load()
+        if (
+            len(ledger.calls) >= max_calls
+            or sum(c.reserved_tokens for c in ledger.calls) + bound + self.limits.max_output_tokens > max_tokens
+        ):
+            return "budget_exhausted"
+        return None
+
+    def _chain_replace(self, call: ChainCall) -> None:
+        ledger = self._load()
+        self._save(
+            ledger.model_copy(update={"calls": tuple(call if c.call_id == call.call_id else c for c in ledger.calls)})
+        )
+
+    def _chain_finish(self, state: _Chain, outcome: Literal["succeeded", "failed"], reason: str | None) -> None:
+        assert state.parent is not None
+        state.parent = state.parent.model_copy(update={"state": outcome, "reason": reason})
+        state.open = False
+        self._chain_replace(state.parent)
+        if self.campaign:
+            self.campaign.finish(
+                state.parent.call_id,
+                state=outcome,
+                usage=state.usage,
+                stop_reason=None,
+                elapsed_milliseconds=state.elapsed_milliseconds,
+            )
+
+    def _chain_send(self, state: _Chain, body: bytes) -> bytes:
+        """Admit, reserve, commit and send one actual chain body; return its screened response.
+
+        A correction's parent is classified repairable only once the correction is admitted;
+        otherwise it records why the correction was not sent. The caller holds the run locks.
+        """
+        if state.open and state.parent is not None and state.parent.step >= state.chain.max_corrections:
+            # The application, not the library's retry setting, bounds a chain to three sends.
+            self._chain_finish(state, "failed", "correction_limit")
+            raise ChainStop("correction_limit")
+        why = self._chain_admission(state, body)
+        if why is not None:
+            if state.open:
+                self._chain_finish(state, "failed", "correction_not_sent:" + why)
+            raise ChainStop(why, _denied(why))
+        opened = state.open
+        if opened:
+            self._chain_finish(state, "failed", "repairable_output")
+        parent = state.parent if opened else None
+        if state.root_request_sha256 is None:
+            state.root_request_sha256 = hashlib.sha256(body).hexdigest()
+        step = 0 if parent is None else parent.step + 1
+        for dispatch in range(self.limits.retries + 1):
+            if dispatch:
+                if state.cancel.wait(_backoff(dispatch)):
+                    raise ChainStop("cancelled_during_backoff", "cancelled")
+                if why := self._chain_admission(state, body):
+                    raise ChainStop(why, _denied(why))
+            raw = self._chain_dispatch(state, body, parent, step, dispatch)
+            if raw is not None:
+                state.parent_body = body
+                return raw
+        raise ChainStop("transient")
+
+    def _chain_dispatch(
+        self, state: _Chain, body: bytes, parent: ChainCall | None, step: int, dispatch: int
+    ) -> bytes | None:
+        """One attempted dispatch. Returns None after a proven pre-send transient failure."""
+        ep, permission = state.endpoint, state.permission
+        max_calls, max_tokens, timeout = self._chain_limits(state)
+        bound = self._chain_bound(state, body)
+        if bound is None:
+            raise ChainStop("invalid_token_bound", "deferred")
+        request_sha256 = hashlib.sha256(body).hexdigest()
+        ledger = self._load()
+        call_id = uuid4().hex
+        # Validate the durable record before any reservation exists for it.
+        request_path = f"{call_id}.request.json"
+        assert state.root_request_sha256 is not None
+        call = ChainCall(
+            call_id=call_id,
+            stage_id=state.identity,
+            endpoint_sha256=digest(ep),
+            request_sha256=request_sha256,
+            request_artifact=request_path,
+            response_sha256=None,
+            response_artifact=None,
+            state="prepared",
+            attempts=1,
+            reserved_tokens=bound + self.limits.max_output_tokens,
+            used_tokens=None,
+            provider_request_id=None,
+            reason=None,
+            role=state.role,
+            route_sha256=digest(state.route),
+            chain_sha256=digest(state.chain),
+            root_task_sha256=digest(state.task),
+            root_request_sha256=state.root_request_sha256,
+            parent_call_id=parent.call_id if parent else None,
+            step=step,
+            dispatch=dispatch,
+        )
+        if self.accounting and self.campaign:
+            assert state.rate is not None
+            reason = self.campaign.reserve(
+                Charge(
+                    call_id=call_id,
+                    run_id=self.run_id,
+                    stage_id=state.identity,
+                    reservation=Reservation(
+                        accounting=self.accounting,
+                        request_sha256=request_sha256,
+                        scope_sha256=digest(state.scope),
+                        endpoint_sha256=digest(ep),
+                        permission_id=permission.permission_id if permission else None,
+                        input_tokens=bound,
+                        output_tokens=self.limits.max_output_tokens,
+                        wire_bytes=len(body),
+                        microdollars=state.rate.reservation(bound, self.limits.max_output_tokens),
+                        execution_seconds=timeout,
+                        pricing_sha256=digest(state.rate),
+                    ),
+                    state="pending",
+                    usage=None,
+                    stop_reason=None,
+                    elapsed_milliseconds=0,
+                ),
+                run_calls=max_calls,
+                run_tokens=max_tokens,
+                permission_calls=permission.max_calls if permission else 200,
+                permission_tokens=permission.max_tokens if permission else 200000,
+                permission_microdollars=permission.max_microdollars
+                if isinstance(permission, EstimatedHostedPermission)
+                else 25000000,
+                permission_seconds=permission.max_execution_seconds
+                if isinstance(permission, EstimatedHostedPermission)
+                else 86400,
+                local_call_ids={c.call_id for c in ledger.calls},
+                duplicate_acknowledged=False,
+            )
+            if reason:
+                if parent is not None and dispatch == 0:
+                    self._chain_replace(parent.model_copy(update={"reason": "correction_not_sent:" + reason}))
+                raise ChainStop(reason, "deferred")
+        _write(self.root / request_path, body)
+        _write(self.root / f"{call_id}.scope.json", canonical(state.scope))
+        self._save(ledger.model_copy(update={"calls": (*ledger.calls, call)}))
+        state.last_call_id = call_id
+        call = call.model_copy(update={"state": "sent"})
+        self._chain_replace(call)
+
+        def record(outcome: Literal["failed", "unknown", "cancelled"], reason: str, stop: str | None = None) -> None:
+            nonlocal call
+            call = call.model_copy(update={"state": outcome, "reason": reason})
+            self._chain_replace(call)
+            if self.campaign:
+                self.campaign.finish(
+                    call_id, state=outcome, usage=usage, stop_reason=stop, elapsed_milliseconds=elapsed_milliseconds
+                )
+
+        usage: Usage | None = None
+        elapsed_milliseconds = 0
+        permitted = self._permitted(ep, state.task, state.scope, permission, state.root_request_sha256)
+        if not permitted or state.rate is not None and not state.rate.applicable(digest(ep)) or state.cancel.is_set():
+            record("cancelled", "not_dispatched")
+            raise ChainStop("not_dispatched", "cancelled" if state.cancel.is_set() else "deferred")
+        started = time.monotonic()
+        timing = None
+        try:
+            reply = state.transport(ep, body, timeout, state.cancel)
+        except TransportFailure as exc:
+            elapsed_milliseconds = math.ceil((time.monotonic() - started) * 1000)
+            call = call.model_copy(update={"provider_request_id": exc.request_id})
+            if exc.kind == "transient":
+                record("failed", "transient")
+                return None
+            record("unknown" if exc.kind == "unknown" else "failed", exc.kind)
+            raise ChainStop(exc.kind, "unknown" if exc.kind == "unknown" else "failed") from None
+        except (Exception, KeyboardInterrupt):
+            elapsed_milliseconds = math.ceil((time.monotonic() - started) * 1000)
+            record("unknown", "transport_interrupted")
+            raise ChainStop("transport_interrupted", "unknown") from None
+        elapsed = time.monotonic() - started
+        elapsed_milliseconds = math.ceil(elapsed * 1000)
+        raw = reply.body if isinstance(reply, TransportReply) else reply
+        if isinstance(reply, TransportReply):
+            timing = reply.timing
+            call = call.model_copy(update={"provider_request_id": reply.request_id})
+        response_path = f"{call_id}.response.json"
+        _write(self.root / response_path, raw)
+        call = call.model_copy(
+            update={"response_sha256": hashlib.sha256(raw).hexdigest(), "response_artifact": response_path}
+        )
+        if timing is not None:
+            marks = {f"{name}_milliseconds": timing.get(name) for name in ("worker_started", "headers", "body")}
+            _write(
+                self.root / f"{call_id}.timing.json",
+                canonical({**marks, "elapsed_milliseconds": elapsed_milliseconds}),
+            )
+        if isinstance(reply, TransportReply) and reply.status != 200:
+            _write(self.root / f"{call_id}.http.json", canonical({"status": reply.status}))
+            record("unknown", "unknown")
+            raise ChainStop("unknown", "unknown")
+        if state.cancel.is_set() or elapsed > timeout:
+            reason = "unknown" if state.cancel.is_set() else "deadline_exceeded"
+            record("unknown", reason)
+            raise ChainStop(reason, "unknown")
+        if self.accounting:
+            try:
+                usage = reported_usage(ep.provider, raw)
+            except ValueError:
+                record("failed", "usage_review_required", "missing_or_invalid_usage")
+                raise ChainStop("usage_review_required") from None
+            call = call.model_copy(update={"used_tokens": usage.total_tokens})
+            if usage.input_tokens > bound or usage.output_tokens > self.limits.max_output_tokens:
+                record("failed", "usage_review_required", "usage_above_reservation")
+                raise ChainStop("usage_review_required")
+        try:
+            content = chain_content(raw, state.task)
+        except ChainStop as stop:
+            record("failed", stop.reason)
+            raise
+        self._chain_replace(call)
+        state.parent, state.content, state.open = call, content, True
+        state.usage, state.elapsed_milliseconds = usage, elapsed_milliseconds
+        return raw
+
     def _identity(self, role: Role, endpoint: Endpoint, body: bytes, scope: tuple[Scope, ...]) -> str:
         return digest(
             {
@@ -1194,7 +1863,8 @@ class ProviderRun:
         self._artifact(f"{call.call_id}.scope.json", digest(scope))
         if call.response_artifact is None or call.response_sha256 is None:
             raise ValueError("missing response artifact")
-        parsed = self._answer(endpoint, self._artifact(call.response_artifact, call.response_sha256), task)
+        raw = self._artifact(call.response_artifact, call.response_sha256)
+        parsed = chain_answer(raw, task) if isinstance(call, ChainCall) else self._answer(endpoint, raw, task)
         return Result("succeeded", "reused_transport_only_not_acceptance", call.call_id, parsed)
 
     def abandon(self, call_id: str) -> None:
@@ -1248,13 +1918,18 @@ class ProviderRun:
             # sharing a model's task hash. No request is sent during reconciliation.
             if not isinstance(request, dict):
                 raise ValueError("invalid stored request")
-            original = (
-                request.get("task")
-                if endpoint.provider == "latinitas-json/1"
-                else decode_json(request["messages"][1]["content"])
-            )
-            if canonical(original) != canonical(task):
-                raise ValueError("reconciliation task mismatch")
+            if isinstance(call, ChainCall):
+                # Corrective history moves messages; the versioned root-task identity binds the task.
+                if call.root_task_sha256 != digest(task):
+                    raise ValueError("reconciliation task mismatch")
+            else:
+                original = (
+                    request.get("task")
+                    if endpoint.provider == "latinitas-json/1"
+                    else decode_json(request["messages"][1]["content"])
+                )
+                if canonical(original) != canonical(task):
+                    raise ValueError("reconciliation task mismatch")
             if endpoint.credential_ref is not None and not credential:
                 raise ValueError("reconciliation requires the runtime credential for screening")
             if credential and _credential_reflected(response, credential):
@@ -1299,8 +1974,14 @@ class ProviderRun:
                     )
                     return Result("failed", "usage_review_required", call_id)
             try:
-                parsed = self._answer(endpoint, response, task)
-            except ContractViolation:
+                parsed = (
+                    chain_answer(response, task)
+                    if isinstance(call, ChainCall)
+                    else self._answer(endpoint, response, task)
+                )
+            except (ContractViolation, ChainStop) as error:
+                # Reconciliation never dispatches a correction: a repairable answer still raises below.
+                reason = error.reason if isinstance(error, ChainStop) else "contract_violation"
                 # A well-formed provider answer is recorded like a dispatched one. Malformed
                 # bytes still raise, so an operator can supply a correctly retrieved response.
                 response_path = f"{call.call_id}.response.json"
@@ -1308,7 +1989,7 @@ class ProviderRun:
                 failed = call.model_copy(
                     update={
                         "state": "failed",
-                        "reason": "contract_violation",
+                        "reason": reason,
                         "response_artifact": response_path,
                         "response_sha256": hashlib.sha256(response).hexdigest(),
                         **({"used_tokens": usage.total_tokens} if usage else {}),
@@ -1327,7 +2008,7 @@ class ProviderRun:
                         update={"calls": tuple(failed if c.call_id == call_id else c for c in ledger.calls)}
                     )
                 )
-                return Result("failed", "contract_violation", call_id)
+                return Result("failed", reason, call_id)
             if self.campaign:
                 self.campaign.finish(
                     call_id,

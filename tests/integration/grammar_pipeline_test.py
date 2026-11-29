@@ -3960,7 +3960,8 @@ def test_orchestrated_permission_exact_requests_and_renewal(tmp_path: Path, monk
     now = datetime.now(UTC)
     permission: dict[str, Any] = dict(
         format="latinitas-hosted-permission",
-        version=1,
+        version=3,
+        correction_chain=disclosed["correction_chain"],
         run_id=prepared["run_id"],
         endpoint_sha256s=[digest(disclosed["endpoints"]["proposal"])],
         config_sha256=disclosed["sent_task"]["binding"]["config_sha256"],
@@ -3985,7 +3986,7 @@ def test_orchestrated_permission_exact_requests_and_renewal(tmp_path: Path, monk
         def __call__(self, endpoint: Endpoint, body: bytes, timeout: float, cancel: workflow.Cancellation) -> bytes:
             decoded = json.loads(body)
             sent.append(decoded)
-            return provider_answer(decoded)
+            return chat_envelope(provider_answer(decoded))
 
     monkeypatch.setattr(workflow, "HTTPTransport", ControlledTransport)
     monkeypatch.setattr(workflow, "input_token_bound", lambda endpoint: len)
@@ -4019,6 +4020,106 @@ def test_orchestrated_permission_exact_requests_and_renewal(tmp_path: Path, monk
     assert local.exit_code != 0 and "local_only" in local.stdout
     assert call("resume", "--run", str(root), "--offline")["provider_calls"] == changed["provider_calls"]
     assert len(sent) == 2
+
+
+def chain_permission(prepared: dict[str, Any], **overrides: object) -> dict[str, Any]:
+    """Fresh correction-chain authority for every disclosed task of a prepared hosted run."""
+    from datetime import UTC, datetime, timedelta
+
+    disclosed = prepared["disclosure"]
+    now = datetime.now(UTC)
+    permission: dict[str, Any] = dict(
+        format="latinitas-hosted-permission",
+        version=3,
+        run_id=prepared["run_id"],
+        endpoint_sha256s=sorted({digest(e) for d in disclosed for e in d["endpoints"].values()}),
+        config_sha256=disclosed[0]["sent_task"]["binding"]["config_sha256"],
+        input_sha256s=sorted({h for d in disclosed for h in (*d["input_sha256s"], *d["request_sha256s"])}),
+        data_scope=[s for d in disclosed for s in d["data_scope"]],
+        max_calls=200,
+        max_tokens=200000,
+        timeout_seconds=60,
+        expires_at=(now + timedelta(hours=1)).isoformat().replace("+00:00", "Z"),
+        confirmed_by="synthetic operator",
+        confirmed_at=now.isoformat().replace("+00:00", "Z"),
+        correction_chain=disclosed[0]["correction_chain"],
+    )
+    permission.update(overrides)
+    permission["permission_id"] = digest(permission)
+    return permission
+
+
+def chat_envelope(raw: bytes) -> bytes:
+    """The complete chat-completion envelope the SDK requires, keeping usage and other fields."""
+    data = json.loads(raw)
+    choice = data["choices"][0]
+    return canonical(
+        {
+            **data,
+            "id": "synthetic",
+            "object": "chat.completion",
+            "created": 1,
+            "model": "synthetic",
+            "choices": [{**choice, "index": 0, "message": {"role": "assistant", **choice["message"]}}],
+        }
+    )
+
+
+def test_public_pipeline_agent_corrects_each_role_independently(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from latinitas_cards import pipeline_orchestration as workflow
+    from latinitas_cards.providers import Endpoint
+
+    profile, objectives, _ = fixture(tmp_path)
+    configure_pipeline_http(profile, "https://synthetic.invalid/v1/chat/completions")
+    raw = json.loads(profile.read_text())
+    for endpoint in raw["providers"].values():
+        endpoint["locality"] = "hosted"
+    write(profile, raw)
+    output = tmp_path / "workflow"
+    prepared = call(
+        "run", "--profile", str(profile), "--objectives", str(objectives), "--output", str(output), "--prepare-only"
+    )
+    assert prepared["disclosure"][0]["hosted_routes"]["proposal"]["library"] == "pydantic-ai-slim==2.77.0"
+    grant = tmp_path / "permission.json"
+    write(grant, chain_permission(prepared))
+    sent: list[dict[str, Any]] = []
+
+    class Receiver:
+        def __init__(self, credential: str | None = None) -> None:
+            pass
+
+        def __call__(self, endpoint: Endpoint, body: bytes, timeout: float, cancel: workflow.Cancellation) -> bytes:
+            decoded = json.loads(body)
+            sent.append(decoded)
+            valid = json.loads(json.loads(provider_answer(decoded))["choices"][0]["message"]["content"])
+            proposal = "form-additions-proposal/1" in decoded["messages"][0]["content"]
+            if proposal and len(decoded["messages"]) == 2:
+                # A wrong JSON scalar type: repairable shape, never accepted or coerced.
+                valid = {**valid, "version": "1"}
+            content = canonical(valid).decode()
+            return chat_envelope(canonical({"choices": [{"finish_reason": "stop", "message": {"content": content}}]}))
+
+    monkeypatch.setattr(workflow, "HTTPTransport", Receiver)
+    monkeypatch.setattr(workflow, "input_token_bound", lambda endpoint: len)
+    root = output / "run"
+    result = call("resume", "--run", str(root), "--allow-hosted", str(grant))
+    assert len(sent) == 3 and len(result["provider_calls"]) == 3
+    proposal, correction, blind = sent
+    assert correction["messages"][:2] == proposal["messages"] and len(correction["messages"]) == 4
+    assert len(blind["messages"]) == 2 and correction["messages"][2]["content"] not in json.dumps(blind)
+    calls = result["provider_calls"]
+    assert [(c["role"], c["step"], c["state"], c["reason"]) for c in calls] == [
+        ("proposal", 0, "failed", "repairable_output"),
+        ("proposal", 1, "succeeded", None),
+        ("counter_check", 0, "succeeded", None),
+    ]
+    assert result["stages"]["propose"][0]["call_id"] == calls[1]["call_id"]
+    assert result["stages"]["counter_check"][0]["call_id"] == calls[2]["call_id"]
+    resumed = call("resume", "--run", str(root), "--allow-hosted", str(grant))
+    assert len(sent) == 3 and resumed["provider_calls"] == calls
+    assert {r["reuse"] for r in resumed["stages"]["propose"]} == {"reused"}
 
 
 def test_historical_prompt_store_is_readable_but_not_reused(tmp_path: Path) -> None:

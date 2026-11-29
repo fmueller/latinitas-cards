@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-11-29T15:57:33Z"
+updated_at: "2026-11-29T17:40:06Z"
 active_spec_version: v0.5.0
 active_spec_path: specs/v0.5.0.md
 current_task: ""
@@ -11,8 +11,8 @@ blockers:
     - 'T-207-approve-deck-workflow-contract-and-calibration: maintainer-only contract approval: accept exact follow-up schemas, source-stream authority and independently judged calibration revisions before consumers'
     - 'T-200-evaluate-held-out-automatic-acceptance-against: Protected custody not demonstrated: provision an independently administered non-bypassable execution/storage boundary and sentinel denial evidence before reference appointments, feasibility or holdout work; qualified references, numerical freeze and separate execution approval also remain unpassed.'
     - 'T-201-validate-real-pipeline-and-linux-anki-desktop: Rules-first post-trial latch: require independent acceptance of T-250-verify-integrated-post-trial-fixes-on-current, T-263-adopt-the-approved-pydantic-ai-boundary and T-265-verify-the-integrated-rules-first-package-and before coordinator unblocks; reason latch, not dependency edges; preserve T200 and all qualification/native gates.'
-next_action: 'Start task T-263-adopt-the-approved-pydantic-ai-boundary: Adopt the approved Pydantic AI boundary'
-last_verification_result: pass for T-262-prove-the-bounded-pydantic-ai-adoption-boundary at 2026-11-29T09:38:44Z
+next_action: Resolve blocker on T-201-validate-real-pipeline-and-linux-anki-desktop
+last_verification_result: pass for T-263-adopt-the-approved-pydantic-ai-boundary at 2026-11-29T17:40:06Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -41,11 +41,11 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-262-prove-the-bounded-pydantic-ai-adoption-boundary at 2026-11-29T09:38:44Z
+- pass for T-263-adopt-the-approved-pydantic-ai-boundary at 2026-11-29T17:40:06Z
 
 ## Next Action
 
-- Start task T-263-adopt-the-approved-pydantic-ai-boundary: Adopt the approved Pydantic AI boundary
+- Resolve blocker on T-201-validate-real-pipeline-and-linux-anki-desktop
 
 ## Relevant Artifacts
 
@@ -57,8 +57,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 20
+- todo: 19
 - in_progress: 0
-- completed: 241
+- completed: 242
 - blocked: 4
 - cancelled: 0
