@@ -2455,6 +2455,9 @@ def test_attested_paradigms_produce_bounded_target_and_stem_evidence(tmp_path: P
         # (amant: amā, no ending); adjectives and the empty-ending ablative portā stay unsupported.
         stem_supported = card.objective.entry in ("v", "n") and surface != "portā"
         assert (checks["stem"].result == "pass") == stem_supported
+        # The stem is bound to the hash-pinned reference, never to the generator's own citation.
+        if stem_supported:
+            assert not any(e.source.startswith("Allen and Greenough") for e in checks["stem"].evidence)
         assert all(c.result != "pass" for c in analysis.checks if c.id not in ("target", "stem"))
         assert {a.id for a in analysis.assertions} == {i for c in analysis.checks for i in c.assertion_ids}
     assert not report["provider_calls"] and report["file_export"]["exported"] == 0

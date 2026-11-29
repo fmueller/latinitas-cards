@@ -77,7 +77,9 @@ def reply(provider: str, content: str) -> bytes:
 type Provider = Literal["latinitas-json/1", "openai", "openai-json-schema", "ollama"]
 
 
-def request(tmp_path: Path, provider: Provider, content: str) -> tuple[Any, list[bytes], ProviderRun]:
+def request(
+    tmp_path: Path, provider: Provider, content: str, raw_reply: bytes | None = None
+) -> tuple[Any, list[bytes], ProviderRun]:
     ep = Endpoint(
         url="http://127.0.0.1:1/infer", provider=provider, model="synthetic/1", locality="local", credential_ref=None
     )
@@ -88,7 +90,7 @@ def request(tmp_path: Path, provider: Provider, content: str) -> tuple[Any, list
 
     def transport(endpoint: Endpoint, body: bytes, timeout: float, cancel: Event) -> bytes:
         sent.append(body)
-        return reply(provider, content)
+        return reply(provider, content) if raw_reply is None else raw_reply
 
     result = run.request(
         "proposal",
@@ -137,10 +139,17 @@ def test_nested_additions_round_trip_into_unchanged_assertions(tmp_path: Path, p
     assert translation["readings"]["type"] == "array" and schema["$defs"]["Additions"]["required"] == ["translation"]
 
 
+def test_deeply_nested_provider_envelope_is_malformed_output(tmp_path: Path) -> None:
+    envelope = b'{"choices": ' + b"[" * 100000 + b"]" * 100000 + b"}"
+    result, sent, run = request(tmp_path, "openai", "", raw_reply=envelope)
+    assert (result.state, result.reason) == ("failed", "malformed_output")
+    assert len(sent) == 1 and [c.reason for c in run.calls()] == ["malformed_output"]
+
+
 @pytest.mark.parametrize(
     "content,reason",
     [
-        ('{"format":"latinitas-form-additions-answer","format":"x"}', "malformed_output"),
+        (json.dumps(additions())[:-1] + ', "objections": []}', "malformed_output"),
         (json.dumps(additions(alternatives=[1e999])), "malformed_output"),
         (json.dumps(additions(target={"surface": "laudānt"})), "malformed_output"),
         (json.dumps({**additions(), "additions": {"translation": None, "cue": "puellae"}}), "malformed_output"),
@@ -150,6 +159,11 @@ def test_nested_additions_round_trip_into_unchanged_assertions(tmp_path: Path, p
         (json.dumps(additions(version="1")), "malformed_output"),
         (json.dumps(additions(readings=["du liebst\nStamm/Basis: amā"])), "malformed_output"),
         (json.dumps(additions(readings=["du liebst / du hast lieb"])), "malformed_output"),
+        (json.dumps(additions(readings=["du liebst\u2028Stamm/Basis: amā"])), "malformed_output"),
+        (json.dumps(additions(readings=["du\u200bliebst"])), "malformed_output"),
+        (json.dumps(additions(readings=[" du liebst"])), "malformed_output"),
+        (json.dumps(additions(readings=[[[[]]]])).replace("[[]]", "[" * 5000 + "]" * 5000), "malformed_output"),
+        (json.dumps({**additions(), "additions": {}}), "malformed_output"),
         (json.dumps(additions(task_sha256=digest("other"))), "malformed_output"),
         (json.dumps({**additions(), "additions": {"translation": None}}), "contract_violation"),
     ],
@@ -164,6 +178,11 @@ def test_nested_additions_round_trip_into_unchanged_assertions(tmp_path: Path, p
         "coerced-version",
         "multiline",
         "joined-readings",
+        "line-separator",
+        "format-character",
+        "edge-space",
+        "deep-nesting",
+        "omitted-addition",
         "task-mismatch",
         "missing-addition",
     ],
@@ -210,6 +229,9 @@ def test_rule_only_forms_make_no_calls_and_keep_rule_forms_and_cues(tmp_path: Pa
         "puellārum\nStamm/Basis: puellā": "Bilde die lateinische Form: puella",
     }
     assert all(card.versions.proposal_prompt is None and card.versions.counter_prompt is None for card in cards)
+    # Run-level records claim no legacy prompt identity when no legacy request was sent.
+    run_level = [load_stage(output / "run", report["stage_ids"][name]).versions for name in ("ingest", "decide")]
+    assert all(v.proposal_prompt is None and v.counter_prompt is None for v in run_level)
     laudant = next(card for card in cards if card.answer.startswith("laudant"))
     stem = json.loads(next(a for a in laudant.claims.assertions if a.id == "stem").value)
     assert stem["operation"] == "unverified" and stem["components"][1]["text"] is None

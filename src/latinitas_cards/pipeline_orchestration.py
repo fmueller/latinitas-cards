@@ -524,7 +524,8 @@ def _summary(
     prerequisites: tuple[str, ...] = (),
 ) -> str:
     binding = card.binding if card else Binding.model_validate(source.data.binding)
-    versions = card.versions if card else _versions(profile)
+    # Run-level records span cards of several protocols; each per-card stage carries its own.
+    versions = card.versions if card else _versions(profile, None)
     envelope = {
         "effective_profile": profile,
         "outcomes": [{key: value for key, value in row.items() if key != "reuse"} for row in rows],
@@ -639,7 +640,8 @@ def read_acceptance_model_checks(
 ) -> tuple[tuple[Check, ...], tuple[str, ...]]:
     """Reconstruct the complete original card and both actual invocations.
 
-    The original whole-task blind check cannot be projected to a subset.
+    The original blind check covers exactly the task's requested assertions and
+    cannot be projected to a subset of them.
     Returning verified records does not make unresolved siblings eligible and
     does not change the diagnostic artifact's lack of acceptance authority.
     """

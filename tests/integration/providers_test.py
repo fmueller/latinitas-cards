@@ -921,7 +921,7 @@ def test_legacy_segmentation_answers_keep_their_contract(tmp_path: Path, control
     elif control == "unverified_ending":
         stem["operation"] = "unverified"
     elif control == "ending_first":
-        stem["components"] = components[::-1]
+        stem["components"] = [{"role": "personal-ending", "text": "amā"}, {"role": "stem", "text": "mus"}]
     elif control == "other_surface":
         stem.update(surface="amās", components=[components[0], {"role": "personal-ending", "text": "s"}])
     elif control == "sound_change":
@@ -941,6 +941,63 @@ def test_legacy_segmentation_answers_keep_their_contract(tmp_path: Path, control
         scope=SCOPE,
         prompt_version="proposal/3",
         transport=fake,
+        token_bound=len,
+    )
+    if reason is None:
+        assert result.state == "succeeded", result
+    else:
+        assert result.state == "failed" and result.reason == reason and result.answer is None
+
+
+@pytest.mark.parametrize(
+    "direction,recipe,answer_text,reason",
+    [
+        ("production", "form_production", "amāmus\nStamm/Basis: amā", None),
+        ("production", "form_production", "amās\nStamm/Basis: amā", "contract_violation"),
+        ("production", "form_production", "amāmus", "contract_violation"),
+        ("production", "form_production", "amāmus\nStamm/Basis: ama", "contract_violation"),
+        ("translation", "form_translation", "wir lieben", None),
+        ("translation", "form_translation", "lieben wir", "contract_violation"),
+        ("recognition", "ppp_recognition", "PPP — amātus", None),
+        ("recognition", "ppp_recognition", "amātus", "contract_violation"),
+    ],
+)
+def test_legacy_rendered_answers_keep_their_direction_contract(
+    tmp_path: Path, direction: str, recipe: str, answer_text: str, reason: str | None
+) -> None:
+    # Reconciling a historical whole-card form call still applies each direction's template.
+    presentation = {
+        "production": {"production_prompt": "Bilde: {cue}", "stem_line": "Stamm/Basis: {stem}"},
+        "translation": {"translation_prompt": "Übersetze: {surface}", "translation_answer": "wir {verb}"},
+        "recognition": {"recognition_prompt": "Bestimme: {surface}"},
+    }[direction]
+    prompt = {"production": "Bilde: amāre", "translation": "Übersetze: amāmus", "recognition": "Bestimme: amātus"}
+    objective = {"recipe": recipe, "direction": direction, "presentation": presentation}
+    supplied = task().model_copy(update={"objective": canonical(objective).decode()})
+    inner = json.loads(answer())
+    structured = inner["assertions"][0]
+    rendered = {"prompt": prompt[direction], "answer": answer_text}
+    inner["assertions"] = [
+        {**structured, "id": "target", "value": canonical({**TARGET, "surface": "amāmus"}).decode()},
+        {**structured, "id": "rendered", "value": canonical(rendered).decode()},
+    ]
+    if direction == "production":
+        stem = dict(
+            convention="bennett-present-stem/1",
+            components=[{"role": "stem", "text": "amā"}, {"role": "personal-ending", "text": "mus"}],
+            operation="concatenation",
+            surface="amāmus",
+        )
+        inner["assertions"].append(
+            {**structured, "id": "stem", "kind": "segmentation", "value": canonical(stem).decode()}
+        )
+    result = run(tmp_path).request(
+        "proposal",
+        supplied,
+        recipe="form_recognition",
+        scope=SCOPE,
+        prompt_version="proposal/3",
+        transport=Fake([canonical(inner)]),
         token_bound=len,
     )
     if reason is None:

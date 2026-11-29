@@ -506,15 +506,6 @@ def source_claims(
         )
     except ProcessingUnavailable:
         return expected, constraints, reason
-    if stem is None:
-        # A stem-only line asserts no literal split: the attested cell's own derivation
-        # supports an unverified record, never an ending without breakdown evidence.
-        anchors = tuple(str(cast(dict[str, object], a)["text"]) for a in cast(list[object], target["anchors"]))
-        derived = derive_form(entry.pos, anchors, Features.model_validate(target["features"]))
-        record = _segmentation(derived)
-        attested = (derived.surface, derived.rule) == (target["surface"], target["rule"])
-        if attested and record["operation"] == "unverified":
-            stem, references = record, (derived.evidence,)
     if stem is not None:
         expected["stem"] = stem
         constraints = tuple(dict.fromkeys((*constraints, *references)))
@@ -865,8 +856,8 @@ def _render_phrase(
     )
 
 
-def _versions(profile: PipelineProfile, prompts: dict[Role, str] | None = PROMPT_VERSIONS) -> Versions:
-    """prompts is the card's model protocol, or None for a rule-only card."""
+def _versions(profile: PipelineProfile, prompts: dict[Role, str] | None) -> Versions:
+    """prompts is the card's model protocol, or None for a rule-only card or a run-level record."""
     current = implementation_digest()
     proposal, counter = profile.providers.proposal, profile.providers.counter_check
     model_path = prompts is not None and proposal is not None and counter is not None

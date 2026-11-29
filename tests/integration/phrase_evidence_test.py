@@ -176,15 +176,16 @@ def test_incompatible_phrase_inputs_withhold_at_public_boundary(tmp_path: Path, 
     write(objectives, raw)
     from latinitas_cards.pipeline_consumers import PhraseObjective, _versions
     from latinitas_cards.pipeline_profile import PipelineProfile
+    from latinitas_cards.providers import PROMPT_VERSIONS
 
     parsed = PipelineProfile.read_json(profile.read_bytes())
     source = load_source(profile, parsed)
     objective = PhraseObjective.model_validate(phrase)
     if control == "missing":
         with pytest.raises(ValueError, match="roles"):
-            source_claims(source, objective, _versions(parsed))
+            source_claims(source, objective, _versions(parsed, PROMPT_VERSIONS))
     else:
-        expected, evidence, reason = source_claims(source, objective, _versions(parsed))
+        expected, evidence, reason = source_claims(source, objective, _versions(parsed, PROMPT_VERSIONS))
         assert not expected and evidence
         assert {
             "government": "government",

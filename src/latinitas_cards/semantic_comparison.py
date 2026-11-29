@@ -46,7 +46,8 @@ def compare_source_answers(
 ) -> dict[str, object]:
     """Build only after the provider reader verifies both immutable invocations.
 
-    Source reconstruction is deliberately narrower than the requested model task.
+    Only assertions the model task requested are compared; rule-owned ones report
+    not_requested_from_model instead of borrowing authority from agreement.
     Meaning equivalence is limited to source-qualified utterances and projections;
     no general prose evaluator or alternative segmentation convention is installed.
     """

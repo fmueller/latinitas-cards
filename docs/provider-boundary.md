@@ -123,13 +123,16 @@ only `form_translation` and `ppp_translation` request one addition, `translation
 Those cards send a `latinitas-form-additions-task` (version 1) with the bound form
 facts and requested additions, under `form-additions-proposal/1` and
 `form-additions-blind/1`. The model returns a `latinitas-form-additions-answer` with
-nested objects and arrays (`additions.translation.readings` is an array of single-line
-strings); JSON inside strings, card markup and extra fields are not part of the schema.
+nested objects and arrays (`additions.translation.readings` is an array of trimmed
+single-line strings without control, format or line-separator characters); the model
+must not serialize structured values into those strings, and card markup and extra
+fields are not part of the schema.
 One strict reader rejects duplicate keys, nonfinite numbers, unknown fields (including
 attempted `target`, `surface` or `cue` overrides), wrong nested types and coerced
-scalars as `malformed_output`, without repair; omitting a requested addition is a
-`contract_violation`. Code then builds the unchanged internal `Assertion` record, taking
-identity, kind and selected sense from the task, never the model. The blind check and
+scalars as `malformed_output`, without repair, and so does omitting an addition's key or
+nesting too deep; setting a requested addition to `null` is a `contract_violation`.
+Code then builds the unchanged internal `Assertion` record, taking identity, kind and
+selected sense from the task, never the model. The blind check and
 semantic comparison cover only the requested additions; rule-established assertions
 report `not_requested_from_model` instead of borrowing authority from agreement.
 
@@ -140,8 +143,10 @@ existing protocol and nested-JSON reader. Changed task, prompt and answer identi
 change every request hash, so old permissions, completed calls and estimated runtime
 qualification (which covers only the legacy MiniMax protocol) do not apply; historical
 stores stay readable and charged. A stem-only `Stamm/Basis` line keeps its `unverified`
-segmentation record; when no literal split is attested, the cell's own bound derivation
-evidence supports that stem record without claiming an ending.
+segmentation record. For an attested paradigm cell without a literal split (amant,
+porta), the stem from the hash-pinned Bennett sections and paradigm supports that record
+without claiming an ending; the generator's own citation never does, and unattested
+lexemes stay unsupported.
 
 `compare_answers` preserves top-level and per-assertion alternatives and objections.
 It recognizes only complete structural identity without open alternatives/objections;

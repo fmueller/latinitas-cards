@@ -26,18 +26,24 @@ def attested_segmentation(
             role, convention = "personal-ending", "bennett-present-stem/1"
         else:
             continue
-        if not surface.startswith(stem) or surface == stem:
+        if surface == stem:
             continue
-        ending = surface[len(stem) :]
-        if pos == "verb":
-            rows = references[0].text.split("Sing. " if features.number == "singular" else "Plu. ", 1)[1].splitlines()
-            row = rows.index(str(features.person) + ".")
-            if ending != rows[row + 1].split(";", 1)[0].removeprefix("-"):
-                continue
+        ending: str | None
+        if surface.startswith(stem):
+            ending, operation = surface[len(stem) :], "concatenation"
+            if pos == "verb":
+                number = "Sing. " if features.number == "singular" else "Plu. "
+                rows = references[0].text.split(number, 1)[1].splitlines()
+                row = rows.index(str(features.person) + ".")
+                if ending != rows[row + 1].split(";", 1)[0].removeprefix("-"):
+                    continue
+        else:
+            # A stem-only line (amant: amā) is bound to the reference's stem and claims no ending.
+            ending, operation = None, "unverified"
         return {
             "convention": convention,
             "components": [{"role": "stem", "text": stem}, {"role": role, "text": ending}],
-            "operation": "concatenation",
+            "operation": operation,
             "surface": surface,
         }, (*references, paradigm.evidence)
     return None, ()

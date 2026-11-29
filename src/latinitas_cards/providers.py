@@ -633,50 +633,50 @@ def _exercise_contract(task: ModelTask, answer: ModelAnswer) -> None:
 
 
 def _answer(endpoint: Endpoint, raw: bytes, task: Task) -> ModelAnswer:
-    if endpoint.provider != "latinitas-json/1":
-        data = decode_json(raw)
-        if not isinstance(data, dict):
-            raise ValueError("invalid response")
-        if endpoint.provider == "ollama":
-            if data.get("done") is not True or data.get("done_reason") != "stop":
-                raise ValueError("incomplete output")
-            message = data.get("message")
-        else:
-            choices = data.get("choices")
-            if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
-                raise ValueError("invalid choices")
-            if choices[0].get("finish_reason") != "stop":
-                raise ValueError("incomplete output")
-            message = choices[0].get("message")
-        if (
-            not isinstance(message, dict)
-            or message.get("tool_calls")
-            or message.get("function_call")
-            or message.get("refusal")
-        ):
-            raise ValueError("model tools or refusal forbidden")
-        text = message.get("content")
-        if not isinstance(text, str):
-            raise ValueError("missing answer")
-        raw = text.encode()
-    if isinstance(task, FormAdditionsTask):
-        additions = FormAdditionsAnswer.read_json(raw)
-        return ModelAnswer(
-            format="latinitas-model-answer",
-            version=1,
-            task_sha256=additions.task_sha256,
-            assertions=canonical_assertions(task, additions),
-            alternatives=additions.alternatives,
-            objections=additions.objections,
-        )
-    answer = ModelAnswer.read_json(raw)
-    if answer.task_sha256 != task.task_sha256:
-        raise ValueError("response task mismatch")
     try:
+        if endpoint.provider != "latinitas-json/1":
+            data = decode_json(raw)
+            if not isinstance(data, dict):
+                raise ValueError("invalid response")
+            if endpoint.provider == "ollama":
+                if data.get("done") is not True or data.get("done_reason") != "stop":
+                    raise ValueError("incomplete output")
+                message = data.get("message")
+            else:
+                choices = data.get("choices")
+                if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+                    raise ValueError("invalid choices")
+                if choices[0].get("finish_reason") != "stop":
+                    raise ValueError("incomplete output")
+                message = choices[0].get("message")
+            if (
+                not isinstance(message, dict)
+                or message.get("tool_calls")
+                or message.get("function_call")
+                or message.get("refusal")
+            ):
+                raise ValueError("model tools or refusal forbidden")
+            text = message.get("content")
+            if not isinstance(text, str):
+                raise ValueError("missing answer")
+            raw = text.encode()
+        if isinstance(task, FormAdditionsTask):
+            additions = FormAdditionsAnswer.read_json(raw)
+            return ModelAnswer(
+                format="latinitas-model-answer",
+                version=1,
+                task_sha256=additions.task_sha256,
+                assertions=canonical_assertions(task, additions),
+                alternatives=additions.alternatives,
+                objections=additions.objections,
+            )
+        answer = ModelAnswer.read_json(raw)
+        if answer.task_sha256 != task.task_sha256:
+            raise ValueError("response task mismatch")
         _exercise_contract(task, answer)
     except RecursionError:
-        # Pathologically nested values are malformed output, not a transport failure.
-        raise ValueError("nested answer value too deep") from None
+        # Pathologically nested output is malformed, not a transport failure.
+        raise ValueError("answer nested too deep") from None
     return answer
 
 

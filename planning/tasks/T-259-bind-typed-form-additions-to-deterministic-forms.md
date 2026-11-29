@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.0.md#grammar-exercise-library
 dependencies:
     - T-258-commit-approved-rules-first-contracts-and
-updated_at: "2026-11-29T02:38:10Z"
+updated_at: "2026-11-29T03:45:24Z"
 ---
 
 # T-259-bind-typed-form-additions-to-deterministic-forms Bind typed form additions to deterministic forms and cues
@@ -42,13 +42,25 @@ After execution is authorized, use implementing-changes and F1's focused worker 
 - Handoff to T-260: rule-owned form assertions are `not_requested_from_model`, so
   form cards stay withheld until T-260 routes rule-owned checks; T-259 must not
   ship without T-260.
-- Open maintainer/T-260 question: once an attested cell matches, the stem rule
-  check compares the renderer's derivation with the same derivation, and the
-  derivation citation carries no content hash. Decide whether this is "bound
-  derivation-rule evidence".
-- Deferred: the run-level stage summary still records `proposal/3`/`blind/3`
-  (unchanged from base); one run-level `Versions` cannot express mixed protocols.
+- Resolved after independent review (spec "Rules-first forms and cues": "bound
+  derivation-rule evidence"): the first candidate's stem check compared the
+  generator's derivation with itself under an unhashed citation, which is not
+  bound. The stem-only `unverified` record now comes from the hash-pinned Bennett
+  stem in `form_evidence.attested_segmentation`; eligibility is unchanged (every
+  attested verb and noun cell except the empty-ending portā).
+- Corrected: run-level stage summaries record no prompt or model identity; each
+  per-card stage carries its own protocol versions.
+- For T-260: changing `ADDITION_CONTRACTS` text needs a protocol version bump,
+  because stored tasks re-validate `requested` on read. Model-supplied evidence in
+  additions answers is stored but not checked against `source_evidence` (as for
+  legacy answers); decide whether routing should bind it.
+- Follow-up (same at base, fails closed): with estimated accounting, a pathologically
+  nested provider envelope is pre-decoded outside `providers._answer` (usage and
+  `ProviderRun._answer`), so it is recorded as `unknown`/`transport_interrupted`
+  rather than `malformed_output`; non-accounting runs map it to `malformed_output`.
 - Design question for T-260: the model translation addition corroborates but
   does not replace the reference-gloss translation; check it is not a redundant
   model check where glosses already supply the translation.
 - 2026-11-29T02:38:10Z: verification pass
+- 2026-11-29T03:45:07Z: verification pass
+- 2026-11-29T03:45:24Z: verification pass

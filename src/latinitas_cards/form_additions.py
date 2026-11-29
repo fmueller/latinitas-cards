@@ -8,7 +8,7 @@ them into the unchanged internal Assertion records. Historical
 
 from __future__ import annotations
 
-import re
+import unicodedata
 from typing import Literal, Self
 
 from pydantic import Field, model_validator
@@ -44,7 +44,11 @@ CONTRACT = (
     "the relevant part of its text. List supported alternatives and open objections. "
     "Do not return reasoning traces, confidence, policy decisions, card markup, tool calls or file operations."
 )
-_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def _unprintable(text: str) -> bool:
+    """Controls, format characters and line or paragraph separators break a one-line reading."""
+    return any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") for c in text)
 
 
 class ContractViolation(ValueError):
@@ -97,8 +101,8 @@ class TranslationAddition(Record):
 
     @model_validator(mode="after")
     def single_readings(self) -> Self:
-        if any(_CONTROL.search(reading) or " / " in reading for reading in self.readings):
-            raise ValueError("a reading is one line without the ' / ' separator")
+        if any(_unprintable(reading) or reading != reading.strip() or " / " in reading for reading in self.readings):
+            raise ValueError("a reading is one trimmed line without the ' / ' separator")
         return self
 
 
