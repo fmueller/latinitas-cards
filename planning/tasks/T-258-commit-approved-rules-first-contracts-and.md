@@ -1,11 +1,11 @@
 ---
 id: T-258-commit-approved-rules-first-contracts-and
 title: Commit approved rules-first contracts and establish verification ownership
-status: in_progress
+status: completed
 priority: high
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies: []
-updated_at: "2026-11-29T00:03:52Z"
+updated_at: "2026-11-29T00:18:10Z"
 ---
 
 # T-258-commit-approved-rules-first-contracts-and Commit approved rules-first contracts and establish verification ownership
@@ -40,3 +40,25 @@ Own every approved spec amendment, not just verification prose. Materialize the 
 Planning-only work: taskrail validate, git diff --check and affected spec/documentation contract checks. Do not run verify/complete or claim execution in this materialization phase. Product tasks remain unstarted. Actual execution later uses implementing-changes under the newly committed verification policy, retains hooks and serializes main pushes and lifecycle writes.
 
 ## Implementation Notes
+
+- Contract commit f7eed13e0f773a219106f016ed68166a7dbe6fc9 materializes Rules-first
+  card plan revision 8 on base c0070673a899c3e2ed3133a130aa6b8b28b0a11e. SHA256 at
+  that commit: specs/v0.5.0.md
+  d173c93b7120e19cafb1c3c973615ba04ec1ed0d2f6ff017d7787b9fc4da2993; T-201 task file
+  78b3758bf790b2e08c4deef4a4fda1ef53cae4cfa1b480b640aed52307cc4c3f; T-201 dated
+  2026-11-28 amendment section (heading through the blank line before Verification
+  Notes) eb7ae11f2ad864ce57480504e2c3b37088cce50a95424d7734ad8dec67fac157; AGENTS.md
+  a77eed7d09d18301d98b71a2470c5c0d556db91688f61342c1ebd384f63911ec;
+  docs/v0.5.0-post-trial-plan.md
+  c96d41d5c4d34a402a52b9aa2098dfbd50908e8988dc0a83f023631b34f7cfd1.
+- T-200 was rechecked as existing and blocked immediately before one supported
+  taskrail unblock/block of T-201; T-201 and T-263 remain blocked. STATE changed only
+  through Taskrail.
+- Planning-only validation: git diff --check, taskrail validate and
+  tests/unit/install_docs_test.py (3 passed). The Python product suite is not required.
+- The dedicated simplifier made no edits. One independent medium-risk reviewer, without
+  nested fan-out, found four non-blocking gaps: precedence over the installed workflow,
+  worker scope, Python 3.13/3.14 CI and the F-key mapping. All four were fixed, and the
+  reviewer verified the fixes.
+- 2026-11-29T00:18:10Z: verification pass
+- 2026-11-29T00:18:10Z: Contracts committed locally in f7eed13e0f773a219106f016ed68166a7dbe6fc9; not pushed, exact-head CI not run. Planning-only checkpoint: no product code, inference or T-259+ work started. F2 (T-259) anchors to this committed spec.
