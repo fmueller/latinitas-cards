@@ -1,7 +1,7 @@
 ---
 id: T-265-verify-the-integrated-rules-first-package-and
 title: Verify the integrated rules-first package and bounded ten-card replay
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
@@ -12,7 +12,7 @@ dependencies:
     - T-262-prove-the-bounded-pydantic-ai-adoption-boundary
     - T-263-adopt-the-approved-pydantic-ai-boundary
     - T-264-consolidate-expensive-tests-by-observable-risk
-updated_at: "2026-11-28T23:54:21Z"
+updated_at: "2026-11-30T00:41:25Z"
 ---
 
 # T-265-verify-the-integrated-rules-first-package-and Verify the integrated rules-first package and bounded ten-card replay
@@ -41,3 +41,35 @@ F8 of approved Rules-first card plan revision 8 (base c007067); related anchor: 
 After separate execution authorization use implementing-changes where fixes are needed, focused diagnosis and final exact-state full gate. Record final head, test outcomes/skips, exact-head CI, preregistered references/matrix and all paid attempts/unknowns. Artifact paths under gitignored planning/artifacts must not be committed; cite verification timestamps. Delivery and inference require the current scoped authorization, not task status.
 
 ## Implementation Notes
+
+Integrated candidate d8b7ad0 ("fix: report hosted chain denials and write
+failures accurately"). It reports denials after a chain's first call as
+failed, persists the reserved call before artifacts, classifies chain write
+failures as unknown local_persistence_failed, gates abandon charges, and adds
+a divergent-SDK-correction-never-sent control.
+
+Final gate on Python 3.14.7: ruff and mypy clean; pytest -v 4122 passed,
+7 skipped (5 output-lock spelling, 2 hardlink inode), 5454 s wall. Exact-head
+CI on d8b7ad0 green on 3.13 and 3.14.
+
+Independent integrated QA on 3.13.5 and 3.14.7 passed 20/20 public-CLI
+scenarios. The per-run token cap leaves the nine-attempt bound unreached end
+to end, and the LLM-off export path is not exercised.
+
+Development replay, campaign e1ea9b6e, one baseline and no fix replay. The
+preregistration was amended (A1) before any call: request hashes were
+re-frozen on d8b7ad0 because the binding hash covers the package sources.
+An independent checker accepted it.
+- The ten original entries are rule-only: 0 calls, expected German
+  previews, all withheld policy_not_enabled. R4 and R5: 0 calls.
+- MiniMax-M3.1-Flash: 15 of 80 attempts (12 initial, 3 corrective, 0
+  pre-send retries), no unknowns. All readings supported; every card withheld.
+- Go GPT-5.6 Luna comparison: 12 of 64, no unknowns; 11 strict-valid, 1
+  duplicate-evidence format failure. Cumulative Go bound <= US$5.75.
+
+Carry-forward limitations remain documented, not fixed: optional-envelope
+reconcile parity, terminal surrogate/backslash-u in invalid JSON, null
+created, unreviewed non-Flash MiniMax, and first-dispatch write failure
+leaving the call prepared or sent. T200 to T205 gates are unchanged.
+- 2026-11-30T00:41:18Z: verification pass
+Verified at run 20261130T004118Z.

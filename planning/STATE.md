@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-11-29T20:07:17Z"
+updated_at: "2026-11-30T00:41:25Z"
 active_spec_version: v0.5.0
 active_spec_path: specs/v0.5.0.md
 current_task: ""
@@ -12,7 +12,7 @@ blockers:
     - 'T-200-evaluate-held-out-automatic-acceptance-against: Protected custody not demonstrated: provision an independently administered non-bypassable execution/storage boundary and sentinel denial evidence before reference appointments, feasibility or holdout work; qualified references, numerical freeze and separate execution approval also remain unpassed.'
     - 'T-201-validate-real-pipeline-and-linux-anki-desktop: Rules-first post-trial latch: require independent acceptance of T-250-verify-integrated-post-trial-fixes-on-current, T-263-adopt-the-approved-pydantic-ai-boundary and T-265-verify-the-integrated-rules-first-package-and before coordinator unblocks; reason latch, not dependency edges; preserve T200 and all qualification/native gates.'
 next_action: Resolve blocker on T-201-validate-real-pipeline-and-linux-anki-desktop
-last_verification_result: pass for T-264-consolidate-expensive-tests-by-observable-risk at 2026-11-29T20:07:17Z
+last_verification_result: pass for T-265-verify-the-integrated-rules-first-package-and at 2026-11-30T00:41:18Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -41,7 +41,7 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-264-consolidate-expensive-tests-by-observable-risk at 2026-11-29T20:07:17Z
+- pass for T-265-verify-the-integrated-rules-first-package-and at 2026-11-30T00:41:18Z
 
 ## Next Action
 
@@ -57,8 +57,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 18
+- todo: 17
 - in_progress: 0
-- completed: 243
+- completed: 244
 - blocked: 4
 - cancelled: 0
