@@ -12,7 +12,7 @@ dependencies:
     - T-262-prove-the-bounded-pydantic-ai-adoption-boundary
     - T-263-adopt-the-approved-pydantic-ai-boundary
     - T-264-consolidate-expensive-tests-by-observable-risk
-updated_at: "2026-11-30T00:50:12Z"
+updated_at: "2026-11-30T00:58:18Z"
 ---
 
 # T-265-verify-the-integrated-rules-first-package-and Verify the integrated rules-first package and bounded ten-card replay
@@ -94,6 +94,27 @@ back: block reports "not in a transitionable state", and there is no
 reopen command. This contradiction is an open blocker for the maintainer
 or coordinator.
 
+Maintainer waiver (2026-11-30): the owner said "Ok, forget the OpenCode
+Go limit and continue." This waives, from now on, the Go dollar-limit and
+billing-bound prerequisite for this checkpoint only. It does not prove
+historical compliance: the pre-dispatch exposure and price source remain
+unestablished, and US$5.7507 is still only an arithmetic reservation. It
+does not permit enabling Extra Usage, further Go or MiniMax calls, or
+any change to the call, token or time ceilings, development custody or
+the T-200 to T-205 gates.
+
+Final independent acceptance check on 4736fd6 (code unchanged since
+d8b7ad0), Python 3.14.7: offline engineering acceptance passed, 12 + 5
+focused controls. It closed both QA gaps. Nine-attempt bound: 9 sends =
+9 ledger calls = 9 charges on one chain, then chain_not_restartable; 9
+proposals across a superseding chain under the unchanged 200,000-token
+cap; a negative control shows the 7-attempt stop is the token cap.
+LLM-off export: 0 calls and 0 socket attempts; export emits a card only
+after review. Its only remaining blocker was the Go prerequisite now
+waived. With the waiver, the verify pass is restored, superseding the
+2026-11-30T00:50:12Z fail and resolving the
+completed versus verification-fail contradiction.
+
 Carry-forward limitations remain documented, not fixed: optional-envelope
 reconcile parity, terminal surrogate/backslash-u in invalid JSON, null
 created, unreviewed non-Flash MiniMax, and first-dispatch write failure
@@ -101,3 +122,4 @@ leaving the call prepared or sent. T200 to T205 gates are unchanged.
 - 2026-11-30T00:41:18Z: verification pass
 Verified at run 20261130T004118Z.
 - 2026-11-30T00:50:12Z: verification fail
+- 2026-11-30T00:58:18Z: verification pass
