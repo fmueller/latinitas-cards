@@ -12,7 +12,7 @@ dependencies:
     - T-262-prove-the-bounded-pydantic-ai-adoption-boundary
     - T-263-adopt-the-approved-pydantic-ai-boundary
     - T-264-consolidate-expensive-tests-by-observable-risk
-updated_at: "2026-11-30T00:41:25Z"
+updated_at: "2026-11-30T00:50:12Z"
 ---
 
 # T-265-verify-the-integrated-rules-first-package-and Verify the integrated rules-first package and bounded ten-card replay
@@ -61,11 +61,38 @@ preregistration was amended (A1) before any call: request hashes were
 re-frozen on d8b7ad0 because the binding hash covers the package sources.
 An independent checker accepted it.
 - The ten original entries are rule-only: 0 calls, expected German
-  previews, all withheld policy_not_enabled. R4 and R5: 0 calls.
+  previews. R4 and R5: 0 calls.
 - MiniMax-M3.1-Flash: 15 of 80 attempts (12 initial, 3 corrective, 0
-  pre-send retries), no unknowns. All readings supported; every card withheld.
-- Go GPT-5.6 Luna comparison: 12 of 64, no unknowns; 11 strict-valid, 1
-  duplicate-evidence format failure. Cumulative Go bound <= US$5.75.
+  pre-send retries), no unknowns. Final readings are inside the
+  preregistered supported sets.
+- Go GPT-5.6 Luna comparison: evaluated with unmet pre-dispatch billing
+  and pricing prerequisites. 12 of 64 attempts, no unknowns; 11
+  strict-valid, 1 duplicate-evidence format failure.
+
+Holds (correction, 2026-11-30): all 16 generated cards are withheld with
+reason policy_not_enabled and the persisted hold class linguistic: 0
+failed or contradicted claims, and unchecked source, target, stem,
+translation or rendered claims for missing lexical-sense, applicability,
+segmentation, source-role or semantic evidence. R6 to R8 also have an
+unresolved blind check. None is a policy-only hold. The earlier
+policy-only wording was wrong; no outcome or eligibility changes.
+
+Go cost (correction, 2026-11-30): no safe Go dollar bound was established.
+US$5.7507 is only an arithmetic reservation: 12 x US$0.476 from rates
+with no recorded source (US$0.50/M input, US$1.80/M output), plus T-255's
+US$0.0387 token-based estimate. It is not verified exposure or evidence of
+staying within the US$10 cap. Subscription versus Extra Usage exposure
+was not established before dispatch, and that setting cannot be inspected.
+Quota windows only showed allowance use, not billing. Extra Usage was
+never changed. The earlier "<= US$5.75" line is withdrawn.
+
+Lifecycle (correction, 2026-11-30): the Go prerequisite in Acceptance was
+not met, so integrated acceptance is pending, not passed. The verify-pass
+record at 2026-11-30T00:41:18Z is superseded by a verify-fail record. The
+task status stays completed because Taskrail has no supported transition
+back: block reports "not in a transitionable state", and there is no
+reopen command. This contradiction is an open blocker for the maintainer
+or coordinator.
 
 Carry-forward limitations remain documented, not fixed: optional-envelope
 reconcile parity, terminal surrogate/backslash-u in invalid JSON, null
@@ -73,3 +100,4 @@ created, unreviewed non-Flash MiniMax, and first-dispatch write failure
 leaving the call prepared or sent. T200 to T205 gates are unchanged.
 - 2026-11-30T00:41:18Z: verification pass
 Verified at run 20261130T004118Z.
+- 2026-11-30T00:50:12Z: verification fail

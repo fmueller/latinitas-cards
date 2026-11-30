@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-11-30T00:41:25Z"
+updated_at: "2026-11-30T00:50:12Z"
 active_spec_version: v0.5.0
 active_spec_path: specs/v0.5.0.md
 current_task: ""
@@ -11,8 +11,8 @@ blockers:
     - 'T-207-approve-deck-workflow-contract-and-calibration: maintainer-only contract approval: accept exact follow-up schemas, source-stream authority and independently judged calibration revisions before consumers'
     - 'T-200-evaluate-held-out-automatic-acceptance-against: Protected custody not demonstrated: provision an independently administered non-bypassable execution/storage boundary and sentinel denial evidence before reference appointments, feasibility or holdout work; qualified references, numerical freeze and separate execution approval also remain unpassed.'
     - 'T-201-validate-real-pipeline-and-linux-anki-desktop: Rules-first post-trial latch: require independent acceptance of T-250-verify-integrated-post-trial-fixes-on-current, T-263-adopt-the-approved-pydantic-ai-boundary and T-265-verify-the-integrated-rules-first-package-and before coordinator unblocks; reason latch, not dependency edges; preserve T200 and all qualification/native gates.'
-next_action: Resolve blocker on T-201-validate-real-pipeline-and-linux-anki-desktop
-last_verification_result: pass for T-265-verify-the-integrated-rules-first-package-and at 2026-11-30T00:41:18Z
+next_action: Resolve verification findings for T-265-verify-the-integrated-rules-first-package-and
+last_verification_result: fail for T-265-verify-the-integrated-rules-first-package-and at 2026-11-30T00:50:12Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -41,11 +41,11 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-265-verify-the-integrated-rules-first-package-and at 2026-11-30T00:41:18Z
+- fail for T-265-verify-the-integrated-rules-first-package-and at 2026-11-30T00:50:12Z
 
 ## Next Action
 
-- Resolve blocker on T-201-validate-real-pipeline-and-linux-anki-desktop
+- Resolve verification findings for T-265-verify-the-integrated-rules-first-package-and
 
 ## Relevant Artifacts
 
