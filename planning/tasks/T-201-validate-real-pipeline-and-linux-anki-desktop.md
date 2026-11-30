@@ -6,7 +6,7 @@ priority: medium
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
     - T-200-evaluate-held-out-automatic-acceptance-against
-updated_at: "2026-11-29T00:08:48Z"
+updated_at: "2026-11-30T23:33:32Z"
 ---
 
 # T-201-validate-real-pipeline-and-linux-anki-desktop Validate real pipeline and Linux Anki Desktop journeys
@@ -81,6 +81,22 @@ qualification/native criterion above remain. T-265's development replay is not
 qualification, native acceptance or release evidence. Migrated endpoint/model/settings
 requalification follows the 2026-11-27 qualification paragraph, applied to T-263.
 
+### CLTK-backed form-only acceptance amendment — 2026-11-30
+
+Extend the coordinator-verified reason latch with independent acceptance of
+T-269-verify-the-integrated-cltk-form-only-workflow-and, including real-resource CLTK
+proof and exact post-amendment profile/presentation/analyzer/support identities.
+Retain accepted T-250/T-263/T-265 and the T-200 hard dependency, every qualification,
+native/release criterion and the maintainer-only publication gate. T-200 must qualify
+the post-amendment candidate, not transfer older policy approval. Review packets and
+synthetic would-accept fixtures are neither qualification nor learning authorization.
+
+The coordinator may rewrite this blocked task's reason through supported unblock and
+immediate re-block commands, only while its hard T-200 dependency is confirmed blocked
+and no task is started. This serialized administrative update grants no execution
+permission. Only the coordinator may later unblock after recording exact independently
+accepted prerequisite evidence; pending/missing proof keeps the latch closed.
+
 ## Verification Notes
 
 Use independent expected results from kit/protocol. Run the full mandatory ruff/mypy/
@@ -92,3 +108,5 @@ No publication permission is granted.
 - 2026-11-27T16:41:12Z: Approved post-trial latch: require independent acceptance of T-250-verify-integrated-post-trial-fixes-on-current and the M2 task if M1 adopts before coordinator unblocks; preserve T200 and all qualification/native gates.
 - 2026-11-29T00:08:48Z: Rules-first revision 8 (T-258): supported unblock only to rewrite the reason latch; immediately re-blocked. T-200 hard dependency verified blocked beforehand.
 - 2026-11-29T00:08:48Z: Rules-first post-trial latch: require independent acceptance of T-250-verify-integrated-post-trial-fixes-on-current, T-263-adopt-the-approved-pydantic-ai-boundary and T-265-verify-the-integrated-rules-first-package-and before coordinator unblocks; reason latch, not dependency edges; preserve T200 and all qualification/native gates.
+- 2026-11-30T23:33:32Z: CLTK planning amendment: administrative reason update only; T-200 remains blocked; no execution authorization
+- 2026-11-30T23:33:32Z: CLTK form-only latch: require independent acceptance of T-250, T-263, T-265 and T-269-verify-the-integrated-cltk-form-only-workflow-and on the exact post-amendment candidate before coordinator unblocks; preserve hard T-200, qualification/custody/native and publication gates. Reason latch, not dependency edges.

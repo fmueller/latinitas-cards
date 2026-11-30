@@ -52,6 +52,18 @@ enabled merely by starting or completing an evaluation.
   Completing with reduced automatic scope requires an explicit maintainer amendment
   and refreshed affected evidence, never a silently narrower v0.5.0 claim.
 
+### CLTK-backed form-only candidate amendment — 2026-11-30
+
+Preserve all protected-custody, independently qualified reference, numerical-freeze
+and separate authorization gates above and the current blocking reason. After
+T-266–T-269 implementation, freeze/evaluate that integrated candidate's exact code,
+analyzer/resource, profile/presentation, assertion/checker and support-registry
+revisions. T-269 supplies its accepted integration evidence and affected strata before
+candidate freeze; older rules-first results cannot qualify changed production claims
+or CLTK checking by implication. Missing real-resource integration proof blocks that
+freeze. This amendment does not appoint references, access holdouts, authorize a study,
+enable policy or change the existing failed-study/custody history.
+
 ## Verification Notes
 
 Independently inspect each prerequisite before dependent work, then split/provenance,
