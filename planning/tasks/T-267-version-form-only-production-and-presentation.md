@@ -1,12 +1,12 @@
 ---
 id: T-267-version-form-only-production-and-presentation
 title: Version form-only production and presentation-bound assertions
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.0.md#cltk-backed-form-only-production
 dependencies:
     - T-266-integrate-bound-cltk-evidence-into-production
-updated_at: "2026-11-30T23:31:24Z"
+updated_at: "2026-12-01T01:47:12Z"
 ---
 
 # T-267-version-form-only-production-and-presentation Version form-only production and presentation-bound assertions
@@ -60,3 +60,6 @@ T-269 owns integrated full gate/CI and real-resource proof. No policy enablement
 approval, provider calls or Anki writes.
 
 ## Implementation Notes
+
+- 2026-12-01T01:47:04Z: verification pass
+- 2026-12-01T01:47:12Z: Implemented strict v3 custody/presentation and independently supported source/target/rendered v2 assertions. Verification pass at 2026-12-01T01:47:04Z: focused Ruff/type/format gates, 58 integration/guard tests and 24 form/golden checks passed. Both browser presentations inspected. High-risk independent review and correction verification resolved stale pending/retained human evidence and missing/incomplete CLTK authority. No automatic-policy enablement or Anki operations. Integrated full gate, exact-head CI and real-resource proof remain pending with T-269.

@@ -101,6 +101,14 @@ class EstimatedProcessing(Processing):
     max_tokens: int = Field(default=200000, gt=0, le=200000)
 
 
+class OrdinaryProcessingV3(Processing):
+    mode: Literal["ordinary"]
+
+
+class EstimatedProcessingV3(EstimatedProcessing):
+    mode: Literal["estimated"]
+
+
 class Providers(Record):
     proposal: Endpoint | None
     counter_check: Endpoint | None
@@ -128,7 +136,7 @@ class ProfileSnapshot(Record):
     """Exact profile data for reporting; does not establish installed policy authority."""
 
     format: Literal["latinitas-pipeline-profile"]
-    version: Literal[1, 2]
+    version: Literal[1, 2, 3]
     deck_profile: FileReference
     inputs: tuple[InputReference, ...] = Field(min_length=1)
     language: Literal["de", "en"]
@@ -136,15 +144,47 @@ class ProfileSnapshot(Record):
     recipe_overrides: RecipeOverrides
     recipes: tuple[Text, ...]
     selection: Selection
-    processing: SerializeAsAny[Processing | EstimatedProcessing]
+    processing: SerializeAsAny[Processing | EstimatedProcessing | OrdinaryProcessingV3 | EstimatedProcessingV3]
+    production_presentation: Literal["answer-only", "supported-details"] | None = None
     providers: Providers
     policy: Policy
     layout: Layout
 
+    @classmethod
+    def read_json(cls, data: bytes | str) -> Self:
+        return cls.model_validate_json(canonical(decode_json(data)))
+
+    @model_validator(mode="before")
+    @classmethod
+    def profile_fields(cls, value: object, info: ValidationInfo) -> object:
+        if info.mode == "json" and isinstance(value, dict):
+            value = dict(value)
+            if value.get("version") == 3:
+                value.setdefault("production_presentation", "answer-only")
+            else:
+                if "production_presentation" in value:
+                    raise ValueError("production presentation requires profile version 3")
+                value["production_presentation"] = None
+        return value
+
+    @model_serializer(mode="wrap")
+    def historical_fields(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        result: dict[str, object] = handler(self)
+        if self.version != 3:
+            result.pop("production_presentation", None)
+        return result
+
     @model_validator(mode="after")
     def effective(self) -> Self:
-        if (self.version == 2) != isinstance(self.processing, EstimatedProcessing):
+        versioned = isinstance(self.processing, OrdinaryProcessingV3 | EstimatedProcessingV3)
+        if (self.version == 3) != versioned:
+            raise ValueError("profile version 3 requires explicit ordinary or estimated processing mode")
+        if self.version != 3 and (self.version == 2) != isinstance(self.processing, EstimatedProcessing):
             raise ValueError("estimated accounting requires profile version 2")
+        if self.version == 3 and self.production_presentation is None:
+            raise ValueError("profile version 3 requires resolved production presentation")
+        if self.version != 3 and self.production_presentation is not None:
+            raise ValueError("production presentation requires profile version 3")
         if self.recipes != resolve_recipes(self.preset, self.recipe_overrides):
             raise ValueError("saved recipes differ from resolved preset/overrides")
         return self

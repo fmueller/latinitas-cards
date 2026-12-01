@@ -6,6 +6,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Added
 
+- Version 3 pipeline profiles offer answer-only production cards or an optional
+  stem/base line, with resource-bound CLTK checks and unchanged automatic-policy limits.
 - Hosted OpenAI-compatible pipeline calls may re-prompt each role/card up to twice
   after invalid JSON or answer shape; every attempt is recorded and charged.
 - Pipeline profiles, including estimated-accounting ones, can set `processing.retries`

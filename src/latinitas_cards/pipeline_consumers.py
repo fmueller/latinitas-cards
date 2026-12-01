@@ -55,9 +55,17 @@ from .manifest import CsvIdentityManifest, reconcile_csv_manifest
 from .phrase_inputs import EntryV2, Features, Form, FormV2, PhraseInputV2, Selection, Sense
 from .phrase_recipes import _CANONICAL, Reference, render_phrase_objective, render_phrase_text
 from .pipeline_batches import Batches, CardRef, Receipt, run_lock
-from .pipeline_profile import PipelineProfile, RecipeOverrides, load_pipeline_profile
+from .pipeline_profile import (
+    PRODUCTION_RECIPES,
+    PipelineProfile,
+    ProfileSnapshot,
+    RecipeOverrides,
+    load_pipeline_profile,
+)
 from .preview_export import serialize_anki_csv
 from .principal_parts import PrincipalPartParseSuccess, parse_principal_parts
+from .production_contracts import rendered_value as production_rendered_value
+from .production_contracts import source_value as production_source_value
 from .profile import DeckProfile, load_profile
 from .providers import PROMPT_VERSIONS, Role
 from .sources import CanonicalSourceRecord, read_source_records
@@ -145,6 +153,7 @@ class Rendered:
     material: str
     analysis_path: Path
     objective: FormObjective | PhraseObjective
+    production_presentation: str | None = None
 
 
 def _checked_file(base: Path, path: str, sha256: str) -> Path:
@@ -516,6 +525,13 @@ def rule_checks(source: Source, card: Rendered, root: Path | None = None) -> tup
     from .meaning_evidence import meaning_checks
 
     expected, constraints, reason = source_claims(source, card.objective, card.versions, root)
+    projection_mismatch = False
+    if card.production_presentation is not None:
+        from .production_contracts import expected_claims
+
+        target = expected.get("target")
+        assert target is None or isinstance(target, dict)
+        expected, projection_mismatch = expected_claims(source, card, target)
     meanings, meaning_constraints = meaning_checks(source, card, card.claims.assertions, expected)
     constraints = tuple(dict.fromkeys((*constraints, *meaning_constraints)))
     unsupported = {
@@ -540,6 +556,8 @@ def rule_checks(source: Source, card: Rendered, root: Path | None = None) -> tup
             meaning = meanings[assertion.id]
             result = "pass" if meaning == "equivalent" else "fail" if meaning == "contradiction" else "not_applicable"
             objections = () if meaning == "equivalent" else ("bounded_meaning_" + meaning,)
+        if assertion.id == "rendered" and projection_mismatch:
+            result, objections = "fail", ("production_projection_contradiction",)
         envelope = check_envelope(card.binding, card.versions, "rule", (assertion,), reference_constraints=constraints)
         checks.append(
             Check(
@@ -558,7 +576,7 @@ def rule_checks(source: Source, card: Rendered, root: Path | None = None) -> tup
 
 
 def _render_form(
-    source: Source, objective: FormObjective, language: str
+    source: Source, objective: FormObjective, language: str, production_presentation: str | None = None
 ) -> tuple[str, str, tuple[Assertion, ...], str, str]:
     presentation = FORM_PRESENTATION[language]
     entry, sense = _entry(source, objective.entry, objective.sense)
@@ -697,12 +715,22 @@ def _render_form(
         else:
             raise ValueError("unsupported form recipe")
     assertions = [
-        _assertion("source", "label", canonical({"entry": entry, "sense": sense}).decode(), evidence),
+        _assertion(
+            "source",
+            "label",
+            canonical(
+                production_source_value(source, objective)
+                if production_presentation is not None
+                else {"entry": entry, "sense": sense}
+            ).decode(),
+            evidence,
+        ),
         _assertion(
             "target",
             "label",
             canonical(
                 {
+                    **({"version": 2} if production_presentation is not None else {}),
                     "surface": surface,
                     "features": target,
                     "source_role": selected.source_role if selected else "derived",
@@ -730,10 +758,10 @@ def _render_form(
                 alternatives=translations[1:],
             )
         )
-    if derived:
+    if derived and production_presentation != "answer-only":
         answer += "\n" + presentation["stem_line"].format(stem=derived.stem)
         assertions.append(_assertion("stem", "segmentation", canonical(_segmentation(derived)).decode(), evidence))
-    if objective.explanation:
+    if objective.explanation and production_presentation is None:
         answer += "\n" + objective.explanation
         assertions.append(_assertion("explanation", "explanation", objective.explanation, evidence))
     for index, caveat in enumerate(objective.caveats):
@@ -923,6 +951,12 @@ def current_cards(
     *,
     resolve_decisions: bool = True,
 ) -> tuple[tuple[Rendered, ...], tuple[dict[str, str], ...]]:
+    if (root / "run.json").exists():
+        saved = decode_json((root / "run.json").read_bytes())
+        if not isinstance(saved, dict):
+            raise ValueError("invalid run")
+        if ProfileSnapshot.read_json(canonical(saved["profile"])).version != profile.version:
+            raise ValueError("profile version is immutable for a run; adapt a new run instead")
     if profile.layout.id == "acceptance-1":
         require_installation(
             profile.layout.id,
@@ -938,6 +972,13 @@ def current_cards(
     ):
         raise ValueError("explicit grammar-v1 layout installation/migration required")
     source = load_source(profile_path, profile)
+    analyzer_version = None
+    if profile.version == 3:
+        from .cltk_library import CLTKLatinLibrary
+        from .pipeline_orchestration import load_execution
+
+        resources = load_execution(root).library_resources if (root / "execution.json").exists() else None
+        analyzer_version = CLTKLatinLibrary(Path(resources) if resources else None).version
     selected: list[FormObjective | PhraseObjective] = [*objectives.forms, *objectives.phrases]
     explicit = {(o.entry, o.form, o.recipe) for o in objectives.forms}
     selected.extend(
@@ -1001,9 +1042,18 @@ def current_cards(
         if isinstance(objective, FormObjective):
             prompts = FORM_ADDITIONS_PROMPTS if RECIPE_ADDITIONS.get(objective.recipe) else None
         versions = _versions(profile, prompts)
+        if analyzer_version is not None:
+            versions = versions.model_copy(update={"analyzer": analyzer_version})
+        production_presentation = (
+            profile.production_presentation
+            if isinstance(objective, FormObjective) and objective.recipe in PRODUCTION_RECIPES
+            else None
+        )
         try:
             if isinstance(objective, FormObjective):
-                prompt, answer, assertions, material, identity = _render_form(source, objective, profile.language)
+                prompt, answer, assertions, material, identity = _render_form(
+                    source, objective, profile.language, production_presentation
+                )
                 source_records = {identity: dict(source.records[identity].fields)}
                 target = (
                     objective.target.model_dump(exclude_none=True)
@@ -1062,9 +1112,12 @@ def current_cards(
                 raise ValueError("duplicate semantic exercise")
             seen[ref] = representation
             evidence = tuple(e for a in assertions for e in a.evidence)
-            assertions += (
-                _assertion("rendered", "label", canonical({"prompt": prompt, "answer": answer}).decode(), evidence),
+            rendered_claim = (
+                production_rendered_value(prompt, answer, production_presentation, objective)
+                if production_presentation is not None and isinstance(objective, FormObjective)
+                else {"prompt": prompt, "answer": answer}
             )
+            assertions += (_assertion("rendered", "label", canonical(rendered_claim).decode(), evidence),)
             binding = Binding(
                 source_scope=source.scope,
                 source_identity=identity,
@@ -1089,6 +1142,12 @@ def current_cards(
                         "language": profile.language,
                         "layout": {"id": "grammar-v1", "version": 1, "template_sha256": LAYOUT_SHA256},
                         "registry": source.data.registry_version,
+                        **({"analyzer": analyzer_version} if analyzer_version is not None else {}),
+                        **(
+                            {"production_presentation": production_presentation, "assertion_protocol": 2}
+                            if production_presentation is not None
+                            else {}
+                        ),
                     }
                 ),
             )
@@ -1136,7 +1195,16 @@ def current_cards(
                     claims = CardClaims(note_id, key, assertions, (DecisionSource(reader, path),))
             rendered.append(
                 Rendered(
-                    objective.recipe, prompt, answer, claims, binding, versions, material, analysis_path, objective
+                    objective.recipe,
+                    prompt,
+                    answer,
+                    claims,
+                    binding,
+                    versions,
+                    material,
+                    analysis_path,
+                    objective,
+                    production_presentation,
                 )
             )
         except (ValueError, KeyError) as exc:
@@ -1180,6 +1248,10 @@ def review_run_id(root: Path) -> str:
     return digest(str(root.resolve()))
 
 
+def review_analysis_sha256(analysis: Path) -> str | None:
+    return hashlib.sha256(analysis.read_bytes()).hexdigest() if analysis.exists() else None
+
+
 def review_path(
     root: Path, card_decisions: Path, binding: Binding, versions: Versions, assertions: tuple[Assertion, ...]
 ) -> Path:
@@ -1188,11 +1260,17 @@ def review_path(
     The key covers run, content and implementation versions (not automatic policy), so a
     code, model or run change makes an earlier review unreachable and the card reviewable again.
     """
+    analysis = root / "analyses" / (card_decisions.name + ".json")
     key = digest(
         {
             "run_id": review_run_id(root),
             "reviewed_sha256": reviewed_sha256(binding, assertions),
             "versions": versions.model_dump(exclude={"policy", "policy_sha256"}),
+            **(
+                {"analysis_sha256": review_analysis_sha256(analysis)}
+                if versions.analyzer.startswith("cltk-latin/")
+                else {}
+            ),
         }
     )
     return card_decisions / f"review-{key}.json"
@@ -1495,7 +1573,11 @@ def _answer(card: Rendered, source: Source, profile: PipelineProfile | None) -> 
         return render_phrase_text(card.answer, source.deck)
 
     text = card.answer
-    if isinstance(card.objective, FormObjective) and not card.recipe.endswith("recognition"):
+    if (
+        isinstance(card.objective, FormObjective)
+        and not card.recipe.endswith("recognition")
+        and card.production_presentation is None
+    ):
         target = cast(dict[str, object], decode_json(next(a.value for a in card.claims.assertions if a.id == "target")))
         analysis = _features(Features.model_validate(target["features"]), source.deck)
         text += "\n" + ("Analyse: " if profile.language == "de" else "Analysis: ") + analysis

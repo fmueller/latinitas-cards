@@ -1,4 +1,4 @@
-"""Production/check integration before T-267 enables the strict v3 profile."""
+"""Bound production/check integration through strict serialized v3 profiles."""
 
 import json
 import subprocess
@@ -21,6 +21,10 @@ from latinitas_cards.pipeline_consumers import Analysis, current_cards, load_run
 )
 def test_bound_production_checks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str, selected: bool) -> None:
     profile, objectives, _ = fixture(tmp_path)
+    settings = json.loads(profile.read_bytes())
+    settings["version"] = 3
+    settings["processing"]["mode"] = "ordinary"
+    write(profile, settings)
     raw = json.loads(objectives.read_bytes())
     raw["forms"] = [raw["forms"][0]]
     if selected:
@@ -54,9 +58,6 @@ def test_bound_production_checks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     )
     workflow._analyze(root, state, card, source)
     (root / "analysis-contexts" / card.analysis_path.name).unlink()
-    # Profile v3 serialization/presentation is the next task, not a legacy reader extension.
-    future_run = run.model_copy(update={"profile": run.profile.model_copy(update={"version": 3})})
-    monkeypatch.setattr(workflow, "load_run", lambda _: future_run)
     texts = []
 
     def analyze(self: CLTKLatinLibrary, text: str) -> WorkerResult:

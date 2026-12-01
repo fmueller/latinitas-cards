@@ -42,6 +42,76 @@ rehearsal integration is separate work. Saved overrides precede CLI overrides;
 same-level include/exclude conflicts and unknown recipes fail validation. Neither
 production nor the preset enables `form_cloze` or `phrase_form_cloze`.
 
+### Version 3 form-only production
+
+New runs may use profile version 3 for the existing opt-in production recipes.
+The strict profile adds `production_presentation`: `answer-only` when omitted,
+persisted explicitly in the effective profile, or `supported-details`. The former
+shows the question and Latin answer; the latter adds only the existing
+Stamm/Basis line. Optional objective explanations are recorded as omissions before
+checking, not taught. Required caveats stay displayed and need their own evidence.
+No default recipes change. Version 1/2 rendering and accounting remain unchanged;
+changing a saved run's profile version is rejected, not a migration.
+
+Version 3 requires `processing.mode`: `ordinary` without an `accounting` key, or
+`estimated` with the existing complete `accounting` record. Existing processing-key
+requirements, defaults and limits are unchanged. Estimated development/evaluation custody
+cannot become ordinary learning authority; hosted permissions still bind the exact
+configuration. There is no profile-generator command.
+
+V3 production also requires current bound CLTK analysis before a whole-card human
+acceptance can become eligible. Its review evidence uses version 2 and binds the
+analysis digest; changed analysis requires a fresh review packet and evidence.
+Legacy review evidence and the complete-card content digest are unchanged.
+
+To try this on disposable data, first run the fixture builder documented in
+[the walkthrough](v0.5.0-workflows.md). Explicitly author a **new** profile beside
+its inputs; do not overwrite the original or resume its run:
+
+```sh
+uv run python - <<'PY'
+import json
+from pathlib import Path
+
+base = Path('.amp/in/orb-backup/v050-example/de')
+profile = json.loads((base / 'pipeline.json').read_text())
+profile['version'] = 3
+profile['production_presentation'] = 'answer-only'
+profile['processing']['mode'] = 'ordinary'
+assert 'accounting' not in profile['processing']
+profile['preset'] = None
+profile['recipe_overrides'] = {
+    'include': ['verb_production'],
+    'exclude': ['form_translation', 'ppp_translation', 'phrase_translation'],
+}
+profile['recipes'] = ['verb_production']
+(base / 'production-v3.json').write_text(json.dumps(profile, ensure_ascii=False))
+PY
+demo=.amp/in/orb-backup/v050-example/de
+uv run latinitas-cards pipeline validate --profile "$demo/production-v3.json" --json
+uv run latinitas-cards pipeline adapt --kind phrase-inputs \
+  --profile "$demo/production-v3.json" --objectives "$demo/objectives.json" \
+  --output "$demo/production-v3-run" --json
+uv run latinitas-cards pipeline preview --run "$demo/production-v3-run" --json
+```
+
+Set `production_presentation` to `supported-details` in another new profile/run
+to compare. `amāre` → `amās` shows no stem in answer-only; supported-details adds
+`Stamm/Basis: amā`. `laudāre` → `laudant` remains a candidate without a fabricated
+`laudā + nt` split. Non-attested lexemes such as laudō, īnsula and via do not gain
+automatic authority: quantities stay exact and absent references stay unresolved.
+
+Actual analysis uses T-266's resource-bound CLTK adapter for v3, with explicitly
+provisioned local `--library-resources` on `pipeline run --offline`; missing
+packages/models withhold affected cards without downloading or calling a provider.
+CLTK unknown is not agreement or quantity evidence. Only independent complete
+rules/references can pass the source v2, target v2 and full rendered v2 label
+assertions. Applicable evidence remains limited to attested porta/amō/bonus cells.
+Presentation, assertions and analyzer/resource bindings invalidate affected reuse
+and human reviews. The installed automatic policy is still disabled; this example
+neither qualifies it nor enables learning export. Real-resource acceptance belongs
+to the separate integrated checkpoint.
+
 ## One-objective proposals
 
 `--objectives` names a strict `latinitas-grammar-objectives` version 1 document

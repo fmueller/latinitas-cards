@@ -491,6 +491,68 @@ class AcceptanceReader:
             **{**record.model_dump(exclude={"decision_id"}), "state": "withheld", "reason": eligibility.reason}
         )
 
+    def required_analysis_current(self) -> bool:
+        """V3 production requires bound CLTK execution even for a human decision."""
+        from .cltk_library import BoundComparison
+        from .pipeline_consumers import Analysis
+        from .pipeline_profile import PRODUCTION_RECIPES
+
+        if not self.versions.analyzer.startswith("cltk-latin/") or not any(
+            cell.recipe in PRODUCTION_RECIPES for cell in self.cells
+        ):
+            return True
+        if self.analysis is None:
+            return False
+        try:
+            data = self.analysis.read_bytes()
+            metadata = decode_json((self.root / "analysis-contexts" / self.analysis.name).read_bytes())
+            if not isinstance(metadata, dict) or metadata.get("analysis_digest") != hashlib.sha256(data).hexdigest():
+                return False
+            analysis = Analysis.read_json(data)
+            if (analysis.binding, analysis.versions, analysis.assertions) != (
+                self.binding,
+                self.versions,
+                self.assertions,
+            ):
+                return False
+            if len(analysis.stage_ids) != len(analysis.checks):
+                return False
+            assertions = {a.id: a for a in self.assertions}
+            if {check.id for check in analysis.checks} != set(assertions):
+                return False
+            for check, identity in zip(analysis.checks, analysis.stage_ids, strict=True):
+                envelope = check_envelope(
+                    self.binding, self.versions, "rule", (assertions[check.id],), reference_constraints=check.evidence
+                )
+                if check.input_sha256 != digest(envelope):
+                    return False
+                reusable_stage(
+                    self.root, identity, binding=self.binding, versions=self.versions, input_sha256=check.input_sha256
+                )
+            comparisons = tuple(
+                BoundComparison.read_json(e.text)
+                for check in analysis.checks
+                for e in check.evidence
+                if e.source == "bound-cltk-comparison"
+            )
+            source = decode_json(assertions["source"].value)
+            target = decode_json(assertions["target"].value)
+            if not isinstance(source, dict) or not isinstance(target, dict) or not isinstance(source["anchors"], list):
+                return False
+            texts = {anchor["text"] for anchor in source["anchors"]}
+            if not texts:
+                texts.add(source["cue"])
+            texts.add(target["surface"])
+            compared = {c.exact for c in comparisons}
+            return texts <= compared <= texts | {source["lemma"]} and all(
+                c.analyzer == self.versions.analyzer
+                and c.outcome in ("compatible", "unknown")
+                and c.network_attempts == 0
+                for c in comparisons
+            )
+        except (ValueError, OSError, TypeError, KeyError):
+            return False
+
     def current_checks(self, decision: Acceptance) -> bool:
         """Whether a pipeline card's automatic decision carries exactly its current check set.
 
@@ -498,6 +560,8 @@ class AcceptanceReader:
         calls. Rule checks alone decide rule-established content; recorded model checks
         cannot be dropped, and none is required when the card has none.
         """
+        if not self.required_analysis_current():
+            return False
         if decision.origin != "automatic" or self.analysis is None:
             return True
         from .pipeline_consumers import Analysis

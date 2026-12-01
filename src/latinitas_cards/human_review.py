@@ -32,7 +32,7 @@ from .acceptance_records import (
 )
 from .claim_review import Evidence
 from .pipeline_batches import run_lock
-from .pipeline_consumers import Rendered, current_cards, load_run, review_path, reviewed_sha256
+from .pipeline_consumers import Rendered, current_cards, load_run, review_analysis_sha256, review_path, reviewed_sha256
 from .pipeline_consumers import review_run_id as run_id
 
 type Decision = Literal["accepted", "withheld"]
@@ -49,15 +49,23 @@ class PreparedBy(Record):
     identity: Text
 
 
-class ReviewEvidence(Record):
+class ReviewEvidenceFields(Record):
     format: Literal["latinitas-human-review-evidence"]
-    version: Literal[1]
     run_id: Hash
     note_id: Text
     card_key: Text
     reviewed_sha256: Hash
     prepared_by: PreparedBy
     evidence: tuple[Evidence, ...] = Field(min_length=1)
+
+
+class ReviewEvidence(ReviewEvidenceFields):
+    version: Literal[1]
+
+
+class AnalysisReviewEvidence(ReviewEvidenceFields):
+    version: Literal[2]
+    analysis_sha256: Hash | None
 
 
 class ReviewProvenance(Record):
@@ -71,7 +79,7 @@ class ReviewProvenance(Record):
     reviewer: Text
     reason: Text
     attestation: Text
-    evidence_file: ReviewEvidence
+    evidence_file: ReviewEvidence | AnalysisReviewEvidence
     check_input_sha256s: tuple[Hash, ...]
 
 
@@ -80,7 +88,7 @@ def review_checks(
     versions: Versions,
     assertions: tuple[Assertion, ...],
     decision: Decision,
-    evidence: ReviewEvidence,
+    evidence: ReviewEvidence | AnalysisReviewEvidence,
 ) -> tuple[Check, ...]:
     """One human check per assertion; a withheld card leaves every claim unresolved."""
     return tuple(
@@ -123,6 +131,10 @@ def provenance_reason(root: Path, decision: Acceptance) -> str | None:
             root, identity, binding=decision.binding, versions=decision.versions, input_sha256=digest(record)
         )
         evidence = record.evidence_file
+        if isinstance(evidence, AnalysisReviewEvidence):
+            reference = digest({"note": record.note_id, "card": record.card_key})
+            if evidence.analysis_sha256 != review_analysis_sha256(root / "analyses" / (reference + ".json")):
+                return INVALID
         checks = review_checks(decision.binding, decision.versions, decision.assertions, record.decision, evidence)
         current = run_id(root)
         if (
@@ -163,6 +175,11 @@ def packet(root: Path, note_id: str, card_key: str) -> dict[str, object]:
     current = card.claims.assess()
     sha = reviewed_sha256(card.binding, card.claims.assertions)
     run = run_id(root)
+    context = (
+        {"analysis_sha256": review_analysis_sha256(card.analysis_path)}
+        if card.versions.analyzer.startswith("cltk-latin/")
+        else {}
+    )
     return {
         "format": "latinitas-human-review-packet",
         "version": 1,
@@ -182,11 +199,12 @@ def packet(root: Path, note_id: str, card_key: str) -> dict[str, object]:
         },
         "evidence_template": {
             "format": "latinitas-human-review-evidence",
-            "version": 1,
+            "version": 2 if context else 1,
             "run_id": run,
             "note_id": note_id,
             "card_key": card_key,
             "reviewed_sha256": sha,
+            **context,
             "prepared_by": {"kind": "REPLACE with human or agent", "identity": "REPLACE with who prepared this file"},
             "evidence": [],
         },
@@ -220,9 +238,18 @@ def record(
         if card.material == "curated/1":
             raise ValueError("human_approval_required: curated cards use curated review")
         try:
-            evidence = ReviewEvidence.read_json(evidence_path.read_bytes())
+            evidence = (
+                AnalysisReviewEvidence.read_json(evidence_path.read_bytes())
+                if versions.analyzer.startswith("cltk-latin/")
+                else ReviewEvidence.read_json(evidence_path.read_bytes())
+            )
         except (OSError, ValueError) as error:
             raise ValueError(f"invalid_evidence: {error}") from None
+        if isinstance(evidence, AnalysisReviewEvidence):
+            if evidence.analysis_sha256 != review_analysis_sha256(card.analysis_path):
+                raise ValueError("stale_review: analysis changed; rerun review-packet and review current analysis")
+            if decision == "accepted" and not reader.required_analysis_current():
+                raise ValueError("required_cltk_analysis: analyze with current resources before accepting this card")
         run = run_id(root)
         if (evidence.run_id, evidence.note_id, evidence.card_key, evidence.reviewed_sha256) != (
             run,

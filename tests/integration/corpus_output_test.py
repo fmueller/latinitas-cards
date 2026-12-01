@@ -468,6 +468,8 @@ def test_no_translation_string_grading_in_source() -> None:
         ("cltk_evidence.py", "production_comparisons", "f.text == text"),
         ("cltk_evidence.py", "production_comparisons", "c.surface == text"),
         ("cltk_library.py", "CLTKLatinLibrary._validate", "result.normalized != text"),
+        # Compare the rendered production projection to independent references, never grade learner translations.
+        ("production_contracts.py", "expected_claims", "card.answer != answer"),
         # Retained morphology-table lookup, not translation or learner-answer grading.
         ("lexical_evidence.py", "BennettLexicon.analyze", "surface == text"),
         ("meaning_evidence.py", "_qualified_entry", "a.surface == form.text"),
