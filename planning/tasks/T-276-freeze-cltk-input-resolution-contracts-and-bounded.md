@@ -1,12 +1,12 @@
 ---
 id: T-276-freeze-cltk-input-resolution-contracts-and-bounded
 title: Freeze CLTK input resolution contracts and bounded diagnostic
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.0.md#cltk-input-and-evidence-resolution
 dependencies:
     - T-268-present-actionable-exceptions-in-card-review
-updated_at: "2026-12-01T04:23:20Z"
+updated_at: "2026-12-01T04:57:14Z"
 ---
 
 # T-276-freeze-cltk-input-resolution-contracts-and-bounded Freeze CLTK input resolution contracts and bounded diagnostic
@@ -91,3 +91,61 @@ Linux isolation proof, fixed scoring, diagnostic ordering and explicit authoriza
 Taskrail validation and repair dry run passed, selector returned only T-276, whitespace
 was clean and installation/CLI documentation contracts passed 20 tests. Nine historical
 gap signals remain advisory. This receipt adds no acceptance criteria or runtime claim.
+
+### Delivered contract freeze, 2026-12-01
+
+Started from clean origin/main 407e34d78b825d53c992da183504e08684303a0c after
+Taskrail validation and an authoritative selector returning only this task.
+The frozen contract is docs/v0.5.0-cltk-execution-v2.md, SHA256
+2ec6556713d4234c2f54cfa776ebbe23995919de21b8183b52fcfb18aae82675;
+the pinned spec links to it without changing acceptance criteria.
+
+It defines the preparation option and strict execution/configuration, query/mapping,
+worker/observation/comparison and independent-resolution schemas; complete identity
+bindings; historical dispatch; exact-first/macron-stripped all-results semantics;
+Linux namespace/seccomp requirements; and the twelve-document/twenty-four-invocation
+diagnostic with frozen default/perseus package selection. Each control has an owner
+and checkpoint in its matrix. T-272 retains contextual production ownership.
+
+Verified the locked CLTK 2.5.1 wheel SHA256 and public CLTKConfig/StanzaBackendConfig
+constructor route by source/AST inspection, without importing CLTK. Inspected pinned
+Stanza 1.15.0 public resource metadata, complete default/perseus processor dependencies,
+retained Bennett references and diagnostic-only DCC dictionary entries. No alternate
+model package or model resources were fetched. Linux user/network namespace creation
+succeeded; this is not combined-boundary, native-attack or model acceptance evidence.
+
+Dedicated code-simplifier completed initial and correction passes. Independent
+high-risk conventional review covered general correctness, schemas/evidence,
+security and separate substantive prose/request claims. Three independent adversarial
+lanes narrowed the candidates; one correction round fixed all five: observation
+quantifiers, selected-token membership, io_uring exclusion, native socket-family
+restriction and descendant accounting/invocation completion. The chosen first boundary
+prohibits separate descendants, permits validated threads and makes clone3 unsupported
+with ENOSYS fallback. Targeted independent rechecks marked all five fixed; a fresh
+overall-outcome check and coordinator found no remaining material contract blocker.
+No finding was rejected or deferred. Error-only unavailable representations were also
+checked; missing query spans/resource fingerprints never become successful evidence.
+
+Final focused checks on the frozen document hash above:
+- Static validation passed all twelve selected spans, transformed-query closure within
+  twelve documents/package, locked wheel signature/source and resource metadata checks.
+- `uv run pytest -q tests/unit/install_docs_test.py tests/unit/cli_contract_test.py`:
+  20 passed in 0.92 seconds, one existing AnyIO deprecation warning. Before simplification
+  the same tests passed in 0.88 seconds; this is not a controlled performance comparison.
+- `git diff --check`, the untracked-document whitespace check and
+  `mise exec -- taskrail validate` passed. Hooks installed with `mise exec -- lefthook install`.
+
+No application, executable contract, test, fixture or dependency was changed. Added/
+removed tests: zero/zero. Executable red/green TDD and mutation testing do not apply;
+future executable controls are assigned explicitly. No source comments were added;
+uncomment is unavailable, so no comment-hygiene runtime pass is claimed. Whole-project
+Ruff/mypy/full pytest and per-task CI waiting were intentionally not run under the
+documentation/integration-owner exception; installed delivery hooks remain enabled.
+
+Task-local contract acceptance only. Integrated Ruff → mypy → full pytest, exact-head
+Python 3.13/3.14 matrix and ordinary-Python real-resource acceptance remain pending with
+T-269, and the later final checkpoint with T-275. Diagnostic execution belongs to T-278
+after T-277. T-269 remains blocked with its failed history; T-200/T-201/T-205 gates,
+disabled automatic policy and custody remain unchanged. No successor was started.
+- 2026-12-01T04:57:08Z: verification pass
+- 2026-12-01T04:57:14Z: Contract-only freeze completed after reviewed focused checks; verify pass at 2026-12-01T04:57:08Z. Integrated ordinary-Python runtime acceptance, full chain and exact-head matrix pending with T-269; no diagnostic execution or successor start. Preserve failed T-269 history and protected gates.
