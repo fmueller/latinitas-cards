@@ -74,6 +74,16 @@ comparison is optional for integration and does not qualify references, bypass t
 task's custody/freeze/judging gates or enable policy. No study or provider execution
 permission is granted by this amendment.
 
+### CLTK input/resolution candidate amendment — 2026-12-01
+
+The frozen candidate must include independently accepted T-269 execution-v2 evidence
+after the CLTK input/isolation/reference-resolution prerequisites, not the historical
+custom-interpreter diagnostic. Bind exact/prepared input mapping, complete observation
+combination, resolver/reference commitments, resources and Linux isolation revisions.
+Neither diagnostic package scores nor a reference-resolved prediction qualifies
+learning reliability or transfers old policy approval. Preserve every custody,
+independent-qualification, human and maintainer-enablement gate above.
+
 ## Verification Notes
 
 Independently inspect each prerequisite before dependent work, then split/provenance,

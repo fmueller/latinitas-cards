@@ -8,6 +8,7 @@ dependencies:
     - T-266-integrate-bound-cltk-evidence-into-production
     - T-267-version-form-only-production-and-presentation
     - T-268-present-actionable-exceptions-in-card-review
+    - T-279-resolve-cltk-disagreements-with-independent
 updated_at: "2026-12-01T04:18:18Z"
 ---
 
@@ -33,6 +34,24 @@ policy qualification, ten-card approval, native acceptance or release permission
   zero network/provider attempts, cache separation and changed-resource invalidation.
   Missing resources or offline contract failure blocks acceptance, never a fake pass or
   a usefulness comparison. T-266 fake-based completion alone is not adapter validation.
+- After the CLTK input/resolution prerequisites, execute the revised v3 production
+  workflow on ordinary Linux Python 3.13/3.14 using execution v2, not a custom no-IPv6
+  interpreter. Record actual OS isolation and prevented TCP/UDP/DNS/HTTP/native/child
+  egress with positive local capability probes. Unsupported CI skips cannot replace
+  this evidence. Preserve original stock/custom receipts as historical partial results;
+  T-269 cannot complete against the superseded execution-v1 acceptance alone.
+- Demonstrate exact/prepared input and Unicode span mapping, per-comparison observation
+  precedence, fully mapped segmentation/reference resolution and multiple source/target
+  disagreements. Cover one genuinely supported public positive cell, all named probes'
+  actual outcomes, unsafe mapping, wrong quantities and missing/conflicting references.
+  Run both presentations under the appropriate enabled synthetic authority for positive
+  and negative eligibility claims; ordinary disabled-policy runs prove only ordinary
+  withholding. Preserve applicable syncretism. No requirement that every named probe pass.
+- Execute the public complete-reference unknown-retention journey and full v2 campaign
+  compatibility/custody path, not merely adapter unknown or custody refusal. Exercise
+  public review templates and stale/mismatched whole-card record rejection without
+  fabricating genuine human evidence. If a human-positive journey needs unattainable
+  independent evidence, record that exact limitation rather than substituting assent.
 - Public CLI integration covers v1/v2 compatibility, v3 answer-only/supported-details,
   every source/target/rendered check owner, required caveats, optional omissions, CLTK
   compatible/unknown/incompatible/unavailable/misaligned/normalization outcomes, attested
@@ -101,3 +120,9 @@ avoid blocking integration/native acceptance on private inputs or unauthorized i
   calls, native acceptance, policy enablement or publication was performed.
 - 2026-12-01T04:18:08Z: verification fail
 - 2026-12-01T04:18:18Z: Real CLTK acceptance unmet on e249f243: ordinary CPython retains one denied import-time IPv6 probe; no-IPv6 execution still fails named amās/bonam eligibility. Independent QA is partial: enabled-authority negatives answer-only, supported-details enabled negatives and public unknown/v2 custody journeys incomplete. Both final local chains pass (4175 passed/7 skipped each); exact-head product matrix acceptance remains required after repair. See docs/v0.5.0-cltk-integration.md and failed verification at 2026-12-01T04:18:08Z. Preserve T-200/T-201 and disabled policy; no successor advancement.
+- The original owner released the serialized writer window after evidence delivery
+  d4353fc9861b79d5f5a8553556bac873a6a3aa0e. Preserve that failed/partial history.
+  The reviewed amendment inserts T-276–T-279 before this checkpoint. After their
+  accepted delivery, the coordinator may use supported Taskrail unblock to schedule
+  a fresh T-269 cycle under the revised contract; unblocking is not acceptance.
+  No repair prerequisite depends on this task and no historical result completes it.

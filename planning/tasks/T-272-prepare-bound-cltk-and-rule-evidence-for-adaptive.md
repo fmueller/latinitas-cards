@@ -29,6 +29,11 @@ inventing another analyzer. Ownership: preparation, contextual alignment and cac
   guesses as contextual evidence. Preserve all supplied readings, unknowns and attested
   syncretism; normalization/splits/merges preventing exact alignment withhold. No fabricated
   exhaustive analyses, new role/quantity authority or productive-class coverage.
+- Extend the accepted execution-v2 preparation/mapping to full phrases, preserving exact
+  source bytes and all exact/prepared observations. Fully covering mapped segmentation
+  disagreements may use the same per-comparison independent reference resolver;
+  out-of-span or incomplete mappings remain unavailable. Do not copy isolated-token
+  evidence into contextual assertions or duplicate the single-token implementation.
 - Every v4 library lookup uses CLTK with exact input, normalization, backend/resources,
   mapping and configuration bindings. Preserve offline local-resource/no-download control,
   fingerprint changes/cache separation and existing legacy analyzer behavior. Missing/
@@ -41,7 +46,8 @@ inventing another analyzer. Ownership: preparation, contextual alignment and cac
 
 Use implementing-changes with focused public preparation/alignment/permission tests,
 including contextual versus isolated syncretic readings, repeated forms/roles, Unicode
-offsets, missing features, hostile/held-out evidence, stale resources and zero sockets.
+offsets, missing features, hostile/held-out evidence, stale resources and zero denied
+communication attempts. Local capability probes remain distinct under execution v2.
 Default CI uses protocol fakes, never optional CLTK imports; T-275 owns actual contextual
 CLTK execution and final combined gate/CI. Retain simplification/review/hooks. No setup
 downloads or model execution authorized by this task's planning.

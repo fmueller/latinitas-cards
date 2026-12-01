@@ -15,7 +15,7 @@ updated_at: "2026-12-01T00:16:01Z"
 
 Contract owner for the six-task adaptive-chain package after T-269, not a repeat of
 the CLTK/Pydantic AI migrations. Freeze the public contract matrix before consumers.
-Remain blocked pending separate implementation authorization; planning is not execution.
+Implementation is authorized through T-275; accepted T-269 remains a hard prerequisite.
 
 ## Acceptance
 
@@ -41,6 +41,10 @@ Remain blocked pending separate implementation authorization; planning is not ex
 - Record route-specific correction bounds: hosted Agent supports up to two; existing
   local/custom paths retain zero corrections. Cap all stages jointly, not per alias/run
   restart. Map every spec acceptance requirement to T-271–T-275 and independent evidence.
+- Consume T-269's accepted execution-v2 analysis configuration, Linux isolation,
+  exact/prepared observation and reference-resolution contracts. Bind them into v4
+  recipe/permission identities; do not reintroduce execution-v1 defaults or duplicate
+  the analyzer migration. Historical runs retain their original semantics.
 
 ## Verification Notes
 

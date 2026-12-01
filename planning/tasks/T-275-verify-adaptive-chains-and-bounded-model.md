@@ -35,6 +35,13 @@ domain-specific-confidence-calibration. Integration acceptance is not qualificat
   production adapter. Bind code/input/output/analyzer/resources/contract revisions and
   zero-network attempt capture. Protocol fakes or T-269's token-only proof cannot replace
   new contextual proof; missing environment or failed alignment blocks integration.
+- Exercise execution-v2 exact/prepared full-phrase mappings, multiple source/target
+  disagreements and independently reference-resolved fully mapped splits alongside
+  unsafe-offset, missing/conflicting-reference and wrong-quantity negatives. Preserve
+  applicable ambiguity and test both presentations. Use ordinary Linux Python with
+  real prevented-egress proof; unsupported CI skips do not replace runtime acceptance.
+  Actual observations/configuration/resources and fresh whole-card human evidence
+  remain bound through public review, reuse and export paths; no approval fabrication.
 - Own a preregistered old/new development-comparison manifest on independently authored
   public/synthetic German/English cases across all five assisted recipes plus meaningful
   negatives. Freeze model/settings/order/source/independent expected support and finite
