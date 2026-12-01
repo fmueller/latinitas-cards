@@ -464,6 +464,10 @@ def test_no_translation_string_grading_in_source() -> None:
         ("phrase_inputs.py", "bind_selections", "getattr(form.features, feature) != value"),
         ("deck_evidence.py", "_construction_issues", "getattr(form.features, feature) != value"),
         ("latin_library.py", "LocalStanza.analyze", "words[0].text != text"),
+        # Bind supplied/attested morphology to exact surfaces and reject changed analyzer input, never grade an answer.
+        ("cltk_evidence.py", "production_comparisons", "f.text == text"),
+        ("cltk_evidence.py", "production_comparisons", "c.surface == text"),
+        ("cltk_library.py", "CLTKLatinLibrary._validate", "result.normalized != text"),
         # Retained morphology-table lookup, not translation or learner-answer grading.
         ("lexical_evidence.py", "BennettLexicon.analyze", "surface == text"),
         ("meaning_evidence.py", "_qualified_entry", "a.surface == form.text"),
