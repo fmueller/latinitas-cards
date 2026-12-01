@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-11-30T23:33:32Z"
+updated_at: "2026-12-01T00:03:59Z"
 active_spec_version: v0.5.0
 active_spec_path: specs/v0.5.0.md
 current_task: ""
@@ -11,7 +11,8 @@ blockers:
     - 'T-207-approve-deck-workflow-contract-and-calibration: maintainer-only contract approval: accept exact follow-up schemas, source-stream authority and independently judged calibration revisions before consumers'
     - 'T-200-evaluate-held-out-automatic-acceptance-against: Protected custody not demonstrated: provision an independently administered non-bypassable execution/storage boundary and sentinel denial evidence before reference appointments, feasibility or holdout work; qualified references, numerical freeze and separate execution approval also remain unpassed.'
     - 'T-266-integrate-bound-cltk-evidence-into-production: Planning-only CLTK package: separate implementation authorization required after independent spec/package acceptance. Do not start product work or resource setup.'
-    - 'T-201-validate-real-pipeline-and-linux-anki-desktop: CLTK form-only latch: require independent acceptance of T-250, T-263, T-265 and T-269-verify-the-integrated-cltk-form-only-workflow-and on the exact post-amendment candidate before coordinator unblocks; preserve hard T-200, qualification/custody/native and publication gates. Reason latch, not dependency edges.'
+    - 'T-270-freeze-adaptive-model-chain-recipe-and-identity: Planning-only adaptive-chain package: separate implementation authorization required; T-269 integrated CLTK prerequisite remains. No task execution, resource setup or inference authorized.'
+    - 'T-201-validate-real-pipeline-and-linux-anki-desktop: Adaptive-chain latch: require independent integration acceptance of T-250/T-263/T-265/T-269 and T-275-verify-adaptive-chains-and-bounded-model on the exact post-amendment candidate before coordinator unblocks; optional model comparison gates reliability claims only, not this latch. Preserve hard T-200, qualification/custody/native and publication gates; reason latch, not dependency edges.'
 next_action: Resolve blocker on T-201-validate-real-pipeline-and-linux-anki-desktop
 last_verification_result: pass for T-265-verify-the-integrated-rules-first-package-and at 2026-11-30T00:58:18Z
 relevant_artifacts: []
@@ -39,7 +40,8 @@ continuation_notes:
 - T-207-approve-deck-workflow-contract-and-calibration: maintainer-only contract approval: accept exact follow-up schemas, source-stream authority and independently judged calibration revisions before consumers
 - T-200-evaluate-held-out-automatic-acceptance-against: Protected custody not demonstrated: provision an independently administered non-bypassable execution/storage boundary and sentinel denial evidence before reference appointments, feasibility or holdout work; qualified references, numerical freeze and separate execution approval also remain unpassed.
 - T-266-integrate-bound-cltk-evidence-into-production: Planning-only CLTK package: separate implementation authorization required after independent spec/package acceptance. Do not start product work or resource setup.
-- T-201-validate-real-pipeline-and-linux-anki-desktop: CLTK form-only latch: require independent acceptance of T-250, T-263, T-265 and T-269-verify-the-integrated-cltk-form-only-workflow-and on the exact post-amendment candidate before coordinator unblocks; preserve hard T-200, qualification/custody/native and publication gates. Reason latch, not dependency edges.
+- T-270-freeze-adaptive-model-chain-recipe-and-identity: Planning-only adaptive-chain package: separate implementation authorization required; T-269 integrated CLTK prerequisite remains. No task execution, resource setup or inference authorized.
+- T-201-validate-real-pipeline-and-linux-anki-desktop: Adaptive-chain latch: require independent integration acceptance of T-250/T-263/T-265/T-269 and T-275-verify-adaptive-chains-and-bounded-model on the exact post-amendment candidate before coordinator unblocks; optional model comparison gates reliability claims only, not this latch. Preserve hard T-200, qualification/custody/native and publication gates; reason latch, not dependency edges.
 
 ## Last Verification
 
@@ -59,8 +61,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 20
+- todo: 25
 - in_progress: 0
 - completed: 244
-- blocked: 5
+- blocked: 6
 - cancelled: 0

@@ -64,6 +64,16 @@ or CLTK checking by implication. Missing real-resource integration proof blocks 
 freeze. This amendment does not appoint references, access holdouts, authorize a study,
 enable policy or change the existing failed-study/custody history.
 
+### Adaptive-chain candidate amendment — 2026-12-01
+
+After T-270–T-275, the candidate to freeze includes exact v4 graph, per-stage prompt,
+typed schema/mapper, contextual CLTK resource/checker and support revisions supplied
+by independently accepted T-275 integration. Preserve T-269 and every prerequisite
+above; older qualification cannot transfer to changed chains. T-275's development
+comparison is optional for integration and does not qualify references, bypass this
+task's custody/freeze/judging gates or enable policy. No study or provider execution
+permission is granted by this amendment.
+
 ## Verification Notes
 
 Independently inspect each prerequisite before dependent work, then split/provenance,

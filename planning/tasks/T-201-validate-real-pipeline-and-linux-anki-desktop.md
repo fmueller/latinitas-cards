@@ -6,7 +6,7 @@ priority: medium
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
     - T-200-evaluate-held-out-automatic-acceptance-against
-updated_at: "2026-11-30T23:33:32Z"
+updated_at: "2026-12-01T00:03:59Z"
 ---
 
 # T-201-validate-real-pipeline-and-linux-anki-desktop Validate real pipeline and Linux Anki Desktop journeys
@@ -97,6 +97,17 @@ and no task is started. This serialized administrative update grants no executio
 permission. Only the coordinator may later unblock after recording exact independently
 accepted prerequisite evidence; pending/missing proof keeps the latch closed.
 
+### Adaptive-chain acceptance amendment — 2026-12-01
+
+Add independently accepted T-275-verify-adaptive-chains-and-bounded-model integration
+on the exact v4 candidate to the coordinator-controlled reason latch. This requires
+public offline journeys, real contextual CLTK proof and the combined gate/exact-head
+CI, not its optional old/new model comparison. A blocked/unrun comparison limits
+reliability claims and cannot by itself block satisfaction of this prerequisite.
+Keep accepted T-250/T-263/T-265/T-269, hard T-200 and all qualification/native/release
+gates. Administrative latch rewriting follows the serialized blocked-T-200 procedure
+above, without executing any task or enabling inference/policy/publication.
+
 ## Verification Notes
 
 Use independent expected results from kit/protocol. Run the full mandatory ruff/mypy/
@@ -110,3 +121,5 @@ No publication permission is granted.
 - 2026-11-29T00:08:48Z: Rules-first post-trial latch: require independent acceptance of T-250-verify-integrated-post-trial-fixes-on-current, T-263-adopt-the-approved-pydantic-ai-boundary and T-265-verify-the-integrated-rules-first-package-and before coordinator unblocks; reason latch, not dependency edges; preserve T200 and all qualification/native gates.
 - 2026-11-30T23:33:32Z: CLTK planning amendment: administrative reason update only; T-200 remains blocked; no execution authorization
 - 2026-11-30T23:33:32Z: CLTK form-only latch: require independent acceptance of T-250, T-263, T-265 and T-269-verify-the-integrated-cltk-form-only-workflow-and on the exact post-amendment candidate before coordinator unblocks; preserve hard T-200, qualification/custody/native and publication gates. Reason latch, not dependency edges.
+- 2026-12-01T00:03:59Z: Adaptive-chain planning: administrative reason update only; T-200 remains blocked; no task execution
+- 2026-12-01T00:03:59Z: Adaptive-chain latch: require independent integration acceptance of T-250/T-263/T-265/T-269 and T-275-verify-adaptive-chains-and-bounded-model on the exact post-amendment candidate before coordinator unblocks; optional model comparison gates reliability claims only, not this latch. Preserve hard T-200, qualification/custody/native and publication gates; reason latch, not dependency edges.
