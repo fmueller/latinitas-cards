@@ -34,6 +34,7 @@ from .claim_review import Evidence
 from .pipeline_batches import run_lock
 from .pipeline_consumers import Rendered, current_cards, load_run, review_analysis_sha256, review_path, reviewed_sha256
 from .pipeline_consumers import review_run_id as run_id
+from .review_guidance import describe
 
 type Decision = Literal["accepted", "withheld"]
 REVIEW_REASONS: dict[str, str] = {"accepted": "human-review-1-accepted", "withheld": "human-review-1-withheld"}
@@ -171,6 +172,9 @@ def _card(root: Path, note_id: str, card_key: str) -> Rendered:
 
 def packet(root: Path, note_id: str, card_key: str) -> dict[str, object]:
     """Show one complete current card and an inert evidence template; records nothing."""
+    from .pipeline_batches import Batches
+    from .pipeline_consumers import installed_handoff, load_source
+
     card = _card(root, note_id, card_key)
     current = card.claims.assess()
     sha = reviewed_sha256(card.binding, card.claims.assertions)
@@ -180,15 +184,25 @@ def packet(root: Path, note_id: str, card_key: str) -> dict[str, object]:
         if card.versions.analyzer.startswith("cltk-latin/")
         else {}
     )
+    unresolved = False
+    if current.eligible:
+        saved = load_run(root)
+        path = Path(saved.profile_path)
+        cards, _ = current_cards(path, saved.profile, saved.objectives, root)
+        handoffs, _ = installed_handoff(Batches(root, run), cards, load_source(path, saved.profile), saved.profile)
+        unresolved = any(h.note_id == note_id for h in handoffs)
+    review, guidance = describe(card, installed_content_unresolved=unresolved)
     return {
         "format": "latinitas-human-review-packet",
-        "version": 1,
+        "version": 2,
+        "prompt": card.prompt,
+        "answer": card.answer,
+        "guidance": guidance.model_dump(mode="json"),
         "run_id": run,
         "note_id": note_id,
         "card_key": card_key,
         "recipe": card.recipe,
-        "prompt": card.prompt,
-        "answer": card.answer,
+        "review": review.model_dump(mode="json"),
         "binding": card.binding.model_dump(mode="json"),
         "assertions": [a.model_dump(mode="json") for a in card.claims.assertions],
         "reviewed_sha256": sha,
@@ -208,7 +222,8 @@ def packet(root: Path, note_id: str, card_key: str) -> dict[str, object]:
             "prepared_by": {"kind": "REPLACE with human or agent", "identity": "REPLACE with who prepared this file"},
             "evidence": [],
         },
-        "requires": "Review every assertion yourself. An agent may fill in evidence_template; only you choose "
+        "requires": "Recommendations are not decisions or acceptance evidence. Review every assertion yourself. "
+        "An agent may fill in evidence_template; only you choose "
         "the decision, reviewer, reason and --attest-human-review for this reviewed_sha256.",
     }
 

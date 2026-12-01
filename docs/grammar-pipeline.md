@@ -888,14 +888,18 @@ uv run latinitas-cards pipeline report --run workflow/run --json
 The readable report groups reasons with representative source links, examples,
 origin, policy revision, alternatives, objections and evidence limitations. JSON
 preserves the unversioned execution diagnostics and adds `outcome_report`, with
-`schema_version: 4`, `record` and `details`. Schema 4 outcomes add the card's
+`schema_version: 5`, `record` and `details`. Schema 5 adds fixed `guidance` and a
+complete `review` context for each rendered card: selected presentation, full
+`reviewed_sha256`, binding, versions, assertions, analysis digest, analyzer evidence
+and optional omissions. Skipped work without a rendered card has null review/guidance.
+Recommendations are not decisions or acceptance evidence. Schema 4 outcomes added the card's
 prompt/answer preview (`preview_prompt`, `preview_answer`, in the content language),
 one `claims` entry per assertion (stable `claim_id`, `state` `supported`,
 `conflicting` or `unchecked`, with applicable evidence, conflicting evidence and open
 findings), a `hold` (`none`, `policy_only`, `linguistic`, `implementation`,
 `installed_content`, `processing`) and a fixed `next_action`. Schema 3 added the
 `contract_violation` processing reason. Historical reports with schema 1 or 2 (equal
-to their profile version) or 3 stay readable without those fields; no preview is
+to their profile version), 3 or 4 stay readable with their original fields; no preview is
 invented for them, and claiming a newer reason or field under an older schema is
 rejected.
 
@@ -908,6 +912,22 @@ from, and the JSON output's `review` entry, also returned by `pipeline report`, 
 after an interrupted write), `missing` or `invalid`. Edits to the body of `review.md`
 are not detected; they change nothing.
 `pipeline report` only reads; rerunning a write operation regenerates both files.
+New `review.md` files declare review presentation 2. Each card exception starts with
+the exact front/back (line breaks preserved, unsafe controls escaped), a fixed
+reason explanation and recommended action. Captured assertions, binding and versions,
+the analysis digest, available bound analyzer comparisons, optional omissions and
+the full whole-card review digest follow. Analyzer setup failures are
+not linguistic rejections; policy-only holds do not require routine human review.
+`pipeline review-packet` now emits packet v2 with the same `review` and `guidance`
+metadata, front/back first. Previously saved v1 packets are not rewritten. Evidence
+templates remain inert: only an explicit whole-card decision with fresh checks and
+the current digest can record review. This presentation change grants no policy,
+export, managed-update or Anki permission.
+The report is a captured snapshot, while a new packet checks the current card.
+Pair state `current` only means the saved JSON and Markdown match; it does not
+establish that resources, content or checks still match a fresh packet. Redaction
+collisions with digest-bound context or exact sides fail closed rather than
+publishing altered card content under its original review digest.
 Without `--json`, those commands print short counts and both paths instead of the
 full report, and `pipeline report` prints the same summary followed by its reason
 groups (a historical report says its holds were not recorded; a legacy snapshot

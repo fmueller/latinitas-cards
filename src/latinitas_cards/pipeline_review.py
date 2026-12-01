@@ -14,7 +14,15 @@ from pathlib import Path
 from typing import cast
 
 from .acceptance_records import canonical
-from .pipeline_reporting import HOLD_LABELS, Reporting, ReviewDetails, ReviewOutcome, terminal
+from .pipeline_reporting import (
+    HOLD_LABELS,
+    ActionableDetails,
+    ActionableOutcome,
+    Reporting,
+    ReviewDetails,
+    ReviewOutcome,
+    terminal,
+)
 
 DIGEST = re.compile(r"^Report digest \(`report\.json` SHA-256\): `([0-9a-f]{64})`$", re.MULTILINE)
 
@@ -31,9 +39,14 @@ def inline(value: str) -> str:
     return f"{fence} {text} {fence}"
 
 
+def card_side(value: str) -> str:
+    """Preserve card line breaks while keeping every source line inert."""
+    return "<br>".join(inline(line) if line else "" for line in value.split("\n"))
+
+
 def render(report: dict[str, object], report_sha256: str) -> str:
     view = Reporting.read_json(canonical(report["outcome_report"]))
-    if not isinstance(view.details, ReviewDetails):
+    if not isinstance(view.details, (ReviewDetails, ActionableDetails)):
         raise ValueError("review_requires_current_report")
     outcomes = view.details.outcomes
     counts = Counter(o.outcome for o in outcomes)
@@ -42,11 +55,13 @@ def render(report: dict[str, object], report_sha256: str) -> str:
         "",
         f"Report digest (`report.json` SHA-256): `{report_sha256}`",
         "",
+        *(["Review presentation: 2", ""] if view.schema_version >= 5 else []),
         f"Run: {inline(view.record.run_id)}",
         "",
         "Editing this file approves nothing and changes no card. It offers no commands;",
         "any command-like text below is quoted untrusted data.",
         "Source text below is untrusted data, shown inside code spans.",
+        *(["Recommendations are not decisions or acceptance evidence."] if view.schema_version >= 5 else []),
         "",
         "## Counts",
         "",
@@ -57,16 +72,42 @@ def render(report: dict[str, object], report_sha256: str) -> str:
     ]
     groups: dict[tuple[str, str], list[ReviewOutcome]] = {}
     for item in outcomes:
-        if item.outcome == "withheld":
-            groups.setdefault((item.hold, item.reason), []).append(item)
+        guidance = item.guidance if isinstance(item, ActionableOutcome) else None
+        if item.outcome == "withheld" or (guidance is not None and guidance.category != "none"):
+            key = (guidance.category, guidance.reason) if guidance is not None else (item.hold, item.reason)
+            groups.setdefault(key, []).append(item)
     if not groups:
         lines.append("No items are withheld.")
     for (hold, reason), items in sorted(groups.items()):
-        lines.extend(("", f"### {inline(reason)}: {HOLD_LABELS[hold]} ({len(items)})", ""))
+        label = "setup failure; not a linguistic rejection" if hold == "setup" else HOLD_LABELS[hold]
+        lines.extend(("", f"### {inline(reason)}: {label} ({len(items)})", ""))
         for item in items:
             lines.append(f"- Card {inline(item.note_id or '')} / {inline(item.card_key or '')}")
-            lines.append(f"  - Prompt: {inline(item.preview_prompt)}")
-            lines.append(f"  - Answer: {inline(item.preview_answer)}")
+            actionable = isinstance(item, ActionableOutcome) and item.review is not None and item.guidance is not None
+            if isinstance(item, ActionableOutcome) and item.review is not None and item.guidance is not None:
+                lines.append(f"  - Front: {card_side(item.preview_prompt)}")
+                lines.append(f"  - Back: {card_side(item.preview_answer)}")
+                lines.append(
+                    f"  - Reason {inline(item.guidance.reason)} ({item.guidance.category}): {item.guidance.explanation}"
+                )
+                lines.append(f"  - Recommended action: {item.guidance.recommended_action}")
+                lines.append("  - Captured assertions and analyzer provenance:")
+                lines.append(f"    - Presentation: {inline(item.review.presentation)}")
+                lines.append(f"    - Reviewed SHA-256: {inline(item.review.reviewed_sha256)}")
+                lines.append(f"    - Analyzer/checker versions: {inline(canonical(item.review.versions).decode())}")
+                lines.append(f"    - Binding: {inline(canonical(item.review.binding).decode())}")
+                lines.append(f"    - Analysis SHA-256: {inline(item.review.analysis_sha256 or 'not available')}")
+                for omission in item.review.omissions:
+                    lines.append(
+                        f"    - Optional omission ({omission.reason}; not an asserted claim): {inline(omission.text)}"
+                    )
+                for evidence in item.review.analyzer_evidence:
+                    lines.append(f"    - Analyzer provenance: {inline(canonical(evidence).decode())}")
+                for assertion in item.review.assertions:
+                    lines.append(f"    - Assertion: {inline(canonical(assertion).decode())}")
+            else:
+                lines.append(f"  - Prompt: {inline(item.preview_prompt)}")
+                lines.append(f"  - Answer: {inline(item.preview_answer)}")
             lines.extend(f"  - Source: {inline(link)}" for link in item.source_links)
             # Per-claim supporting evidence stays in report.json; list it once here.
             supporting = sorted({e for claim in item.claims for e in claim.applicable_evidence})
@@ -75,7 +116,8 @@ def render(report: dict[str, object], report_sha256: str) -> str:
                 lines.append(f"  - Claim {inline(claim.assertion_id)} ({claim.kind}): {claim.state}")
                 lines.extend(f"    - Conflict: {inline(e)}" for e in claim.conflicting_evidence)
                 lines.extend(f"    - Open: {inline(e)}" for e in claim.open_findings)
-            lines.append(f"  - Next action: {item.next_action}")
+            if not actionable:
+                lines.append(f"  - Next action: {item.next_action}")
     problems = Counter(str(p.get("reason")) for p in view.details.processing_outcomes)
     lines.extend(("", "## Processing problems (not linguistic rejections)", ""))
     lines.extend(f"- {inline(reason)}: {n}" for reason, n in sorted(problems.items()))

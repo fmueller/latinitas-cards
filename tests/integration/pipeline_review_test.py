@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+from html import unescape
 from pathlib import Path
 
 import pytest
@@ -19,10 +20,10 @@ from markdown_it import MarkdownIt
 from meaning_evidence_test import captured_answer, meaning_fixture
 
 from latinitas_cards.cli import app
-from latinitas_cards.pipeline_reporting import NEXT_ACTIONS
+from latinitas_cards.review_guidance import ACTIONS
 
 UNSAFE = (
-    "<img src=https://evil.example/x.png>\n# Forged heading\n[click](https://evil.example) "
+    "<img src=https://evil.example/x.png>\n\n# Forged heading\n[click](https://evil.example) "
     "![pixel](https://evil.example/p.png) \x1b[31m``tick`` $ latinitas-cards pipeline review --accept\u202e"
 )
 
@@ -68,7 +69,7 @@ def test_mixed_run_writes_matching_inert_review(tmp_path: Path, monkeypatch: pyt
     assert "\x1b" not in text and "\u202e" not in text
     # The hostile prose is still listed, escaped, with the withheld card's preview and next action.
     assert "Forged heading" in text and "\\u001b" in text and "\\u202e" in text
-    assert NEXT_ACTIONS["linguistic"] in text and NEXT_ACTIONS["policy_only"] in text
+    assert ACTIONS["linguistic"] in text and ACTIONS["policy_only"] in text
     assert "policy-only hold" in text and "linguistic hold" in text
     assert "No items are withheld." not in text
     # Human output is a short summary with both paths; --json above parsed as pure JSON.
@@ -103,3 +104,145 @@ def test_mixed_run_writes_matching_inert_review(tmp_path: Path, monkeypatch: pyt
     review.unlink()
     assert call("report", "--run", str(output / "run"))["review"]["state"] == "missing"
     assert not review.exists()
+
+
+@pytest.mark.parametrize("presentation", ["answer-only", "supported-details"])
+@pytest.mark.parametrize("analysis", ["unavailable", "unknown", "compatible"])
+def test_v3_actionable_review_matches_packet(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, presentation: str, analysis: str
+) -> None:
+    from production_presentation_test import production_fixture
+
+    from latinitas_cards.cltk_library import CLTKLatinLibrary, Token, WorkerResult
+
+    profile, objectives = production_fixture(tmp_path, presentation)
+    settings = json.loads(profile.read_bytes())
+    settings["selection"]["entries"] = ["v"]
+    write(profile, settings)
+    if analysis == "unknown":
+        raw = json.loads(objectives.read_bytes())
+        raw["forms"][0]["caveats"] = [UNSAFE]
+        write(objectives, raw)
+
+    def load(self: CLTKLatinLibrary, text: str) -> WorkerResult:
+        return WorkerResult(
+            normalized=text,
+            tokens=(Token(text=text, start=0, end=len(text), lemma="amo", upos="VERB", feats=""),),
+            models=("synthetic-engineering-only",),
+            error="synthetic unavailable" if analysis == "unavailable" else None,
+            network_attempts=0,
+        )
+
+    monkeypatch.setattr(CLTKLatinLibrary, "_load", load)
+    output = tmp_path / "workflow"
+    call("run", "--profile", str(profile), "--objectives", str(objectives), "--output", str(output), "--prepare-only")
+    root = output / "run"
+    for stage in ("analyze", "propose", "counter_check", "decide", "select"):
+        result = call("stage", stage, "--run", str(root))
+        if stage == "analyze" and analysis == "unavailable":
+            diagnostic = next(o for o in result["outcome_report"]["details"]["outcomes"] if o["card_key"])
+            assert diagnostic["guidance"]["category"] == "setup"
+            assert diagnostic["review"]["analyzer_evidence"]
+    outcome = next(o for o in result["outcome_report"]["details"]["outcomes"] if o["card_key"])
+    shown = call(
+        "review-packet", "--run", str(root), "--note-id", outcome["note_id"], "--card-key", outcome["card_key"]
+    )
+    assert result["outcome_report"]["schema_version"] == 5
+    assert shown["version"] == 2
+    assert shown["prompt"] == outcome["preview_prompt"]
+    assert shown["answer"] == outcome["preview_answer"]
+    assert shown["review"] == outcome["review"]
+    assert shown["review"]["reviewed_sha256"] == shown["reviewed_sha256"]
+    assert shown["review"]["binding"] == shown["binding"]
+    assert shown["review"]["assertions"] == shown["assertions"]
+    assert shown["guidance"] == outcome["guidance"]
+    assert (
+        shown["guidance"]["category"]
+        == {"unavailable": "setup", "unknown": "linguistic", "compatible": "policy_only"}[analysis]
+    )
+    assert shown["review"]["presentation"] == presentation
+    assert shown["review"]["omissions"][0]["reason"] == "optional_not_presented"
+    assert shown["review"]["analyzer_evidence"]
+    text = (output / "review.md").read_text()
+    assert "Review presentation: 2" in text
+    html = MarkdownIt("commonmark").render(text)
+    for label, expected in (("Front", shown["prompt"]), ("Back", shown["answer"])):
+        body = re.search(rf"<li>{label}: (.*?)</li>", html, flags=re.DOTALL)
+        assert body is not None
+        displayed = unescape(re.sub(r"<[^>]*>", "", body[1].replace("<br>", "\n"))).strip()
+        assert displayed == expected.replace("\x1b", "\\u001b").replace("\u202e", "\\u202e")
+    assert (
+        text.index("Front:") < text.index("Back:") < text.index("Recommended action:") < text.index("Reviewed SHA-256:")
+    )
+    assert shown["guidance"]["explanation"] in text
+    assert shown["guidance"]["recommended_action"] in text
+    assert "not decisions or acceptance evidence" in text
+    assert shown["reviewed_sha256"] in text
+    assert {c["state"] for c in call("preview", "--run", str(root))["cards"]} == {"withheld"}
+    assert result.get("file_export", {}).get("exported", 0) == 0
+    from latinitas_cards.acceptance_records import canonical, digest
+    from latinitas_cards.pipeline_reporting import safe_snapshot
+
+    assert digest({"binding": shown["binding"], "assertions": shown["assertions"]}) == shown["reviewed_sha256"]
+    for assertion in shown["assertions"]:
+        assert canonical(assertion).decode().replace("\\", "\\u005c").replace("\u202e", "\\u202e") in unescape(html)
+    omission = shown["review"]["omissions"][0]
+    assert omission["text"] in text and "not an asserted claim" in text
+    assert "Analyzer provenance:" in text
+    secret = shown["answer"].splitlines()[0]
+    with pytest.raises(ValueError, match="report_credential_collision"):
+        safe_snapshot(result, (secret,))
+    outcome["preview_answer"] += " Bearer SYNTHETIC_TOKEN"
+    with pytest.raises(ValueError, match="report_credential_collision"):
+        safe_snapshot(result)
+    if analysis == "compatible":
+        from pipeline_human_review_test import evidence_file, review
+
+        evidence = evidence_file(tmp_path / "withheld.json", shown)
+        recorded = runner.invoke(
+            app,
+            review(root, shown, shown["reviewed_sha256"], evidence, "--decision", "withheld", "--attest-human-review"),
+        )
+        assert recorded.exit_code == 0, recorded.output
+        after = call(
+            "review-packet", "--run", str(root), "--note-id", shown["note_id"], "--card-key", shown["card_key"]
+        )
+        assert after["current"]["state"] == "withheld"
+        assert after["review"]["analyzer_evidence"] == shown["review"]["analyzer_evidence"]
+        analysis_path = next((root / "analyses").glob("*.json"))
+        saved_analysis = json.loads(analysis_path.read_bytes())
+        check = next(
+            c for c in saved_analysis["checks"] if any(e["source"] == "bound-cltk-comparison" for e in c["evidence"])
+        )
+        comparison = next(e for e in check["evidence"] if e["source"] == "bound-cltk-comparison")
+        comparison["text"] += " tampered"
+        write(analysis_path, saved_analysis)
+        metadata_path = root / "analysis-contexts" / analysis_path.name
+        metadata = json.loads(metadata_path.read_bytes())
+        metadata["analysis_digest"] = hashlib.sha256(analysis_path.read_bytes()).hexdigest()
+        write(metadata_path, metadata)
+        corrupted = call(
+            "review-packet", "--run", str(root), "--note-id", shown["note_id"], "--card-key", shown["card_key"]
+        )
+        assert corrupted["review"]["analyzer_evidence"] == []
+        from latinitas_cards.acceptance import check_envelope
+        from latinitas_cards.pipeline_consumers import Analysis
+
+        parsed = Analysis.read_json(canonical(saved_analysis))
+        altered_check = next(c for c in parsed.checks if c.id == check["id"])
+        check["input_sha256"] = digest(
+            check_envelope(
+                parsed.binding,
+                parsed.versions,
+                "rule",
+                tuple(a for a in parsed.assertions if a.id == altered_check.id),
+                reference_constraints=altered_check.evidence,
+            )
+        )
+        write(analysis_path, saved_analysis)
+        metadata["analysis_digest"] = hashlib.sha256(analysis_path.read_bytes()).hexdigest()
+        write(metadata_path, metadata)
+        rebound = call(
+            "review-packet", "--run", str(root), "--note-id", shown["note_id"], "--card-key", shown["card_key"]
+        )
+        assert rebound["review"]["analyzer_evidence"] == []

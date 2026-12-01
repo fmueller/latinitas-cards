@@ -1,12 +1,12 @@
 ---
 id: T-268-present-actionable-exceptions-in-card-review
 title: Present actionable exceptions in card review packets
-status: todo
+status: completed
 priority: medium
 spec_ref: specs/v0.5.0.md#shared-evidence-and-automatic-acceptance
 dependencies:
     - T-267-version-form-only-production-and-presentation
-updated_at: "2026-11-30T23:31:24Z"
+updated_at: "2026-12-01T02:42:31Z"
 ---
 
 # T-268-present-actionable-exceptions-in-card-review Present actionable exceptions in card review packets
@@ -44,3 +44,35 @@ independent review and installed hooks. T-269 owns final full gate/CI; no native
 or human attestations.
 
 ## Implementation Notes
+
+- Report schema 5, packet v2 and Markdown presentation 2 lead exceptions with
+  exact selected sides and fixed guidance, then captured assertions, binding,
+  versions, analyzer comparisons, optional omissions and full review digest.
+  Historical schemas 1–4 remain strict/read-only; report pairing is unchanged.
+- Diagnostic provenance is independent of human decision checks and validates
+  analysis metadata, current context, evidence-envelope and saved-stage
+  commitments. Redaction collisions with exact sides or review context refuse
+  publication. Acceptance, CLTK freshness, custody and approval writers are unchanged.
+- Red/green: new compatible presentation test failed schema 4 versus 5 before
+  implementation. Review corrections reproduced setup misclassification and
+  tampered diagnostic provenance; deliberately regressed provenance, installed
+  sibling and redaction checks also failed before restoration.
+- Dedicated simplification and HIGH-risk independent conventional review completed
+  with two correction rounds. All five confirmed findings were fixed: retained
+  analyzer provenance after human withholding, analyze-only setup guidance,
+  installed sibling guidance parity, redaction/digest integrity and diagnostic
+  evidence-envelope binding. Independent outcome verification found no blockers.
+- Final focused worker checks on 2026-12-01: Ruff and formatting passed; mypy
+  passed for 266 files; 29 owner tests passed in 111.55s, 26 report/history/sibling
+  tests in 149.00s, and 99 CLI/documentation contract tests in 6.69s. Six new
+  parameterized cases were added, existing cases extended, no tests removed.
+  An earlier source-changing run invalidated a fingerprint; the stable rerun passed.
+- Both presentations were compared to current packet sides in rendered CommonMark.
+  Six final synthetic views were inspected at 2x across setup, linguistic/hostile
+  content and policy-only holds; no active resource elements or requests appeared.
+- Mutation measurement exceeded the calibrated scope/budget; uncomment 3.7.0 was
+  unavailable. No tooling/hook changes were made. Full integrated Ruff/mypy/pytest
+  and exact-head CI acceptance remain pending with T-269; no policy enablement,
+  real human attestation, accepted learning export, Anki operation or publication.
+- 2026-12-01T02:42:20Z: verification pass
+- 2026-12-01T02:42:31Z: Worker verification passed at 2026-12-01T02:42:20Z; 154 focused tests, Ruff/format/mypy and independent HIGH-risk review passed. Integrated full gate and exact-head CI remain pending T-269.

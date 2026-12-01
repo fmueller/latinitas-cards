@@ -6,6 +6,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Added
 
+- Pipeline review files and packets lead with exact card sides, fixed explanations
+  and recommended actions, with assertions, analyzer provenance and review digests below.
 - Version 3 pipeline profiles offer answer-only production cards or an optional
   stem/base line, with resource-bound CLTK checks and unchanged automatic-policy limits.
 - Hosted OpenAI-compatible pipeline calls may re-prompt each role/card up to twice

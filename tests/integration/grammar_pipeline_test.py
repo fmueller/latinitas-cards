@@ -2301,6 +2301,10 @@ def test_installed_sibling_invalidation_withholds_note_and_preserves_manual_dest
     )
     assert (outcome.outcome, outcome.reason) == ("withheld", "installed_content_unresolved")
     assert set(actions[0]["previous_decision_ids"]) <= set(outcome.related_ids)
+    shown = call(
+        "review-packet", "--run", str(root), "--note-id", sibling.claims.note_id, "--card-key", sibling.claims.card_key
+    )
+    assert shown["guidance"]["category"] == "installed_content"
     pending = call("handoff", "--run", str(root))
     assert pending["ineligible"] == actions
     human = runner.invoke(app, ["pipeline", "handoff", "--run", str(root)])
@@ -3077,8 +3081,10 @@ def test_orchestrated_offline_stages_and_replay(tmp_path: Path) -> None:
 
 
 def as_historical(view: dict[str, Any], schema: int) -> dict[str, Any]:
-    """A report written before schema 4: no preview, claim, hold or next-action fields."""
-    added = {"preview_prompt", "preview_answer", "hold", "claims", "next_action"}
+    """Drop fields that did not exist in the selected historical schema."""
+    added = {"review", "guidance"}
+    if schema < 4:
+        added |= {"preview_prompt", "preview_answer", "hold", "claims", "next_action"}
     outcomes = [{k: v for k, v in o.items() if k not in added} for o in view["details"]["outcomes"]]
     return {**view, "schema_version": schema, "details": {**view["details"], "outcomes": outcomes}}
 
@@ -3515,11 +3521,21 @@ def test_pipeline_report_schema_rejects_invalid_version_and_counts(tmp_path: Pat
             PipelineReport.read_json(canonical({**view["record"], **mutation}))
     with pytest.raises(ValidationError):
         Reporting.read_json(canonical({**view, "details": {**view["details"], "counts": {"cards": -1}}}))
+    card_row = next(o for o in view["details"]["outcomes"] if o["card_key"])
+    for review_mutation in (
+        {"review": None},
+        {"guidance": {**card_row["guidance"], "recommended_action": "<img src=https://evil.example>"}},
+        {"review": {**card_row["review"], "unexpected": True}},
+    ):
+        rows = [{**o, **review_mutation} if o is card_row else o for o in view["details"]["outcomes"]]
+        with pytest.raises(ValueError):
+            Reporting.read_json(canonical({**view, "details": {**view["details"], "outcomes": rows}}))
     # Schema 3 adds the contract_violation reason and 4 review outcomes; v1/v2 reports stay readable.
-    assert view["schema_version"] == 4
+    assert view["schema_version"] == 5
     assert Reporting.read_json(canonical(as_historical(view, 1))).record == Reporting.read_json(canonical(view)).record
     # Historical schemas never carry review fields, and current reports cannot drop them.
-    for mismatch in ({**view, "schema_version": 3}, as_historical(view, 4)):
+    assert Reporting.read_json(canonical(as_historical(view, 4))).record == Reporting.read_json(canonical(view)).record
+    for mismatch in ({**view, "schema_version": 3}, {**as_historical(view, 4), "schema_version": 5}):
         with pytest.raises(ValueError, match="report_detail_schema_mismatch"):
             Reporting.read_json(canonical(mismatch))
     # An empty historical report fits either details class and stays readable.
@@ -4230,7 +4246,7 @@ def test_historical_prompt_store_is_readable_but_not_reused(tmp_path: Path) -> N
         assert [t["format"] for t in tasks] == ["latinitas-model-task"] * 2 + ["latinitas-form-additions-task"] * 2
         assert {r["reuse"] for r in current["stages"]["propose"]} == {"processed"}
         assert current["provider_calls"][:2] == stored["provider_calls"]
-        assert current["outcome_report"]["schema_version"] == 4
+        assert current["outcome_report"]["schema_version"] == 5
         assert all(p.read_bytes() == data for p, data in evidence.items())
 
         damaged, original = historical(tmp_path / "damaged", url)

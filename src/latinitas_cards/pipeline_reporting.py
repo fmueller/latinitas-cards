@@ -12,7 +12,7 @@ from typing import Annotated, Literal, Self, cast
 
 from pydantic import Field, JsonValue, TypeAdapter, model_validator
 
-from .acceptance import assess_evidence, load_stage, stage_artifact
+from .acceptance import load_stage, stage_artifact
 from .acceptance_records import Assertion, Check, Hash, Record, Text, canonical, decode_json, digest
 from .claim_review import ClaimKind
 from .export_receipts import IMPORT_ACTION, Handoff
@@ -31,6 +31,7 @@ from .pipeline_consumers import (
 )
 from .pipeline_profile import ProfileSnapshot
 from .providers import HostedPermission, Limits
+from .review_guidance import STALE, Guidance, ReviewCard, current_evidence, describe
 
 _HANDOFFS = TypeAdapter(tuple[Handoff, ...])
 
@@ -89,9 +90,6 @@ NEXT_ACTIONS: dict[str, str] = {
     "not_generated": "None. No supported recipe produced a card here.",
     "accepted": "None.",
 }
-IMPLEMENTATION_REASONS = frozenset(
-    {"stale_evidence", "binding_mismatch", "origin_mismatch", "missing_check_artifact", "invalid_review_provenance"}
-)
 
 
 class ClaimOutcome(Record):
@@ -112,6 +110,20 @@ class ReviewOutcome(OutcomeDetails):
     hold: Hold
     claims: tuple[ClaimOutcome, ...]
     next_action: Text
+
+
+class ActionableOutcome(ReviewOutcome):
+    """Schema 5 adds complete review context and fixed, non-authoritative guidance."""
+
+    review: ReviewCard | None
+    guidance: Guidance | None
+
+    @model_validator(mode="after")
+    def complete_card_context(self) -> Self:
+        has_card = self.card_key is not None
+        if (self.review is not None) != has_card or (self.guidance is not None) != has_card:
+            raise ValueError("report_review_context_mismatch")
+        return self
 
 
 class SourceUnits(Record):
@@ -154,20 +166,32 @@ class ReviewDetails(ReportDetails):
     outcomes: tuple[ReviewOutcome, ...]
 
 
+class ActionableDetails(ReportDetails):
+    outcomes: tuple[ActionableOutcome, ...]
+
+
 # 3 adds the contract_violation reason; 4 adds review outcomes; 1/2 equal their profile's accounting version.
-REPORT_SCHEMA = 4
+REPORT_SCHEMA = 5
 
 
 class Reporting(Record):
     schema_version: Annotated[int, Field(strict=True, ge=1, le=REPORT_SCHEMA)]
     record: PipelineReport
-    details: ReviewDetails | ReportDetails
+    details: ActionableDetails | ReviewDetails | ReportDetails
 
     @model_validator(mode="after")
     def matching_projection(self) -> Self:
         # Empty outcomes fit either details class, so only rows decide the match.
-        if self.details.outcomes and (self.schema_version >= 4) != isinstance(self.details, ReviewDetails):
-            raise ValueError("report_detail_schema_mismatch")
+        if self.details.outcomes:
+            expected: type[ReportDetails]
+            if self.schema_version >= 5:
+                expected = ActionableDetails
+            elif self.schema_version == 4:
+                expected = ReviewDetails
+            else:
+                expected = ReportDetails
+            if type(self.details) is not expected:
+                raise ValueError("report_detail_schema_mismatch")
         if self.schema_version < 3:
             if self.schema_version != self.record.version:
                 raise ValueError("report accounting schema mismatch")
@@ -226,6 +250,11 @@ def safe_snapshot(value: object, secrets: tuple[str, ...] = ()) -> dict[str, obj
     result = cast(dict[str, object], redact(value, (*secrets, *runtime)))
     if "outcome_report" in result:
         original = Reporting.read_json(canonical(value["outcome_report"]))
+        for outcome in original.details.outcomes:
+            if isinstance(outcome, ActionableOutcome) and outcome.review is not None:
+                committed = [outcome.review.model_dump(mode="json"), outcome.preview_prompt, outcome.preview_answer]
+                if redact(committed, (*secrets, *runtime)) != committed:
+                    raise ValueError("report_credential_collision")
         public = Reporting.read_json(canonical(result["outcome_report"]))
         if (
             original.record != public.record
@@ -373,7 +402,7 @@ def build_report(
     input_url = (path.parent / inputs.path).resolve().as_uri()
     entry_links = {e.identity: f"{input_url}#/entries/{i}" for i, e in enumerate(source.data.entries)}
     pattern_links = {p.key: f"{input_url}#/patterns/{i}" for i, p in enumerate(source.data.patterns)}
-    outcomes: list[ReviewOutcome] = []
+    outcomes: list[ActionableOutcome] = []
     decisions: set[str] = set()
     works = {digest(c.objective) for c in cards}
     deferred_work = {s["work_id"] for s in skipped if s["reason"] == "processing_limit"}
@@ -412,7 +441,7 @@ def build_report(
         reason = skip["reason"]
         kind = "deferred" if reason == "processing_limit" else "not_generated"
         outcomes.append(
-            ReviewOutcome(
+            ActionableOutcome(
                 source_identity="+".join(entries) or "recipe:" + skip["object_key"],
                 candidate_id=skip.get("candidate_key"),
                 card_key=None,
@@ -437,6 +466,8 @@ def build_report(
                 hold="none",
                 claims=(),
                 next_action=NEXT_ACTIONS[kind],
+                review=None,
+                guidance=None,
             )
         )
     calls = cast(list[dict[str, object]], execution.get("provider_calls", []))
@@ -445,7 +476,7 @@ def build_report(
     if permission is not None:
         for key in ("max_calls", "max_tokens", "timeout_seconds"):
             hosted[key] = min(hosted[key], getattr(permission, key))
-    details = ReviewDetails(
+    details = ActionableDetails(
         limits={
             "local": configured.model_dump(mode="json"),
             "hosted": hosted,
@@ -516,7 +547,7 @@ def _card_outcome(
     pattern_links: dict[str, str],
     decisions: set[str],
     findings: list[dict[str, object]],
-) -> ReviewOutcome:
+) -> ActionableOutcome:
     claims = {
         # Count a shared linguistic assertion once even when cards attach
         # different corroborating evidence. Decision commitments stay unchanged.
@@ -529,8 +560,7 @@ def _card_outcome(
     evidence = {f"{e.source}: {e.reference} ({e.version})" for a in card.claims.assertions for e in a.evidence}
     related: set[str] = set()
     limitations: set[str] = set()
-    checks: tuple[Check, ...] = ()
-    evidence_reason: str | None = None
+    checks, evidence_reason = current_evidence(card)
     for row in findings:
         answer = row.get("answer")
         if isinstance(answer, dict):
@@ -540,22 +570,6 @@ def _card_outcome(
     for destination in card.claims.decisions:
         try:
             decision, _ = destination.reader.read(destination.path)
-            reader = destination.reader
-            if not checks:
-                checks = decision.checks
-                # assess reports a policy hold before the remaining evidence checks, which can mask them.
-                evidence_reason = assess_evidence(
-                    decision,
-                    root=reader.root,
-                    binding=reader.binding,
-                    versions=reader.versions,
-                    assertions=reader.assertions,
-                    cells=reader.cells,
-                ).reason
-                if evidence_reason == "accepted" and not reader.current_checks(decision):
-                    evidence_reason = "stale_evidence"
-                if evidence_reason in IMPLEMENTATION_REASONS:
-                    checks = ()  # Stale stored checks describe no current claim.
             decisions.add(decision.decision_id)
             related.add(decision.decision_id)
             related.update(decision.stage_ids)
@@ -585,7 +599,7 @@ def _card_outcome(
             hold = "policy_only" if reason == "policy_not_enabled" else "policy_withdrawn"
         elif reason == "installed_content_unresolved":
             hold = "installed_content"
-        elif evidence_reason is None or (evidence_reason if policy else reason) in IMPLEMENTATION_REASONS:
+        elif (evidence_reason if policy else reason) in STALE:
             hold = "implementation"
         else:
             hold = "linguistic"
@@ -595,7 +609,8 @@ def _card_outcome(
         action = NEXT_ACTIONS["accepted"]
     else:
         action = NEXT_ACTIONS[kind]
-    return ReviewOutcome(
+    review, guidance = describe(card, installed_content_unresolved=reason == "installed_content_unresolved")
+    return ActionableOutcome(
         source_identity=card.binding.source_identity,
         candidate_id=digest(card.objective),
         card_key=card.claims.card_key,
@@ -620,6 +635,8 @@ def _card_outcome(
         hold=hold,
         claims=tuple(_claim(a, claims[a.id], checks) for a in card.claims.assertions),
         next_action=action,
+        review=review,
+        guidance=guidance,
     )
 
 
