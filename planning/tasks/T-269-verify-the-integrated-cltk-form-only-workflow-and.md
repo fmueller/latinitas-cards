@@ -1,14 +1,14 @@
 ---
 id: T-269-verify-the-integrated-cltk-form-only-workflow-and
 title: Verify the integrated CLTK form-only workflow and qualification handoff
-status: todo
+status: blocked
 priority: high
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
     - T-266-integrate-bound-cltk-evidence-into-production
     - T-267-version-form-only-production-and-presentation
     - T-268-present-actionable-exceptions-in-card-review
-updated_at: "2026-11-30T23:31:24Z"
+updated_at: "2026-12-01T04:18:18Z"
 ---
 
 # T-269-verify-the-integrated-cltk-form-only-workflow-and Verify the integrated CLTK form-only workflow and qualification handoff
@@ -99,3 +99,5 @@ avoid blocking integration/native acceptance on private inputs or unauthorized i
   Planning checks: Taskrail state valid, git diff --check clean and installation/docs
   contract tests 3 passed. No product code, task execution, real CLTK analysis, provider
   calls, native acceptance, policy enablement or publication was performed.
+- 2026-12-01T04:18:08Z: verification fail
+- 2026-12-01T04:18:18Z: Real CLTK acceptance unmet on e249f243: ordinary CPython retains one denied import-time IPv6 probe; no-IPv6 execution still fails named amās/bonam eligibility. Independent QA is partial: enabled-authority negatives answer-only, supported-details enabled negatives and public unknown/v2 custody journeys incomplete. Both final local chains pass (4175 passed/7 skipped each); exact-head product matrix acceptance remains required after repair. See docs/v0.5.0-cltk-integration.md and failed verification at 2026-12-01T04:18:08Z. Preserve T-200/T-201 and disabled policy; no successor advancement.

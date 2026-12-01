@@ -112,6 +112,50 @@ and human reviews. The installed automatic policy is still disabled; this exampl
 neither qualifies it nor enables learning export. Real-resource acceptance belongs
 to the separate integrated checkpoint.
 
+### Explicit CPU resource setup and offline verification
+
+Only run the following setup after authorizing package/model downloads. These
+commands contact package hosts and Stanford/Hugging Face model hosts; `--offline`
+applies to the subsequent pipeline execution, not resource acquisition. Models
+are local environment resources, not source-deck data or files to commit.
+
+```sh
+uv sync --locked --dev --extra annotate
+mkdir -p .amp/in/orb-backup
+uv run --extra annotate python - <<'PY'
+from pathlib import Path
+import stanza
+
+resources = Path('.amp/in/orb-backup/cltk-latin').resolve()
+stanza.download(
+    'la', model_dir=str(resources), package='default',
+    processors='tokenize,pos,lemma,depparse',
+)
+PY
+uv run --extra annotate latinitas-cards pipeline run \
+  --profile "$demo/production-v3.json" --objectives "$demo/objectives.json" \
+  --output "$demo/production-v3-offline" --offline \
+  --library-resources .amp/in/orb-backup/cltk-latin --json
+```
+
+Use a new output directory. Keep `resources.json` and the complete `la/` tree
+together, including the selected MWT and pretrain dependencies. The production
+adapter checks the selected model checksums before loading stock CLTK, fingerprints
+the tree before and after analysis, and denies network operations before importing
+optional libraries.
+
+A successful setup or CLI exit does not establish card acceptance. Inspect
+`report.json`, `review.md` and the bound CLTK comparisons. Missing resources,
+normalization changes, token misalignment and model contradictions withhold the
+affected cards. Do not remove macrons or alter quantities to match a model.
+
+The [T-269 integration receipt](v0.5.0-cltk-integration.md) records the exact
+runtime/resource configurations and pending acceptance checks. The normal
+IPv6-enabled CPython runtime encountered an import-time urllib3 socket
+probe even with all models installed. The worker denied and counted it, so those
+runs were unavailable, not offline acceptance. Do not pre-import optional libraries,
+reset audit counts or weaken the socket guard to turn that result into a pass.
+
 ## One-objective proposals
 
 `--objectives` names a strict `latinitas-grammar-objectives` version 1 document
