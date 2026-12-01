@@ -1,12 +1,12 @@
 ---
 id: T-266-integrate-bound-cltk-evidence-into-production
 title: Integrate bound CLTK evidence into production checks
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.0.md#cltk-backed-form-only-production
 dependencies:
     - T-265-verify-the-integrated-rules-first-package-and
-updated_at: "2026-12-01T00:16:01Z"
+updated_at: "2026-12-01T00:55:42Z"
 ---
 
 # T-266-integrate-bound-cltk-evidence-into-production Integrate bound CLTK evidence into production checks
@@ -62,3 +62,32 @@ by this planning task. Record focused candidate and integrated acceptance still 
 
 - 2026-11-30T23:31:33Z: Planning-only CLTK package: separate implementation authorization required after independent spec/package acceptance. Do not start product work or resource setup.
 - 2026-12-01T00:16:01Z: Maintainer authorized the sequential T-266 through T-275 implementation loop, commit/push to main, and CPU-only CLTK/Stanza setup and Latin model downloads for T-269/T-275 via the approval dialog on 2026-12-01. Paid comparisons, private-card uploads, Anki writes and publication remain excluded.
+- Implemented the version-bound CLTK adapter, isolated offline CPU worker, exact-input
+  comparison receipts and production rule integration against base
+  0b9f94a0e257782a0edf9b79dd4db83700ad027f. Legacy v1/v2 selection is unchanged;
+  serialized v3 profiles remain T-267's responsibility.
+- Red/green coverage includes all four outcomes, alignment/normalization, attested
+  syncretism, missing/unsupported features, stale resources/cache separation, absent
+  package metadata, startup network denial, legacy artifact rejection and lexical
+  cues. Added 29 cases across two files; no existing tests removed. Five deliberate
+  in-memory regressions independently demonstrated strengthened test effectiveness.
+- Dedicated simplification and high-risk independent conventional review completed.
+  Fixed resource-directory symlink evasion, omitted displayed lexical cue and five
+  test weaknesses. A second correction confines selected models/dependencies to the
+  hashed Latin tree; its regression failed before the fix. Scoped simplification and
+  independent disposition verification accepted both correction rounds. No required
+  source-review findings remain unresolved.
+- Final frozen source passed whole Ruff, six-file formatting and whole mypy (263
+  files), 115 focused cases in 110.18s, the German v0.4 golden (1 passed, 7 deselected,
+  15.36s) and legacy annotate (2 passed, 49 deselected, 0.55s). An earlier compatibility
+  run had 252 passes and four failures while executable digests changed during edits;
+  the four failures passed on the final frozen state. Full Python suite intentionally
+  not run under the integration-owner exception.
+- Mutation adapter doctor passed; full measurement skipped after calibration exceeded
+  the scoped runtime budget. Comment-hygiene tool pass skipped because uncomment was
+  absent. No optional CLTK imports, model downloads or live inference were required.
+- Task-local completion is provisional: T-269/T-275 retain mandatory real-resource
+  proof, combined Ruff → mypy → pytest and exact-head CI acceptance. No qualification,
+  publication or successor task is claimed by this work.
+- 2026-12-01T00:55:42Z: verification pass
+- 2026-12-01T00:55:42Z: Task-local implementation and reviewed focused gates complete; mandatory real-resource and integrated acceptance pending T-269/T-275

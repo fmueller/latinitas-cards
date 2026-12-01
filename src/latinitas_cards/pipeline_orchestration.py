@@ -43,6 +43,8 @@ from .acceptance_records import (
 )
 from .acceptance_registry import SUPPORT_REGISTRY
 from .claim_review import Evidence
+from .cltk_evidence import production_comparisons
+from .cltk_library import BoundComparison, CLTKLatinLibrary
 from .deck_evidence import CHECKER, DeckTask, analyze_deck
 from .form_additions import RECIPE_ADDITIONS, FormAdditionsTask, FormFacts, requested
 from .html_text import source_html_to_text
@@ -392,11 +394,30 @@ def _stage(root: Path, state: Execution, card: Rendered, name: StageName, envelo
 
 
 def _analyze(root: Path, state: Execution, card: Rendered, source: Source) -> dict[str, object]:
-    library = LocalStanza(Path(state.library_resources)) if state.library_resources else None
+    profile_version: int = load_run(root).profile.version
+    cltk_mode = profile_version == 3
+    resources = Path(state.library_resources) if state.library_resources else None
+    library: CLTKLatinLibrary | LocalStanza | None
+    if cltk_mode:
+        library = CLTKLatinLibrary(resources)
+    elif resources:
+        library = LocalStanza(resources)
+    else:
+        library = None
     independent = rule_checks(source, card, root)
-    context = digest(
-        (card.binding, card.versions, card.claims.assertions, library.version if library else None, independent)
+    comparisons: tuple[BoundComparison, ...] = ()
+    if cltk_mode and isinstance(library, CLTKLatinLibrary):
+        comparisons = production_comparisons(source, card, library)
+    context_inputs: tuple[object, ...] = (
+        card.binding,
+        card.versions,
+        card.claims.assertions,
+        library.version if library else None,
+        independent,
     )
+    if cltk_mode:
+        context_inputs += (comparisons,)
+    context = digest(context_inputs)
     metadata_path = root / "analysis-contexts" / card.analysis_path.name
     if metadata_path.exists():
         metadata = decode_json(metadata_path.read_bytes())
@@ -413,7 +434,18 @@ def _analyze(root: Path, state: Execution, card: Rendered, source: Source) -> di
                 return {**cached, "_reused": True}
     constraints: tuple[Evidence, ...] = ()
     library_state = "not_configured"
-    if library and isinstance(card.objective, FormObjective) and card.objective.form:
+    if comparisons:
+        constraints = tuple(c.evidence() for c in comparisons)
+        outcomes = {c.outcome for c in comparisons}
+        if "unavailable" in outcomes:
+            library_state = "unavailable"
+        elif "incompatible" in outcomes:
+            library_state = "incompatible"
+        elif "unknown" in outcomes:
+            library_state = "unknown"
+        else:
+            library_state = "compatible"
+    if not cltk_mode and library and isinstance(card.objective, FormObjective) and card.objective.form:
         objective = card.objective
         entry, sense = _entry(source, objective.entry, objective.sense)
         assert objective.form is not None
@@ -454,7 +486,21 @@ def _analyze(root: Path, state: Execution, card: Rendered, source: Source) -> di
         envelope = check_envelope(card.binding, card.versions, "rule", (assertion,), reference_constraints=evidence)
         stages.append(_stage(root, state, card, "analyze", envelope))
         check_result, objections = rule_check.result, rule_check.objections
-        if library_state == "unavailable":
+        if cltk_mode and library_state in ("incompatible", "unavailable"):
+            check_result = "unresolved"
+            objections = tuple(
+                dict.fromkeys(
+                    (
+                        *objections,
+                        *(
+                            f"cltk_{c.outcome}: {c.reason}"
+                            for c in comparisons
+                            if c.outcome in ("incompatible", "unavailable")
+                        ),
+                    )
+                )
+            )
+        elif library_state == "unavailable":
             check_result, objections = "unresolved", ("processing_unavailable",)
         elif check_result == "pass" and library_state == "contradiction":
             check_result, objections = "fail", ("library_contradiction",)
@@ -482,7 +528,7 @@ def _analyze(root: Path, state: Execution, card: Rendered, source: Source) -> di
     )
     card.analysis_path.parent.mkdir(exist_ok=True, mode=0o700)
     # Independent analyses still pass through the full public decision reader.
-    if card.analysis_path.exists() and not metadata_path.exists():
+    if not cltk_mode and card.analysis_path.exists() and not metadata_path.exists():
         old = Analysis.read_json(card.analysis_path.read_bytes())
         if old.binding == card.binding and old.versions == card.versions and old.assertions == card.claims.assertions:
             for stage_id in old.stage_ids:
