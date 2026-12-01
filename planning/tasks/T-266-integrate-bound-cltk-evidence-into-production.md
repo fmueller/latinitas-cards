@@ -1,12 +1,12 @@
 ---
 id: T-266-integrate-bound-cltk-evidence-into-production
 title: Integrate bound CLTK evidence into production checks
-status: blocked
+status: todo
 priority: high
 spec_ref: specs/v0.5.0.md#cltk-backed-form-only-production
 dependencies:
     - T-265-verify-the-integrated-rules-first-package-and
-updated_at: "2026-11-30T23:31:33Z"
+updated_at: "2026-12-01T00:16:01Z"
 ---
 
 # T-266-integrate-bound-cltk-evidence-into-production Integrate bound CLTK evidence into production checks
@@ -61,3 +61,4 @@ by this planning task. Record focused candidate and integrated acceptance still 
 ## Implementation Notes
 
 - 2026-11-30T23:31:33Z: Planning-only CLTK package: separate implementation authorization required after independent spec/package acceptance. Do not start product work or resource setup.
+- 2026-12-01T00:16:01Z: Maintainer authorized the sequential T-266 through T-275 implementation loop, commit/push to main, and CPU-only CLTK/Stanza setup and Latin model downloads for T-269/T-275 via the approval dialog on 2026-12-01. Paid comparisons, private-card uploads, Anki writes and publication remain excluded.

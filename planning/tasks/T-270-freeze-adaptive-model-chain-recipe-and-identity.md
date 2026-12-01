@@ -1,12 +1,12 @@
 ---
 id: T-270-freeze-adaptive-model-chain-recipe-and-identity
 title: Freeze adaptive model-chain recipe and identity contracts
-status: blocked
+status: todo
 priority: high
 spec_ref: specs/v0.5.0.md#cltk-first-adaptive-model-chains
 dependencies:
     - T-269-verify-the-integrated-cltk-form-only-workflow-and
-updated_at: "2026-12-01T00:01:36Z"
+updated_at: "2026-12-01T00:16:01Z"
 ---
 
 # T-270-freeze-adaptive-model-chain-recipe-and-identity Freeze adaptive model-chain recipe and identity contracts
@@ -53,3 +53,4 @@ workers use focused checks and record integrated acceptance pending, without per
 ## Implementation Notes
 
 - 2026-12-01T00:01:36Z: Planning-only adaptive-chain package: separate implementation authorization required; T-269 integrated CLTK prerequisite remains. No task execution, resource setup or inference authorized.
+- 2026-12-01T00:16:01Z: Maintainer authorized implementation through T-275 on 2026-12-01. Preserve the hard T-269 dependency and integration acceptance; authorization does not permit bypassing prerequisites or paid model comparisons.
