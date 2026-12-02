@@ -24,10 +24,12 @@ ledger/permission/attempt identities and the existing isolated transport bridge.
   unused transfer machinery. Interpretation/proposal use the configured proposal route;
   checker uses counter_check, original evidence/root task and no generated hypotheses,
   proposal text/rationales/objections or model-selected source subset.
-- At most three model stages/card. Hosted Agent stages allow initial output plus two
+- T-270 freezes interpretation unused for all recipes: v4 has only proposal and blind
+  counter-check, with no dormant interpretation branch. Hosted Agent stages allow initial output plus two
   existing schema corrections; local/custom routes allow one output and zero corrections.
   Preserve existing terminal safety/domain errors, pre-send-only retries and no SDK retries.
-  Global maximum is nine sends/27 transport attempts; lower route/card/run/campaign/token/
+  The frozen joint card ceiling is six sends/18 transport attempts for two hosted stages
+  and two sends/six attempts for two local/custom stages; mixed-route and lower card/run/campaign/token/
   dollar/deadline bounds dominate. No fallback/escalation or linguistic answer-shopping.
 - Reserve/record each actual dispatch durably before send with root/stage/step/parent
   hashes and shared counters/deadline. Skips do not consume imaginary calls or refund
@@ -41,6 +43,18 @@ ledger/permission/attempt identities and the existing isolated transport bridge.
   checker scope cannot shrink. Corrections contain only their own stage history/feedback.
   Old permissions cannot authorize new graphs. Enforce credential screening, 16,384-byte
   cap, parent-enforced timeouts/cancellation and existing worker transport restrictions.
+- Integrate T-271's schema/mapper helpers with T-272's prepared evidence: apply
+  adaptive_versions to v4 card Versions and fold graph_commitments into config_sha256
+  with the frozen route, endpoint and analysis-configuration bindings. Extend remaining
+  v3-only orchestration/consumer checks to v4 without changing historical semantics.
+- Replace T-271's temporary current_cards v4 refusal only when the adaptive runtime is
+  bound end to end. Render v4 cards through code-owned assembly in both presentations,
+  preserving required caveats, quantities and cues; never dispatch legacy prompts or
+  attach legacy Versions to v4 cards. T-271 owns the schemas/helpers, not this wiring.
+- Treat a valid Abstained response as an unresolved linguistic outcome through run_chain,
+  durable ledger records and reconciliation, not library_rejected_output, malformed
+  output or an unknown transport call. Do not reprompt to shop for an answer or refund
+  actual dispatches; preserve recorded bounds and charges.
 
 ## Verification Notes
 
@@ -52,3 +66,7 @@ attempt/send bounds, not SDK usage alone. Keep focused checks/simplification/rev
 T-275 owns final full gate/CI. No live providers or permission reuse.
 
 ## Implementation Notes
+
+- Coordinator handoff after T-271: these acceptance clarifications consume T-270's
+  frozen contract and T-271's delivered helpers. They assign the remaining runtime
+  integration to T-273; no new recipe, policy authority or model call is authorized.
