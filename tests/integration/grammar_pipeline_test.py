@@ -4191,8 +4191,8 @@ def test_historical_prompt_store_is_readable_but_not_reused(tmp_path: Path) -> N
 
     current_task = workflow._task
 
-    def baseline_task(card: Rendered, source: Any, profile: PipelineProfile) -> Any:
-        built = current_task(card, source, profile)
+    def baseline_task(card: Rendered, source: Any, profile: PipelineProfile, analysis: str | None = None) -> Any:
+        built = current_task(card, source, profile, analysis)
         assert built is not None
         task, scopes = built
         objective = {

@@ -10,7 +10,7 @@ import pytest
 from grammar_pipeline_test import call, fixture, write
 
 from latinitas_cards import pipeline_orchestration as workflow
-from latinitas_cards.acceptance_records import canonical
+from latinitas_cards.acceptance_records import canonical, digest
 from latinitas_cards.cltk_library import BoundComparison, CLTKLatinLibrary, Token, WorkerResult
 from latinitas_cards.pipeline_consumers import Analysis, current_cards, load_run, load_source, rule_checks
 
@@ -125,7 +125,7 @@ import json
 import sys
 from types import SimpleNamespace
 from latinitas_cards import cltk_worker as worker
-from latinitas_cards.acceptance_records import canonical
+from latinitas_cards.acceptance_records import canonical, digest
 from latinitas_cards.cltk_library import CLTKLatinLibrary
 assert 'cltk' not in sys.modules and 'stanza' not in sys.modules
 receipt = CLTKLatinLibrary(None).compare('amās', ())
@@ -150,3 +150,87 @@ print('optional imports absent; worker initialization network attempt denied and
 """
     result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True)
     assert result.stdout.strip() == "optional imports absent; worker initialization network attempt denied and recorded"
+
+
+def test_execution_v2_preparation_binds_configuration_and_keeps_v1_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from cltk_fakes import pinned_versions, synthetic_resources
+    from grammar_pipeline_test import runner
+    from production_presentation_test import production_fixture
+
+    from latinitas_cards.cli import app
+    from latinitas_cards.cltk_configuration import AnalysisConfiguration
+
+    pinned_versions(monkeypatch)
+    profile, objectives = production_fixture(tmp_path)
+    resources = synthetic_resources(tmp_path / "models")
+    base = ["run", "--profile", str(profile), "--objectives", str(objectives), "--prepare-only", "--offline"]
+
+    def run(name: str, *extra: str) -> Any:
+        return runner.invoke(app, ["pipeline", *base, "--output", str(tmp_path / name), *extra, "--json"])
+
+    assert run("missing").exit_code != 0 and not (tmp_path / "missing").exists()
+    assert run("default", "--library-resources", str(resources)).exit_code == 0
+    root = tmp_path / "default" / "run"
+    execution = workflow.load_execution(root)
+    configuration = AnalysisConfiguration.read_json((root / "analysis-config.json").read_bytes())
+    assert isinstance(execution, workflow.ExecutionV2) and configuration.package == "default"
+    assert execution.analysis_configuration_sha256 == digest(configuration)
+    # A strict FILE selects its package; it must match its own preflight exactly.
+    raw = json.loads(canonical(configuration))
+    request = tmp_path / "perseus.json"
+    request.write_bytes(canonical({**raw, "package": "perseus"}))
+    assert run("stale", "--library-resources", str(resources), "--analysis-config", str(request)).exit_code != 0
+    from latinitas_cards.cltk_configuration import build_configuration
+
+    request.write_bytes(canonical(build_configuration(resources, "perseus")))
+    assert run("perseus", "--library-resources", str(resources), "--analysis-config", str(request)).exit_code == 0
+    perseus = workflow.load_execution(tmp_path / "perseus" / "run")
+    assert isinstance(perseus, workflow.ExecutionV2)
+    assert perseus.analysis_configuration_sha256 != execution.analysis_configuration_sha256
+    request.write_bytes(canonical({**raw, "unexpected": True}))
+    assert run("extra", "--library-resources", str(resources), "--analysis-config", str(request)).exit_code != 0
+    # Tampering with the run's copy refuses resume instead of re-reading the caller's file.
+    stored = root / "analysis-config.json"
+    stored.write_bytes(canonical({**raw, "resources_sha256": "0" * 64}))
+    resumed = runner.invoke(app, ["pipeline", "resume", "--run", str(root), "--json"])
+    assert resumed.exit_code != 0 and "analysis configuration" in resumed.output
+    # Historical execution-v1 records stay readable and are not upgraded.
+    legacy = json.loads((root / "execution.json").read_bytes())
+    del legacy["analysis_configuration_sha256"]
+    legacy.update(version=1, library_resources=None)
+    (root / "execution.json").write_bytes(canonical(legacy))
+    assert type(workflow.load_execution(root)) is workflow.Execution
+    legacy["analysis_configuration_sha256"] = execution.analysis_configuration_sha256
+    (root / "execution.json").write_bytes(canonical(legacy))
+    with pytest.raises(ValueError):
+        workflow.load_execution(root)
+    # Profiles v1/v2 refuse the option rather than ignoring it.
+    legacy_profile, legacy_objectives, _ = fixture(tmp_path / "v1")
+    base[2], base[4] = str(legacy_profile), str(legacy_objectives)
+    refused = run("legacy", "--analysis-config", str(stored))
+    assert refused.exit_code != 0 and "profile-v3" in refused.output
+
+
+def test_execution_v2_reanalysis_reuses_identical_observations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from cltk_fakes import install_v2
+    from production_presentation_test import production_fixture
+
+    profile, objectives = production_fixture(tmp_path)
+
+    def load(_: object, text: str) -> WorkerResult:
+        token = Token(text=text, start=0, end=len(text), lemma="amo", upos="VERB", feats="")
+        return WorkerResult(normalized=text, tokens=(token,), models=(), error=None, network_attempts=0)
+
+    resources = install_v2(monkeypatch, tmp_path, load)
+    output = tmp_path / "workflow"
+    arguments = ("--profile", str(profile), "--objectives", str(objectives), "--output", str(output))
+    call("run", *arguments, "--prepare-only", "--offline", *resources)
+    root = output / "run"
+    call("stage", "analyze", "--run", str(root))
+    first = {p: p.read_bytes() for p in root.rglob("*.json") if p.parent.name in ("analyses", "analysis-contexts")}
+    assert first
+    # Timing, raw streams and temporary paths differ per dispatch; identical observations must not churn reviews.
+    call("stage", "analyze", "--run", str(root))
+    assert {p: p.read_bytes() for p in first} == first

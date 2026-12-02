@@ -6,6 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from cltk_fakes import install_v2, pinned_versions, synthetic_resources
 from grammar_pipeline_test import call, fixture, install_synthetic, rebind, runner, write
 
 from latinitas_cards.acceptance_records import canonical, digest
@@ -157,8 +158,6 @@ def test_rule_only_v3_eligibility_without_provider_calls(
         path = tmp_path / "deck.csv"
         path.write_text(path.read_text().replace("puell", "port"))
         rebind(profile, data)
-    if enabled:
-        install_synthetic(monkeypatch, profile, objectives, tmp_path / "unwritten")
 
     def unknown(self: CLTKLatinLibrary, text: str) -> WorkerResult:
         return WorkerResult(
@@ -178,7 +177,13 @@ def test_rule_only_v3_eligibility_without_provider_calls(
             network_attempts=0,
         )
 
-    monkeypatch.setattr(CLTKLatinLibrary, "_load", unknown)
+    resources = install_v2(monkeypatch, tmp_path, unknown)
+    if enabled:
+        # The synthetic policy binds the analyzer identity of an execution-v2 run over the same resources.
+        scratch = tmp_path / "policy-scope"
+        arguments = ("--profile", str(profile), "--objectives", str(objectives), "--output", str(scratch))
+        call("run", *arguments, "--prepare-only", "--offline", *resources)
+        install_synthetic(monkeypatch, profile, objectives, scratch / "run")
     with synthetic_pipeline_http() as (url, sent, _):
         configure_pipeline_http(profile, url)
         settings = json.loads(profile.read_bytes())
@@ -186,7 +191,15 @@ def test_rule_only_v3_eligibility_without_provider_calls(
         write(profile, settings)
         output = tmp_path / "workflow"
         call(
-            "run", "--profile", str(profile), "--objectives", str(objectives), "--output", str(output), "--prepare-only"
+            "run",
+            "--profile",
+            str(profile),
+            "--objectives",
+            str(objectives),
+            "--output",
+            str(output),
+            "--prepare-only",
+            *resources,
         )
         for stage in ("analyze", "propose", "counter_check", "decide"):
             report = call("stage", stage, "--run", str(output / "run"))
@@ -331,13 +344,11 @@ def test_required_caveat_and_stale_version_cannot_disappear(tmp_path: Path) -> N
     assert result.exit_code != 0 and "profile version is immutable" in result.output
 
 
-def test_v3_review_digest_binds_analyzer_resources(tmp_path: Path) -> None:
+def test_v3_review_digest_binds_analyzer_resources(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     profile, objectives = production_fixture(tmp_path)
-    resources = tmp_path / "models"
-    (resources / "la").mkdir(parents=True)
-    (resources / "resources.json").write_text("{}")
-    model = resources / "la" / "synthetic.pt"
-    model.write_bytes(b"synthetic model, never loaded")
+    pinned_versions(monkeypatch)
+    resources = synthetic_resources(tmp_path / "models")
+    model = resources / "la" / "pos" / "ittb_nocharlm.pt"
     output = tmp_path / "workflow"
     call(
         "run",
@@ -479,6 +490,7 @@ def test_v3_development_custody_cannot_be_replaced(tmp_path: Path, monkeypatch: 
     settings = estimated_settings(endpoint())
     monkeypatch.setattr(hosted_accounting, "state_root", lambda: tmp_path / "campaigns")
     allocate(settings)
+    pinned_versions(monkeypatch)
     raw["processing"].update(mode="estimated", retries=0, accounting=settings.model_dump(mode="json"))
     write(profile, raw)
     output = tmp_path / "workflow"
@@ -492,6 +504,8 @@ def test_v3_development_custody_cannot_be_replaced(tmp_path: Path, monkeypatch: 
         str(output),
         "--prepare-only",
         "--offline",
+        "--library-resources",
+        str(synthetic_resources(tmp_path / "models")),
     )
     root = output / "run"
     custody = (root / "accounting-custody.json").read_bytes()

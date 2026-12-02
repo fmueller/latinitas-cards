@@ -200,3 +200,13 @@ def test_worker_preflights_every_selected_model(tmp_path: Path, monkeypatch: pyt
     else:
         with pytest.raises(ValueError, match="depparse|pretrain|Latin model tree"):
             preflight(tmp_path)
+
+
+def test_ud_mood_and_tense_imp_map_to_their_own_features() -> None:
+    # UD uses Imp for both Mood=imperative and Tense=imperfect; Stanza returns Mood=Imp for laudānt.
+    imperative = ComparedReading(lemma="laudō", pos="verb", features=Features(mood="imperative", person="2"))
+    imperfect = ComparedReading(lemma="laudō", pos="verb", features=Features(tense="imperfect", person="3"))
+    token = Token(text="lauda", start=0, end=5, lemma="laudo", upos="VERB", feats="Mood=Imp|Person=2|Tense=Pres")
+    assert compare_readings((imperative,), (mapped_reading(token),)) == "compatible"
+    past = token.model_copy(update={"feats": "Mood=Ind|Person=3|Tense=Imp"})
+    assert compare_readings((imperfect,), (mapped_reading(past),)) == "compatible"

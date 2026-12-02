@@ -493,6 +493,7 @@ class AcceptanceReader:
 
     def required_analysis_current(self) -> bool:
         """V3 production requires bound CLTK execution even for a human decision."""
+        from .cltk_execution import ComparisonV2
         from .cltk_library import BoundComparison
         from .pipeline_consumers import Analysis
         from .pipeline_profile import PRODUCTION_RECIPES
@@ -530,7 +531,7 @@ class AcceptanceReader:
                     self.root, identity, binding=self.binding, versions=self.versions, input_sha256=check.input_sha256
                 )
             comparisons = tuple(
-                BoundComparison.read_json(e.text)
+                ComparisonV2.read_json(e.text) if e.version == "2" else BoundComparison.read_json(e.text)
                 for check in analysis.checks
                 for e in check.evidence
                 if e.source == "bound-cltk-comparison"
@@ -544,10 +545,18 @@ class AcceptanceReader:
                 texts.add(source["cue"])
             texts.add(target["surface"])
             compared = {c.exact for c in comparisons}
+            # Execution-v2 versions carry the configuration hash; each comparison retains every observation.
             return texts <= compared <= texts | {source["lemma"]} and all(
-                c.analyzer == self.versions.analyzer
-                and c.outcome in ("compatible", "unknown")
-                and c.network_attempts == 0
+                (
+                    self.versions.analyzer.split(":")[1:2] == [c.configuration_sha256]
+                    and c.outcome in ("corroboration", "unknown")
+                )
+                if isinstance(c, ComparisonV2)
+                else (
+                    c.analyzer == self.versions.analyzer
+                    and c.outcome in ("compatible", "unknown")
+                    and c.network_attempts == 0
+                )
                 for c in comparisons
             )
         except (ValueError, OSError, TypeError, KeyError):

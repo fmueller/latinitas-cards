@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .acceptance_records import decode_json
+from .cltk_execution import CLTKAnalysisV2, ComparisonV2
 from .cltk_library import BoundComparison, CLTKLatinLibrary, ComparedReading
 from .html_text import source_html_to_text
 from .latin_library import ProcessingUnavailable, attested_paradigms
@@ -11,7 +12,9 @@ from .pipeline_consumers import FormObjective, Rendered, Source, _entry, _form
 from .pipeline_profile import PRODUCTION_RECIPES
 
 
-def production_comparisons(source: Source, card: Rendered, library: CLTKLatinLibrary) -> tuple[BoundComparison, ...]:
+def production_comparisons(
+    source: Source, card: Rendered, library: CLTKLatinLibrary | CLTKAnalysisV2
+) -> tuple[BoundComparison | ComparisonV2, ...]:
     objective = card.objective
     if not isinstance(objective, FormObjective):
         return ()
@@ -33,7 +36,7 @@ def production_comparisons(source: Source, card: Rendered, library: CLTKLatinLib
         paradigms = attested_paradigms()
     except ProcessingUnavailable:
         paradigms = ()
-    comparisons = []
+    comparisons: list[BoundComparison | ComparisonV2] = []
     for text, features in dict.fromkeys(inputs):
         supplied = tuple(
             dict.fromkeys(

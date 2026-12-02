@@ -85,28 +85,28 @@ def lemma_key(text: str) -> str:
     return unicodedata.normalize("NFC", "".join(c for c in decomposed if c not in "\u0304\u0306")).casefold()
 
 
+def pair_result(expected: ComparedReading, actual: ComparedReading) -> Comparison:
+    fields: list[tuple[str, tuple[str, ...]]] = [
+        (lemma_key(expected.lemma), (lemma_key(actual.lemma),)),
+        (expected.pos, (actual.pos,)),
+    ]
+    for name, wanted in expected.features.model_dump(exclude_none=True).items():
+        value = getattr(actual.features, name)
+        available = (
+            (value,)
+            if value
+            else tuple(item.split("=", 1)[1] for item in actual.feature_values if item.startswith(name + "="))
+        )
+        fields.append((wanted, available))
+    if any(wanted and any(got) and wanted not in got for wanted, got in fields):
+        return "incompatible"
+    if any(not wanted or not any(got) for wanted, got in fields):
+        return "unknown"
+    return "compatible"
+
+
 def compare_readings(supplied: tuple[ComparedReading, ...], observed: tuple[ComparedReading, ...]) -> Comparison:
-    results: list[Comparison] = []
-    for actual in observed:
-        for expected in supplied:
-            fields: list[tuple[str, tuple[str, ...]]] = [
-                (lemma_key(expected.lemma), (lemma_key(actual.lemma),)),
-                (expected.pos, (actual.pos,)),
-            ]
-            for name, wanted in expected.features.model_dump(exclude_none=True).items():
-                value = getattr(actual.features, name)
-                available = (
-                    (value,)
-                    if value
-                    else tuple(item.split("=", 1)[1] for item in actual.feature_values if item.startswith(name + "="))
-                )
-                fields.append((wanted, available))
-            if any(wanted and any(got) and wanted not in got for wanted, got in fields):
-                results.append("incompatible")
-            elif any(not wanted or not any(got) for wanted, got in fields):
-                results.append("unknown")
-            else:
-                results.append("compatible")
+    results = [pair_result(expected, actual) for actual in observed for expected in supplied]
     if "compatible" in results:
         return "compatible"
     if not results or "unknown" in results:
@@ -152,13 +152,24 @@ def mapped_reading(token: Token) -> ComparedReading:
         "3": "3",
     }
     ud = dict(part.split("=", 1) for part in token.feats.split("|") if "=" in part)
+    # UD spells both Mood=imperative and Tense=imperfect as Imp.
+    moods = {**values, "Imp": "imperative"}
+    ud_values = {k: moods if k == "Mood" else values for k in names}
     return ComparedReading(
         lemma=token.lemma,
         pos={"NOUN": "noun", "ADJ": "adjective", "VERB": "verb", "AUX": "verb"}.get(token.upos, token.upos.lower()),
-        features=Features.model_validate({names[k]: values[v] for k, v in ud.items() if k in names and v in values}),
+        features=Features.model_validate(
+            {names[k]: ud_values[k][v] for k, v in ud.items() if k in names and v in ud_values[k]}
+        ),
         feature_values=tuple(
             sorted(
-                {names[k] + "=" + values.get(v, v) for k, raw in ud.items() if k in names for v in raw.split(",") if v}
+                {
+                    names[k] + "=" + ud_values[k].get(v, v)
+                    for k, raw in ud.items()
+                    if k in names
+                    for v in raw.split(",")
+                    if v
+                }
             )
         ),
     )

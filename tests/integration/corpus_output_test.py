@@ -468,6 +468,12 @@ def test_no_translation_string_grading_in_source() -> None:
         ("cltk_evidence.py", "production_comparisons", "f.text == text"),
         ("cltk_evidence.py", "production_comparisons", "c.surface == text"),
         ("cltk_library.py", "CLTKLatinLibrary._validate", "result.normalized != text"),
+        # Native counter page allocation failure sentinel (T-277 isolation), not text comparison.
+        ("cltk_isolation.py", "_native_counter", "base == ctypes.c_void_p(-1).value"),
+        # Execution-v2 query/mapping integrity: variant text, backend normalization and token offsets.
+        ("cltk_execution.py", "mapping_error", "query.text != expected"),
+        ("cltk_execution.py", "_derive", "worker.normalized != query.text"),
+        ("cltk_execution.py", "_derive", "query.text[start:end] != token.text"),
         # Compare the rendered production projection to independent references, never grade learner translations.
         ("production_contracts.py", "expected_claims", "card.answer != answer"),
         # Retained morphology-table lookup, not translation or learner-answer grading.

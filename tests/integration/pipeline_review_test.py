@@ -111,6 +111,7 @@ def test_mixed_run_writes_matching_inert_review(tmp_path: Path, monkeypatch: pyt
 def test_v3_actionable_review_matches_packet(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, presentation: str, analysis: str
 ) -> None:
+    from cltk_fakes import install_v2
     from production_presentation_test import production_fixture
 
     from latinitas_cards.cltk_library import CLTKLatinLibrary, Token, WorkerResult
@@ -133,9 +134,19 @@ def test_v3_actionable_review_matches_packet(
             network_attempts=0,
         )
 
-    monkeypatch.setattr(CLTKLatinLibrary, "_load", load)
+    resources = install_v2(monkeypatch, tmp_path, load)
     output = tmp_path / "workflow"
-    call("run", "--profile", str(profile), "--objectives", str(objectives), "--output", str(output), "--prepare-only")
+    call(
+        "run",
+        "--profile",
+        str(profile),
+        "--objectives",
+        str(objectives),
+        "--output",
+        str(output),
+        "--prepare-only",
+        *resources,
+    )
     root = output / "run"
     for stage in ("analyze", "propose", "counter_check", "decide", "select"):
         result = call("stage", stage, "--run", str(root))

@@ -101,9 +101,11 @@ to compare. `amāre` → `amās` shows no stem in answer-only; supported-details
 `laudā + nt` split. Non-attested lexemes such as laudō, īnsula and via do not gain
 automatic authority: quantities stay exact and absent references stay unresolved.
 
-Actual analysis uses T-266's resource-bound CLTK adapter for v3, with explicitly
-provisioned local `--library-resources` on `pipeline run --offline`; missing
-packages/models withhold affected cards without downloading or calling a provider.
+New v3 runs use execution v2: `pipeline run` requires explicitly provisioned local
+`--library-resources` and optionally a strict `--analysis-config FILE` selecting
+`default` or `perseus`. Preparation refuses a missing or incomplete package instead of
+publishing a run; runs prepared earlier keep T-266's adapter and still withhold affected
+cards. Neither path downloads models or calls a provider.
 CLTK unknown is not agreement or quantity evidence. Only independent complete
 rules/references can pass the source v2, target v2 and full rendered v2 label
 assertions. Applicable evidence remains limited to attested porta/amō/bonus cells.

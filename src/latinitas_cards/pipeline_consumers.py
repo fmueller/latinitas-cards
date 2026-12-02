@@ -975,10 +975,12 @@ def current_cards(
     analyzer_version = None
     if profile.version == 3:
         from .cltk_library import CLTKLatinLibrary
-        from .pipeline_orchestration import load_execution
+        from .pipeline_orchestration import analyzer, load_execution
 
-        resources = load_execution(root).library_resources if (root / "execution.json").exists() else None
-        analyzer_version = CLTKLatinLibrary(Path(resources) if resources else None).version
+        execution = root / "execution.json"
+        analyzer_version = (
+            analyzer(root, load_execution(root)) if execution.exists() else CLTKLatinLibrary(None)
+        ).version
     selected: list[FormObjective | PhraseObjective] = [*objectives.forms, *objectives.phrases]
     explicit = {(o.entry, o.form, o.recipe) for o in objectives.forms}
     selected.extend(

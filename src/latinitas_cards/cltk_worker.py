@@ -31,7 +31,7 @@ def deny_network(attempts: list[str]) -> None:
     sys.addaudithook(audit)
 
 
-def preflight(resources: Path) -> tuple[str, ...]:
+def preflight(resources: Path, package: str = "default") -> tuple[str, ...]:
     """Resolve the stock backend's complete load list without initializing models."""
     from stanza.resources.common import (
         add_dependencies,
@@ -42,7 +42,7 @@ def preflight(resources: Path) -> tuple[str, ...]:
     )
 
     lang, _, package, processors = process_pipeline_parameters(
-        "Latin", str(resources), "default", "tokenize,pos,lemma,depparse"
+        "Latin", str(resources), package, "tokenize,pos,lemma,depparse"
     )
     metadata = load_resources_json(str(resources))
     lang = lang.lower()

@@ -13,10 +13,10 @@ from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
-from typing import Literal, cast
+from typing import Literal, Self, cast
 from uuid import uuid4
 
-from pydantic import JsonValue
+from pydantic import JsonValue, model_validator
 
 from .acceptance import (
     _immutable,
@@ -32,6 +32,7 @@ from .acceptance_records import (
     Assertion,
     Binding,
     Check,
+    Hash,
     Record,
     Stage,
     StageName,
@@ -43,12 +44,14 @@ from .acceptance_records import (
 )
 from .acceptance_registry import SUPPORT_REGISTRY
 from .claim_review import Evidence
+from .cltk_configuration import AnalysisConfiguration, build_configuration
 from .cltk_evidence import production_comparisons
+from .cltk_execution import CLTKAnalysisV2, ComparisonV2
 from .cltk_library import BoundComparison, CLTKLatinLibrary
 from .deck_evidence import CHECKER, DeckTask, analyze_deck
 from .form_additions import RECIPE_ADDITIONS, FormAdditionsTask, FormFacts, requested
 from .html_text import source_html_to_text
-from .latin_library import LocalStanza
+from .latin_library import LocalStanza, ProcessingUnavailable
 from .pipeline_batches import _atomic, run_lock
 from .pipeline_consumers import (
     Analysis,
@@ -121,6 +124,29 @@ class Execution(Record):
     local_only: bool = False
 
 
+class ExecutionV2(Record):
+    """Profile-v3 execution bound to one immutable CLTK analysis configuration."""
+
+    format: Literal["latinitas-pipeline-execution"] = "latinitas-pipeline-execution"
+    version: Literal[2] = 2
+    run_id: Text
+    ledger_config_sha256: Text
+    output: Text
+    library_resources: Text
+    offline: bool = False
+    local_only: bool = False
+    analysis_configuration_sha256: Hash
+
+    @model_validator(mode="after")
+    def absolute_resources(self) -> Self:
+        if not Path(self.library_resources).is_absolute():
+            raise ValueError("execution v2 requires an absolute library resources directory")
+        return self
+
+
+type AnyExecution = Execution | ExecutionV2
+
+
 class RequestContext(Record):
     endpoint: Endpoint
     task: ModelTask | FormAdditionsTask
@@ -139,28 +165,51 @@ class Cancellation(Event):
         return super().is_set() or self.path.exists()
 
 
-def load_execution(root: Path) -> Execution:
-    return Execution.read_json((root / "execution.json").read_bytes())
+def load_execution(root: Path) -> AnyExecution:
+    data = (root / "execution.json").read_bytes()
+    raw = decode_json(data)
+    if isinstance(raw, dict) and raw.get("format") == "latinitas-pipeline-execution" and raw.get("version") == 2:
+        return ExecutionV2.read_json(data)
+    return Execution.read_json(data)
 
 
-def _config(profile: PipelineProfile) -> str:
+def analysis_configuration(root: Path, state: ExecutionV2) -> AnalysisConfiguration:
+    configuration = AnalysisConfiguration.read_json((root / "analysis-config.json").read_bytes())
+    if digest(configuration) != state.analysis_configuration_sha256:
+        raise ValueError("run analysis configuration does not match its execution record")
+    return configuration
+
+
+def analyzer(root: Path, state: AnyExecution) -> CLTKLatinLibrary | CLTKAnalysisV2:
+    """The profile-v3 analyzer this run was prepared with; v1 runs keep their original library."""
+    if isinstance(state, ExecutionV2):
+        return CLTKAnalysisV2(analysis_configuration(root, state), Path(state.library_resources))
+    return CLTKLatinLibrary(Path(state.library_resources) if state.library_resources else None)
+
+
+def _analysis(state: AnyExecution) -> str | None:
+    return state.analysis_configuration_sha256 if isinstance(state, ExecutionV2) else None
+
+
+def _config(profile: PipelineProfile, analysis: str | None = None) -> str:
     # Input commitments are checked per request, so editing a sibling does not
     # invalidate unrelated completed calls. Permissions still bind exact bodies.
-    return digest(
-        {
-            "language": profile.language,
-            "layout": profile.layout,
-            "policy": profile.policy,
-            "checker": implementation_digest(),
-        }
-    )
+    config: dict[str, object] = {
+        "language": profile.language,
+        "layout": profile.layout,
+        "policy": profile.policy,
+        "checker": implementation_digest(),
+    }
+    if analysis is not None:
+        config["analysis_configuration"] = analysis
+    return digest(config)
 
 
-def _provider(root: Path, state: Execution, profile: PipelineProfile) -> ProviderRun:
+def _provider(root: Path, state: AnyExecution, profile: PipelineProfile) -> ProviderRun:
     return ProviderRun(
         root / "providers",
         run_id=state.run_id,
-        config_sha256=_config(profile),
+        config_sha256=_config(profile, _analysis(state)),
         ledger_config_sha256=state.ledger_config_sha256,
         proposal=profile.providers.proposal,
         counter_check=profile.providers.counter_check,
@@ -177,6 +226,7 @@ def prepare(
     *,
     offline: bool = False,
     local_only: bool = False,
+    analysis_config: Path | None = None,
 ) -> Path:
     if output.exists():
         raise ValueError("choose a new output directory; use resume for an existing run")
@@ -194,6 +244,24 @@ def prepare(
         e and e.locality != "local" for e in (profile.providers.proposal, profile.providers.counter_check)
     ):
         raise ValueError("local_only requires all endpoints and upstream processing to be local")
+    configuration = None
+    if profile.version != 3:
+        if analysis_config is not None:
+            raise ValueError("--analysis-config requires a profile-v3 execution-v2 run")
+    else:
+        if library_resources is None:
+            raise ValueError("execution v2 requires --library-resources with complete local CLTK/Stanza Latin models")
+        requested = AnalysisConfiguration.read_json(analysis_config.read_bytes()) if analysis_config else None
+        try:
+            configuration = build_configuration(
+                library_resources.resolve(), requested.package if requested else "default"
+            )
+        except ProcessingUnavailable as error:
+            raise ValueError(str(error)) from error
+        if requested is not None and requested != configuration:
+            raise ValueError(
+                "analysis configuration does not match the preflighted package, resources or implementation"
+            )
     output.parent.mkdir(parents=True, exist_ok=True)
     # No public run exists until both manifests and its empty spending ledger
     # are committed. A published run must never recreate a missing ledger.
@@ -215,14 +283,28 @@ def prepare(
                 )
             ),
         )
-        state = Execution(
-            run_id=run_id,
-            ledger_config_sha256=digest({"run_id": run_id}),
-            output=str(output.resolve()),
-            library_resources=str(library_resources.resolve()) if library_resources else None,
-            offline=offline,
-            local_only=local_only,
-        )
+        state: AnyExecution
+        if configuration is None:
+            state = Execution(
+                run_id=run_id,
+                ledger_config_sha256=digest({"run_id": run_id}),
+                output=str(output.resolve()),
+                library_resources=str(library_resources.resolve()) if library_resources else None,
+                offline=offline,
+                local_only=local_only,
+            )
+        else:
+            assert library_resources is not None
+            _atomic(staged_root / "analysis-config.json", canonical(configuration))
+            state = ExecutionV2(
+                run_id=run_id,
+                ledger_config_sha256=digest({"run_id": run_id}),
+                output=str(output.resolve()),
+                library_resources=str(library_resources.resolve()),
+                offline=offline,
+                local_only=local_only,
+                analysis_configuration_sha256=digest(configuration),
+            )
         _atomic(staged_root / "execution.json", canonical(state))
         _atomic(staged_root / "accounting-custody.json", canonical(profile.accounting))
         _provider(staged_root, state, profile).initialize()
@@ -230,7 +312,9 @@ def prepare(
     return root
 
 
-def _task(card: Rendered, source: Source, profile: PipelineProfile) -> tuple[Task, tuple[Scope, ...]] | None:
+def _task(
+    card: Rendered, source: Source, profile: PipelineProfile, analysis: str | None = None
+) -> tuple[Task, tuple[Scope, ...]] | None:
     """The card's answer-free model task, or None for a rule-only form card."""
     objective = card.objective
     if isinstance(objective, FormObjective) and not RECIPE_ADDITIONS.get(card.recipe):
@@ -292,7 +376,7 @@ def _task(card: Rendered, source: Source, profile: PipelineProfile) -> tuple[Tas
                 language=profile.language,
             )
         )
-    binding = card.binding.model_copy(update={"config_sha256": _config(profile)})
+    binding = card.binding.model_copy(update={"config_sha256": _config(profile, analysis)})
     if isinstance(objective, FormObjective):
         assert objective.form is not None
         form = _form(source, _entry(source, objective.entry, objective.sense)[0], objective.form)
@@ -380,7 +464,7 @@ def _task(card: Rendered, source: Source, profile: PipelineProfile) -> tuple[Tas
     return task, tuple(scopes)
 
 
-def _stage(root: Path, state: Execution, card: Rendered, name: StageName, envelope: dict[str, object]) -> str:
+def _stage(root: Path, state: AnyExecution, card: Rendered, name: StageName, envelope: dict[str, object]) -> str:
     identity = digest({"stage": name, "binding": card.binding, "versions": card.versions, "envelope": envelope})
     return save_stage(
         root,
@@ -393,20 +477,20 @@ def _stage(root: Path, state: Execution, card: Rendered, name: StageName, envelo
     ).stage_id
 
 
-def _analyze(root: Path, state: Execution, card: Rendered, source: Source) -> dict[str, object]:
+def _analyze(root: Path, state: AnyExecution, card: Rendered, source: Source) -> dict[str, object]:
     profile_version: int = load_run(root).profile.version
     cltk_mode = profile_version == 3
     resources = Path(state.library_resources) if state.library_resources else None
-    library: CLTKLatinLibrary | LocalStanza | None
+    library: CLTKLatinLibrary | CLTKAnalysisV2 | LocalStanza | None
     if cltk_mode:
-        library = CLTKLatinLibrary(resources)
+        library = analyzer(root, state)
     elif resources:
         library = LocalStanza(resources)
     else:
         library = None
     independent = rule_checks(source, card, root)
-    comparisons: tuple[BoundComparison, ...] = ()
-    if cltk_mode and isinstance(library, CLTKLatinLibrary):
+    comparisons: tuple[BoundComparison | ComparisonV2, ...] = ()
+    if cltk_mode and isinstance(library, CLTKLatinLibrary | CLTKAnalysisV2):
         comparisons = production_comparisons(source, card, library)
     context_inputs: tuple[object, ...] = (
         card.binding,
@@ -416,7 +500,8 @@ def _analyze(root: Path, state: Execution, card: Rendered, source: Source) -> di
         independent,
     )
     if cltk_mode:
-        context_inputs += (comparisons,)
+        # Retained evidence keeps raw timing/streams; the reuse context binds only their stable identity.
+        context_inputs += (tuple(c.identity() if isinstance(c, ComparisonV2) else c for c in comparisons),)
     context = digest(context_inputs)
     metadata_path = root / "analysis-contexts" / card.analysis_path.name
     if metadata_path.exists():
@@ -436,7 +521,9 @@ def _analyze(root: Path, state: Execution, card: Rendered, source: Source) -> di
     library_state = "not_configured"
     if comparisons:
         constraints = tuple(c.evidence() for c in comparisons)
-        outcomes = {c.outcome for c in comparisons}
+        # Execution-v2 combined outcomes keep the v1 library states downstream.
+        v2 = {"corroboration": "compatible", "disagreement": "incompatible"}
+        outcomes = {v2.get(c.outcome, c.outcome) for c in comparisons}
         if "unavailable" in outcomes:
             library_state = "unavailable"
         elif "incompatible" in outcomes:
@@ -445,7 +532,14 @@ def _analyze(root: Path, state: Execution, card: Rendered, source: Source) -> di
             library_state = "unknown"
         else:
             library_state = "compatible"
-    if not cltk_mode and library and isinstance(card.objective, FormObjective) and card.objective.form:
+    # Tests substitute LocalStanza, so select the legacy library by exclusion rather than isinstance.
+    if (
+        not cltk_mode
+        and library is not None
+        and not isinstance(library, CLTKLatinLibrary | CLTKAnalysisV2)
+        and isinstance(card.objective, FormObjective)
+        and card.objective.form
+    ):
         objective = card.objective
         entry, sense = _entry(source, objective.entry, objective.sense)
         assert objective.form is not None
@@ -495,7 +589,7 @@ def _analyze(root: Path, state: Execution, card: Rendered, source: Source) -> di
                         *(
                             f"cltk_{c.outcome}: {c.reason}"
                             for c in comparisons
-                            if c.outcome in ("incompatible", "unavailable")
+                            if c.outcome in ("incompatible", "unavailable", "disagreement")
                         ),
                     )
                 )
@@ -561,7 +655,7 @@ def _analyze(root: Path, state: Execution, card: Rendered, source: Source) -> di
 
 def _summary(
     root: Path,
-    state: Execution,
+    state: AnyExecution,
     source: Source,
     profile: PipelineProfile,
     name: StageName,
@@ -629,7 +723,7 @@ def _model_envelope(
             update={"processing": profile.processing.model_copy(update={"max_output_tokens": max_output_tokens})}
         )
     source = load_source(Path(saved.profile_path), profile)
-    built = _task(card, source, profile)
+    built = _task(card, source, profile, _analysis(load_execution(root)))
     if built is None:
         raise ValueError("rule-only card has no model invocation")
     task, scope = built
@@ -805,6 +899,10 @@ def execute(
         original_accounting = decode_json(custody_path.read_bytes()) if custody_path.exists() else None
         if canonical(profile.accounting) != canonical(original_accounting):
             raise ValueError("accounting mode/purpose is immutable for a run; use its original profile")
+        if isinstance(state, ExecutionV2):
+            if profile.version != 3:
+                raise ValueError("execution v2 requires its original profile version 3")
+            analysis_configuration(root, state)
         source = load_source(path, profile)
         cards, skipped = current_cards(path, profile, saved.objectives, root)
         provider = _provider(root, state, profile)
@@ -865,14 +963,14 @@ def execute(
         tasks: dict[tuple[str, str], tuple[Task, tuple[Scope, ...]]] = {}
         if not llm_off:
             for card in cards:
-                built = _task(card, source, profile)
+                built = _task(card, source, profile, _analysis(state))
                 if built is None:
                     continue
                 tasks[card.claims.note_id, card.claims.card_key] = built
                 task, scope = built
                 disclosures.append(decode_json(provider.disclosure(task, scope, recipe=card.recipe)))
             disclosure_text = canonical(
-                {"run_id": state.run_id, "config_sha256": _config(profile), "tasks": disclosures}
+                {"run_id": state.run_id, "config_sha256": _config(profile, _analysis(state)), "tasks": disclosures}
             ).decode()
             _atomic(root / "disclosure.json", disclosure_text.encode())
             if disclose:

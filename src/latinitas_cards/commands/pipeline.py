@@ -275,6 +275,7 @@ def run_command(
     output: Annotated[Path, typer.Option("--output")],
     objectives: Path | None = None,
     library_resources: Path | None = None,
+    analysis_config: Path | None = None,
     allow_hosted: Path | None = None,
     offline: bool = False,
     local_only: bool = False,
@@ -283,7 +284,15 @@ def run_command(
 ) -> None:
     """Emit files, report and stage data; prepare-only allocates a run without requests."""
     try:
-        root = prepare(profile, output, objectives, library_resources, offline=offline, local_only=local_only)
+        root = prepare(
+            profile,
+            output,
+            objectives,
+            library_resources,
+            offline=offline,
+            local_only=local_only,
+            analysis_config=analysis_config,
+        )
         _show(
             execute(
                 root,
