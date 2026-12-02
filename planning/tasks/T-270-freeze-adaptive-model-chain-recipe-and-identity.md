@@ -1,12 +1,12 @@
 ---
 id: T-270-freeze-adaptive-model-chain-recipe-and-identity
 title: Freeze adaptive model-chain recipe and identity contracts
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.0.md#cltk-first-adaptive-model-chains
 dependencies:
     - T-269-verify-the-integrated-cltk-form-only-workflow-and
-updated_at: "2026-12-01T00:16:01Z"
+updated_at: "2026-12-02T18:21:46Z"
 ---
 
 # T-270-freeze-adaptive-model-chain-recipe-and-identity Freeze adaptive model-chain recipe and identity contracts
@@ -58,3 +58,27 @@ workers use focused checks and record integrated acceptance pending, without per
 
 - 2026-12-01T00:01:36Z: Planning-only adaptive-chain package: separate implementation authorization required; T-269 integrated CLTK prerequisite remains. No task execution, resource setup or inference authorized.
 - 2026-12-01T00:16:01Z: Maintainer authorized implementation through T-275 on 2026-12-01. Preserve the hard T-269 dependency and integration acceptance; authorization does not permit bypassing prerequisites or paid model comparisons.
+- 2026-12-02T18:21:46Z: verification pass
+- 2026-12-02T18:21:46Z: Contract frozen in docs/v0.5.0-adaptive-model-chains.md; integrated acceptance pending with T-275.
+
+### Delivered contract freeze, 2026-12-02
+
+Started from clean origin/main 183ee87b0b389c7bf62e944be8d7b8806b4905e9 after Taskrail
+validation and a selector returning only this task. The frozen contract is
+docs/v0.5.0-adaptive-model-chains.md, SHA256
+fdd50b33011bba3776dedfaa8511870c24522df6c7ed5b416f1fa077bb837ea0; the pinned spec
+links to it without changing acceptance criteria. Interpretation is frozen unused for
+all eleven recipes: no recipe has a code-prepared option source with a useful choice
+outside the proposal's own task. Execution-v2 configuration, with isolation
+linux-netns-seccomp/3, is bound through analysis_configuration_sha256.
+
+Documentation-only: diff check, Taskrail validation, source inspection and a throwaway
+strict-transform probe (free-key maps empty under strict output; array shape keeps
+fields). Dedicated simplifier ran three passes. High-tier independent review used six
+lanes; one correction round fixed isolation identity, strict answer shapes,
+cloze/recognition leak exclusions, option definition/order, retry_unknown rejection,
+call v3/permission v5/v6 fields, owner rows and test owners; a targeted recheck fixed
+local-route proof verification and graph ordering, final verdict non-blocking.
+Deferred: noting T-271's added profile-v4/identity/graph-schema scope for its owner.
+Verify run 2026-12-02T18:21:46Z passed. Focused tests are owned by T-271–T-274;
+integrated Ruff → mypy → pytest and exact-head CI pending with T-275.
