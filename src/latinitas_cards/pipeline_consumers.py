@@ -957,6 +957,9 @@ def current_cards(
             raise ValueError("invalid run")
         if ProfileSnapshot.read_json(canonical(saved["profile"])).version != profile.version:
             raise ValueError("profile version is immutable for a run; adapt a new run instead")
+    if profile.version == 4:
+        # Never build v4 cards with legacy prompts or Versions; the graph runtime binds both before any stage.
+        raise ValueError("profile version 4 requires the adaptive-chain runtime, which this build does not provide")
     if profile.layout.id == "acceptance-1":
         require_installation(
             profile.layout.id,

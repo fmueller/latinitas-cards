@@ -136,7 +136,7 @@ class ProfileSnapshot(Record):
     """Exact profile data for reporting; does not establish installed policy authority."""
 
     format: Literal["latinitas-pipeline-profile"]
-    version: Literal[1, 2, 3]
+    version: Literal[1, 2, 3, 4]
     deck_profile: FileReference
     inputs: tuple[InputReference, ...] = Field(min_length=1)
     language: Literal["de", "en"]
@@ -159,7 +159,7 @@ class ProfileSnapshot(Record):
     def profile_fields(cls, value: object, info: ValidationInfo) -> object:
         if info.mode == "json" and isinstance(value, dict):
             value = dict(value)
-            if value.get("version") == 3:
+            if value.get("version") in (3, 4):
                 value.setdefault("production_presentation", "answer-only")
             else:
                 if "production_presentation" in value:
@@ -170,20 +170,22 @@ class ProfileSnapshot(Record):
     @model_serializer(mode="wrap")
     def historical_fields(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
         result: dict[str, object] = handler(self)
-        if self.version != 3:
+        if self.version < 3:
             result.pop("production_presentation", None)
         return result
 
     @model_validator(mode="after")
     def effective(self) -> Self:
+        # Version 4 keeps exactly v3's keys and rules; only its model stages differ (adaptive-recipes/1).
+        modern = self.version >= 3
         versioned = isinstance(self.processing, OrdinaryProcessingV3 | EstimatedProcessingV3)
-        if (self.version == 3) != versioned:
+        if modern != versioned:
             raise ValueError("profile version 3 requires explicit ordinary or estimated processing mode")
-        if self.version != 3 and (self.version == 2) != isinstance(self.processing, EstimatedProcessing):
+        if not modern and (self.version == 2) != isinstance(self.processing, EstimatedProcessing):
             raise ValueError("estimated accounting requires profile version 2")
-        if self.version == 3 and self.production_presentation is None:
+        if modern and self.production_presentation is None:
             raise ValueError("profile version 3 requires resolved production presentation")
-        if self.version != 3 and self.production_presentation is not None:
+        if not modern and self.production_presentation is not None:
             raise ValueError("production presentation requires profile version 3")
         if self.recipes != resolve_recipes(self.preset, self.recipe_overrides):
             raise ValueError("saved recipes differ from resolved preset/overrides")

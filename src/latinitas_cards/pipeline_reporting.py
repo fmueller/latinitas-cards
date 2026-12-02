@@ -148,7 +148,7 @@ class SourceUnits(Record):
 
 class PipelineReport(Record):
     format: Literal["latinitas-pipeline-report"]
-    version: Literal[1, 2, 3]
+    version: Literal[1, 2, 3, 4]
     run_id: Text
     profile_sha256: Hash
     effective_profile: ProfileSnapshot

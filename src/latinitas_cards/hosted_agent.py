@@ -27,15 +27,18 @@ from pydantic_ai.providers.openai import OpenAIProvider  # noqa: E402
 from pydantic_ai.usage import UsageLimits  # noqa: E402
 
 from .acceptance_records import canonical, decode_json  # noqa: E402
-from .form_additions import ContractViolation, FormAdditionsAnswer  # noqa: E402
+from .adaptive_recipes import answer_fields  # noqa: E402
+from .form_additions import ContractViolation  # noqa: E402
 from .providers import (  # noqa: E402
     ChainStop,
     Endpoint,
     ModelAnswer,
     RouteProfile,
-    Task,
+    StageTask,
     answer_type,
     instruction,
+    model_input,
+    output_name,
     prompt_versions,
     typed_answer,
 )
@@ -81,19 +84,8 @@ class _Captured(Exception):
     pass
 
 
-def _fields(task: Task) -> frozenset[str]:
-    names: set[str] = set()
-    pending: list[object] = [answer_type(task).model_json_schema()]
-    while pending:
-        item = pending.pop()
-        if isinstance(item, dict):
-            properties = item.get("properties")
-            if isinstance(properties, dict):
-                names.update(properties)
-            pending.extend(item.values())
-        elif isinstance(item, list):
-            pending.extend(item)
-    return frozenset(names)
+def _fields(task: StageTask) -> frozenset[str]:
+    return answer_fields(answer_type(task))
 
 
 def sanitized(errors: list[Any], fields: frozenset[str]) -> list[dict[str, object]]:
@@ -142,7 +134,7 @@ def _feedback_ok(message: object, fields: frozenset[str]) -> bool:
     )
 
 
-def check_correction(parent: bytes, body: bytes, content: str, task: Task) -> None:
+def check_correction(parent: bytes, body: bytes, content: str, task: StageTask) -> None:
     """A correction may only append the admitted answer and one allowlisted feedback message."""
     old, new = decode_json(parent), decode_json(body)
     assert isinstance(old, dict)
@@ -179,7 +171,7 @@ class _Bridge(httpx2.AsyncBaseTransport):
 
 
 def _agent(
-    endpoint: Endpoint, route: RouteProfile, task: Task, corrections: int, send: Callable[[bytes], bytes]
+    endpoint: Endpoint, route: RouteProfile, task: StageTask, corrections: int, send: Callable[[bytes], bytes]
 ) -> Agent[None, Any]:
     client = AsyncOpenAI(
         api_key=PLACEHOLDER_CREDENTIAL,
@@ -200,7 +192,7 @@ def _agent(
     )
     model = OpenAIChatModel(endpoint.model, provider=OpenAIProvider(openai_client=client), profile=profile)
     output: Any = answer_type(task)
-    name = "latinitas_form_additions" if output is FormAdditionsAnswer else "latinitas_model_answer"
+    name = output_name(task)
     fields = _fields(task)
 
     def sanitize(messages: list[ModelMessage]) -> list[ModelMessage]:
@@ -232,7 +224,7 @@ def _settings(route: RouteProfile, output: int) -> dict[str, object]:
     return settings
 
 
-def initial_body(endpoint: Endpoint, route: RouteProfile, task: Task, role: Role, output: int) -> bytes:
+def initial_body(endpoint: Endpoint, route: RouteProfile, task: StageTask, role: Role, output: int) -> bytes:
     """The exact initial body the Agent prepares, for disclosure and permission. Nothing is sent."""
     captured: list[bytes] = []
 
@@ -243,7 +235,7 @@ def initial_body(endpoint: Endpoint, route: RouteProfile, task: Task, role: Role
     agent = _agent(endpoint, route, task, 0, capture)
     with contextlib.suppress(_Captured):
         agent.run_sync(
-            canonical(task).decode(),
+            canonical(model_input(task)).decode(),
             instructions=instruction(task, prompt_versions(task)[role]),
             model_settings=cast(Any, _settings(route, output)),
         )
@@ -290,7 +282,7 @@ def run_chain(run: ProviderRun, state: _Chain) -> ModelAnswer:
 
     try:
         agent.run_sync(
-            canonical(task).decode(),
+            canonical(model_input(task)).decode(),
             instructions=instruction(task, prompt_versions(task)[state.role]),
             model_settings=cast(Any, _settings(state.route, run.limits.max_output_tokens)),
             usage_limits=UsageLimits(request_limit=state.chain.max_corrections + 1),

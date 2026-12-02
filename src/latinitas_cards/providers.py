@@ -36,6 +36,11 @@ from pydantic import Field, JsonValue, model_validator
 from .acceptance_policy import SupportRegistry
 from .acceptance_records import Assertion, Binding, Hash, Record, Text, Timestamp, canonical, decode_json, digest
 from .acceptance_registry import SUPPORT_REGISTRY
+from .adaptive_recipes import ANSWER_TYPES as ADAPTIVE_ANSWERS
+from .adaptive_recipes import CONTRACT as ADAPTIVE_CONTRACT
+from .adaptive_recipes import PROMPT_VERSIONS as ADAPTIVE_PROMPTS
+from .adaptive_recipes import TASKS as ADAPTIVE_TASKS
+from .adaptive_recipes import AdaptiveTask, Answer, answer_fields, map_answer, screen, strict_carriable
 from .claim_review import Evidence
 from .form_additions import CONTRACT as FORM_ADDITIONS_CONTRACT
 from .form_additions import PROMPT_VERSIONS as FORM_ADDITIONS_PROMPTS
@@ -548,15 +553,36 @@ def _strict_schema(value: JsonValue) -> JsonValue:
 
 
 type Task = ModelTask | FormAdditionsTask
+# A v4 stage task shares the semantic helpers and readers; ProviderRun dispatch still takes Task only.
+type StageTask = Task | AdaptiveTask
 
 
-def prompt_versions(task: Task) -> dict[Role, str]:
+def prompt_versions(task: StageTask) -> dict[Role, str]:
+    if isinstance(task, AdaptiveTask):
+        return ADAPTIVE_PROMPTS
     return FORM_ADDITIONS_PROMPTS if isinstance(task, FormAdditionsTask) else PROMPT_VERSIONS
 
 
-def instruction(task: Task, prompt_version: str) -> str:
+def _contract(task: StageTask) -> str:
+    if isinstance(task, AdaptiveTask):
+        return ADAPTIVE_CONTRACT + " " + ADAPTIVE_TASKS[task.request.recipe]
+    return FORM_ADDITIONS_CONTRACT if isinstance(task, FormAdditionsTask) else ANSWER_CONTRACT
+
+
+def model_input(task: StageTask) -> object:
+    """What a model sees: a v4 stage sees only its projected request, never the root's bindings."""
+    return task.request if isinstance(task, AdaptiveTask) else task
+
+
+def output_name(task: StageTask) -> str:
+    if isinstance(task, AdaptiveTask):
+        return "latinitas_adaptive_answer"
+    return "latinitas_form_additions" if isinstance(task, FormAdditionsTask) else "latinitas_model_answer"
+
+
+def instruction(task: StageTask, prompt_version: str) -> str:
     """The installed system instruction of every chat protocol, including the answer schema."""
-    contract = FORM_ADDITIONS_CONTRACT if isinstance(task, FormAdditionsTask) else ANSWER_CONTRACT
+    contract = _contract(task)
     schema = answer_type(task).model_json_schema()
     return (
         "Return only one JSON object that matches the answer schema below. "
@@ -568,25 +594,23 @@ def instruction(task: Task, prompt_version: str) -> str:
     )
 
 
-def _request(endpoint: Endpoint, task: Task, prompt_version: str, output: int) -> bytes:
+def _request(endpoint: Endpoint, task: StageTask, prompt_version: str, output: int) -> bytes:
     # Both roles solve the same proposal-free task. Model/source data cannot alter
     # the installed instruction, endpoint, headers, output cap or destinations.
-    additions = isinstance(task, FormAdditionsTask)
-    contract = FORM_ADDITIONS_CONTRACT if additions else ANSWER_CONTRACT
     if endpoint.provider == "latinitas-json/1":
         return canonical(
             {
                 "model": endpoint.model,
                 "prompt_version": prompt_version,
-                "instruction": contract,
-                "task": task,
+                "instruction": _contract(task),
+                "task": model_input(task),
                 "max_output_tokens": output,
             }
         )
-    schema = (FormAdditionsAnswer if additions else ModelAnswer).model_json_schema()
+    schema = answer_type(task).model_json_schema()
     messages = [
         {"role": "system", "content": instruction(task, prompt_version)},
-        {"role": "user", "content": canonical(task).decode()},
+        {"role": "user", "content": canonical(model_input(task)).decode()},
     ]
     if endpoint.provider == "ollama":
         return canonical(
@@ -603,7 +627,7 @@ def _request(endpoint: Endpoint, task: Task, prompt_version: str, output: int) -
         response_options["response_format"] = {
             "type": "json_schema",
             "json_schema": {
-                "name": "latinitas_form_additions" if additions else "latinitas_model_answer",
+                "name": output_name(task),
                 "strict": True,
                 "schema": _strict_schema(schema),
             },
@@ -757,7 +781,7 @@ def _exercise_contract(task: ModelTask, answer: ModelAnswer) -> None:
             raise ContractViolation("answer line 2 must be the stem line")
 
 
-def _answer(endpoint: Endpoint, raw: bytes, task: Task) -> ModelAnswer:
+def _answer(endpoint: Endpoint, raw: bytes, task: StageTask) -> ModelAnswer:
     try:
         if endpoint.provider != "latinitas-json/1":
             data = decode_json(raw)
@@ -785,18 +809,43 @@ def _answer(endpoint: Endpoint, raw: bytes, task: Task) -> ModelAnswer:
             if not isinstance(text, str):
                 raise ValueError("missing answer")
             raw = text.encode()
-        return typed_answer(task, answer_type(task).read_json(raw))
+        return read_answer(task, raw)
     except RecursionError:
         # Pathologically nested output is malformed, not a transport failure.
         raise ValueError("answer nested too deep") from None
 
 
-def answer_type(task: Task) -> type[ModelAnswer] | type[FormAdditionsAnswer]:
+def answer_type(task: StageTask) -> type[ModelAnswer] | type[FormAdditionsAnswer] | type[Answer]:
+    if isinstance(task, AdaptiveTask):
+        return ADAPTIVE_ANSWERS[task.request.recipe]
     return FormAdditionsAnswer if isinstance(task, FormAdditionsTask) else ModelAnswer
 
 
-def typed_answer(task: Task, typed: ModelAnswer | FormAdditionsAnswer) -> ModelAnswer:
+def read_answer(task: StageTask, content: bytes | str) -> ModelAnswer:
+    """Strict read of admitted answer content, shared by the custom readers and offline hosted reads.
+
+    A v4 answer field outside its recipe schema is terminal before shape validation can call it malformed;
+    the hosted runtime applies the same screen in `chain_content` before the library parses.
+    """
+    if isinstance(task, AdaptiveTask):
+        screen(task, decode_json(content))
+    return typed_answer(task, answer_type(task).read_json(content))
+
+
+def typed_answer(task: StageTask, typed: ModelAnswer | FormAdditionsAnswer | Answer) -> ModelAnswer:
     """Deterministic domain mapping of a strictly typed answer, shared by every protocol."""
+    if isinstance(typed, Answer):
+        assert isinstance(task, AdaptiveTask)
+        return ModelAnswer(
+            format="latinitas-model-answer",
+            version=1,
+            task_sha256=task.binding.task_sha256,
+            assertions=map_answer(task, typed),
+            alternatives=getattr(typed, "alternatives", ()),
+            objections=typed.objections,
+        )
+    if isinstance(task, AdaptiveTask):
+        raise ValueError("response task mismatch")
     if isinstance(typed, FormAdditionsAnswer):
         assert isinstance(task, FormAdditionsTask)
         return ModelAnswer(
@@ -844,8 +893,10 @@ def _unsafe(text: str) -> bool:
     return bool(_CONTROL.search(text)) or any(unicodedata.category(c) in ("Cf", "Cs", "Zl", "Zp") for c in text)
 
 
-def _identity_values(task: Task) -> dict[str, str]:
-    """Answer keys an output may restate only with the task's own value."""
+def _identity_values(task: StageTask) -> dict[str, str]:
+    """Answer keys an output may restate only with the task's own value; a v4 answer restates none."""
+    if isinstance(task, AdaptiveTask):
+        return {}
     return {
         "task_sha256": task.task_sha256,
         "format": "latinitas-form-additions-answer"
@@ -859,7 +910,7 @@ _ESCAPE = re.compile(r"\\u([0-9a-fA-F]{4})")
 _OVERRIDE_KEY = re.compile(r'(?<!\\)"(?:' + "|".join(sorted(_OVERRIDE_KEYS)) + r')"\s*:')
 
 
-def _screen_literals(content: str, task: Task) -> None:
+def _screen_literals(content: str, task: StageTask) -> None:
     """Terminal hazards stay terminal inside invalid JSON: unsafe escaped text and override keys.
 
     Each string literal is decoded for screening only; nothing here is accepted or repaired. Escapes
@@ -882,6 +933,8 @@ def _screen_literals(content: str, task: Task) -> None:
             continue
         if text in _OVERRIDE_KEYS:
             raise ChainStop("identity_override")
+        if isinstance(task, AdaptiveTask) and text not in answer_fields(answer_type(task)):
+            raise ChainStop("contract_violation")
         # Compare an identity key only with a complete string value that directly follows it.
         following = literals[index + 1] if index + 1 < len(literals) else None
         if (
@@ -899,7 +952,7 @@ def _screen_literals(content: str, task: Task) -> None:
                 raise ChainStop("identity_override")
 
 
-def chain_content(raw: bytes, task: Task) -> str:
+def chain_content(raw: bytes, task: StageTask) -> str:
     """Application raw preflight for migrated routes; returns admitted content, never a typed answer.
 
     Terminal envelope/content hazards raise ChainStop before the library sees them. Content
@@ -958,15 +1011,44 @@ def chain_content(raw: bytes, task: Task) -> str:
         key in value and value[key] != want for key, want in _identity_values(task).items()
     ):
         raise ChainStop("identity_override")
+    if isinstance(task, AdaptiveTask):
+        try:
+            screen(task, value)
+        except ContractViolation:
+            raise ChainStop("contract_violation") from None
     return content
 
 
-def chain_answer(raw: bytes, task: Task) -> ModelAnswer:
+def chain_answer(raw: bytes, task: StageTask) -> ModelAnswer:
     """Offline read of a stored migrated response: the runtime preflight and the same strict output class."""
     try:
-        return typed_answer(task, answer_type(task).read_json(chain_content(raw, task)))
+        return read_answer(task, chain_content(raw, task))
     except RecursionError:
         raise ValueError("answer nested too deep") from None
+
+
+def stage_body(endpoint: Endpoint, task: AdaptiveTask, role: Role, output: int) -> bytes:
+    """The exact initial v4 wire body of one stage on its existing route; nothing is sent.
+
+    Unsupported carriage and the byte cap are rejected here on every route, before any dispatch.
+    """
+    if not strict_carriable(answer_type(task).model_json_schema()):
+        raise ChainStop("unsupported_output_schema")
+    route = hosted_route(endpoint)
+    if route is None:
+        body = _request(endpoint, task, prompt_versions(task)[role], output)
+    else:
+        from .hosted_agent import initial_body
+
+        body = initial_body(endpoint, route, task, role, output)
+    if len(body) > MAX_REQUEST_BYTES:
+        raise ChainStop("request_byte_limit")
+    return body
+
+
+def stage_answer(endpoint: Endpoint, raw: bytes, task: AdaptiveTask) -> ModelAnswer:
+    """Read one v4 reply with its route's existing reader: the hosted preflight or the strict custom reader."""
+    return chain_answer(raw, task) if hosted_route(endpoint) else _answer(endpoint, raw, task)
 
 
 def _write(path: Path, data: bytes) -> None:
