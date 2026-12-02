@@ -491,6 +491,8 @@ def test_no_translation_string_grading_in_source() -> None:
         ("providers.py", "_exercise_contract", "line['stem'] != stem['components'][0]['text']"),
         # A restated task hash/format inside invalid JSON must equal the task's own; a mismatch is an override.
         ("providers.py", "_screen_literals", "value != expected[text]"),
+        # A typed v4 answer text must already be one trimmed line; a format bound, never a translation grade.
+        ("adaptive_recipes.py", "_one_line", "text != text.strip()"),
         # Annotation conflicts and retained segmentation differences.
         ("annotation_plans.py", "evaluate_operations", "row.value != record.value"),
         ("commands/annotations.py", "segment.body.additions", "record.value != value"),
