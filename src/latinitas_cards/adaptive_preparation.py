@@ -9,6 +9,7 @@ expected answers are never copied into the model-visible request. Nothing here d
 
 from __future__ import annotations
 
+import contextlib
 import re
 import unicodedata
 from collections.abc import Iterable
@@ -17,7 +18,7 @@ from typing import Any, Literal, Self, cast
 
 from pydantic import Field, model_validator
 
-from .acceptance_records import Assertion, Binding, Check, Hash, Record, Text, canonical, digest
+from .acceptance_records import Assertion, Binding, Check, Hash, Record, Text, canonical, decode_json, digest
 from .adaptive_recipes import (
     CONTEXTUAL_ANALYSIS,
     RULE_ONLY,
@@ -32,11 +33,12 @@ from .adaptive_recipes import (
     RegistryItem,
     Sense,
     Span,
+    SurfaceOption,
     feature_options,
     surface_options,
 )
 from .claim_review import Evidence
-from .cltk_execution import CLTKAnalysisV2, ComparisonV2, Interval
+from .cltk_execution import CLTKAnalysisV2, ComparisonV2, Interval, strip_macrons
 from .cltk_library import ComparedReading
 from .cltk_resolution import resolve
 from .deck_evidence import SourceCell
@@ -159,8 +161,9 @@ def _cells(entry: EntryV2, lemma: str) -> tuple[AttestedCell, ...]:
     """Pinned attested cells of this exact lexeme; never a suffix-based productive class."""
     try:
         paradigms = attested_paradigms()
-    except ProcessingUnavailable:
-        return ()
+    except ProcessingUnavailable as error:
+        # Dropping the pinned readings would silently narrow options and comparisons: withhold instead.
+        raise ValueError(f"attested_morphology_resource_unavailable: {error}") from error
     return tuple(c for p in paradigms if (p.lemma, p.pos) == (lemma, entry.pos) for c in p.cells)
 
 
@@ -279,6 +282,16 @@ def _prepare_phrase(source: Source, objective: PhraseObjective, binding: Binding
         if len(values) < 2 or None in values:
             # A single or incomplete attested answer would hand the protected recognition answer to the model.
             raise ValueError("recognition options reveal the target")
+    surfaces: tuple[SurfaceOption, ...] = ()
+    if cloze:
+        assert target is not None
+        cue_entry = resolved[target][0]
+        surfaces = surface_options(
+            (*(f.text for f in cue_entry.forms), *(c.surface for c in _cells(cue_entry, lemmas[target])))
+        )
+        if len({_key(o.surface) for o in surfaces}) < 2:
+            # The only attested surface is the protected answer.
+            raise ValueError("cloze options reveal the target")
     analysis = contextual_analysis(analyzer, text, ((r, spans[r], *readings[r]) for r in roles))
     _withhold(analysis, analyzer)
 
@@ -342,18 +355,15 @@ def _prepare_phrase(source: Source, objective: PhraseObjective, binding: Binding
     request: PhraseTranslationRequest | PhraseRecognitionRequest | PhraseClozeRequest
     if cloze:
         assert target is not None
-        entry = resolved[target][0]
-        surfaces = (*(f.text for f in entry.forms), *(c.surface for c in _cells(entry, lemmas[target])))
         request = PhraseClozeRequest(
             **common,
             recipe="phrase_form_cloze",
             phrase=phrase,
             cue=cue,
             features=forms[target].features,
-            options=surface_options(surfaces),
+            options=surfaces,
         )
-        visible = request.model_copy(update={"options": ()}).model_dump(mode="json")
-        if unicodedata.normalize("NFC", forms[target].text) in _words(visible):
+        if _revealed(forms[target].text, request):
             raise ValueError("cloze target revealed by copied evidence")
     else:
         constituents = tuple(
@@ -404,17 +414,40 @@ def _root(
     )
 
 
-def _words(value: object) -> set[str]:
-    """NFC whole words (letters and combining marks) of every string value, never of object keys or digests."""
+def _revealed(surface: str, request: PhraseClozeRequest) -> bool:
+    """Whether a copied field names the hidden surface: as a casefolded word, or macron-stripped fitting only it."""
+    words = _words(request.model_copy(update={"options": ()}).model_dump(mode="json"))
+    key = _key(surface)
+    bare = strip_macrons(key)
+    stripped = [strip_macrons(k) for k in {_key(o.surface) for o in request.options}]
+    return key in words or (bare in {strip_macrons(w) for w in words} and stripped.count(bare) == 1)
+
+
+def _key(surface: str) -> str:
+    return unicodedata.normalize("NFC", surface).casefold()
+
+
+def _words(value: object, *, keys: bool = False) -> set[str]:
+    """Casefolded NFC whole words of string values, raw and JSON-decoded; request keys and hex digests excluded.
+
+    Keys of decoded authored JSON are text too, so they are scanned (`keys`).
+    """
     if isinstance(value, dict):
-        return set().union(*map(_words, value.values()))
+        items = (*value.values(), *(value if keys else ()))
+        return set().union(*(_words(item, keys=keys) for item in items))
     if isinstance(value, list):
-        return set().union(*map(_words, value))
-    if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value):
+        return set().union(*(_words(item, keys=keys) for item in value))
+    if not isinstance(value, str):
         return set()
-    text = unicodedata.normalize("NFC", value)
+    decoded: set[str] = set()
+    if value.startswith(("{", "[")):
+        # Escapes glue letters onto words in the raw text; the raw text still keeps object keys.
+        with contextlib.suppress(ValueError, RecursionError):
+            decoded = _words(decode_json(value), keys=True)
+    # Digests and hex source scopes are code-owned identifiers, not words.
+    text = re.sub(r"[0-9a-f]{32,}", " ", unicodedata.normalize("NFC", value)).casefold()
     letters = "".join(c if c.isalpha() or unicodedata.category(c).startswith("M") else " " for c in text)
-    return set(letters.split())
+    return decoded | set(letters.split())
 
 
 def zero_call(
@@ -422,17 +455,23 @@ def zero_call(
     assertions: tuple[Assertion, ...],
     checks: tuple[Check, ...],
     analysis: ContextualAnalysis | None,
-    checker_sha256: str,
+    analyzer: CLTKAnalysisV2 | None,
 ) -> str | None:
     """The frozen zero-call reason, or None when both model stages run; still subject to the disabled policy.
 
     A phrase skips only when every displayed assertion meets the execution-v2 independent-authority
     predicate from pinned references or rules on every constituent comparison. Its own authored
-    reference and any model output are the claims under test, never that proof.
+    reference and any model output are the claims under test, never that proof. An unavailable or
+    unbound analysis never skips.
     """
     if recipe in RULE_ONLY:
         return RULE_ONLY_REASON
-    if not recipe.startswith("phrase_") or analysis is None or not assertions:
+    if not recipe.startswith("phrase_") or analysis is None or analyzer is None or not assertions:
         return None
-    statuses = {resolve(c.comparison, assertions, checks, checker_sha256).status for c in analysis.constituents}
+    try:
+        _withhold(analysis, analyzer)
+    except ValueError:
+        return None
+    checker = analyzer.configuration.checker_sha256
+    statuses = {resolve(c.comparison, assertions, checks, checker).status for c in analysis.constituents}
     return REFERENCE_SOLVED if statuses <= {"reference-resolved", "independently-supported"} else None

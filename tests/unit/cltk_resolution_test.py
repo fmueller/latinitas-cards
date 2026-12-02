@@ -131,7 +131,9 @@ def test_missing_or_conflicting_support_leaves_every_outcome_unresolved(analyze,
 def test_analyzer_output_is_never_an_independent_reference(analyze) -> None:  # type: ignore[no-untyped-def]
     comparison = analyze("amās", verb)
     dependent = comparison.evidence()
-    checks = tuple(check(a.id, "pass", DECK, dependent) for a in ASSERTIONS)
+    # The adaptive analyzer hypothesis shares the same backend: never an independent reference either.
+    hypothesis = Evidence("cltk-analysis", "0" * 64, "latinitas-cltk-contextual-analysis/1", '{"text":"amās"}')
+    checks = tuple(check(a.id, "pass", DECK, dependent, hypothesis) for a in ASSERTIONS)
     resolution = resolve(comparison, ASSERTIONS, checks, CHECKER)
     assert resolution.status == "unresolved"
     assert [c.evidence for c in resolution.reference_commitments] == [DECK]

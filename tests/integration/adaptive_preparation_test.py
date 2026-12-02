@@ -5,14 +5,16 @@ morphology (porta: first declension, Bennett §20), not from implementation outp
 """
 
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from cltk_fakes import FakeRunner, pinned_versions, synthetic_resources, token
+from cltk_fakes import FakeRunner, forge, pinned_versions, synthetic_resources, token
 from grammar_pipeline_test import bennett_phrase_fixture, rebind, write
 
+from latinitas_cards import adaptive_preparation
 from latinitas_cards.acceptance_records import Assertion, Binding, Check, canonical
 from latinitas_cards.adaptive_preparation import (
     REFERENCE_SOLVED,
@@ -33,7 +35,7 @@ from latinitas_cards.claim_review import Evidence
 from latinitas_cards.cltk_configuration import build_configuration
 from latinitas_cards.cltk_execution import CLTKAnalysisV2
 from latinitas_cards.cltk_library import CLTKLatinLibrary, ComparedReading
-from latinitas_cards.latin_library import bennett_sections
+from latinitas_cards.latin_library import ProcessingUnavailable, bennett_sections
 from latinitas_cards.phrase_inputs import Features
 from latinitas_cards.pipeline_consumers import FormObjective, Objectives, PhraseObjective, Source, load_source
 from latinitas_cards.pipeline_profile import PipelineProfile
@@ -353,7 +355,79 @@ def test_cloze_guard_matches_whole_words_only(tmp_path: Path, library: Library) 
     assert isinstance(request, PhraseClozeRequest)
     # The lemma equals the hidden nominative, so the gloss is the cue and the lemma is not copied.
     assert request.phrase.text == "____ hortī" and request.cue == "gate" and gloss in visible(request)
-    assert '"porta"' not in visible(request.model_copy(update={"options": ()}))
+    assert not re.search(r"\bporta\b", visible(request.model_copy(update={"options": ()})))
+
+
+ABLATIVE_PLURAL = (("n", "abl-pl", "portīs", {"case": "ablative", "number": "plural", **FEM}),)
+
+
+@pytest.mark.parametrize(
+    ("key", "copied", "forms"),
+    [
+        # JSON-escaped line break inside copied pattern evidence, then a capitalized copy.
+        ("abl", "See\\nportā here", ()),
+        ("abl", "See Portā here", ()),
+        # A copied JSON object naming the target as a key.
+        ("abl", '{\\"portā\\":\\"ablative\\"}', ()),
+        # ... and as a key holding an escaped line break.
+        ("abl", '{\\"See\\\\nportā\\":1}', ()),
+        # Without macrons "portis" fits only the hidden portīs among the options.
+        ("abl-pl", "cum portis", ABLATIVE_PLURAL),
+    ],
+)
+def test_cloze_guard_withholds_every_copied_variant_of_the_target(
+    tmp_path: Path, library: Library, key: str, copied: str, forms: tuple[Any, ...]
+) -> None:
+    source, objective, binding = phrase(
+        tmp_path,
+        "preposition-noun",
+        {"object": ("n", key)},
+        "phrase_form_cloze",
+        "object",
+        forms=forms,
+        replace=(
+            ("Isolated fixture, not evaluated authority", copied),
+            ("portārum — portā", "portārum — portā — portīs"),
+        ),
+    )
+    analyzer, _ = library(words(("cum", "ADP", ""), ("porta", "NOUN", "")))
+    with pytest.raises(ValueError, match="cloze target revealed by copied evidence"):
+        prepare(source, objective, binding, analyzer)
+
+
+@pytest.mark.parametrize("nominative", ["hortī", "horti\u0304"])
+def test_cloze_with_a_single_option_is_withheld(tmp_path: Path, library: Library, nominative: str) -> None:
+    # Both deck forms of this hortus entry read hortī (composed or decomposed) and it has no pinned table:
+    # the only distinct option is the answer.
+    source, objective, binding = phrase(
+        tmp_path,
+        "noun-genitive",
+        {"head": ("n", "nom"), "dependent": ("h", "gen")},
+        "phrase_form_cloze",
+        "dependent",
+        replace=(('"text":"hortus"', f'"text":"{nominative}"'), ("hortus — hortī", nominative + " — hortī")),
+    )
+    analyzer, runner = library(words(("porta", "NOUN", ""), ("hortus", "NOUN", "")))
+    with pytest.raises(ValueError, match="cloze options reveal the target"):
+        prepare(source, objective, binding, analyzer)
+    assert runner.calls == []
+
+
+def test_unreadable_pinned_table_withholds_instead_of_narrowing_options(
+    tmp_path: Path, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source, objective, binding = phrase(
+        tmp_path, "preposition-noun", {"object": ("n", "abl")}, "phrase_form_cloze", "object"
+    )
+
+    def unavailable() -> None:
+        raise ProcessingUnavailable("attested morphology reference digest mismatch")
+
+    monkeypatch.setattr(adaptive_preparation, "attested_paradigms", unavailable)
+    analyzer, runner = library(words(("cum", "ADP", ""), ("porta", "NOUN", "")))
+    with pytest.raises(ValueError, match="^attested_morphology_resource_unavailable"):
+        prepare(source, objective, binding, analyzer)
+    assert runner.calls == []
 
 
 def test_recognition_whose_options_reveal_the_target_is_withheld(tmp_path: Path, library: Library) -> None:
@@ -478,18 +552,37 @@ def checks(*evidence: Evidence, method: str = "rule") -> tuple[Check, ...]:
 def test_zero_call_predicates_need_complete_independent_authority(library: Library) -> None:
     analyzer, _ = library(words(("amo", "VERB", VERB)))
     analysis = contextual_analysis(analyzer, "amās", (("target", (0, 4), (AMAS,), ()),))
-    checker = analyzer.configuration.checker_sha256
     complete = checks(BENNETT)
     for recipe in RULE_ONLY:
-        assert zero_call(recipe, (), (), None, checker) == RULE_ONLY_REASON
+        assert zero_call(recipe, (), (), None, None) == RULE_ONLY_REASON
     for recipe in ("phrase_translation", "phrase_recognition", "phrase_form_cloze"):
-        assert zero_call(recipe, displayed(), complete, analysis, checker) == REFERENCE_SOLVED
+        assert zero_call(recipe, displayed(), complete, analysis, analyzer) == REFERENCE_SOLVED
         # The phrase's own authored reference and model-method checks are not independent proof.
-        assert zero_call(recipe, displayed(), checks(AUTHORED), analysis, checker) is None
-        assert zero_call(recipe, displayed(), checks(BENNETT, method="blind_model"), analysis, checker) is None
-        assert zero_call(recipe, displayed(), complete[:2], analysis, checker) is None
+        assert zero_call(recipe, displayed(), checks(AUTHORED), analysis, analyzer) is None
+        assert zero_call(recipe, displayed(), checks(BENNETT, method="blind_model"), analysis, analyzer) is None
+        assert zero_call(recipe, displayed(), complete[:2], analysis, analyzer) is None
     for recipe in ("form_translation", "ppp_translation"):
-        assert zero_call(recipe, displayed(), complete, analysis, checker) is None
-    unavailable, _ = library("backend crashed".format)
-    failed = contextual_analysis(unavailable, "amās", (("target", (0, 4), (AMAS,), ()),))
-    assert zero_call("phrase_translation", displayed(), complete, failed, checker) is None
+        assert zero_call(recipe, displayed(), complete, analysis, analyzer) is None
+    # Every constituent must be available and bound: one uncovered span, or foreign resources, keep both stages.
+    partial, _ = library(lambda text: (text, (token(text[:4], 0, "amo", "VERB", VERB),)))
+    mixed = contextual_analysis(partial, "amās amās", (("a", (0, 4), (AMAS,), ()), ("b", (5, 9), (AMAS,), ())))
+    assert [c.comparison.outcome for c in mixed.constituents] == ["corroboration", "unavailable"]
+    assert zero_call("phrase_translation", displayed(), complete, mixed, partial) is None
+    (only,) = analysis.constituents
+    foreign = analysis.model_copy(
+        update={"constituents": (only.model_copy(update={"comparison": forge(only.comparison, "resources")}),)}
+    )
+    assert zero_call("phrase_translation", displayed(), complete, foreign, analyzer) is None
+
+
+def test_contextual_analysis_is_one_document_of_distinct_non_overlapping_spans(library: Library) -> None:
+    analyzer, _ = library(words(("amo", "VERB", VERB), ("amo", "VERB", VERB)))
+    item = ("a", (0, 4), (AMAS,), ())
+    with pytest.raises(ValueError, match="duplicate constituent"):
+        contextual_analysis(analyzer, "amās amās", (item, item))
+    with pytest.raises(ValueError, match="constituent spans overlap"):
+        contextual_analysis(analyzer, "amās amās", (item, ("b", (2, 9), (AMAS,), ())))
+    first = contextual_analysis(analyzer, "amās amās", (item,)).constituents[0]
+    other = contextual_analysis(analyzer, "amās amās", (("b", (5, 9), (AMAS,), ()),)).constituents[0]
+    with pytest.raises(ValueError, match="same analyzed document"):
+        ContextualAnalysis(text="amās", configuration_sha256=analyzer.configuration_sha256, constituents=(first, other))

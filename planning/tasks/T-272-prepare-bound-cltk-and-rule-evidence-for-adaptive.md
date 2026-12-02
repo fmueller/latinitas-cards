@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.0.md#cltk-first-adaptive-model-chains
 dependencies:
     - T-271-replace-model-facing-stringified-claims-with-typed
-updated_at: "2026-12-02T20:11:58Z"
+updated_at: "2026-12-02T20:52:55Z"
 ---
 
 # T-272-prepare-bound-cltk-and-rule-evidence-for-adaptive Prepare bound CLTK and rule evidence for adaptive chains
@@ -94,3 +94,28 @@ found four non-blocking defects plus one nit, all fixed and verified. Focused te
 format, mypy and the translation-grading guard pass; integrated Ruff → mypy → pytest and
 exact-head CI pending with T-275. No live inference, downloads or real CLTK runs.
 - 2026-12-02T20:11:58Z: verification pass
+
+Coverage closure after ceca04c: the earlier review ran its lanes in one coordinator. Five
+independent lanes (general, Python, leak/data integrity, tests, claims) and three independent
+verifiers then reviewed 8041414..ceca04c, and one scoped verifier checked each correction.
+Verified defects, each fixed with a red-first regression:
+
+- Cloze guard: escaped line breaks and keys in copied JSON evidence, case variants, and a
+  macron-stripped copy that fits only the hidden option now withhold. Hex source scopes and
+  digests are no longer read as words. Options counted by NFC+casefold surface.
+- A cloze whose distinct attested surfaces are fewer than two withholds before analysis
+  (`cloze options reveal the target`).
+- An unreadable pinned morphology table withholds every recipe before analysis
+  (`attested_morphology_resource_unavailable`) instead of silently narrowing options.
+- `zero_call` takes the analyzer and never skips on an unavailable or unbound analysis.
+- Tests added for the contextual-analysis validator and `cltk-analysis` as a dependent source.
+
+`reference_solved_phrase` stays unreachable for real phrase cards: `rule_checks` leaves
+translation/explanation/roles/rendered not applicable and `applicable_references` maps no
+phrase assertion, so both stages run. This is the frozen predicate's fail-safe limit, not a
+T-272 gap. Contract questions for the maintainer/T-275: recognition context (family, pattern
+prose, agreement) and the target's own analyzer readings against §3's "no features the stage
+determines"; option-source wording for pinned tables. Deferred minor tests: hex-width, decode
+recursion, distinct stripped-option set. T-273 should import this module lazily or from a
+separate module to avoid a cycle with pipeline_consumers.
+- 2026-12-02T20:52:55Z: verification pass
