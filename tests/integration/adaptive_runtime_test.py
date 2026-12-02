@@ -1,0 +1,530 @@
+"""v4 graph stages over isolated synthetic receivers: receiver counts and durable records, not model acceptance.
+
+Bounds come from the frozen route matrix (docs/v0.5.0-adaptive-model-chains.md section 6), not from the code.
+"""
+
+import json
+import re
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from threading import Event
+from typing import Any
+
+import pytest
+from adaptive_recipes_test import ROUTES, form, reply, root, temple, translation
+from hosted_agent_test import Receiver
+from providers_test import RecordedWaits
+
+from latinitas_cards.acceptance_records import canonical, digest
+from latinitas_cards.adaptive_recipes import AdaptiveGraph, AdaptiveTask
+from latinitas_cards.providers import (
+    Endpoint,
+    HostedPermission,
+    Limits,
+    ProviderRun,
+    Result,
+    Scope,
+    Span,
+    StageCall,
+    TransportFailure,
+    correction_chain,
+    stage_graph,
+)
+
+SCOPE = (Scope(source_identity="v", fields=("Lemma",), spans=(Span(start=0, end=3),), language="en"),)
+KEY = digest("card")
+HOSTED, LOCAL = ROUTES["hosted-native"], ROUTES["local-openai"]
+
+
+def provider(root_: Path, proposal: Endpoint = HOSTED, counter: Endpoint | None = None, **limits: Any) -> ProviderRun:
+    return ProviderRun(
+        root_,
+        run_id="synthetic-run",
+        config_sha256=digest("config"),
+        proposal=proposal,
+        counter_check=counter or proposal,
+        limits=Limits(**limits),
+    )
+
+
+def graph(r: ProviderRun, task: AdaptiveTask) -> AdaptiveGraph:
+    built = stage_graph(
+        task.request.recipe,
+        task.analysis_configuration_sha256,
+        r.endpoints["proposal"],
+        r.endpoints["counter_check"],
+        r.limits,
+    )
+    assert built is not None
+    return built
+
+
+def grant(r: ProviderRun, task: AdaptiveTask, *, legacy: bool = False, **overrides: object) -> HostedPermission:
+    disclosed = json.loads(r.stage_disclosure(task, graph(r, task), SCOPE))
+    now = datetime.now(UTC)
+    data: dict[str, object] = {
+        "format": "latinitas-hosted-permission",
+        "version": 3 if legacy else 5,
+        "run_id": r.run_id,
+        "endpoint_sha256s": sorted({digest(ep) for ep in r.endpoints.values()}),
+        "config_sha256": digest("config"),
+        "input_sha256s": [*disclosed["input_sha256s"], *disclosed["request_sha256s"]],
+        "data_scope": json.loads(canonical(SCOPE)),
+        "max_calls": 200,
+        "max_tokens": 200000,
+        "timeout_seconds": 60,
+        "expires_at": (now + timedelta(hours=1)).isoformat().replace("+00:00", "Z"),
+        "confirmed_by": "synthetic tester",
+        "confirmed_at": now.isoformat().replace("+00:00", "Z"),
+        **(
+            {"correction_chain": json.loads(canonical(correction_chain(r.limits)))}
+            if legacy
+            else {"graphs": [disclosed["graph"]], "requests": disclosed["requests"]}
+        ),
+    }
+    data.update(overrides)
+    return HostedPermission.read_json(canonical({**data, "permission_id": digest(data)}))
+
+
+def invoke(
+    r: ProviderRun,
+    receiver: Any,
+    *,
+    task: AdaptiveTask | None = None,
+    role: str = "proposal",
+    permission: HostedPermission | None = None,
+    cancel: Event | None = None,
+) -> Result:
+    task = task or form()
+    return r.stage(
+        role,  # type: ignore[arg-type]
+        task,
+        graph(r, task),
+        card_key=KEY,
+        scope=SCOPE,
+        transport=receiver,
+        token_bound=len,
+        permission=permission if permission is not None else grant(r, task),
+        cancel=cancel,
+    )
+
+
+def stage_calls(r: ProviderRun) -> list[StageCall]:
+    calls = r.calls()
+    assert all(isinstance(c, StageCall) for c in calls)
+    return [c for c in calls if isinstance(c, StageCall)]
+
+
+def answer(endpoint: Endpoint, *readings: str, ids: tuple[str, ...] = ("e1",), **changes: object) -> bytes:
+    return reply(endpoint, json.dumps(translation(*readings, ids=ids, **changes), ensure_ascii=False))
+
+
+def malformed(endpoint: Endpoint) -> bytes:
+    return reply(endpoint, '{"readings": []}')  # Missing fields: a correctable shape error, never terminal.
+
+
+@pytest.mark.parametrize(
+    "proposal,counter,retries,bounds",
+    [
+        (HOSTED, HOSTED, 2, (6, 18)),
+        (LOCAL, LOCAL, 2, (2, 6)),
+        (HOSTED, LOCAL, 2, (4, 12)),
+        (HOSTED, HOSTED, 1, (6, 12)),
+    ],
+)
+def test_card_ceiling_follows_the_frozen_route_rows(
+    tmp_path: Path, proposal: Endpoint, counter: Endpoint, retries: int, bounds: tuple[int, int]
+) -> None:
+    built = graph(provider(tmp_path, proposal, counter, retries=retries), form())
+    assert (built.max_card_sends, built.max_card_attempts) == bounds
+    assert [(s.name, s.role, s.prompt) for s in built.stages] == [
+        ("propose", "proposal", "adaptive-proposal/1"),
+        ("counter_check", "counter_check", "adaptive-blind/1"),
+    ]
+    assert built.interpretation == "unused"
+    rule_only = stage_graph("form_recognition", digest("analysis"), proposal, counter, Limits())
+    assert rule_only is not None and rule_only.stages == () and rule_only.max_card_sends == 0
+    assert stage_graph("form_translation", digest("analysis"), proposal, None, Limits()) is None
+
+
+@pytest.mark.parametrize("valid", [True, False])
+def test_hosted_stage_allows_two_corrections_and_records_every_dispatch(tmp_path: Path, valid: bool) -> None:
+    r = provider(tmp_path)
+    final = answer(HOSTED, "I loved", "I have loved") if valid else malformed(HOSTED)
+    receiver = Receiver([malformed(HOSTED), malformed(HOSTED), final])
+    task = form()
+    result = invoke(r, receiver, task=task)
+    assert len(receiver.requests) == 3
+    assert (result.state, result.reason) == (
+        ("succeeded", "transport_only_not_acceptance") if valid else ("failed", "correction_limit")
+    )
+    calls = stage_calls(r)
+    built = graph(r, task)
+    assert [(c.step, c.dispatch, c.stage, c.role) for c in calls] == [(s, 0, "propose", "proposal") for s in range(3)]
+    assert [c.parent_call_id for c in calls] == [None, calls[0].call_id, calls[1].call_id]
+    assert {(c.graph_sha256, c.root_task_sha256, c.stage_request_sha256, c.card_key) for c in calls} == {
+        (digest(built), task.root_task_sha256, task.stage_request_sha256, KEY)
+    }
+    assert len({c.root_request_sha256 for c in calls}) == 1
+    # Neither a resume nor a renewed permission reopens the stage or sends a fourth output.
+    again = invoke(r, Receiver([final]), task=task)
+    assert (again.state, again.reason) == (
+        ("succeeded", "reused_transport_only_not_acceptance") if valid else ("failed", "chain_not_restartable")
+    )
+    assert len(stage_calls(r)) == 3
+
+
+def test_local_stage_has_one_output_and_only_presend_retries(tmp_path: Path) -> None:
+    r = provider(tmp_path, LOCAL, retries=2)
+    waits = RecordedWaits()
+    receiver = Receiver([TransportFailure("transient"), TransportFailure("transient"), malformed(LOCAL)])
+    result = invoke(r, receiver, cancel=waits)
+    assert (result.state, result.reason) == ("failed", "malformed_output")
+    assert len(receiver.requests) == 3 and len(set(receiver.requests)) == 1
+    assert [(c.step, c.dispatch, c.state) for c in stage_calls(r)] == [
+        (0, 0, "failed"),
+        (0, 1, "failed"),
+        (0, 2, "failed"),
+    ]
+    assert len(waits.waits) == 2 and all(w is not None and w <= 2.5 for w in waits.waits)
+    assert invoke(r, Receiver([]), cancel=waits).reason == "chain_not_restartable"
+
+
+def test_counter_check_sees_only_the_root(tmp_path: Path) -> None:
+    r = provider(tmp_path, LOCAL)
+    task = form()
+    proposal = Receiver([answer(LOCAL, "you loved (proposal only)", ids=("e3",))])
+    assert invoke(r, proposal, task=task).state == "succeeded"
+    counter = Receiver([answer(LOCAL, "I loved")])
+    assert invoke(r, counter, task=task, role="counter_check").state == "succeeded"
+    (body,) = counter.requests
+    assert b"proposal only" not in body and b"adaptive-proposal" not in body
+    messages = json.loads(body)["messages"]
+    assert "adaptive-blind/1" in messages[0]["content"] and "blind/3" not in messages[0]["content"]
+    # The complete original root projection, every registry item included, unchanged from the proposal's.
+    assert messages[1]["content"] == canonical(task.request).decode()
+    assert json.loads(proposal.requests[0])["messages"][1] == messages[1]
+    assert [c.stage for c in stage_calls(r)] == ["propose", "counter_check"]
+
+
+def test_old_foreign_or_expired_permissions_never_send(tmp_path: Path) -> None:
+    r = provider(tmp_path)
+    task = form()
+    past = datetime.now(UTC) - timedelta(hours=2)
+    denied = {
+        "legacy": grant(r, task, legacy=True),
+        "foreign": grant(r, form("de")),
+        "expired": grant(
+            r,
+            task,
+            confirmed_at=past.isoformat().replace("+00:00", "Z"),
+            expires_at=(past + timedelta(hours=1)).isoformat().replace("+00:00", "Z"),
+        ),
+    }
+    for permission in denied.values():
+        receiver = Receiver([answer(HOSTED, "I loved")])
+        result = invoke(r, receiver, task=task, permission=permission)
+        assert (result.state, result.reason, receiver.requests) == ("deferred", "permission_or_scope", [])
+    assert r.calls() == ()
+
+
+def test_lower_run_budget_dominates_the_card_ceiling(tmp_path: Path) -> None:
+    r = provider(tmp_path, max_calls=1)
+    receiver = Receiver([malformed(HOSTED), answer(HOSTED, "I loved")])
+    result = invoke(r, receiver)
+    assert (result.state, result.reason) == ("failed", "budget_exhausted")
+    (call,) = stage_calls(r)
+    assert len(receiver.requests) == 1 and call.reason == "correction_not_sent:budget_exhausted"
+
+
+def test_byte_cap_and_cancellation_reject_before_any_reservation(tmp_path: Path) -> None:
+    r = provider(tmp_path, LOCAL)
+    contexts = [f"Exercise context {index}: " + "x" * 480 for index in range(40)]
+    oversized = root({**json.loads(canonical(temple().request)), "contexts": contexts})
+    receiver = Receiver([])
+    capped = r.stage(
+        "proposal", oversized, graph(r, oversized), card_key=KEY, scope=SCOPE, transport=receiver, token_bound=len
+    )
+    assert (capped.state, capped.reason) == ("failed", "request_byte_limit")
+    cancel = Event()
+    cancel.set()
+    cancelled = invoke(r, receiver, cancel=cancel)
+    assert (cancelled.state, cancelled.reason) == ("cancelled", "cancelled_before_dispatch")
+    assert receiver.requests == [] and r.calls() == ()
+
+
+@pytest.mark.parametrize("failure", [TransportFailure("unknown", "provider-1"), RuntimeError("interrupted")])
+def test_unknown_or_interrupted_stops_the_route_and_never_restarts(tmp_path: Path, failure: Exception) -> None:
+    r = provider(tmp_path)
+    task = form()
+    first = invoke(r, Receiver([failure]), task=task)
+    assert first.state == "unknown"
+    (call,) = stage_calls(r)
+    receiver = Receiver([answer(HOSTED, "I loved")])
+    assert invoke(r, receiver, task=task, role="counter_check").reason == "in_flight_unknown"
+    r.abandon(call.call_id)
+    # Abandonment keeps the reservation and charge; the stage stays closed and no retry_unknown exists.
+    assert invoke(r, receiver, task=task).reason == "chain_not_restartable"
+    assert receiver.requests == [] and len(r.calls()) == 1
+
+
+@pytest.mark.parametrize("endpoint", [HOSTED, LOCAL])
+def test_abstention_is_an_unresolved_terminal_outcome(tmp_path: Path, endpoint: Endpoint) -> None:
+    r = provider(tmp_path, endpoint)
+    abstained = answer(endpoint, abstain={"reason": "the evidence does not fix the tense"})
+    receiver = Receiver([abstained, answer(endpoint, "I loved")])
+    result = invoke(r, receiver)
+    assert (result.state, result.reason, len(receiver.requests)) == ("failed", "abstained", 1)
+    (call,) = stage_calls(r)
+    assert (call.state, call.reason) == ("failed", "abstained")
+    assert invoke(r, receiver).reason == "chain_not_restartable" and len(receiver.requests) == 1
+
+
+def test_reconciliation_records_abstention_without_dispatch(tmp_path: Path) -> None:
+    r = provider(tmp_path)
+    task = form()
+    assert invoke(r, Receiver([TransportFailure("unknown", "provider-1")]), task=task).state == "unknown"
+    (call,) = stage_calls(r)
+    result = r.reconcile(
+        call.call_id,
+        endpoint=HOSTED,
+        task=task,
+        request_sha256=call.request_sha256,
+        provider_request_id="provider-1",
+        response=answer(HOSTED, abstain={"reason": "the evidence does not fix the tense"}),
+    )
+    assert (result.state, result.reason) == ("failed", "abstained")
+    (after,) = stage_calls(r)
+    assert (after.state, after.reason) == ("failed", "abstained")
+
+
+def test_exact_completed_stage_is_reused_without_charge(tmp_path: Path) -> None:
+    r = provider(tmp_path, LOCAL)
+    task = form()
+    receiver = Receiver([answer(LOCAL, "I loved", "I have loved")])
+    assert invoke(r, receiver, task=task).state == "succeeded"
+    completed = r.stage_completed("proposal", task, graph(r, task), SCOPE, KEY)
+    assert completed is not None and completed.answer is not None
+    assert completed.answer.assertions[0].value == "I loved / I have loved"
+    assert invoke(r, receiver, task=task).reason == "reused_transport_only_not_acceptance"
+    assert len(receiver.requests) == 1 and len(r.calls()) == 1
+    # A different card key never reuses or spends another card's stage.
+    assert r.stage_completed("proposal", task, graph(r, task), SCOPE, digest("other")) is None
+
+
+def test_completed_stage_is_never_resent_under_changed_settings_or_scope(tmp_path: Path) -> None:
+    task = form()
+    first = provider(tmp_path)
+    receiver = Receiver([answer(HOSTED, "I loved"), answer(HOSTED, "I have loved"), answer(HOSTED, "I loved it")])
+    assert invoke(first, receiver, task=task).state == "succeeded"
+    # max_output_tokens is not a stage_id input: the completed stage is reused, even under a new grant.
+    wider = provider(tmp_path, max_output_tokens=1024)
+    reused = invoke(wider, receiver, task=task, permission=grant(wider, task))
+    assert (reused.state, reused.reason) == ("succeeded", "reused_transport_only_not_acceptance")
+    # Another scope changes the stage_id; the completed answer still closes the slot without a send.
+    narrower = (SCOPE[0].model_copy(update={"spans": (Span(start=0, end=2),)}),)
+    shopped = first.stage(
+        "proposal",
+        task,
+        graph(first, task),
+        card_key=KEY,
+        scope=narrower,
+        transport=receiver,
+        token_bound=len,
+        permission=grant(first, task),
+    )
+    assert (shopped.state, shopped.reason) == ("deferred", "completed_stage_binding_changed")
+    assert len(receiver.requests) == 1 and len(first.calls()) == 1
+
+
+def test_permission_for_another_graph_never_sends(tmp_path: Path) -> None:
+    task = form()
+    granted = provider(tmp_path / "granted", retries=0)
+    run = provider(tmp_path / "run", retries=2)
+    # Same run id, endpoints, task and initial body: only the disclosed graph differs.
+    disclosed = [json.loads(r.stage_disclosure(task, graph(r, task), SCOPE)) for r in (granted, run)]
+    assert len({tuple(d["request_sha256s"]) for d in disclosed}) == 1
+    assert digest(graph(granted, task)) != digest(graph(run, task))
+    receiver = Receiver([answer(HOSTED, "I loved")])
+    result = invoke(run, receiver, task=task, permission=grant(granted, task))
+    assert (result.state, result.reason, receiver.requests) == ("deferred", "permission_or_scope", [])
+    assert run.calls() == ()
+
+
+def test_hosted_custom_route_proof_needs_its_stored_permission(tmp_path: Path) -> None:
+    from latinitas_cards.adaptive_runtime import CardStages, comparison_proof
+
+    # A hosted strict-reader route sends under a permission like the Agent routes, so its proof needs one too.
+    hosted = ROUTES["latinitas-json"].model_copy(
+        update={"url": "https://api.example.invalid/infer", "locality": "hosted"}
+    )
+    r = provider(tmp_path, hosted)
+    task = form()
+    permission = grant(r, task)
+    receiver = Receiver([answer(hosted, "I loved"), answer(hosted, "I loved")])
+    for role in ("proposal", "counter_check"):
+        assert invoke(r, receiver, task=task, role=role, permission=permission).state == "succeeded"
+    stages = CardStages(task, graph(r, task), SCOPE, KEY)
+    with pytest.raises(ValueError, match="unverifiable adaptive comparison proof"):
+        comparison_proof(tmp_path, r, stages, "unresolved")
+    (tmp_path / "permissions").mkdir()
+    (tmp_path / "permissions" / (permission.permission_id + ".json")).write_bytes(canonical(permission))
+    assert comparison_proof(tmp_path, r, stages, "unresolved")["graph_sha256"] == digest(graph(r, task))
+
+
+def public_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    profile: Path,
+    objectives: Path,
+    include: tuple[str, ...],
+    content: Any,
+    exclude: tuple[str, ...] = (),
+) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any], Path]:
+    """Run then resume a v4 profile against a local receiver; `content(prompt)` is the model text."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+
+    from cltk_fakes import install_v2
+    from grammar_pipeline_test import call, configure_pipeline_http, write
+
+    from latinitas_cards import pipeline_orchestration as workflow
+    from latinitas_cards.cltk_library import Token, WorkerResult
+    from latinitas_cards.pipeline_profile import RecipeOverrides, resolve_recipes
+
+    requests: list[dict[str, Any]] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            requests.append(body)
+            payload = reply(LOCAL, content(body["messages"][0]["content"]))
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    def load(_: object, text: str) -> WorkerResult:
+        tokens = tuple(
+            Token(text=m[0], start=m.start(), end=m.end(), lemma="puella", upos="NOUN", feats="Case=Abl|Number=Sing")
+            if m[0] != "cum"
+            else Token(text=m[0], start=m.start(), end=m.end(), lemma="cum", upos="ADP", feats="")
+            for m in re.finditer(r"\S+", text)
+        )
+        return WorkerResult(normalized=text, tokens=tokens, models=(), error=None, network_attempts=0)
+
+    resources = install_v2(monkeypatch, tmp_path, load)
+    monkeypatch.setattr(workflow, "input_token_bound", lambda endpoint: len)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        configure_pipeline_http(profile, f"http://127.0.0.1:{server.server_port}")
+        raw = json.loads(profile.read_text())
+        overrides = RecipeOverrides(include=include, exclude=exclude)
+        raw.update(
+            version=4, preset=None, recipe_overrides=overrides.model_dump(), recipes=resolve_recipes(None, overrides)
+        )
+        raw["processing"].update(mode="ordinary", max_source_units=2)
+        write(profile, raw)
+        output = tmp_path / "workflow"
+        report = call(
+            "run", "--profile", str(profile), "--objectives", str(objectives), "--output", str(output), *resources
+        )
+        replay = call("resume", "--run", str(output / "run"))
+    finally:
+        server.shutdown()
+        server.server_close()
+    return requests, report, replay, output / "run"
+
+
+def test_public_v4_run_sends_two_blind_stages_and_skips_rule_only_cards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from grammar_pipeline_test import fixture
+
+    from latinitas_cards.pipeline_consumers import current_cards, load_run
+
+    profile, objectives, _ = fixture(tmp_path)
+
+    # Distinct stage answers: the blind stage's request must not carry the proposal's.
+    def content(prompt: str) -> str:
+        reading = "girl (blind)" if "adaptive-blind/1" in prompt else "girl (proposal)"
+        return json.dumps(translation(reading, ids=("e1",)))
+
+    # One assisted and one rule-only card of the same form keep the journey small.
+    requests, report, replay, root = public_run(
+        tmp_path, monkeypatch, profile, objectives, ("form_translation", "form_recognition"), content
+    )
+    run = load_run(root)
+    cards, _ = current_cards(profile, run.profile, run.objectives, root)
+    assisted = [c for c in cards if c.recipe == "form_translation"]
+    assert [c.recipe for c in cards] == ["form_translation", "form_recognition"]
+    # Every card carries v4 successor identities; only assisted cards name the adaptive prompts.
+    assert all(c.versions.producer.startswith("adaptive-chain/1:") for c in cards)
+    assert {(c.versions.proposal_prompt, c.versions.counter_prompt) for c in assisted} == {
+        ("adaptive-proposal/1", "adaptive-blind/1")
+    }
+    assert {c.versions.proposal_prompt for c in cards if c.recipe != "form_translation"} == {None}
+    # Two stages per assisted card, the blind one with the same root projection; zero for rule-only cards.
+    assert len(requests) == 2 * len(assisted)
+    prompts = [r["messages"][0]["content"] for r in requests]
+    assert sum("adaptive-blind/1" in p for p in prompts) == len(assisted)
+    assert not any("proposal/3" in p or "blind/3" in p or "form-additions" in p for p in prompts)
+    users = [m["content"] for r in requests for m in r["messages"] if m["role"] == "user"]
+    assert len(set(users)) == 1
+    blind = [r for r in requests if "adaptive-blind/1" in r["messages"][0]["content"]]
+    assert blind and not any("girl (proposal)" in json.dumps(r) for r in blind)
+    calls = report["provider_calls"]
+    assert len(calls) == len(requests) and {c["version"] for c in calls} == {3}
+    skipped = [r for r in report["stages"]["propose"] if r.get("reason") == "rule_only_no_model_additions"]
+    assert len(skipped) == len(cards) - len(assisted)
+    counter = [r for r in report["stages"]["counter_check"] if r.get("state") == "succeeded"]
+    assert len(counter) == len(assisted) and all(r["authority"] == "transport_only_not_acceptance" for r in counter)
+    # Resume reuses exact completed stages: no new send or call.
+    assert len(requests) == 2 * len(assisted) and replay["provider_calls"] == calls
+    assert all(r["reuse"] == "reused" for r in replay["stages"]["counter_check"] if r.get("state") == "succeeded")
+
+
+def test_public_v4_phrase_comparison_without_mapped_card_assertions_stays_unresolved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Phrase cards assert translation-0/roles-0, never the mapper's translation/roles: nothing is comparable.
+    from grammar_pipeline_test import phrase_fixture, runner
+
+    from latinitas_cards.cli import app
+
+    profile, objectives, _ = phrase_fixture(tmp_path, "en", "preposition-noun")
+    phrase = {
+        "readings": [
+            {
+                "text": "with the girl",
+                "role_contributions": [{"constituent_id": "object", "text": "the girl"}],
+                "evidence_ids": ["e1"],
+            }
+        ],
+        "alternatives": [],
+        "objections": [],
+        "abstain": None,
+    }
+    requests, report, replay, root = public_run(
+        tmp_path,
+        monkeypatch,
+        profile,
+        objectives,
+        ("phrase_translation",),
+        lambda prompt: json.dumps(phrase),
+        exclude=("form_translation", "ppp_translation", "form_recognition"),
+    )
+    assert len(requests) == 2 and report["provider_calls"] == replay["provider_calls"]
+    # Both stages ran and stay charged; the comparison is unresolved, never a crash or an empty check.
+    for run in (report, replay):
+        counter = [r for r in run["stages"]["counter_check"] if r.get("state") == "succeeded"]
+        assert [r["semantic_comparison"] for r in counter] == ["unresolved"]
+    assert any("no_comparable_card_assertion" in p.read_text() for p in root.rglob("*.json"))
+    # v4 refuses to re-dispatch unknown calls instead of silently ignoring the request.
+    refused = runner.invoke(app, ["pipeline", "resume", "--run", str(root), "--retry-unknown", "--json"])
+    assert refused.exit_code != 0 and "--retry-unknown is not available for profile v4" in refused.output
+    assert len(requests) == 2

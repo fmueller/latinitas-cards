@@ -126,7 +126,14 @@ class ContextualAnalysis(Record):
             "text": text,
             "constituents": constituents,
         }
-        return Evidence("cltk-analysis", digest(self), CONTEXTUAL_ANALYSIS, canonical(projection).decode())
+        # The reference binds outcome-relevant fields only: per-dispatch timing and raw streams would change
+        # the root on every preparation, so resume could never reuse an exact completed stage.
+        stable = (
+            self.text,
+            self.configuration_sha256,
+            [(c.constituent, c.comparison.identity()) for c in self.constituents],
+        )
+        return Evidence("cltk-analysis", digest(stable), CONTEXTUAL_ANALYSIS, canonical(projection).decode())
 
 
 def contextual_analysis(analyzer: CLTKAnalysisV2, text: str, items: Iterable[Item]) -> ContextualAnalysis:

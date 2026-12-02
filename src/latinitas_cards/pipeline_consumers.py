@@ -28,6 +28,8 @@ from .acceptance_records import (
     decode_json,
     digest,
 )
+from .adaptive_recipes import ASSISTED, RULE_ONLY, AdaptiveGraph, adaptive_versions
+from .adaptive_recipes import PROMPT_VERSIONS as ADAPTIVE_PROMPTS
 from .card_acceptance import CardClaims, DecisionSource, export_cards
 from .claim_review import Evidence
 from .deck_evidence import SourceCell, _construction_issues
@@ -67,7 +69,7 @@ from .principal_parts import PrincipalPartParseSuccess, parse_principal_parts
 from .production_contracts import rendered_value as production_rendered_value
 from .production_contracts import source_value as production_source_value
 from .profile import DeckProfile, load_profile
-from .providers import PROMPT_VERSIONS, Role
+from .providers import PROMPT_VERSIONS, Limits, Role, stage_graph
 from .sources import CanonicalSourceRecord, read_source_records
 from .terminology import feature_name, feature_value
 
@@ -906,6 +908,15 @@ def _versions(profile: PipelineProfile, prompts: dict[Role, str] | None) -> Vers
     )
 
 
+def adaptive_graphs(profile: PipelineProfile, analysis_configuration_sha256: str) -> dict[str, AdaptiveGraph | None]:
+    """Each profile recipe's disclosed v4 graph; None for an assisted recipe without both endpoints."""
+    limits = Limits(**profile.processing.model_dump(include=set(Limits.model_fields)))
+    proposal, counter = profile.providers.proposal, profile.providers.counter_check
+    # Curated recipes stay outside the adaptive pipeline and have no graph.
+    recipes = (r for r in profile.recipes if r in (*ASSISTED, *RULE_ONLY))
+    return {r: stage_graph(r, analysis_configuration_sha256, proposal, counter, limits) for r in recipes}
+
+
 def _automatic_objectives(source: Source, recipes: tuple[str, ...]) -> tuple[FormObjective, ...]:
     result = []
     for entry in sorted(source.data.entries, key=lambda e: e.identity):
@@ -960,9 +971,6 @@ def current_cards(
             raise ValueError("invalid run")
         if ProfileSnapshot.read_json(canonical(saved["profile"])).version != profile.version:
             raise ValueError("profile version is immutable for a run; adapt a new run instead")
-    if profile.version == 4:
-        # Never build v4 cards with legacy prompts or Versions; the graph runtime binds both before any stage.
-        raise ValueError("profile version 4 requires the adaptive-chain runtime, which this build does not provide")
     if profile.layout.id == "acceptance-1":
         require_installation(
             profile.layout.id,
@@ -979,14 +987,18 @@ def current_cards(
         raise ValueError("explicit grammar-v1 layout installation/migration required")
     source = load_source(profile_path, profile)
     analyzer_version = None
-    if profile.version == 3:
+    graphs: dict[str, AdaptiveGraph | None] = {}
+    if profile.version in (3, 4):
         from .cltk_library import CLTKLatinLibrary
-        from .pipeline_orchestration import analyzer, load_execution
+        from .pipeline_orchestration import ExecutionV2, analyzer, load_execution
 
-        execution = root / "execution.json"
-        analyzer_version = (
-            analyzer(root, load_execution(root)) if execution.exists() else CLTKLatinLibrary(None)
-        ).version
+        execution = load_execution(root) if (root / "execution.json").exists() else None
+        if profile.version == 4:
+            # v4 binds its execution-v2 analysis and graphs before any card exists; never legacy Versions.
+            if not isinstance(execution, ExecutionV2):
+                raise ValueError("profile version 4 requires a prepared execution-v2 run")
+            graphs = adaptive_graphs(profile, execution.analysis_configuration_sha256)
+        analyzer_version = (analyzer(root, execution) if execution else CLTKLatinLibrary(None)).version
     selected: list[FormObjective | PhraseObjective] = [*objectives.forms, *objectives.phrases]
     explicit = {(o.entry, o.form, o.recipe) for o in objectives.forms}
     selected.extend(
@@ -1052,6 +1064,16 @@ def current_cards(
         versions = _versions(profile, prompts)
         if analyzer_version is not None:
             versions = versions.model_copy(update={"analyzer": analyzer_version})
+        if profile.version == 4:
+            graph = graphs.get(objective.recipe)
+            if graph is None:
+                skipped.append(
+                    {**work, "object_key": objective.object_key, "reason": "adaptive_graph_requires_endpoints"}
+                )
+                continue
+            assert analyzer_version is not None
+            prompts = ADAPTIVE_PROMPTS if objective.recipe in ASSISTED else None
+            versions = adaptive_versions(_versions(profile, prompts), graph, analyzer_version)
         production_presentation = (
             profile.production_presentation
             if isinstance(objective, FormObjective) and objective.recipe in PRODUCTION_RECIPES

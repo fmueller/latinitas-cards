@@ -37,10 +37,23 @@ from .acceptance_policy import SupportRegistry
 from .acceptance_records import Assertion, Binding, Hash, Record, Text, Timestamp, canonical, decode_json, digest
 from .acceptance_registry import SUPPORT_REGISTRY
 from .adaptive_recipes import ANSWER_TYPES as ADAPTIVE_ANSWERS
+from .adaptive_recipes import (
+    ASSISTED,
+    Abstained,
+    AdaptiveGraph,
+    AdaptiveTask,
+    Answer,
+    GraphStage,
+    answer_fields,
+    map_answer,
+    schema_sha256,
+    screen,
+    strict_carriable,
+)
 from .adaptive_recipes import CONTRACT as ADAPTIVE_CONTRACT
 from .adaptive_recipes import PROMPT_VERSIONS as ADAPTIVE_PROMPTS
+from .adaptive_recipes import REQUEST_TYPES as ADAPTIVE_REQUESTS
 from .adaptive_recipes import TASKS as ADAPTIVE_TASKS
-from .adaptive_recipes import AdaptiveTask, Answer, answer_fields, map_answer, screen, strict_carriable
 from .claim_review import Evidence
 from .form_additions import CONTRACT as FORM_ADDITIONS_CONTRACT
 from .form_additions import PROMPT_VERSIONS as FORM_ADDITIONS_PROMPTS
@@ -185,9 +198,25 @@ def correction_chain(limits: Limits) -> CorrectionChain:
     )
 
 
+class DisclosedRequest(Record):
+    """One exact initial stage body a graph permission authorizes, bound to its graph and root projection."""
+
+    graph_sha256: Hash
+    stage: Literal["propose", "counter_check"]
+    stage_request_sha256: Hash
+    request_sha256: Hash
+    body: JsonValue
+
+    @model_validator(mode="after")
+    def exact(self) -> Self:
+        if hashlib.sha256(canonical(self.body)).hexdigest() != self.request_sha256:
+            raise ValueError("disclosed body digest mismatch")
+        return self
+
+
 class HostedPermission(Record):
     format: Literal["latinitas-hosted-permission"]
-    version: Literal[1, 2, 3, 4]
+    version: Literal[1, 2, 3, 4, 5, 6]
     permission_id: Hash
     run_id: Text
     endpoint_sha256s: tuple[Hash, ...]
@@ -203,10 +232,15 @@ class HostedPermission(Record):
 
     @model_validator(mode="after")
     def commitment(self) -> Self:
-        if (self.version in (2, 4)) != isinstance(self, EstimatedHostedPermission):
-            raise ValueError("estimated accounting requires permission version 2 or 4")
+        if (self.version in (2, 4, 6)) != isinstance(self, EstimatedHostedPermission):
+            raise ValueError("estimated accounting requires permission version 2, 4 or 6")
         if (self.version in (3, 4)) != (self.chain() is not None):
             raise ValueError("correction-chain authority requires permission version 3 or 4")
+        graphs = self.disclosed_graphs()
+        if (self.version in (5, 6)) != (graphs is not None):
+            raise ValueError("adaptive-graph authority requires permission version 5 or 6")
+        if not {r.graph_sha256 for r in self.disclosed_requests()} <= {digest(g) for g in graphs or ()}:
+            raise ValueError("disclosed request outside the permitted graphs")
         if self.permission_id != digest(self.model_dump(mode="json", exclude={"permission_id"})):
             raise ValueError("permission digest mismatch")
         if datetime.fromisoformat(self.confirmed_at) >= datetime.fromisoformat(self.expires_at):
@@ -216,15 +250,23 @@ class HostedPermission(Record):
     def chain(self) -> CorrectionChain | None:
         return cast(CorrectionChain | None, getattr(self, "correction_chain", None))
 
+    def disclosed_graphs(self) -> tuple[AdaptiveGraph, ...] | None:
+        return cast(tuple[AdaptiveGraph, ...] | None, getattr(self, "graphs", None))
+
+    def disclosed_requests(self) -> tuple[DisclosedRequest, ...]:
+        return cast(tuple[DisclosedRequest, ...], getattr(self, "requests", ()))
+
     @classmethod
     def read_json(cls, data: bytes | str) -> Self:
         raw = decode_json(data)
         version = raw.get("version") if isinstance(raw, dict) else None
-        if cls is HostedPermission and version in (2, 3, 4):
+        if cls is HostedPermission and version in (2, 3, 4, 5, 6):
             subclasses: dict[object, type[HostedPermission]] = {
                 2: EstimatedHostedPermission,
                 3: ChainPermission,
                 4: EstimatedChainPermission,
+                5: GraphPermission,
+                6: EstimatedGraphPermission,
             }
             return cast(Self, subclasses[version].read_json(data))
         return super().read_json(data)
@@ -248,6 +290,20 @@ class EstimatedChainPermission(EstimatedHostedPermission):
     """Version 4: estimated-accounting authority that also covers the disclosed correction chain."""
 
     correction_chain: CorrectionChain
+
+
+class GraphPermission(HostedPermission):
+    """Version 5: guaranteed-mode authority over disclosed v4 graphs and their exact initial bodies."""
+
+    graphs: tuple[AdaptiveGraph, ...] = Field(min_length=1)
+    requests: tuple[DisclosedRequest, ...] = Field(min_length=1)
+
+
+class EstimatedGraphPermission(EstimatedHostedPermission):
+    """Version 6: estimated-accounting authority over disclosed v4 graphs and their exact initial bodies."""
+
+    graphs: tuple[AdaptiveGraph, ...] = Field(min_length=1)
+    requests: tuple[DisclosedRequest, ...] = Field(min_length=1)
 
 
 class ModelTask(Record):
@@ -321,7 +377,7 @@ def compare_answers(proposal: ModelAnswer, counter: ModelAnswer) -> Comparison:
 
 class Call(Record):
     format: Literal["latinitas-call"] = "latinitas-call"
-    version: Literal[1, 2] = 1
+    version: Literal[1, 2, 3] = 1
     call_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     stage_id: Hash
     endpoint_sha256: Hash
@@ -340,6 +396,8 @@ class Call(Record):
     def chained(self) -> Self:
         if (self.version == 2) != isinstance(self, ChainCall):
             raise ValueError("correction-chain attempts require call version 2")
+        if (self.version == 3) != isinstance(self, StageCall):
+            raise ValueError("adaptive-graph attempts require call version 3")
         return self
 
 
@@ -357,10 +415,27 @@ class ChainCall(Call):
     dispatch: int = Field(ge=0, le=2)
 
 
+class StageCall(Call):
+    """`latinitas-call` version 3: one dispatch of a v4 graph stage, bound to its card root and parent send."""
+
+    version: Literal[1, 2, 3] = 3
+    role: Role
+    route_sha256: Hash
+    graph_sha256: Hash
+    root_task_sha256: Hash
+    stage_request_sha256: Hash
+    root_request_sha256: Hash
+    card_key: Hash
+    stage: Literal["propose", "counter_check"]
+    parent_call_id: str | None = Field(pattern=r"^[0-9a-f]{32}$")
+    step: int = Field(ge=0, le=2)
+    dispatch: int = Field(ge=0, le=2)
+
+
 class Ledger(Record):
     run_id: Text
     config_sha256: Hash
-    calls: tuple[ChainCall | Call, ...]
+    calls: tuple[StageCall | ChainCall | Call, ...]
     abandoned: tuple[Text, ...]
 
     @model_validator(mode="after")
@@ -1079,19 +1154,21 @@ class _Chain:
 
     role: Role
     endpoint: Endpoint
-    task: Task
+    task: StageTask
     scope: tuple[Scope, ...]
     permission: HostedPermission | None
     transport: Transport
     token_bound: Callable[[bytes], int] | None
     cancel: Event
     identity: str
-    route: RouteProfile
+    route: RouteProfile | None  # None only for a v4 custom-route stage.
     chain: CorrectionChain
     deadline: float
     rate: Pricing | None
+    graph: AdaptiveGraph | None = None  # Set for a v4 graph stage, which records call v3.
+    card_key: str | None = None
     root_request_sha256: str | None = None
-    parent: ChainCall | None = None  # The latest sent call.
+    parent: ChainCall | StageCall | None = None  # The latest sent call.
     parent_body: bytes | None = None
     content: str | None = None  # The parent's admitted content.
     open: bool = False  # The parent awaits typed validation.
@@ -1103,6 +1180,69 @@ class _Chain:
     def exhausted(self) -> bool:
         """The open parent is the role/card's last permitted step."""
         return self.parent is not None and self.spent_steps + self.parent.step >= self.chain.max_corrections
+
+
+def route_sha256(endpoint: Endpoint) -> str:
+    """The hosted RouteProfile identity, or the custom route's: provider and carriage, never a new transport."""
+    route = hosted_route(endpoint)
+    if route is not None:
+        return digest(route)
+    minimax = urlsplit(endpoint.url).hostname in ("api.minimax.io", "api.minimaxi.com")
+    return digest({"format": "latinitas-custom-route", "version": 1, "provider": endpoint.provider, "minimax": minimax})
+
+
+def stage_graph(
+    recipe: str,
+    analysis_configuration_sha256: str,
+    proposal: Endpoint | None,
+    counter_check: Endpoint | None,
+    limits: Limits,
+) -> AdaptiveGraph | None:
+    """The disclosed `latinitas-adaptive-graph` v1, or None when an assisted recipe lacks an endpoint.
+
+    Rule-only and reference-solved graphs have no stage. Hosted stages allow two corrections and
+    custom routes none; each output step keeps at most the configured pre-send retries.
+    """
+    stages: list[GraphStage] = []
+    if recipe in ASSISTED:
+        if proposal is None or counter_check is None:
+            return None
+        schemas = (schema_sha256(ADAPTIVE_REQUESTS[recipe]), schema_sha256(ADAPTIVE_ANSWERS[recipe]))
+        for name, role, endpoint in (
+            ("propose", "proposal", proposal),
+            ("counter_check", "counter_check", counter_check),
+        ):
+            corrections = 2 if hosted_route(endpoint) else 0
+            stages.append(
+                GraphStage(
+                    name=name,  # type: ignore[arg-type]
+                    role=role,  # type: ignore[arg-type]
+                    endpoint_sha256=digest(endpoint),
+                    route_sha256=route_sha256(endpoint),
+                    prompt=ADAPTIVE_PROMPTS[role],  # type: ignore[index,arg-type]
+                    request_schema_sha256=schemas[0],
+                    answer_schema_sha256=schemas[1],
+                    max_corrections=corrections,
+                    max_presend_retries=limits.retries,
+                    # Every send and pre-send backoff (at most 4 seconds per step) of the stage's output steps.
+                    max_stage_seconds=(corrections + 1) * ((limits.retries + 1) * limits.timeout_seconds + 4),
+                    feedback="allowlisted-validation-feedback/1",
+                    history="append-admitted-answer-and-feedback/1",
+                )
+            )
+    return AdaptiveGraph(
+        format="latinitas-adaptive-graph",
+        version=1,
+        recipe=recipe,
+        recipe_contract="adaptive-recipes/1",
+        interpretation="unused",
+        analysis_configuration_sha256=analysis_configuration_sha256,
+        mapper="adaptive-assertions/1",
+        max_request_bytes=MAX_REQUEST_BYTES,
+        max_card_sends=sum(s.max_corrections + 1 for s in stages),
+        max_card_attempts=sum((s.max_corrections + 1) * (s.max_presend_retries + 1) for s in stages),
+        stages=tuple(stages),
+    )
 
 
 class ProviderRun:
@@ -1260,16 +1400,21 @@ class ProviderRun:
     def _permitted(
         self,
         ep: Endpoint,
-        task: Task,
+        task: StageTask,
         scope: tuple[Scope, ...],
         permission: HostedPermission | None,
         request_sha256: str,
+        stage: tuple[AdaptiveGraph, str] | None = None,
     ) -> bool:
+        """Scope, configuration and, for hosted routes, the exact permission; `stage` binds a v4 graph stage."""
         identities = {task.binding.source_identity}
         prefix = task.binding.source_scope + "/"
+        evidence = (
+            tuple(i.evidence for i in task.request.evidence) if isinstance(task, AdaptiveTask) else task.source_evidence
+        )
         identities.update(
             e.reference.removeprefix(prefix)
-            for e in task.source_evidence
+            for e in evidence
             if e.source == "confirmed-deck-mapping" and e.reference.startswith(prefix)
         )
         if not scope or any(s.source_identity not in identities or s.language != task.binding.language for s in scope):
@@ -1295,6 +1440,19 @@ class ProviderRun:
             or request_sha256 not in permission.input_sha256s
         ):
             return False
+        # Graph authority (v5/v6) covers only its disclosed graphs and exact initial bodies; older
+        # permissions never authorize a graph, and a graph permission never authorizes a legacy request.
+        graphs = permission.disclosed_graphs()
+        if (stage is None) != (graphs is None):
+            return False
+        if stage is not None and isinstance(task, AdaptiveTask):
+            graph, name = stage
+            disclosed = (digest(graph), name, task.stage_request_sha256, request_sha256)
+            if graph not in cast(tuple[AdaptiveGraph, ...], graphs) or disclosed not in {
+                (r.graph_sha256, r.stage, r.stage_request_sha256, r.request_sha256)
+                for r in permission.disclosed_requests()
+            }:
+                return False
         in_scope = all(
             any(
                 s.source_identity == p.source_identity
@@ -1612,18 +1770,9 @@ class ProviderRun:
     ) -> Result:
         from .hosted_agent import run_chain  # Only a migrated hosted dispatch imports the library.
 
-        rate = None
-        if self.accounting:
-            # Qualification covered the legacy wire only; the migrated route needs fresh qualification.
-            if self.accounting.purpose == "runtime":
-                return Result("deferred", "estimated_runtime_not_qualified")
-            if token_bound is not None:
-                return Result("deferred", "accounting_mode_conflict")
-            rate = next((p for p in self.accounting.pricing if p.applicable(digest(ep))), None)
-            if rate is None:
-                return Result("deferred", "missing_applicable_pricing")
-        elif token_bound is None:
-            return Result("deferred", "missing_token_bound")
+        rate = self._rate(ep, token_bound)
+        if isinstance(rate, Result):
+            return rate
         chain = correction_chain(self.limits)
         identity = self._chain_identity(role, ep, task, scope)
         with self._lock(), self.campaign.lock() if self.campaign else contextlib.nullcontext():
@@ -1672,31 +1821,233 @@ class ProviderRun:
                 rate=rate,
                 spent_steps=spent,
             )
-            failed_write = False
+            return self._drive(state, lambda: run_chain(self, state))
+
+    def _stage_identity(
+        self, role: Role, endpoint: Endpoint, task: AdaptiveTask, graph: AdaptiveGraph, scope: tuple[Scope, ...]
+    ) -> str:
+        """Call v3 stage_id: stable per run/stage/root, so its counters and history never reset on restart."""
+        return digest(
+            {
+                "role": role,
+                "endpoint": endpoint,
+                "route_sha256": route_sha256(endpoint),
+                "graph_sha256": digest(graph),
+                "root_task_sha256": task.root_task_sha256,
+                "stage_request_sha256": task.stage_request_sha256,
+                "prompt": ADAPTIVE_PROMPTS[role],
+                "scope": scope,
+                **({"accounting": self.accounting} if self.accounting else {}),
+            }
+        )
+
+    def stage_disclosure(self, task: AdaptiveTask, graph: AdaptiveGraph, scope: tuple[Scope, ...]) -> str:
+        """The graph, exact initial bodies, scope, routes, settings and worst-case bounds; nothing is sent."""
+        requests = [
+            DisclosedRequest(
+                graph_sha256=digest(graph),
+                stage=s.name,
+                stage_request_sha256=task.stage_request_sha256,
+                request_sha256=hashlib.sha256(body).hexdigest(),
+                body=cast(JsonValue, decode_json(body)),
+            )
+            for s in graph.stages
+            if (endpoint := self.endpoints[s.role]) is not None
+            for body in (stage_body(endpoint, task, s.role, self.limits.max_output_tokens),)
+        ]
+        return canonical(
+            {
+                "endpoints": self.endpoints,
+                "routes": {s.role: hosted_route(self.endpoints[s.role]) for s in graph.stages},  # type: ignore[arg-type]
+                "graph": graph,
+                "graph_sha256": digest(graph),
+                "corrections": "Hosted stages may re-prompt at most twice after invalid JSON or answer shape, "
+                "appending only that stage's own answer and allowlisted error metadata; custom routes never do. "
+                "The counter-check receives the same root projection, never the proposal.",
+                "sent_task": task.request,
+                "data_scope": scope,
+                "limits": self.limits,
+                **({"accounting": self.accounting} if self.accounting else {}),
+                "input_sha256s": (task.binding.source_sha256, digest(task)),
+                "requests": requests,
+                "request_sha256s": tuple(dict.fromkeys(r.request_sha256 for r in requests)),
+                "recipe": graph.recipe,
+            }
+        ).decode()
+
+    def stage_completed(
+        self, role: Role, task: AdaptiveTask, graph: AdaptiveGraph, scope: tuple[Scope, ...], card_key: str
+    ) -> Result | None:
+        """An exact completed stage of this card, validated without dispatch or renewed spending."""
+        endpoint = self.endpoints[role]
+        if endpoint is None:
+            return None
+        identity = self._stage_identity(role, endpoint, task, graph, scope)
+        with self._lock():
+            for call in self._load().calls:
+                if isinstance(call, StageCall) and (call.stage_id, call.card_key, call.state) == (
+                    identity,
+                    card_key,
+                    "succeeded",
+                ):
+                    return self._completed(endpoint, task, scope, call)
+        return None
+
+    def stage(
+        self,
+        role: Role,
+        task: AdaptiveTask,
+        graph: AdaptiveGraph,
+        *,
+        card_key: str,
+        scope: tuple[Scope, ...],
+        transport: Transport,
+        token_bound: Callable[[bytes], int] | None = None,
+        permission: HostedPermission | None = None,
+        cancel: Event | None = None,
+    ) -> Result:
+        """Run one v4 graph stage: hosted through the Agent, custom routes with one output and no correction.
+
+        Every attempt is admitted against the graph permission, byte cap, joint card and run budgets and
+        recorded as call v3 before send. A failed, abstained or interrupted stage never restarts in its run;
+        an exact completed stage is reused without a new send or charge. Reconciliation never dispatches.
+        """
+        ep = self.endpoints[role]
+        if ep is None:
+            return Result("deferred", "missing_endpoint")
+        row = next((s for s in graph.stages if s.role == role), None)
+        expected = stage_graph(
+            graph.recipe,
+            task.analysis_configuration_sha256,
+            self.endpoints["proposal"],
+            self.endpoints["counter_check"],
+            self.limits,
+        )
+        if row is None or graph != expected or graph.recipe != task.request.recipe:
+            return Result("deferred", "graph_mismatch")
+        try:
+            body = stage_body(ep, task, role, self.limits.max_output_tokens)
+        except ChainStop as stop:
+            return Result(_denied(stop.reason, False), stop.reason)
+        rate = self._rate(ep, token_bound)
+        if isinstance(rate, Result):
+            return rate
+        cancel = cancel or Event()
+        identity = self._stage_identity(role, ep, task, graph, scope)
+        with self._lock(), self.campaign.lock() if self.campaign else contextlib.nullcontext():
+            ledger = self._load()
+            stages = [c for c in ledger.calls if isinstance(c, StageCall) and c.card_key == card_key]
+            done = next((c for c in stages if c.stage_id == identity and c.state == "succeeded"), None)
+            if done is not None:
+                return self._completed(ep, task, scope, done)
+            # A stage with any dispatch that did not succeed never restarts in this run, whatever changed.
+            slot = [c for c in stages if c.stage == row.name]
+            # Nor is a completed answer to the same root and request shopped again under other bindings.
+            answered = next(
+                (
+                    c
+                    for c in slot
+                    if c.state == "succeeded"
+                    and (c.root_task_sha256, c.stage_request_sha256)
+                    == (task.root_task_sha256, task.stage_request_sha256)
+                ),
+                None,
+            )
+            if answered is not None:
+                return Result("deferred", "completed_stage_binding_changed", answered.call_id)
+            unfinished = [c for c in slot if not any(o.stage_id == c.stage_id and o.state == "succeeded" for o in slot)]
+            spent = len({(c.stage_id, c.step) for c in slot})
+            if unfinished or spent > row.max_corrections:
+                last = (unfinished or slot)[-1]
+                return Result(
+                    "unknown" if last.state in ("prepared", "sent", "unknown") else "failed",
+                    "chain_not_restartable",
+                    last.call_id,
+                )
+            if any(
+                c.state in ("sent", "prepared", "unknown") and c.call_id not in ledger.abandoned for c in ledger.calls
+            ):
+                return Result("deferred", "in_flight_unknown")
+            chain = CorrectionChain(
+                max_corrections=row.max_corrections,
+                max_presend_retries=row.max_presend_retries,
+                max_chain_seconds=row.max_stage_seconds,
+            )
+            state = _Chain(
+                role=role,
+                endpoint=ep,
+                task=task,
+                scope=scope,
+                permission=permission,
+                transport=transport,
+                token_bound=token_bound,
+                cancel=cancel,
+                identity=identity,
+                route=hosted_route(ep),
+                chain=chain,
+                deadline=time.monotonic() + chain.max_chain_seconds,
+                rate=rate,
+                graph=graph,
+                card_key=card_key,
+                spent_steps=spent,
+            )
+            if state.route is not None:
+                from .hosted_agent import run_chain
+
+                return self._drive(state, lambda: run_chain(self, state))
+            return self._drive(state, lambda: self._custom_stage(state, body))
+
+    def _custom_stage(self, state: _Chain, body: bytes) -> ModelAnswer:
+        """One output through the route's strict reader; no correction ever follows."""
+        raw = self._chain_send(state, body)
+        try:
+            return self._answer(state.endpoint, raw, state.task)
+        except Abstained:
+            raise ChainStop("abstained") from None
+        except ContractViolation:
+            raise ChainStop("contract_violation") from None
+        except ValueError:
+            raise ChainStop("malformed_output") from None
+
+    def _rate(self, ep: Endpoint, token_bound: Callable[[bytes], int] | None) -> Pricing | Result | None:
+        """The applicable estimated rate, or the deferral that forbids any dispatch on this route."""
+        if self.accounting:
+            # Qualification covered the legacy wire only; the migrated route needs fresh qualification.
+            if self.accounting.purpose == "runtime":
+                return Result("deferred", "estimated_runtime_not_qualified")
+            if token_bound is not None:
+                return Result("deferred", "accounting_mode_conflict")
+            rate = next((p for p in self.accounting.pricing if p.applicable(digest(ep))), None)
+            return rate or Result("deferred", "missing_applicable_pricing")
+        return None if token_bound is not None else Result("deferred", "missing_token_bound")
+
+    def _drive(self, state: _Chain, runner: Callable[[], ModelAnswer]) -> Result:
+        """Run one chain or stage under the held locks and record its terminal outcome on the open parent."""
+        failed_write = False
+        try:
             try:
-                try:
-                    answer = run_chain(self, state)
-                except ChainStop as stop:
-                    if state.open:
-                        self._chain_finish(state, "failed", stop.reason)
-                    if stop.reason != "local_persistence_failed":
-                        return Result(stop.state, stop.reason, state.last_call_id)
-                    failed_write = True
-                else:
-                    self._chain_finish(state, "succeeded", None)
-            except OSError:
+                answer = runner()
+            except ChainStop as stop:
+                if state.open:
+                    self._chain_finish(state, "failed", stop.reason)
+                if stop.reason != "local_persistence_failed":
+                    return Result(stop.state, stop.reason, state.last_call_id)
                 failed_write = True
-            if failed_write:
-                # A local record failed: mark the latest call unknown so the run's own abandonment can
-                # close its pending charge and the chain cannot restart; nothing retries.
-                if state.parent is not None and state.parent.call_id == state.last_call_id:
-                    with contextlib.suppress(OSError):
-                        self._chain_replace(
-                            state.parent.model_copy(update={"state": "unknown", "reason": "local_persistence_failed"})
-                        )
-                return Result("unknown", "local_persistence_failed", state.last_call_id)
-            assert state.parent is not None
-            return Result("succeeded", "transport_only_not_acceptance", state.parent.call_id, answer)
+            else:
+                self._chain_finish(state, "succeeded", None)
+        except OSError:
+            failed_write = True
+        if failed_write:
+            # A local record failed: mark the latest call unknown so the run's own abandonment can
+            # close its pending charge and the chain cannot restart; nothing retries.
+            if state.parent is not None and state.parent.call_id == state.last_call_id:
+                with contextlib.suppress(OSError):
+                    self._chain_replace(
+                        state.parent.model_copy(update={"state": "unknown", "reason": "local_persistence_failed"})
+                    )
+            return Result("unknown", "local_persistence_failed", state.last_call_id)
+        assert state.parent is not None
+        return Result("succeeded", "transport_only_not_acceptance", state.parent.call_id, answer)
 
     def _chain_limits(self, state: _Chain) -> tuple[int, int, int]:
         max_calls, max_tokens, timeout = self.limits.max_calls, self.limits.max_tokens, self.limits.timeout_seconds
@@ -1720,16 +2071,28 @@ class ProviderRun:
         if time.monotonic() + timeout > state.deadline:
             return "chain_deadline"
         request_sha256 = state.root_request_sha256 or hashlib.sha256(body).hexdigest()
-        if (
-            state.permission is None
-            or state.permission.chain() != state.chain
-            or not self._permitted(state.endpoint, state.task, state.scope, state.permission, request_sha256)
+        if state.graph is None:
+            if (
+                state.permission is None
+                or state.permission.chain() != state.chain
+                or not self._permitted(state.endpoint, state.task, state.scope, state.permission, request_sha256)
+            ):
+                return "permission_or_scope"
+        elif (state.route is not None and state.permission is None) or not self._permitted(
+            state.endpoint, state.task, state.scope, state.permission, request_sha256, self._graph_stage(state)
         ):
             return "permission_or_scope"
         bound = self._chain_bound(state, body)
         if bound is None:
             return "invalid_token_bound"
         ledger = self._load()
+        if state.graph is not None:
+            # One joint card counter covers every stage, resume and abandoned call of the run.
+            card = [c for c in ledger.calls if isinstance(c, StageCall) and c.card_key == state.card_key]
+            step = 0 if state.parent is None else state.parent.step + 1
+            sends = {(c.stage_id, c.step) for c in card} | {(state.identity, step)}
+            if len(sends) > state.graph.max_card_sends or len(card) >= state.graph.max_card_attempts:
+                return "card_budget_exhausted"
         if (
             len(ledger.calls) >= max_calls
             or sum(c.reserved_tokens for c in ledger.calls) + bound + self.limits.max_output_tokens > max_tokens
@@ -1737,7 +2100,12 @@ class ProviderRun:
             return "budget_exhausted"
         return None
 
-    def _chain_replace(self, call: ChainCall) -> None:
+    def _graph_stage(self, state: _Chain) -> tuple[AdaptiveGraph, str] | None:
+        if state.graph is None:
+            return None
+        return state.graph, next(s.name for s in state.graph.stages if s.role == state.role)
+
+    def _chain_replace(self, call: ChainCall | StageCall) -> None:
         ledger = self._load()
         self._save(
             ledger.model_copy(update={"calls": tuple(call if c.call_id == call.call_id else c for c in ledger.calls)})
@@ -1792,7 +2160,7 @@ class ProviderRun:
         raise ChainStop("transient")
 
     def _chain_dispatch(
-        self, state: _Chain, body: bytes, parent: ChainCall | None, step: int, dispatch: int
+        self, state: _Chain, body: bytes, parent: ChainCall | StageCall | None, step: int, dispatch: int
     ) -> bytes | None:
         """One attempted dispatch. Returns None after a proven pre-send transient failure."""
         ep, permission = state.endpoint, state.permission
@@ -1806,7 +2174,7 @@ class ProviderRun:
         # Validate the durable record before any reservation exists for it.
         request_path = f"{call_id}.request.json"
         assert state.root_request_sha256 is not None
-        call = ChainCall(
+        common: dict[str, Any] = dict(
             call_id=call_id,
             stage_id=state.identity,
             endpoint_sha256=digest(ep),
@@ -1821,14 +2189,28 @@ class ProviderRun:
             provider_request_id=None,
             reason=None,
             role=state.role,
-            route_sha256=digest(state.route),
-            chain_sha256=digest(state.chain),
             root_task_sha256=digest(state.task),
             root_request_sha256=state.root_request_sha256,
             parent_call_id=parent.call_id if parent else None,
             step=step,
             dispatch=dispatch,
         )
+        call: ChainCall | StageCall
+        if state.graph is None:
+            assert state.route is not None
+            call = ChainCall(**common, route_sha256=digest(state.route), chain_sha256=digest(state.chain))
+        else:
+            assert isinstance(state.task, AdaptiveTask) and state.card_key is not None
+            graph_stage = self._graph_stage(state)
+            assert graph_stage is not None
+            call = StageCall(
+                **common,
+                route_sha256=route_sha256(ep),
+                graph_sha256=digest(state.graph),
+                stage_request_sha256=state.task.stage_request_sha256,
+                card_key=state.card_key,
+                stage=graph_stage[1],  # type: ignore[arg-type]
+            )
         if self.accounting and self.campaign:
             assert state.rate is not None
             reason = self.campaign.reserve(
@@ -1890,7 +2272,9 @@ class ProviderRun:
 
         usage: Usage | None = None
         elapsed_milliseconds = 0
-        permitted = self._permitted(ep, state.task, state.scope, permission, state.root_request_sha256)
+        permitted = (state.route is None or permission is not None) and self._permitted(
+            ep, state.task, state.scope, permission, state.root_request_sha256, self._graph_stage(state)
+        )
         if not permitted or state.rate is not None and not state.rate.applicable(digest(ep)) or state.cancel.is_set():
             record("cancelled", "not_dispatched")
             raise ChainStop("not_dispatched", "cancelled" if state.cancel.is_set() else "failed")
@@ -1945,11 +2329,13 @@ class ProviderRun:
             if usage.input_tokens > bound or usage.output_tokens > self.limits.max_output_tokens:
                 record("failed", "usage_review_required", "usage_above_reservation")
                 raise ChainStop("usage_review_required")
-        try:
-            content = chain_content(raw, state.task)
-        except ChainStop as stop:
-            record("failed", stop.reason)
-            raise
+        content = None
+        if state.route is not None:  # Custom-route content is read by its strict reader after the send.
+            try:
+                content = chain_content(raw, state.task)
+            except ChainStop as stop:
+                record("failed", stop.reason)
+                raise
         self._chain_replace(call)
         state.parent, state.content, state.open = call, content, True
         state.usage, state.elapsed_milliseconds = usage, elapsed_milliseconds
@@ -1966,7 +2352,7 @@ class ProviderRun:
             }
         )
 
-    def _answer(self, endpoint: Endpoint, raw: bytes, task: Task) -> ModelAnswer:
+    def _answer(self, endpoint: Endpoint, raw: bytes, task: StageTask) -> ModelAnswer:
         if self.accounting and endpoint.provider == "latinitas-json/1":
             data = decode_json(raw)
             if isinstance(data, dict):
@@ -1981,7 +2367,7 @@ class ProviderRun:
             raise ValueError("artifact digest mismatch")
         return raw
 
-    def _completed(self, endpoint: Endpoint, task: Task, scope: tuple[Scope, ...], call: Call) -> Result:
+    def _completed(self, endpoint: Endpoint, task: StageTask, scope: tuple[Scope, ...], call: Call) -> Result:
         if self.campaign:
             campaign = self.campaign.load()
             if digest(endpoint) in campaign.invalidated_endpoints:
@@ -2003,8 +2389,13 @@ class ProviderRun:
         if call.response_artifact is None or call.response_sha256 is None:
             raise ValueError("missing response artifact")
         raw = self._artifact(call.response_artifact, call.response_sha256)
-        parsed = chain_answer(raw, task) if isinstance(call, ChainCall) else self._answer(endpoint, raw, task)
+        parsed = self._stored(endpoint, raw, task, call)
         return Result("succeeded", "reused_transport_only_not_acceptance", call.call_id, parsed)
+
+    def _stored(self, endpoint: Endpoint, raw: bytes, task: StageTask, call: Call) -> ModelAnswer:
+        """Offline read of stored response bytes with the reader of the route that produced them."""
+        hosted = isinstance(call, ChainCall) or (isinstance(call, StageCall) and hosted_route(endpoint) is not None)
+        return chain_answer(raw, task) if hosted else self._answer(endpoint, raw, task)
 
     def abandon(self, call_id: str) -> None:
         with self._lock(), self.campaign.lock() if self.campaign else contextlib.nullcontext():
@@ -2030,7 +2421,7 @@ class ProviderRun:
         call_id: str,
         *,
         endpoint: Endpoint,
-        task: Task,
+        task: StageTask,
         request_sha256: str,
         provider_request_id: str,
         response: bytes,
@@ -2059,7 +2450,7 @@ class ProviderRun:
             # sharing a model's task hash. No request is sent during reconciliation.
             if not isinstance(request, dict):
                 raise ValueError("invalid stored request")
-            if isinstance(call, ChainCall):
+            if isinstance(call, ChainCall | StageCall):
                 # Corrective history moves messages; the versioned root-task identity binds the task.
                 if call.root_task_sha256 != digest(task):
                     raise ValueError("reconciliation task mismatch")
@@ -2115,14 +2506,16 @@ class ProviderRun:
                     )
                     return Result("failed", "usage_review_required", call_id)
             try:
-                parsed = (
-                    chain_answer(response, task)
-                    if isinstance(call, ChainCall)
-                    else self._answer(endpoint, response, task)
-                )
-            except (ContractViolation, ChainStop) as error:
+                parsed = self._stored(endpoint, response, task, call)
+            except (ContractViolation, ChainStop, Abstained) as error:
                 # Reconciliation never dispatches a correction: a repairable answer still raises below.
-                reason = error.reason if isinstance(error, ChainStop) else "contract_violation"
+                # A valid abstention is an unresolved linguistic outcome, recorded like a dispatched one.
+                if isinstance(error, ChainStop):
+                    reason = error.reason
+                elif isinstance(error, Abstained):
+                    reason = "abstained"
+                else:
+                    reason = "contract_violation"
                 # A well-formed provider answer is recorded like a dispatched one. Malformed
                 # bytes still raise, so an operator can supply a correctly retrieved response.
                 response_path = f"{call.call_id}.response.json"

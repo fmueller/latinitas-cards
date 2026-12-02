@@ -1,12 +1,12 @@
 ---
 id: T-273-execute-adaptive-model-stages-within-durable
 title: Execute adaptive model stages within durable shared bounds
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.0.md#cli-orchestration-and-provider-boundaries
 dependencies:
     - T-272-prepare-bound-cltk-and-rule-evidence-for-adaptive
-updated_at: "2026-12-01T00:01:36Z"
+updated_at: "2026-12-02T23:14:41Z"
 ---
 
 # T-273-execute-adaptive-model-stages-within-durable Execute adaptive model stages within durable shared bounds
@@ -70,3 +70,43 @@ T-275 owns final full gate/CI. No live providers or permission reuse.
 - Coordinator handoff after T-271: these acceptance clarifications consume T-270's
   frozen contract and T-271's delivered helpers. They assign the remaining runtime
   integration to T-273; no new recipe, policy authority or model call is authorized.
+
+Delivered (consumes the frozen contract docs/v0.5.0-adaptive-model-chains.md, T-271 helpers and
+T-272 preparation; no new recipe, policy authority or contract change):
+
+- Runtime: new `adaptive_runtime` (`plan`: zero-call skip, `prepare`, `zero_call`, immutable root
+  under `adaptive-tasks/`; `comparison_proof` = `latinitas-adaptive-comparison` v1 verified against
+  call v3 records, the graph and, for every non-local stage, a stored permission's disclosed request).
+  Profile v4 dispatches only proposal plus blind counter-check (`adaptive-proposal/1`,
+  `adaptive-blind/1`); interpretation is unused and has no branch; rule-only cards make zero calls.
+- Provider: `stage_graph` (hosted Agent stages two corrections, custom routes none), permission v5/v6
+  (`graphs`, `requests`), call v3 `StageCall` with root/stage/step/parent hashes, joint card ceiling
+  (6/18 hosted, 2/6 local/custom, lower bounds dominate), pre-send-only retries, abstention as a
+  terminal unresolved outcome through chain, ledger and reconciliation. Old permissions never
+  authorize graphs. Exact completed stages are reused without charge; a completed stage is never
+  re-sent under other bindings (`completed_stage_binding_changed`); `max_output_tokens` is not a
+  stage_id input (contract section 6). `--retry-unknown` is refused on v4.
+- Orchestration/consumers: the temporary v4 refusal is lifted; v4 needs an execution-v2 record,
+  applies `adaptive_versions` and folds `graph_commitments` into `config_sha256`; v1/v3 card, task,
+  config (fixed checker digest) and wire bytes verified identical to the base.
+- Fixed T-272 defect: `ContextualAnalysis.hypothesis` no longer digests per-dispatch timing, so
+  identical preparations bind the same root.
+
+Limits handed to T-274/T-275:
+- v4 phrase cards carry `translation-N`/`roles-N`/`rendered` assertions that the mapper never
+  answers and the contract maps to nothing; their comparison fails closed as unresolved
+  (`no_comparable_card_assertion`) after both charged stages, never a crash and never acceptance.
+- Reference-solved cards would still record the per-recipe two-stage graph/Versions (unreachable
+  today: real phrase `zero_call` returns None). The missing-endpoint skip
+  (`adaptive_graph_requires_endpoints`) consumes a source-unit slot like `variant_limit`.
+- Corrections are authorized by the disclosed root request plus the disclosed append rule, not
+  per-correction body hashes. A resume with changed scope/graph reports the prerequisite reader's
+  `prerequisite_artifact_invalid`, not the provider's clearer reason; nothing is sent.
+
+Evidence: each fix observed red first (phrase counter-check crash, completed-stage re-send);
+graph-binding and hosted custom-route proof guards checked against mutants. Simplifier ran twice;
+independent high-tier review (eight lane subagents, coordinator verification, four dedicated
+verifier subagents, separate disposition verifier) found one blocker and five retained
+non-blocking findings, all fixed or disclosed above. Focused tests, Ruff, format and mypy pass;
+integrated Ruff → mypy → pytest and exact-head CI pending with T-275.
+- 2026-12-02T23:14:41Z: verification pass

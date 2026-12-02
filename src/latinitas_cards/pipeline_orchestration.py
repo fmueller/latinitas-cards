@@ -43,6 +43,8 @@ from .acceptance_records import (
     digest,
 )
 from .acceptance_registry import SUPPORT_REGISTRY
+from .adaptive_recipes import AdaptiveTask, graph_commitments
+from .adaptive_runtime import CardStages, card_key, comparison_proof, plan, stored_root
 from .claim_review import Evidence
 from .cltk_configuration import AnalysisConfiguration, build_configuration
 from .cltk_evidence import production_comparisons
@@ -67,6 +69,7 @@ from .pipeline_consumers import (
     _export,
     _form,
     _versions,
+    adaptive_graphs,
     current_cards,
     load_run,
     load_source,
@@ -150,7 +153,7 @@ type AnyExecution = Execution | ExecutionV2
 
 class RequestContext(Record):
     endpoint: Endpoint
-    task: ModelTask | FormAdditionsTask
+    task: ModelTask | FormAdditionsTask | AdaptiveTask
     recipe: Text
     scope: tuple[Scope, ...]
 
@@ -217,6 +220,10 @@ def _config(profile: PipelineProfile, analysis: str | None = None) -> str:
     }
     if analysis is not None:
         config["analysis_configuration"] = analysis
+    if profile.version == 4:
+        # Every disclosed graph, so any graph change is a new configuration; v1-v3 digests are unchanged.
+        assert analysis is not None
+        config["graphs"] = graph_commitments(g for g in adaptive_graphs(profile, analysis).values() if g)
     return digest(config)
 
 
@@ -255,7 +262,8 @@ def prepare(
         else Objectives(format="latinitas-grammar-objectives", version=1, forms=(), phrases=())
     )
     root = output / "run"
-    current_cards(profile_path, profile, objectives, root)
+    if profile.version != 4:  # v4 cards need the run's analysis configuration; validated once it is staged.
+        current_cards(profile_path, profile, objectives, root)
     # Validate operational hard limits before allocating a run or dispatching.
     Limits(**profile.processing.model_dump(include=set(Limits.model_fields)))
     if local_only and any(
@@ -263,9 +271,9 @@ def prepare(
     ):
         raise ValueError("local_only requires all endpoints and upstream processing to be local")
     configuration = None
-    if profile.version != 3:
+    if profile.version not in (3, 4):
         if analysis_config is not None:
-            raise ValueError("--analysis-config requires a profile-v3 execution-v2 run")
+            raise ValueError("--analysis-config requires a profile-v3/v4 execution-v2 run")
     else:
         if library_resources is None:
             raise ValueError("execution v2 requires --library-resources with complete local CLTK/Stanza Latin models")
@@ -324,6 +332,8 @@ def prepare(
                 analysis_configuration_sha256=digest(configuration),
             )
         _atomic(staged_root / "execution.json", canonical(state))
+        if profile.version == 4:
+            current_cards(profile_path, profile, objectives, staged_root)
         _atomic(staged_root / "accounting-custody.json", canonical(profile.accounting))
         _provider(staged_root, state, profile).initialize()
         staging.rename(output)
@@ -337,6 +347,74 @@ def _task(
     objective = card.objective
     if isinstance(objective, FormObjective) and not RECIPE_ADDITIONS.get(card.recipe):
         return None
+    evidence, scopes = _sources(card, source, profile)
+    binding = card.binding.model_copy(update={"config_sha256": _config(profile, analysis)})
+    if isinstance(objective, FormObjective):
+        assert objective.form is not None
+        form = _form(source, _entry(source, objective.entry, objective.sense)[0], objective.form)
+        # Rules fixed every other card field; the task carries only facts and the requested additions.
+        additions = FormAdditionsTask(
+            format="latinitas-form-additions-task",
+            version=1,
+            task_sha256=binding.task_sha256,
+            binding=binding,
+            recipe=cast(Literal["form_translation", "ppp_translation"], card.recipe),
+            sense_key=objective.sense,
+            form=FormFacts(surface=form.text, features=form.features, source_role=form.source_role),
+            requested=requested(card.recipe),
+            source_evidence=tuple(dict.fromkeys(evidence)),
+            reference_constraints=(),
+        )
+        return additions, tuple(dict.fromkeys(scopes))
+    registry = SupportRegistry.read_json(canonical(SUPPORT_REGISTRY))
+    keys = next(e.target for e in registry.entries if e.recipe == card.recipe)
+    features = None
+    if objective.target:
+        selected_binding = next(b for b in objective.selection.bindings if b.role == objective.target)
+        features = _form(
+            source, _entry(source, selected_binding.entry, selected_binding.sense)[0], selected_binding.form
+        ).features
+    feature_values = cast(dict[str, JsonValue], features.model_dump(exclude_none=True)) if features else {}
+    values: dict[str, JsonValue] = {
+        "meaning": profile.language,
+        "features": feature_values,
+        "context": "selected controlled phrase",
+        **feature_values,
+    }
+    target: dict[str, JsonValue] = {key: values[key] for key in keys}
+    pattern = next(p for p in source.data.patterns if p.key == objective.selection.pattern)
+    contexts = objective.reference.contexts if card.recipe == "phrase_translation" else ()
+    request_objective = canonical(
+        {
+            "recipe": card.recipe,
+            "family": pattern.family,
+            "function_words": pattern.function_words,
+            "bindings": objective.selection.bindings,
+            "contexts": contexts,
+            "target": objective.target,
+            "distinction": objective.distinction,
+            "assertions": tuple({"id": a.id, "kind": a.kind} for a in card.claims.assertions),
+        }
+    ).decode()
+    # Repeated entries or contexts share identical evidence and scopes; distinct equal-length contexts share a scope.
+    evidence, scopes = list(dict.fromkeys(evidence)), list(dict.fromkeys(scopes))
+    task = ModelTask(
+        format="latinitas-model-task",
+        version=1,
+        task_sha256=binding.task_sha256,
+        binding=binding,
+        objective=request_objective,
+        target=target,
+        source_evidence=tuple(evidence),
+        reference_constraints=(),
+    )
+    task.validate_recipe(card.recipe)
+    return task, tuple(scopes)
+
+
+def _sources(card: Rendered, source: Source, profile: PipelineProfile) -> tuple[list[Evidence], list[Scope]]:
+    """The card's confirmed source cells, entries and, for phrases, pattern and contexts, with their data scopes."""
+    objective = card.objective
     bindings = (
         ((objective.entry, objective.sense, objective.form, objective.anchors),)
         if isinstance(objective, FormObjective)
@@ -394,40 +472,8 @@ def _task(
                 language=profile.language,
             )
         )
-    binding = card.binding.model_copy(update={"config_sha256": _config(profile, analysis)})
     if isinstance(objective, FormObjective):
-        assert objective.form is not None
-        form = _form(source, _entry(source, objective.entry, objective.sense)[0], objective.form)
-        # Rules fixed every other card field; the task carries only facts and the requested additions.
-        additions = FormAdditionsTask(
-            format="latinitas-form-additions-task",
-            version=1,
-            task_sha256=binding.task_sha256,
-            binding=binding,
-            recipe=cast(Literal["form_translation", "ppp_translation"], card.recipe),
-            sense_key=objective.sense,
-            form=FormFacts(surface=form.text, features=form.features, source_role=form.source_role),
-            requested=requested(card.recipe),
-            source_evidence=tuple(dict.fromkeys(evidence)),
-            reference_constraints=(),
-        )
-        return additions, tuple(dict.fromkeys(scopes))
-    registry = SupportRegistry.read_json(canonical(SUPPORT_REGISTRY))
-    keys = next(e.target for e in registry.entries if e.recipe == card.recipe)
-    features = None
-    if objective.target:
-        selected_binding = next(b for b in objective.selection.bindings if b.role == objective.target)
-        features = _form(
-            source, _entry(source, selected_binding.entry, selected_binding.sense)[0], selected_binding.form
-        ).features
-    feature_values = cast(dict[str, JsonValue], features.model_dump(exclude_none=True)) if features else {}
-    values: dict[str, JsonValue] = {
-        "meaning": profile.language,
-        "features": feature_values,
-        "context": "selected controlled phrase",
-        **feature_values,
-    }
-    target: dict[str, JsonValue] = {key: values[key] for key in keys}
+        return evidence, scopes
     pattern = next(p for p in source.data.patterns if p.key == objective.selection.pattern)
     supplied_pattern = canonical(pattern).decode()
     evidence.append(
@@ -454,32 +500,7 @@ def _task(
                 language=profile.language,
             )
         )
-    request_objective = canonical(
-        {
-            "recipe": card.recipe,
-            "family": pattern.family,
-            "function_words": pattern.function_words,
-            "bindings": objective.selection.bindings,
-            "contexts": contexts,
-            "target": objective.target,
-            "distinction": objective.distinction,
-            "assertions": tuple({"id": a.id, "kind": a.kind} for a in card.claims.assertions),
-        }
-    ).decode()
-    # Repeated entries or contexts share identical evidence and scopes; distinct equal-length contexts share a scope.
-    evidence, scopes = list(dict.fromkeys(evidence)), list(dict.fromkeys(scopes))
-    task = ModelTask(
-        format="latinitas-model-task",
-        version=1,
-        task_sha256=binding.task_sha256,
-        binding=binding,
-        objective=request_objective,
-        target=target,
-        source_evidence=tuple(evidence),
-        reference_constraints=(),
-    )
-    task.validate_recipe(card.recipe)
-    return task, tuple(scopes)
+    return evidence, scopes
 
 
 def _stage(root: Path, state: AnyExecution, card: Rendered, name: StageName, envelope: dict[str, object]) -> str:
@@ -497,7 +518,7 @@ def _stage(root: Path, state: AnyExecution, card: Rendered, name: StageName, env
 
 def _analyze(root: Path, state: AnyExecution, card: Rendered, source: Source) -> dict[str, object]:
     profile_version: int = load_run(root).profile.version
-    cltk_mode = profile_version == 3
+    cltk_mode = profile_version in (3, 4)
     resources = Path(state.library_resources) if state.library_resources else None
     library: CLTKLatinLibrary | CLTKAnalysisV2 | LocalStanza | None
     if cltk_mode:
@@ -748,6 +769,8 @@ def _model_envelope(
             update={"processing": profile.processing.model_copy(update={"max_output_tokens": max_output_tokens})}
         )
     source = load_source(Path(saved.profile_path), profile)
+    if profile.version == 4:
+        return _adaptive_envelope(root, card, source, profile, role)
     built = _task(card, source, profile, _analysis(load_execution(root)))
     if built is None:
         raise ValueError("rule-only card has no model invocation")
@@ -767,6 +790,47 @@ def _model_envelope(
     envelope["semantic_comparison"] = compare_source_answers(
         source, card, task, proposal.answer, result.answer, calls[proposal.call_id], calls[result.call_id]
     )
+    return envelope
+
+
+def _adaptive_stages(root: Path, card: Rendered, source: Source, profile: PipelineProfile) -> CardStages:
+    """The card's stored root with its current graph and scope; never re-analyzed or re-prepared here."""
+    analysis = _analysis(load_execution(root))
+    assert analysis is not None
+    graph = adaptive_graphs(profile, analysis)[card.recipe]
+    if graph is None or not graph.stages:
+        raise ValueError("card has no adaptive model stage")
+    return CardStages(
+        stored_root(root, card), graph, tuple(dict.fromkeys(_sources(card, source, profile)[1])), card_key(card)
+    )
+
+
+def _adaptive_envelope(
+    root: Path, card: Rendered, source: Source, profile: PipelineProfile, role: Role
+) -> dict[str, object]:
+    stages = _adaptive_stages(root, card, source, profile)
+    provider = _provider(root, load_execution(root), profile)
+    result = provider.stage_completed(role, stages.task, stages.graph, stages.scope, stages.key)
+    if result is None or result.answer is None:
+        raise ValueError("missing successful adaptive stage")
+    envelope: dict[str, object] = {
+        "task": stages.task,
+        "graph": stages.graph,
+        "result": result.answer,
+        "call_id": result.call_id,
+    }
+    if role == "proposal":
+        return envelope
+    proposal = provider.stage_completed("proposal", stages.task, stages.graph, stages.scope, stages.key)
+    if proposal is None or proposal.answer is None:
+        raise ValueError("missing successful adaptive stages")
+    calls = {call.call_id: call for call in provider.calls()}
+    assert proposal.call_id is not None and result.call_id is not None
+    semantic = compare_source_answers(
+        source, card, stages.task, proposal.answer, result.answer, calls[proposal.call_id], calls[result.call_id]
+    )
+    envelope["semantic_comparison"] = semantic
+    envelope["adaptive_comparison"] = comparison_proof(root, provider, stages, str(semantic["relation"]))
     return envelope
 
 
@@ -925,8 +989,8 @@ def execute(
         if canonical(profile.accounting) != canonical(original_accounting):
             raise ValueError("accounting mode/purpose is immutable for a run; use its original profile")
         if isinstance(state, ExecutionV2):
-            if profile.version != 3:
-                raise ValueError("execution v2 requires its original profile version 3")
+            if profile.version not in (3, 4):
+                raise ValueError("execution v2 requires its original profile version 3 or 4")
             analysis_configuration(root, state)
         elif any(
             _has_v2_evidence(p)
@@ -935,6 +999,9 @@ def execute(
         ):
             # Only execution v2 writes these; a v1 record cannot re-analyze and overwrite them.
             raise ValueError("execution v1 record conflicts with retained execution-v2 analyses")
+        if retry_unknown and profile.version == 4:
+            # v4 stages never re-dispatch an unknown call; reconciliation is the only way out.
+            raise ValueError("--retry-unknown is not available for profile v4; reconcile the unknown call")
         source = load_source(path, profile)
         cards, skipped = current_cards(path, profile, saved.objectives, root)
         provider = _provider(root, state, profile)
@@ -993,7 +1060,22 @@ def execute(
         llm_off = offline or not any(provider.endpoints.values())
         disclosures: list[object] = []
         tasks: dict[tuple[str, str], tuple[Task, tuple[Scope, ...]]] = {}
-        if not llm_off:
+        plans: dict[tuple[str, str], CardStages | str] = {}
+        if not llm_off and profile.version == 4:
+            # v4 never builds legacy tasks or prompts: each card is prepared or skipped before any reservation.
+            assert isinstance(state, ExecutionV2)
+            v2 = analyzer(root, state)
+            assert isinstance(v2, CLTKAnalysisV2)
+            graphs = adaptive_graphs(profile, state.analysis_configuration_sha256)
+            for card in cards:
+                graph = graphs[card.recipe]  # current_cards built only cards whose recipe has a graph.
+                assert graph is not None
+                scope = tuple(dict.fromkeys(_sources(card, source, profile)[1]))
+                planned = plan(root, card, source, graph, scope, _config(profile, _analysis(state)), v2)
+                plans[card.claims.note_id, card.claims.card_key] = planned
+                if isinstance(planned, CardStages):
+                    disclosures.append(decode_json(provider.stage_disclosure(planned.task, graph, scope)))
+        elif not llm_off:
             for card in cards:
                 built = _task(card, source, profile, _analysis(state))
                 if built is None:
@@ -1001,6 +1083,7 @@ def execute(
                 tasks[card.claims.note_id, card.claims.card_key] = built
                 task, scope = built
                 disclosures.append(decode_json(provider.disclosure(task, scope, recipe=card.recipe)))
+        if not llm_off:
             disclosure_text = canonical(
                 {"run_id": state.run_id, "config_sha256": _config(profile, _analysis(state)), "tasks": disclosures}
             ).decode()
@@ -1052,6 +1135,14 @@ def execute(
                         row["analysis_sha256"] = hashlib.sha256(card.analysis_path.read_bytes()).hexdigest()
                     elif llm_off:
                         row = {"state": "not_requested", "reason": "LLM-off"}
+                    elif profile.version == 4:
+                        planned = plans[card.claims.note_id, card.claims.card_key]
+                        if isinstance(planned, str):
+                            row = {"state": "not_requested", "reason": planned}
+                        else:
+                            row, reuse = _adaptive_row(
+                                root, state, card, provider, planned, name, permission, cancellation, profile
+                            )
                     elif (card.claims.note_id, card.claims.card_key) not in tasks:
                         row = {"state": "not_requested", "reason": "rule_only_no_model_additions"}
                     else:
@@ -1202,6 +1293,59 @@ def execute(
         return {**cast(dict[str, object], decode_json(data)), "review": pair_state(output, data)}
 
 
+def _adaptive_row(
+    root: Path,
+    state: AnyExecution,
+    card: Rendered,
+    provider: ProviderRun,
+    stages: CardStages,
+    name: StageName,
+    permission: HostedPermission | None,
+    cancellation: Event,
+    profile: PipelineProfile,
+) -> tuple[dict[str, object], str]:
+    """One v4 stage row: reuse an exact completed stage or dispatch it; the counter-check needs the proposal."""
+    role: Role = "proposal" if name == "propose" else "counter_check"
+    endpoint = provider.endpoints[role]
+    assert endpoint is not None
+    credential = os.environ.get(endpoint.credential_ref) if endpoint.credential_ref else None
+    completed = provider.stage_completed(role, stages.task, stages.graph, stages.scope, stages.key)
+    proposal = None
+    if role == "counter_check":
+        proposal = provider.stage_completed("proposal", stages.task, stages.graph, stages.scope, stages.key)
+        if proposal is None:
+            return {"state": "deferred", "reason": "prerequisite_proposal_incomplete"}, "not_processed"
+    if completed is None and endpoint.credential_ref and not credential:
+        return {"state": "deferred", "reason": "missing_runtime_credential"}, "not_processed"
+    context = RequestContext(endpoint=endpoint, task=stages.task, recipe=card.recipe, scope=stages.scope)
+    _immutable(root / "request-contexts" / (digest(context) + ".json"), canonical(context))
+    prior = {call.call_id for call in provider.calls()}
+    result = completed or provider.stage(
+        role,
+        stages.task,
+        stages.graph,
+        card_key=stages.key,
+        scope=stages.scope,
+        transport=HTTPTransport(credential),
+        token_bound=None if profile.accounting else input_token_bound(endpoint),
+        permission=permission,
+        cancel=cancellation,
+    )
+    row = asdict(result)
+    dispatched = any(c.call_id not in prior and c.reason != "not_dispatched" for c in provider.calls())
+    reuse = "reused" if completed else "processed" if dispatched else "not_processed"
+    if result.answer is not None:
+        row["reason"] = "transport_only_not_acceptance"
+        envelope = _model_envelope(root, card, role)
+        if role == "counter_check":
+            assert proposal is not None and proposal.answer is not None
+            row["semantic_comparison"] = cast(dict[str, object], envelope["semantic_comparison"])["relation"]
+            row["authority"] = "transport_only_not_acceptance"
+            row["comparison"] = asdict(compare_answers(proposal.answer, result.answer))
+        row["stage_id"] = _stage(root, state, card, name, envelope)
+    return row, reuse
+
+
 def input_token_bound(endpoint: Endpoint) -> Callable[[bytes], int] | None:
     """No installed adapter qualifies complete service-side input accounting.
 
@@ -1242,7 +1386,7 @@ def reconcile_call(
             context = RequestContext.read_json(path.read_bytes())
             if path.stem != digest(context):
                 raise ValueError("request context digest mismatch")
-            if digest(context.endpoint) == call.endpoint_sha256 and context.task.task_sha256:
+            if digest(context.endpoint) == call.endpoint_sha256:
                 try:
                     result = provider.reconcile(
                         call_id,

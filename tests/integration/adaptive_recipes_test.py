@@ -574,7 +574,7 @@ def test_graph_and_versions_successors() -> None:
     assert adaptive_recipes.graph_commitments((other, hosted)) == adaptive_recipes.graph_commitments((hosted, other))
 
 
-def test_profile_v4_keeps_v3_keys_and_refuses_runs_before_any_call(tmp_path: Any) -> None:
+def test_profile_v4_keeps_v3_keys_and_needs_execution_v2_before_any_call(tmp_path: Any) -> None:
     from grammar_pipeline_test import runner, write
     from production_presentation_test import production_fixture
 
@@ -599,7 +599,9 @@ def test_profile_v4_keeps_v3_keys_and_refuses_runs_before_any_call(tmp_path: Any
         if command == "adapt":
             arguments[2:2] = ["--kind", "phrase-inputs"]
         result = runner.invoke(app, [*arguments, "--output", str(tmp_path / command), "--json"])
-        assert result.exit_code != 0 and "adaptive-chain runtime" in result.output
+        # v4 cards bind an execution-v2 analysis configuration: never legacy Versions or prompts without one.
+        expected = "prepared execution-v2 run" if command == "adapt" else "execution v2 requires --library-resources"
+        assert result.exit_code != 0 and expected in result.output
         assert not (tmp_path / command).exists()
 
 

@@ -586,3 +586,12 @@ def test_contextual_analysis_is_one_document_of_distinct_non_overlapping_spans(l
     other = contextual_analysis(analyzer, "amās amās", (("b", (5, 9), (AMAS,), ()),)).constituents[0]
     with pytest.raises(ValueError, match="same analyzed document"):
         ContextualAnalysis(text="amās", configuration_sha256=analyzer.configuration_sha256, constituents=(first, other))
+
+
+def test_identical_preparations_bind_the_same_root(tmp_path: Path, library: Library) -> None:
+    # Per-dispatch timing and raw streams must not change the root; otherwise resume could not reuse
+    # an exact completed stage and would re-send it as new work.
+    source, objective, binding = phrase(tmp_path, "preposition-noun", {"object": ("n", "abl")})
+    ablative = ("porta", "NOUN", "Case=Abl|Gender=Fem|Number=Sing")
+    roots = {prepare(source, objective, binding, library(words(("cum", "ADP", ""), ablative))[0]).task for _ in "ab"}
+    assert len({task.root_task_sha256 for task in roots}) == 1

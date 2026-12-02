@@ -27,7 +27,7 @@ from pydantic_ai.providers.openai import OpenAIProvider  # noqa: E402
 from pydantic_ai.usage import UsageLimits  # noqa: E402
 
 from .acceptance_records import canonical, decode_json  # noqa: E402
-from .adaptive_recipes import answer_fields  # noqa: E402
+from .adaptive_recipes import Abstained, answer_fields  # noqa: E402
 from .form_additions import ContractViolation  # noqa: E402
 from .providers import (  # noqa: E402
     ChainStop,
@@ -246,7 +246,8 @@ def initial_body(endpoint: Endpoint, route: RouteProfile, task: StageTask, role:
 
 def run_chain(run: ProviderRun, state: _Chain) -> ModelAnswer:
     """Run one role/card chain with Agent-owned typed validation and at most two corrections."""
-    task = state.task
+    task, route = state.task, state.route
+    assert route is not None  # Custom-route stages never reach the Agent.
     mapped: list[ModelAnswer] = []
 
     def send(body: bytes) -> bytes:
@@ -259,7 +260,7 @@ def run_chain(run: ProviderRun, state: _Chain) -> ModelAnswer:
             # A local write failed while the chain held the run locks: review, never retry or relabel.
             raise ChainStop("local_persistence_failed", "unknown") from None
 
-    agent = _agent(state.endpoint, state.route, task, state.chain.max_corrections, send)
+    agent = _agent(state.endpoint, route, task, state.chain.max_corrections, send)
 
     @agent.output_validator
     def domain(ctx: RunContext[None], output: Any) -> Any:
@@ -274,6 +275,9 @@ def run_chain(run: ProviderRun, state: _Chain) -> ModelAnswer:
             raise ChainStop("lenient_library_parse")
         try:
             mapped.append(typed_answer(task, typed))
+        except Abstained:
+            # A valid abstention is an unresolved answer: terminal, never reprompted or called malformed.
+            raise ChainStop("abstained") from None
         except ContractViolation:
             raise ChainStop("contract_violation") from None
         except ValueError:
@@ -284,7 +288,7 @@ def run_chain(run: ProviderRun, state: _Chain) -> ModelAnswer:
         agent.run_sync(
             canonical(model_input(task)).decode(),
             instructions=instruction(task, prompt_versions(task)[state.role]),
-            model_settings=cast(Any, _settings(state.route, run.limits.max_output_tokens)),
+            model_settings=cast(Any, _settings(route, run.limits.max_output_tokens)),
             usage_limits=UsageLimits(request_limit=state.chain.max_corrections + 1),
         )
     except ChainStop:

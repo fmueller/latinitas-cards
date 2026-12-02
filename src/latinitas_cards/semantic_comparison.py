@@ -6,13 +6,22 @@ from typing import Literal
 
 from .acceptance import check_envelope
 from .acceptance_records import Assertion, Check, decode_json, digest
+from .adaptive_recipes import AdaptiveTask
 from .form_additions import FormAdditionsTask
 from .meaning_evidence import meaning_checks
 from .phrase_inputs import Features
 from .pipeline_consumers import Rendered, Source, source_claims
-from .providers import Call, ModelAnswer, Task, prompt_versions
+from .providers import Call, ModelAnswer, StageTask, prompt_versions
 
 VERSION = "source-role-comparison/1"
+# Assertion IDs mapper adaptive-assertions/1 produces per recipe; a v4 stage answers only these.
+ADAPTIVE_IDS = {
+    "form_translation": {"translation"},
+    "ppp_translation": {"translation"},
+    "phrase_translation": {"translation", "roles"},
+    "phrase_recognition": {"target-features", "target-contribution"},
+    "phrase_form_cloze": {"target-surface"},
+}
 type Relation = Literal["equivalent", "compatible_alternatives", "contradiction", "unresolved"]
 
 
@@ -38,7 +47,7 @@ def _content(assertion: Assertion) -> dict[str, object] | None:
 def compare_source_answers(
     source: Source,
     card: Rendered,
-    task: Task,
+    task: StageTask,
     proposal: ModelAnswer,
     counter: ModelAnswer,
     proposal_call: Call,
@@ -60,11 +69,13 @@ def compare_source_answers(
         meaning_results.append(meanings)
         constraints = tuple(dict.fromkeys((*constraints, *references)))
     # A form-additions task asks only for its additions; rules own every other assertion.
-    expected_ids = (
-        {r.name for r in task.requested}
-        if isinstance(task, FormAdditionsTask)
-        else {a.id for a in card.claims.assertions}
-    )
+    if isinstance(task, AdaptiveTask):
+        # Only card assertions a v4 stage answers are compared; the blind check stays unresolved without one.
+        expected_ids = ADAPTIVE_IDS[task.request.recipe]
+    elif isinstance(task, FormAdditionsTask):
+        expected_ids = {r.name for r in task.requested}
+    else:
+        expected_ids = {a.id for a in card.claims.assertions}
     proposal_ids = [a.id for a in proposal.assertions]
     counter_ids = [a.id for a in counter.assertions]
     complete = (
@@ -77,6 +88,10 @@ def compare_source_answers(
     coverage_objections = global_objections
     if not complete:
         coverage_objections = (*coverage_objections, "incomplete_model_assertion_coverage")
+    compared = tuple(a.id for a in card.claims.assertions if a.id in expected_ids)
+    if not compared:
+        # v4 phrase cards carry no assertion the stage answers (no frozen mapping), so nothing is compared.
+        coverage_objections = (*coverage_objections, "no_comparable_card_assertion")
     comparisons = []
     for assertion in (a for a in card.claims.assertions if a.id in expected_ids):
         answers = tuple(
@@ -169,11 +184,13 @@ def compare_source_answers(
     }
     blind_check = Check(
         id="blind/transport",
-        assertion_ids=tuple(a.id for a in card.claims.assertions if a.id in expected_ids),
+        assertion_ids=compared or tuple(a.id for a in card.claims.assertions),
         method="blind_model",
         version=prompt_versions(task)["counter_check"],
-        result="pass" if complete and not global_objections and not global_alternatives else "unresolved",
-        evidence=task.source_evidence,
+        result="pass" if compared and complete and not global_objections and not global_alternatives else "unresolved",
+        evidence=tuple(i.evidence for i in task.request.evidence)
+        if isinstance(task, AdaptiveTask)
+        else task.source_evidence,
         alternatives=global_alternatives,
         objections=coverage_objections,
         input_sha256=digest(blind_envelope),
