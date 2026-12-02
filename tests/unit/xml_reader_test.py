@@ -150,9 +150,11 @@ def test_explicit_end_after_markup_split_at_a_read(
 def test_only_the_shared_module_creates_expat_parsers() -> None:
     creators = []
     for path in sorted((ROOT / "src/latinitas_cards").rglob("*.py")):
-        for node in ast.walk(ast.parse(path.read_text())):
+        source = path.read_text()
+        for node in ast.walk(ast.parse(source)):
             if isinstance(node, ast.Attribute) and node.attr == "ParserCreate":
                 creators.append(path.name)
-            elif isinstance(node, ast.ClassDef) and node.name == "_EventReader":
+            # cltk_isolation's security-event pipe reader shares the name but parses no XML.
+            elif isinstance(node, ast.ClassDef) and node.name == "_EventReader" and "expat" in source:
                 creators.append(f"{path.name}:_EventReader")
     assert creators == ["xml_reader.py"]
