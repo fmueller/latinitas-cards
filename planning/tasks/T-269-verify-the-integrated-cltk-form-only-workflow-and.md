@@ -1,7 +1,7 @@
 ---
 id: T-269-verify-the-integrated-cltk-form-only-workflow-and
 title: Verify the integrated CLTK form-only workflow and qualification handoff
-status: in_progress
+status: completed
 priority: high
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
@@ -9,7 +9,7 @@ dependencies:
     - T-267-version-form-only-production-and-presentation
     - T-268-present-actionable-exceptions-in-card-review
     - T-279-resolve-cltk-disagreements-with-independent
-updated_at: "2026-12-02T10:24:08Z"
+updated_at: "2026-12-02T17:51:49Z"
 ---
 
 # T-269-verify-the-integrated-cltk-form-only-workflow-and Verify the integrated CLTK form-only workflow and qualification handoff
@@ -127,3 +127,10 @@ avoid blocking integration/native acceptance on private inputs or unauthorized i
   a fresh T-269 cycle under the revised contract; unblocking is not acceptance.
   No repair prerequisite depends on this task and no historical result completes it.
 - 2026-12-02T10:24:06Z: Accepted T-276–T-279 repair deliveries; fresh revised-contract integration cycle, no historical acceptance reused
+- 2026-12-02T17:51:49Z: verification pass
+- Fresh cycle accepted by the coordinator as an integration checkpoint on delivered
+  head 11e2b69 (src/tests diff c251528b) with Build 46932572271 green for Python
+  3.13/3.14; see docs/v0.5.0-cltk-integration.md and the pass verification at
+  2026-12-02T17:51:49Z. Limits: E11 NOT-ATTAINABLE (maintainer-approved), no genuine
+  human-positive review, P6 deleted-stages boundary. Not T-200/T-201, automatic
+  policy or release approval; the historical failed receipt above stays intact.
