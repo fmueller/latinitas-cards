@@ -171,7 +171,21 @@ def load_execution(root: Path) -> AnyExecution:
     raw = decode_json(data)
     if isinstance(raw, dict) and raw.get("format") == "latinitas-pipeline-execution" and raw.get("version") == 2:
         return ExecutionV2.read_json(data)
+    # Only execution-v2 preparation writes this file; a v1 record beside it is a downgrade.
+    if os.path.lexists(root / "analysis-config.json"):
+        raise ValueError("execution v1 record conflicts with the run's analysis configuration")
     return Execution.read_json(data)
+
+
+def _has_v2_evidence(path: Path) -> bool:
+    """Whether a retained record's own versions name the execution-v2 analyzer (never model/reviewer text)."""
+    try:
+        raw = decode_json(path.read_bytes())
+    except (OSError, ValueError):
+        return False  # Unreadable or malformed records keep their existing per-card handling.
+    versions = raw.get("versions") if isinstance(raw, dict) else None
+    analyzer = versions.get("analyzer") if isinstance(versions, dict) else None
+    return isinstance(analyzer, str) and analyzer.startswith("cltk-latin/2:")
 
 
 def analysis_configuration(root: Path, state: ExecutionV2) -> AnalysisConfiguration:
@@ -914,6 +928,13 @@ def execute(
             if profile.version != 3:
                 raise ValueError("execution v2 requires its original profile version 3")
             analysis_configuration(root, state)
+        elif any(
+            _has_v2_evidence(p)
+            for pattern in ("stages/*.json", "analyses/*.json", "artifacts/*.json", "decisions/*/*.json")
+            for p in root.glob(pattern)
+        ):
+            # Only execution v2 writes these; a v1 record cannot re-analyze and overwrite them.
+            raise ValueError("execution v1 record conflicts with retained execution-v2 analyses")
         source = load_source(path, profile)
         cards, skipped = current_cards(path, profile, saved.objectives, root)
         provider = _provider(root, state, profile)

@@ -200,11 +200,18 @@ def test_execution_v2_preparation_binds_configuration_and_keeps_v1_runs(
         workflow.reconcile_call(
             root, "unknown", response=None, abandon=True, request_sha256=None, provider_request_id=None
         )
-    # Historical execution-v1 records stay readable and are not upgraded.
+    # A downgraded record beside the run's v2 configuration is tampering, refused before
+    # resume can overwrite execution-v2 analyses with the historical adapter.
     legacy = json.loads((root / "execution.json").read_bytes())
     del legacy["analysis_configuration_sha256"]
     legacy.update(version=1, library_resources=None)
     (root / "execution.json").write_bytes(canonical(legacy))
+    with pytest.raises(ValueError, match="analysis configuration"):
+        workflow.load_execution(root)
+    downgraded = runner.invoke(app, ["pipeline", "resume", "--run", str(root), "--json"])
+    assert downgraded.exit_code != 0 and "analysis configuration" in downgraded.output
+    # Historical execution-v1 runs never had that file; they stay readable and are not upgraded.
+    stored = stored.rename(tmp_path / "removed-analysis-config.json")
     assert type(workflow.load_execution(root)) is workflow.Execution
     legacy["analysis_configuration_sha256"] = execution.analysis_configuration_sha256
     (root / "execution.json").write_bytes(canonical(legacy))
@@ -219,7 +226,10 @@ def test_execution_v2_preparation_binds_configuration_and_keeps_v1_runs(
 
 def test_execution_v2_reanalysis_reuses_identical_observations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from cltk_fakes import install_v2
+    from grammar_pipeline_test import runner
     from production_presentation_test import production_fixture
+
+    from latinitas_cards.cli import app
 
     profile, objectives = production_fixture(tmp_path)
 
@@ -238,3 +248,21 @@ def test_execution_v2_reanalysis_reuses_identical_observations(tmp_path: Path, m
     # Timing, raw streams and temporary paths differ per dispatch; identical observations must not churn reviews.
     call("stage", "analyze", "--run", str(root))
     assert {p: p.read_bytes() for p in first} == first
+    # Downgrading the record and removing its configuration must not let the historical
+    # adapter re-analyze over retained execution-v2 evidence.
+    legacy = json.loads((root / "execution.json").read_bytes())
+    del legacy["analysis_configuration_sha256"]
+    legacy.update(version=1, library_resources=None)
+    (root / "execution.json").write_bytes(canonical(legacy))
+    (root / "analysis-config.json").unlink()
+    for command in (["resume", "--run", str(root)], ["stage", "analyze", "--run", str(root)]):
+        refused = runner.invoke(app, ["pipeline", *command, "--json"])
+        assert refused.exit_code != 0 and "retained execution-v2 analyses" in refused.output
+    assert {p: p.read_bytes() for p in first} == first
+    # Removing analyses, check artifacts and decisions still leaves v2 stage records.
+    for path in (*root.glob("analyses/*.json"), *root.glob("artifacts/*.json"), *root.glob("decisions/*/*.json")):
+        path.unlink()
+    refused = runner.invoke(app, ["pipeline", "resume", "--run", str(root), "--json"])
+    assert refused.exit_code != 0 and "retained execution-v2 analyses" in refused.output
+    assert {p: p.read_bytes() for p in first if p.exists()} == {p: b for p, b in first.items() if p.exists()}
+    assert not list(root.glob("analyses/*.json"))
