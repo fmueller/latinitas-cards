@@ -770,6 +770,15 @@ def _render_form(
     return prompt, answer, tuple(assertions), material, entry.identity
 
 
+# Constituent word order after the pattern's function words; v4 preparation spans the same text.
+PHRASE_ORDER = {
+    "preposition-noun": ("object",),
+    "noun-genitive": ("head", "dependent"),
+    "adjective-noun": ("head", "modifier"),
+    "verb-noun": ("subject", "object", "verb"),
+}
+
+
 def _render_phrase(
     source: Source, objective: PhraseObjective, language: str
 ) -> tuple[str, str, tuple[Assertion, ...], str, str]:
@@ -810,13 +819,7 @@ def _render_phrase(
     for reading in readings:
         if set(reading.features) != set(forms) or any(reading.features[r] != f.features for r, f in forms.items()):
             raise ValueError("contextual reference contradicts bound morphology")
-    order = {
-        "preposition-noun": ("object",),
-        "noun-genitive": ("head", "dependent"),
-        "adjective-noun": ("head", "modifier"),
-        "verb-noun": ("subject", "object", "verb"),
-    }[pattern.family]
-    words = [*pattern.function_words, *(forms[r].text for r in order if r in forms)]
+    words = [*pattern.function_words, *(forms[r].text for r in PHRASE_ORDER[pattern.family] if r in forms)]
     text = " ".join(words)
     assertions = [
         _assertion(

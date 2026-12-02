@@ -22,7 +22,7 @@ from .phrase_inputs import Features
 
 PINNED_SOURCE = "Charles E. Bennett, New Latin Grammar"
 # Analyzer outputs and derived resolutions are never independent references or human-review evidence.
-DEPENDENT_SOURCES = frozenset({"bound-cltk-comparison", "cltk-resolution"})
+DEPENDENT_SOURCES = frozenset({"bound-cltk-comparison", "cltk-resolution", "cltk-analysis"})
 type Status = Literal["reference-resolved", "independently-supported", "unresolved", "unavailable"]
 type Code = Literal[
     "reference_resolved", "analyzer_query_only", "isolation_unavailable", "independent_support_unresolved"
