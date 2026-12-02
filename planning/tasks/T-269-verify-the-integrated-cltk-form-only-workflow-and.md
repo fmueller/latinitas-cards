@@ -1,7 +1,7 @@
 ---
 id: T-269-verify-the-integrated-cltk-form-only-workflow-and
 title: Verify the integrated CLTK form-only workflow and qualification handoff
-status: blocked
+status: in_progress
 priority: high
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
@@ -9,7 +9,7 @@ dependencies:
     - T-267-version-form-only-production-and-presentation
     - T-268-present-actionable-exceptions-in-card-review
     - T-279-resolve-cltk-disagreements-with-independent
-updated_at: "2026-12-01T04:18:18Z"
+updated_at: "2026-12-02T10:24:08Z"
 ---
 
 # T-269-verify-the-integrated-cltk-form-only-workflow-and Verify the integrated CLTK form-only workflow and qualification handoff
@@ -126,3 +126,4 @@ avoid blocking integration/native acceptance on private inputs or unauthorized i
   accepted delivery, the coordinator may use supported Taskrail unblock to schedule
   a fresh T-269 cycle under the revised contract; unblocking is not acceptance.
   No repair prerequisite depends on this task and no historical result completes it.
+- 2026-12-02T10:24:06Z: Accepted T-276–T-279 repair deliveries; fresh revised-contract integration cycle, no historical acceptance reused

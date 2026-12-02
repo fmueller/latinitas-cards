@@ -118,10 +118,22 @@ without an attested cell stay unresolved); corroboration or unknown with that su
 `independently-supported`.
 Otherwise the comparison stays `unresolved` and the card withheld. A failed or open
 independent check never passes because CLTK agrees, analyzer output and prepared
-queries never count as references, and unavailable analysis stays unavailable. The
-whole-card human review can still cover an unresolved linguistic gap with fresh
-non-analyzer evidence, but never a disagreement whose independent check fails, nor
-unavailable analysis, isolation or setup failures.
+queries never count as references, and unavailable analysis stays unavailable.
+The whole-card human review (`pipeline review`, fresh non-analyzer evidence for every
+displayed assertion) applies per bound comparison as follows; the card needs every
+comparison to qualify. Recording and the retained reader enforce the same rule.
+
+| Raw CLTK comparison | Independent check passes with applicable reference | Independent check fails | Independent support unresolved or missing |
+| --- | --- | --- | --- |
+| corroboration | `independently-supported`; review or an enabled policy may accept | human review allowed; resolution stays `unresolved` | human review allowed |
+| unknown | `independently-supported`; review or an enabled policy may accept | human review allowed; resolution stays `unresolved` | human review allowed |
+| disagreement, including a fully mapped split | `reference-resolved`; review or an enabled policy may accept | human acceptance refused when recording (`required_cltk_analysis`) and withheld by the retained reader | human review allowed (uncontradicted linguistic gap) |
+| unavailable | refused | refused | refused |
+
+Human review never changes the retained raw outcome or resolution, and it never
+bypasses changed sources, unsafe mapping, missing/stale analysis, unavailable
+resources/isolation or attempted communication. A review records a decision, not
+evidence that the card's Latin is correct.
 Applicable evidence remains limited to attested porta/amō/bonus cells.
 Presentation, assertions and analyzer/resource bindings invalidate affected reuse
 and human reviews. The installed automatic policy is still disabled; this example
@@ -165,12 +177,26 @@ A successful setup or CLI exit does not establish card acceptance. Inspect
 normalization changes, token misalignment and model contradictions withhold the
 affected cards. Do not remove macrons or alter quantities to match a model.
 
-The [T-269 integration receipt](v0.5.0-cltk-integration.md) records the exact
-runtime/resource configurations and pending acceptance checks. The normal
-IPv6-enabled CPython runtime encountered an import-time urllib3 socket
-probe even with all models installed. The worker denied and counted it, so those
-runs were unavailable, not offline acceptance. Do not pre-import optional libraries,
-reset audit counts or weaken the socket guard to turn that result into a pass.
+Execution v2 runs the stock CLTK worker under `linux-netns-seccomp/3` isolation on
+Linux x86-64 only, with ordinary CPython. Stock CLTK analysis qualifies exactly two
+runtime profiles: CPython 3.13.5 and 3.14.7 with the interpreter and source hashes
+pinned in [the execution-v2 contract](v0.5.0-cltk-execution-v2.md#31-qualified-platform-information-refusal-candidate),
+for example uv's `cpython-3.14.7-linux-x86_64-gnu` build. Select one with
+`uv sync --locked --dev --extra annotate --python PATH` before setup. Other
+3.13/3.14 patch releases or builds still run isolated, but stock CLTK's platform
+probe is then an unqualified process launch, so each analysis is unavailable.
+Other architectures (including aarch64), free-threaded builds and hosts without
+unprivileged user/network namespaces, seccomp or the required executable memory
+fail as setup-unavailable. There is no unisolated fallback and no custom
+interpreter is required. Each worker may record local socket-creation/loopback-bind
+capability probes and at most one qualified, never-executed `uname -p` refusal;
+every communication attempt or other process launch makes its analysis unavailable.
+
+The [T-269 integration receipt](v0.5.0-cltk-integration.md) records the fresh
+execution-v2 runtime/resource evidence and keeps the earlier execution-v1 results.
+Those historical runs counted urllib3's import-time IPv6 socket probe as a denied
+attempt and were unavailable. Do not pre-import optional libraries, reset audit
+counts or weaken the guard to turn such a result into a pass.
 
 ## One-objective proposals
 
