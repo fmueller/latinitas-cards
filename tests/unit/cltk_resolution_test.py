@@ -15,6 +15,7 @@ from latinitas_cards.cltk_configuration import build_configuration
 from latinitas_cards.cltk_execution import CLTKAnalysisV2, ComparisonV2
 from latinitas_cards.cltk_library import ComparedReading
 from latinitas_cards.cltk_resolution import GUIDANCE, Resolution, bound, report, resolve
+from latinitas_cards.form_evidence import attested_segmentation
 from latinitas_cards.latin_library import bennett_sections
 from latinitas_cards.phrase_inputs import Features
 
@@ -27,12 +28,29 @@ VERB = "Mood=Ind|Number=Sing|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act"
 (BENNETT,) = bennett_sections(101)
 DECK = Evidence("confirmed-deck-mapping", "synthetic/v", "1", "amō, amāre")
 CHECKER = "c" * 64
-ASSERTIONS = tuple(
-    Assertion(
-        id=name, kind="label", value=json.dumps({"claim": name}), selected_sense=None, alternatives=(), evidence=()
+PRESENT_2S = Features(person="2", number="singular", tense="present", mood="indicative", voice="active")
+SOURCE = {"version": 2, "lemma": "amō", "pos": "verb", "cue": "amāre", "anchors": [{"text": "amō"}, {"text": "amāre"}]}
+TARGET = {"version": 2, "surface": "amās", "features": PRESENT_2S.model_dump(), "source_role": "derived"}
+
+
+def claims(*, with_caveat: bool = False, **target: object) -> tuple[Assertion, ...]:
+    """Displayed source/target/rendered values; only the attested cell they display is an applicable reference."""
+    values = {
+        "source": SOURCE,
+        "target": {**TARGET, "anchors": [], "rule": "regular-first-present-active/1", **target},
+        "rendered": {"version": 2, "answer": "amās"},
+    }
+    caveat = Assertion(
+        id="caveat-0", kind="explanation", value="Plain caveat", selected_sense=None, alternatives=(), evidence=()
     )
-    for name in ("source", "target", "rendered")
-)
+    labels = tuple(
+        Assertion(id=name, kind="label", value=json.dumps(value), selected_sense=None, alternatives=(), evidence=())
+        for name, value in values.items()
+    )
+    return (*labels, caveat) if with_caveat else labels
+
+
+ASSERTIONS = claims()
 
 
 def check(name: str, result: str = "pass", *evidence: Evidence) -> Check:
@@ -255,3 +273,56 @@ def test_report_rows_must_follow_their_raw_outcome_and_commitments(analyze) -> N
     ):
         with pytest.raises(ValueError, match="cltk_guidance_mismatch"):
             type(field).read_json(canonical({**raw, "comparisons": comparisons, "guidance": guidance}))
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        # Passing role rule without a paradigm reference; the check still carries shared pinned sections.
+        {"rule": None, "source_role": "present_1s"},
+        # An authentic pinned table that does not contain this lexeme's exact cell.
+        {"surface": "laudās"},
+        {"surface": "amas"},
+        {"features": PRESENT_2S.model_copy(update={"person": "3"}).model_dump()},
+    ],
+)
+def test_shared_pinned_sections_are_not_applicable_references(analyze, target) -> None:  # type: ignore[no-untyped-def]
+    comparison = analyze("amās", adverb_then_verb)
+    meaning = bennett_sections(20, 23, 63, 101)
+    checks = tuple(check(a.id, "pass", DECK, *meaning) for a in ASSERTIONS)
+    assert resolve(comparison, ASSERTIONS, checks, CHECKER).status == "reference-resolved"
+    resolution = resolve(comparison, claims(**target), checks, CHECKER)
+    assert resolution.status == "unresolved"
+    rows = {a.assertion_id: a for a in resolution.assertions}
+    assert rows["target"].result == "unresolved" and rows["target"].reason == "no_applicable_reference"
+
+
+def test_a_plain_text_caveat_keeps_label_applicability_and_stays_unresolved(analyze) -> None:  # type: ignore[no-untyped-def]
+    comparison = analyze("amās", adverb_then_verb)
+    assertions = claims(with_caveat=True)
+    rows = {a.assertion_id: a for a in resolve(comparison, assertions, COMPLETE, CHECKER).assertions}
+    assert [rows[n].result for n in ("source", "target", "rendered", "caveat-0")] == ["pass"] * 3 + ["unresolved"]
+
+
+@pytest.mark.parametrize("altered", [False, True])
+def test_a_displayed_stem_applies_only_its_own_attested_segmentation(analyze, altered) -> None:  # type: ignore[no-untyped-def]
+    comparison = analyze("amās", adverb_then_verb)
+    stem, segmentation = attested_segmentation("amō", "verb", "amās", PRESENT_2S)
+    assert stem is not None and segmentation
+    # The altered stem moves the boundary (amās = am + ās): same surface, different displayed claim.
+    parts = [{"role": "stem", "text": "am"}, {"role": "personal-ending", "text": "ās"}]
+    value = {**stem, "components": parts} if altered else stem
+    shown = Assertion(
+        id="stem", kind="label", value=canonical(value).decode(), selected_sense=None, alternatives=(), evidence=()
+    )
+    assertions = (*ASSERTIONS, shown)
+    checks = tuple(check(a.id, "pass", *dict.fromkeys((DECK, BENNETT, *segmentation))) for a in assertions)
+    resolution = resolve(comparison, assertions, checks, CHECKER)
+    rows = {a.assertion_id: (a.result, a.reason) for a in resolution.assertions}
+    if altered:
+        assert resolution.status == "unresolved"
+        assert rows["stem"] == rows["rendered"] == ("unresolved", "no_applicable_reference")
+        assert rows["source"][0] == rows["target"][0] == "pass"
+    else:
+        assert resolution.status == "reference-resolved"
+        assert {result for result, _ in rows.values()} == {"pass"}

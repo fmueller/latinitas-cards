@@ -12,11 +12,13 @@ from typing import Literal, Self
 
 from pydantic import model_validator
 
-from .acceptance_records import Assertion, Check, Hash, Record, Text, canonical, digest
+from .acceptance_records import Assertion, Check, Hash, Record, Text, canonical, decode_json, digest
 from .claim_review import Evidence
 from .cltk_execution import Combined, ComparisonV2, Interval, mapping_error
 from .cltk_library import Comparison
-from .latin_library import ProcessingUnavailable, bennett_sections
+from .form_evidence import attested_segmentation
+from .latin_library import ProcessingUnavailable, attested_paradigms, bennett_sections
+from .phrase_inputs import Features
 
 PINNED_SOURCE = "Charles E. Bennett, New Latin Grammar"
 # Analyzer outputs and derived resolutions are never independent references or human-review evidence.
@@ -61,6 +63,44 @@ def pinned(evidence: Sequence[Evidence]) -> tuple[bool, ...]:
             raise ValueError("pinned reference content changed")
         result.append(is_pinned)
     return tuple(result)
+
+
+def applicable_references(assertions: Sequence[Assertion]) -> dict[str, tuple[Evidence, ...]]:
+    """Pinned references applicable to each displayed assertion, from its own bound values.
+
+    Source, target and rendered labels apply only the attested table containing this lexeme's anchors and exact
+    target cell (surface with quantities, features, rule); a displayed stem applies only its attested
+    segmentation sections. Sections merely attached to every check, and any other assertion, apply to nothing.
+    """
+    try:
+        values = {a.id: decode_json(a.value) for a in assertions if a.id in ("source", "target", "stem")}
+        source, target = values.get("source"), values.get("target")
+        if not isinstance(source, dict) or not isinstance(target, dict) or target.get("rule") is None:
+            return {}
+        features = Features.model_validate(target["features"])
+        anchors = tuple(a["text"] for a in source["anchors"])
+        paradigm = next(
+            (
+                p
+                for p in attested_paradigms()
+                if (p.rule, p.lemma, p.pos) == (target["rule"], source["lemma"], source["pos"])
+                and tuple(c.surface for c in p.anchors) == anchors
+                and any((c.surface, c.features) == (target["surface"], features) for c in p.cells)
+            ),
+            None,
+        )
+        if paradigm is None:
+            return {}
+        cell = (paradigm.evidence,)
+        result: dict[str, tuple[Evidence, ...]] = {"source": cell, "target": cell, "rendered": cell}
+        if "stem" in values:
+            stem, references = attested_segmentation(paradigm.lemma, paradigm.pos, target["surface"], features)
+            del result["rendered"]
+            if stem is not None and values["stem"] == decode_json(canonical(stem)):
+                result.update(stem=references, rendered=(*cell, *references))
+        return result
+    except (ProcessingUnavailable, ValueError, TypeError, KeyError):
+        return {}
 
 
 class ReferenceCommitment(Record):
@@ -159,6 +199,7 @@ def resolve(
         )
     )
     flags = dict(zip(proofs, pinned(proofs), strict=True))
+    applicable = applicable_references(assertions)
     resolved = []
     for assertion in assertions:
         check = independent.get(assertion.id)
@@ -175,6 +216,8 @@ def resolve(
             )
         elif not any(flags[e] for e in references):
             result, reason = "unresolved", "no_pinned_reference"
+        elif not applicable.get(assertion.id) or not set(applicable[assertion.id]) <= set(references):
+            result, reason = "unresolved", "no_applicable_reference"
         else:
             result, reason = "pass", "independent_rule_with_pinned_reference"
         resolved.append(

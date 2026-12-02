@@ -6,9 +6,9 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Added
 
-- Execution-v2 pipeline runs mark a CLTK disagreement reference-resolved only when every
-  displayed claim has a passing independent rule check with a pinned Bennett reference,
-  and explain the outcome in report and review; automatic acceptance stays disabled.
+- Execution-v2 runs mark a CLTK disagreement reference-resolved only when the card's own
+  attested-form references support every displayed claim, and explain it in report and review;
+  automatic acceptance stays disabled.
 - Pipeline review files and packets lead with exact card sides, fixed explanations
   and recommended actions, with assertions, analyzer provenance and review digests below.
 - Version 3 pipeline profiles offer answer-only production cards or an optional

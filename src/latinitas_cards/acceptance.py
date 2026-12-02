@@ -500,7 +500,7 @@ class AcceptanceReader:
         from .cltk_configuration import AnalysisConfiguration
         from .cltk_execution import ComparisonV2
         from .cltk_library import BoundComparison
-        from .cltk_resolution import bound
+        from .cltk_resolution import applicable_references, bound
         from .pipeline_consumers import Analysis
         from .pipeline_profile import PRODUCTION_RECIPES
 
@@ -544,7 +544,20 @@ class AcceptanceReader:
             )
             resolutions = dict(bound(e for check in analysis.checks for e in check.evidence))
             checks = {check.id: check for check in analysis.checks}
-            permitted = ("reference-resolved", "independently-supported", *(("unresolved",) if human else ()))
+            applicable = applicable_references(self.assertions)
+
+            def permitted(c: ComparisonV2) -> bool:
+                r = resolutions[c]
+                if r.status in ("reference-resolved", "independently-supported"):
+                    return True
+                # Human review keeps its existing route for corroboration/unknown (even with a failed check);
+                # for a raw disagreement it covers only an uncontradicted linguistic gap.
+                return (
+                    human
+                    and r.status == "unresolved"
+                    and (c.outcome != "disagreement" or all(a.result != "fail" for a in r.assertions))
+                )
+
             source = decode_json(assertions["source"].value)
             target = decode_json(assertions["target"].value)
             if not isinstance(source, dict) or not isinstance(target, dict) or not isinstance(source["anchors"], list):
@@ -573,13 +586,16 @@ class AcceptanceReader:
                     and resolutions[c].assertions_sha256 == digest(self.assertions)
                     and tuple((r.assertion_id, r.assertion_sha256) for r in resolutions[c].assertions)
                     == tuple((a.id, digest(a)) for a in self.assertions)
-                    and resolutions[c].status in permitted
+                    and permitted(c)
                     # Claimed support must be the current passing checks' own committed references.
                     and (
                         resolutions[c].status == "unresolved"
                         or all(
                             checks[r.assertion_id].result == "pass"
-                            and {
+                            # The reader re-derives applicability from the bound assertions themselves.
+                            and bool(applicable.get(r.assertion_id))
+                            and set(applicable[r.assertion_id])
+                            <= {
                                 k.evidence
                                 for k in resolutions[c].reference_commitments
                                 if k.sha256 in r.reference_sha256s

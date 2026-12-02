@@ -112,13 +112,16 @@ assertions. Execution v2 records a `latinitas-cltk-resolution` v1 record (predic
 `independent-complete/1`) beside each source and target comparison. A retained
 disagreement, including a fully mapped token split, becomes `reference-resolved`
 only when every displayed assertion already has a passing independent rule check
-citing the digest-pinned Bennett edition; corroboration or unknown with that support
-is `independently-supported`.
+citing the digest-pinned Bennett sections applicable to that assertion's own attested
+paradigm cell (shared constraint sections do not count; caveats and other assertions
+without an attested cell stay unresolved); corroboration or unknown with that support is
+`independently-supported`.
 Otherwise the comparison stays `unresolved` and the card withheld. A failed or open
 independent check never passes because CLTK agrees, analyzer output and prepared
 queries never count as references, and unavailable analysis stays unavailable. The
 whole-card human review can still cover an unresolved linguistic gap with fresh
-non-analyzer evidence, but never unavailable analysis, isolation or setup failures.
+non-analyzer evidence, but never a disagreement whose independent check fails, nor
+unavailable analysis, isolation or setup failures.
 Applicable evidence remains limited to attested porta/amō/bonus cells.
 Presentation, assertions and analyzer/resource bindings invalidate affected reuse
 and human reviews. The installed automatic policy is still disabled; this example

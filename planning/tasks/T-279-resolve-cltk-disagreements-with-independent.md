@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.0.md#cltk-input-and-evidence-resolution
 dependencies:
     - T-278-prepare-bound-exact-and-vowel-normalized-cltk
-updated_at: "2026-12-02T09:33:12Z"
+updated_at: "2026-12-02T10:18:48Z"
 ---
 
 # T-279-resolve-cltk-disagreements-with-independent Resolve CLTK disagreements with independent reference evidence
@@ -72,13 +72,29 @@ Ruff→mypy→full pytest and exact-head matrix. No real human attestation or qu
   data/readers, tests/claims/docs) dispatched from the coordinator because nested fan-out was unavailable, then
   an independent disposition verifier. Fixed: terminal guidance order, relabelled analyzer output as review
   evidence, report-row consistency, untested provenance guard and reader clauses, missing split/wrong-quantity/
-  changed-isolation controls, docs wording, weak isolation assertion. Deferred: (1) human route may accept a card
-  with an independent rule fail plus disagreement (base already allowed rule fail with corroboration;
-  maintainer question); (2) reference applicability rests on writer-side rule checks, not reader recomputation
-  (unreachable today; follow-up). Comment-hygiene skipped: uncomment 3.7.0 not installed.
-- Focused gates: Ruff/format, mypy (275 files), whitespace, guard suites; tests/unit + grammar_pipeline,
-  production_presentation, pipeline_human_review, pipeline_review, cltk_evidence, corpus_output and e2e at `-n 6`:
-  1476 passed, 1 failure caused by a mid-run source edit (implementation digest) that passed alone and in two
-  final-tree reruns of the affected modules (60 passed x2). Earlier run 1470 passed. Hosted/isolation suites
+  changed-isolation controls, docs wording, weak isolation assertion. Two items first deferred were
+  corrected after the parent withheld acceptance (see the correction note below). Comment-hygiene skipped: uncomment 3.7.0 not installed.
+- Focused gates for the first delivery: Ruff/format, mypy, whitespace and guard suites passed; the broad
+  focused pytest run (1476 passed, 1 failed after a mid-run source edit) was not a clean final-bytes gate and is
+  superseded by the correction run below. The review candidate snapshot also differed from the delivered diff
+  (a later test and docstring edit), so that review covered a near-final, not the exact delivered, delta. Hosted/isolation suites
   were not touched or run. Full Ruff -> mypy -> pytest chain and exact-head matrix pending with T-269/T-275.
 - 2026-12-02T09:33:12Z: verification pass
+- Correction (parent withheld acceptance): the human route keeps corroboration/unknown review even with a
+  failed check, but no longer accepts a raw disagreement when any independent assertion fails; unavailable,
+  setup and integrity failures stay refused. Reference applicability is now assertion-specific:
+  `applicable_references` maps source/target/rendered to the attested paradigm containing the exact target
+  cell and a displayed stem only to its own attested segmentation; shared constraint sections and caveats apply
+  to nothing. `resolve` and the acceptance reader both require applicable references within the committed
+  ones. Tests: shared-section, caveat and stem applicability units; a human-route matrix (corroboration/unknown
+  with fail accepted, disagreement gap accepted, disagreement fail refused on record and by the retained reader
+  after a simulated guard-skipping writer; fail cases are monkeypatched branch counterexamples, not real
+  wrong-quantity inputs); a forged laudō shared-section resolution withheld. Each guard removal was caught by
+  mutation. Simplifier pass plus two independent reviews (authority/applicability; tests/claims) found no
+  blocking issue; required stem-branch coverage was added; optional items taken: shorter changelog, caveat note.
+- Correction gate on the final correction bytes (diff from 145c945 sha256 2f27c1b2...e40a, no edits during the
+  run): Ruff format/check and mypy (275 files) clean; tests/unit + grammar_pipeline, production_presentation,
+  pipeline_human_review, pipeline_review, cltk_evidence, corpus_output and e2e at `-n 6`: 1489 passed, 0 failed,
+  0 skipped. A later changelog-only edit reran its consuming docs/release tests. Hosted/isolation suites were not
+  touched or run; the full Ruff -> mypy -> pytest chain and exact-head matrix remain with T-269/T-275.
+- 2026-12-02T10:18:48Z: verification pass

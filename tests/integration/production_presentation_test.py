@@ -163,6 +163,8 @@ def test_presentation_claims_and_independent_checks(
         # Only the reader refuses these: the comparisons are unknown, so the rule checks still pass.
         (True, "verb_production", "resolution-unresolved"),
         (True, "verb_production", "resolution-reference"),
+        # Fixed public inputs for unattested laudō; a writer forges passing checks and claims a shared section.
+        (True, "verb_production", "resolution-applicability"),
     ],
 )
 def test_rule_only_v3_eligibility_without_provider_calls(
@@ -215,7 +217,15 @@ def test_rule_only_v3_eligibility_without_provider_calls(
             return configuration.model_copy(update={"models": (model, *configuration.models[1:])})
 
         monkeypatch.setattr(pipeline_orchestration, "build_configuration", claimed)
+    if forged == "resolution-applicability":
+        data = json.loads((tmp_path / "inputs.json").read_bytes())
+        for form in data["entries"][0]["forms"]:
+            form["text"] = form["text"].replace("am", "laud")
+        path = tmp_path / "deck.csv"
+        path.write_text(path.read_text().replace("amō", "laudō").replace("amāre", "laudāre"))
+        rebind(profile, data)
     if forged and forged.startswith("resolution-"):
+        from latinitas_cards import cltk_resolution
         from latinitas_cards import pipeline_orchestration as orchestration
         from latinitas_cards.cltk_resolution import resolve
 
@@ -224,6 +234,16 @@ def test_rule_only_v3_eligibility_without_provider_calls(
         def misbound(comparison: Any, assertions: Any, checks: Any, checker: str) -> Any:
             if forged == "resolution-unresolved":
                 return resolve(comparison, assertions, checks[:-1], checker)
+            if forged == "resolution-applicability":
+                from latinitas_cards.latin_library import bennett_sections
+
+                genuine_applicable = cltk_resolution.applicable_references
+                shared = bennett_sections(23)
+                monkeypatch.setattr(cltk_resolution, "applicable_references", lambda a: {x.id: shared for x in a})
+                try:
+                    return resolve(comparison, assertions, checks, checker)
+                finally:
+                    monkeypatch.setattr(cltk_resolution, "applicable_references", genuine_applicable)
             if forged == "resolution-reference":
                 from latinitas_cards.latin_library import bennett_sections
 
@@ -240,6 +260,13 @@ def test_rule_only_v3_eligibility_without_provider_calls(
             return previous[-2] if len(previous) > 1 else genuine
 
         monkeypatch.setattr(orchestration, "resolve", misbound)
+        if forged == "resolution-applicability":
+            genuine_rules = orchestration.rule_checks  # type: ignore[attr-defined]
+
+            def passing(*args: Any) -> Any:
+                return tuple(c.model_copy(update={"result": "pass", "objections": ()}) for c in genuine_rules(*args))
+
+            monkeypatch.setattr(orchestration, "rule_checks", passing)
     elif forged and forged != "disagreement":
         from latinitas_cards.cltk_configuration import build_configuration
         from latinitas_cards.cltk_execution import CLTKAnalysisV2, ComparisonV2
@@ -773,3 +800,89 @@ def test_v3_unresolved_disagreement_and_unavailable_analysis_stay_withheld(
     renewed = evidence_file(tmp_path / "renewed.json", latest)
     result = runner.invoke(app, review(root, shown, latest["reviewed_sha256"], renewed, *attest))
     assert result.exit_code != 0 and "required_cltk_analysis" in result.output
+
+
+@pytest.mark.parametrize(
+    "analyzer,checks,accepted",
+    [
+        # Baseline human route: an independent fail with corroborating or unknown analysis stays reviewable.
+        ("corroboration", "fail", True),
+        ("unknown", "fail", True),
+        # New disagreement route: only an uncontradicted gap, never an explicit independent fail.
+        ("disagreement", "gap", True),
+        ("disagreement", "fail", False),
+    ],
+)
+def test_v3_human_route_authority_by_raw_outcome_and_independent_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, analyzer: str, checks: str, accepted: bool
+) -> None:
+    from pipeline_human_review_test import evidence_file, packet, review
+
+    from latinitas_cards import pipeline_orchestration
+    from latinitas_cards.acceptance import AcceptanceReader
+    from latinitas_cards.cltk_resolution import bound
+
+    profile, objectives = production_fixture(tmp_path)
+    genuine_checks = rule_checks
+    if checks == "gap":
+        raw = json.loads(objectives.read_bytes())
+        raw["forms"][0]["caveats"] = ["Required distinction needing independent review"]
+        write(objectives, raw)
+    else:
+        # Branch counterexample, not a real wrong-quantity fixture: the target check is forced to fail.
+        def failing(*args: Any) -> Any:
+            return tuple(
+                c.model_copy(update={"result": "fail", "objections": ("source_bound_target_contradiction",)})
+                if c.id == "target"
+                else c
+                for c in genuine_checks(*args)
+            )
+
+        monkeypatch.setattr(pipeline_orchestration, "rule_checks", failing)
+
+    def analyze(self: Any, text: str) -> WorkerResult:
+        adverb = analyzer == "disagreement" and text != text.replace("ā", "a").replace("ō", "o")
+        lemma, upos = (text, "ADV") if adverb else ("amo", "VERB")
+        token = Token(text=text, start=0, end=len(text), lemma=lemma, upos=upos, feats="")
+        return WorkerResult(normalized=text, tokens=(token,), models=(), error=None, network_attempts=0)
+
+    resources = install_v2(monkeypatch, tmp_path, analyze)
+    if analyzer == "corroboration":
+        # Complete matching features on the target query corroborate; the bare cue readings stay unknown.
+        from cltk_fakes import FakeRunner, token
+
+        from latinitas_cards import cltk_execution
+
+        verb = "Mood=Ind|Number=Sing|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act"
+        runner_ = FakeRunner(lambda t: (t, (token(t, 0, "amo", "VERB", verb if t in ("amās", "amas") else ""),)))
+        monkeypatch.setattr(cltk_execution, "run_isolated", runner_)
+    output = tmp_path / "workflow"
+    arguments = ("--profile", str(profile), "--objectives", str(objectives), "--output", str(output))
+    call("run", *arguments, "--prepare-only", "--offline", *resources)
+    root = output / "run"
+    call("stage", "analyze", "--run", str(root))
+    saved = load_run(root)
+    card = current_cards(profile, saved.profile, saved.objectives, root)[0][0]
+    pairs = bound(e for c in Analysis.read_json(card.analysis_path.read_bytes()).checks for e in c.evidence)
+    assert analyzer in {c.outcome for c, _ in pairs} and {r.status for _, r in pairs} == {"unresolved"}
+    target = {a.assertion_id: a.result for a in pairs[-1][1].assertions}["target"]
+    assert target == ("fail" if checks == "fail" else "pass")
+    shown = call("preview", "--run", str(root))["cards"][0]
+    assert shown["state"] == "withheld"
+    fresh = packet(root, shown)
+    evidence = evidence_file(tmp_path / "fresh.json", fresh)
+    attest = ("--decision", "accepted", "--attest-human-review")
+    result = runner.invoke(app, review(root, shown, fresh["reviewed_sha256"], evidence, *attest))
+    if accepted:
+        assert result.exit_code == 0, result.output
+        assert call("preview", "--run", str(root))["cards"][0]["state"] == "accepted"
+        return
+    assert result.exit_code != 0 and "required_cltk_analysis" in result.output
+    # A writer that skipped the record guard: the retained acceptance reader still withholds the decision.
+    genuine, calls = AcceptanceReader.required_analysis_current, iter((True,))
+    monkeypatch.setattr(
+        AcceptanceReader, "required_analysis_current", lambda self, **kw: next(calls, None) or genuine(self, **kw)
+    )
+    result = runner.invoke(app, review(root, shown, fresh["reviewed_sha256"], evidence, *attest))
+    assert result.exit_code == 0, result.output
+    assert call("preview", "--run", str(root))["cards"][0]["state"] == "withheld"
