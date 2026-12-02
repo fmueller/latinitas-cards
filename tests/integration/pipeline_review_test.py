@@ -107,7 +107,7 @@ def test_mixed_run_writes_matching_inert_review(tmp_path: Path, monkeypatch: pyt
 
 
 @pytest.mark.parametrize("presentation", ["answer-only", "supported-details"])
-@pytest.mark.parametrize("analysis", ["unavailable", "unknown", "compatible"])
+@pytest.mark.parametrize("analysis", ["unavailable", "unknown", "compatible", "disagreement"])
 def test_v3_actionable_review_matches_packet(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, presentation: str, analysis: str
 ) -> None:
@@ -126,9 +126,12 @@ def test_v3_actionable_review_matches_packet(
         write(objectives, raw)
 
     def load(self: CLTKLatinLibrary, text: str) -> WorkerResult:
+        # A disagreeing analyzer reads every macron-bearing exact query as an adverb.
+        adverb = analysis == "disagreement" and text != text.replace("ā", "a").replace("ō", "o")
+        reading = (text, "ADV") if adverb else ("amo", "VERB")
         return WorkerResult(
             normalized=text,
-            tokens=(Token(text=text, start=0, end=len(text), lemma="amo", upos="VERB", feats=""),),
+            tokens=(Token(text=text, start=0, end=len(text), lemma=reading[0], upos=reading[1], feats=""),),
             models=("synthetic-engineering-only",),
             error="synthetic unavailable" if analysis == "unavailable" else None,
             network_attempts=0,
@@ -158,7 +161,7 @@ def test_v3_actionable_review_matches_packet(
     shown = call(
         "review-packet", "--run", str(root), "--note-id", outcome["note_id"], "--card-key", outcome["card_key"]
     )
-    assert result["outcome_report"]["schema_version"] == 5
+    assert result["outcome_report"]["schema_version"] == 6
     assert shown["version"] == 2
     assert shown["prompt"] == outcome["preview_prompt"]
     assert shown["answer"] == outcome["preview_answer"]
@@ -169,7 +172,12 @@ def test_v3_actionable_review_matches_packet(
     assert shown["guidance"] == outcome["guidance"]
     assert (
         shown["guidance"]["category"]
-        == {"unavailable": "setup", "unknown": "linguistic", "compatible": "policy_only"}[analysis]
+        == {
+            "unavailable": "setup",
+            "unknown": "linguistic",
+            "compatible": "policy_only",
+            "disagreement": "policy_only",
+        }[analysis]
     )
     assert shown["review"]["presentation"] == presentation
     assert shown["review"]["omissions"][0]["reason"] == "optional_not_presented"
@@ -200,6 +208,42 @@ def test_v3_actionable_review_matches_packet(
     omission = shown["review"]["omissions"][0]
     assert omission["text"] in text and "not an asserted claim" in text
     assert "Analyzer provenance:" in text
+    resolution = outcome["cltk_resolution"]
+    codes = {
+        "unavailable": ["analyzer_query_only", "isolation_unavailable"],
+        "unknown": ["analyzer_query_only", "independent_support_unresolved"],
+        "compatible": ["analyzer_query_only"],
+        "disagreement": ["reference_resolved", "analyzer_query_only"],
+    }[analysis]
+    assert resolution["guidance_version"] == "cltk-guidance/1"
+    assert [g["code"] for g in resolution["guidance"]] == codes
+    assert {c["status"] for c in resolution["comparisons"]} == {
+        {
+            "unavailable": "unavailable",
+            "unknown": "unresolved",
+            "compatible": "independently-supported",
+            "disagreement": "reference-resolved",
+        }[analysis]
+    }
+    assert [v["variant"] for v in resolution["comparisons"][-1]["variants"]] == ["exact", "macron-stripped"]
+    # Exact card sides first, then fixed guidance, then comparison evidence and digests.
+    assert (
+        text.index("Back:")
+        < text.index("CLTK guidance (cltk-guidance/1")
+        < text.index("Reviewed SHA-256:")
+        < text.index("CLTK comparison ")
+        < text.index("Resolution SHA-256:")
+    )
+    for guidance in resolution["guidance"]:
+        assert guidance["explanation"] in text
+    printed = runner.invoke(app, ["pipeline", "report", "--run", str(root)]).stdout
+    expected = {
+        "unavailable": "1 analyzer_query_only, 1 isolation_unavailable",
+        "unknown": "1 analyzer_query_only, 1 independent_support_unresolved",
+        "compatible": "1 analyzer_query_only",
+        "disagreement": "1 reference_resolved, 1 analyzer_query_only",
+    }[analysis]
+    assert f"CLTK guidance (cltk-guidance/1; not acceptance evidence): {expected}" in printed
     secret = shown["answer"].splitlines()[0]
     with pytest.raises(ValueError, match="report_credential_collision"):
         safe_snapshot(result, (secret,))

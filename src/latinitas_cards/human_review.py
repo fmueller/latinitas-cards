@@ -31,6 +31,7 @@ from .acceptance_records import (
     digest,
 )
 from .claim_review import Evidence
+from .cltk_resolution import reuses_analysis
 from .pipeline_batches import run_lock
 from .pipeline_consumers import Rendered, current_cards, load_run, review_analysis_sha256, review_path, reviewed_sha256
 from .pipeline_consumers import review_run_id as run_id
@@ -108,6 +109,14 @@ def review_checks(
     )
 
 
+def _analysis_evidence(path: Path) -> tuple[Evidence, ...]:
+    from .pipeline_consumers import Analysis
+
+    if not path.exists():
+        return ()
+    return tuple(e for c in Analysis.read_json(path.read_bytes()).checks for e in c.evidence)
+
+
 def provenance_reason(root: Path, decision: Acceptance) -> str | None:
     """Verify a review created here; None for any other decision.
 
@@ -134,7 +143,10 @@ def provenance_reason(root: Path, decision: Acceptance) -> str | None:
         evidence = record.evidence_file
         if isinstance(evidence, AnalysisReviewEvidence):
             reference = digest({"note": record.note_id, "card": record.card_key})
-            if evidence.analysis_sha256 != review_analysis_sha256(root / "analyses" / (reference + ".json")):
+            analysis = root / "analyses" / (reference + ".json")
+            if evidence.analysis_sha256 != review_analysis_sha256(analysis) or reuses_analysis(
+                evidence.evidence, _analysis_evidence(analysis)
+            ):
                 return INVALID
         checks = review_checks(decision.binding, decision.versions, decision.assertions, record.decision, evidence)
         current = run_id(root)
@@ -263,8 +275,10 @@ def record(
         if isinstance(evidence, AnalysisReviewEvidence):
             if evidence.analysis_sha256 != review_analysis_sha256(card.analysis_path):
                 raise ValueError("stale_review: analysis changed; rerun review-packet and review current analysis")
-            if decision == "accepted" and not reader.required_analysis_current():
+            if decision == "accepted" and not reader.required_analysis_current(human=True):
                 raise ValueError("required_cltk_analysis: analyze with current resources before accepting this card")
+            if reuses_analysis(evidence.evidence, _analysis_evidence(card.analysis_path)):
+                raise ValueError("invalid_evidence: analyzer output is not independent evidence for review")
         run = run_id(root)
         if (evidence.run_id, evidence.note_id, evidence.card_key, evidence.reviewed_sha256) != (
             run,

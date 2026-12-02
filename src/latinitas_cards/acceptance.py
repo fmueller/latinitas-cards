@@ -491,11 +491,16 @@ class AcceptanceReader:
             **{**record.model_dump(exclude={"decision_id"}), "state": "withheld", "reason": eligibility.reason}
         )
 
-    def required_analysis_current(self) -> bool:
-        """V3 production requires bound CLTK execution even for a human decision."""
+    def required_analysis_current(self, *, human: bool = False) -> bool:
+        """V3 production requires bound CLTK execution even for a human decision.
+
+        Execution-v2 automatic decisions need complete independent support for every comparison; a human
+        decision may also cover an unresolved linguistic gap. Unavailable analysis blocks both.
+        """
         from .cltk_configuration import AnalysisConfiguration
         from .cltk_execution import ComparisonV2
         from .cltk_library import BoundComparison
+        from .cltk_resolution import bound
         from .pipeline_consumers import Analysis
         from .pipeline_profile import PRODUCTION_RECIPES
 
@@ -537,6 +542,9 @@ class AcceptanceReader:
                 for e in check.evidence
                 if e.source == "bound-cltk-comparison"
             )
+            resolutions = dict(bound(e for check in analysis.checks for e in check.evidence))
+            checks = {check.id: check for check in analysis.checks}
+            permitted = ("reference-resolved", "independently-supported", *(("unresolved",) if human else ()))
             source = decode_json(assertions["source"].value)
             target = decode_json(assertions["target"].value)
             if not isinstance(source, dict) or not isinstance(target, dict) or not isinstance(source["anchors"], list):
@@ -561,7 +569,25 @@ class AcceptanceReader:
                     and self.versions.analyzer.split(":")[1:]
                     == [c.configuration_sha256, configuration.resources_sha256]
                     and c.bound_to(configuration)
-                    and c.outcome in ("corroboration", "unknown")
+                    and resolutions[c].checker_sha256 == configuration.checker_sha256
+                    and resolutions[c].assertions_sha256 == digest(self.assertions)
+                    and tuple((r.assertion_id, r.assertion_sha256) for r in resolutions[c].assertions)
+                    == tuple((a.id, digest(a)) for a in self.assertions)
+                    and resolutions[c].status in permitted
+                    # Claimed support must be the current passing checks' own committed references.
+                    and (
+                        resolutions[c].status == "unresolved"
+                        or all(
+                            checks[r.assertion_id].result == "pass"
+                            and {
+                                k.evidence
+                                for k in resolutions[c].reference_commitments
+                                if k.sha256 in r.reference_sha256s
+                            }
+                            <= set(checks[r.assertion_id].evidence)
+                            for r in resolutions[c].assertions
+                        )
+                    )
                 )
                 if isinstance(c, ComparisonV2)
                 else not v2
@@ -582,7 +608,7 @@ class AcceptanceReader:
         calls. Rule checks alone decide rule-established content; recorded model checks
         cannot be dropped, and none is required when the card has none.
         """
-        if not self.required_analysis_current():
+        if not self.required_analysis_current(human=decision.origin == "human"):
             return False
         if decision.origin != "automatic" or self.analysis is None:
             return True

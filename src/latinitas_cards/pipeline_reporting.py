@@ -15,6 +15,8 @@ from pydantic import Field, JsonValue, TypeAdapter, model_validator
 from .acceptance import load_stage, stage_artifact
 from .acceptance_records import Assertion, Check, Hash, Record, Text, canonical, decode_json, digest
 from .claim_review import ClaimKind
+from .cltk_resolution import ResolutionReport
+from .cltk_resolution import report as resolution_report
 from .export_receipts import IMPORT_ACTION, Handoff
 from .pipeline_batches import Batches
 from .pipeline_consumers import (
@@ -31,7 +33,7 @@ from .pipeline_consumers import (
 )
 from .pipeline_profile import ProfileSnapshot
 from .providers import HostedPermission, Limits
-from .review_guidance import STALE, Guidance, ReviewCard, current_evidence, describe
+from .review_guidance import STALE, Guidance, ReviewCard, current_evidence, describe, diagnostic_checks
 
 _HANDOFFS = TypeAdapter(tuple[Handoff, ...])
 
@@ -126,6 +128,18 @@ class ActionableOutcome(ReviewOutcome):
         return self
 
 
+class ResolvedOutcome(ActionableOutcome):
+    """Schema 6 adds the execution-v2 CLTK resolution and its fixed guidance; null for other analyses."""
+
+    cltk_resolution: ResolutionReport | None
+
+    @model_validator(mode="after")
+    def card_resolution(self) -> Self:
+        if self.cltk_resolution is not None and self.card_key is None:
+            raise ValueError("report_review_context_mismatch")
+        return self
+
+
 class SourceUnits(Record):
     selected: Count
     attempted: Count
@@ -170,21 +184,28 @@ class ActionableDetails(ReportDetails):
     outcomes: tuple[ActionableOutcome, ...]
 
 
-# 3 adds the contract_violation reason; 4 adds review outcomes; 1/2 equal their profile's accounting version.
-REPORT_SCHEMA = 5
+class ResolvedDetails(ReportDetails):
+    outcomes: tuple[ResolvedOutcome, ...]
+
+
+# 3 adds the contract_violation reason; 4 review outcomes; 5 review context; 6 CLTK resolution.
+# 1/2 equal their profile's accounting version.
+REPORT_SCHEMA = 6
 
 
 class Reporting(Record):
     schema_version: Annotated[int, Field(strict=True, ge=1, le=REPORT_SCHEMA)]
     record: PipelineReport
-    details: ActionableDetails | ReviewDetails | ReportDetails
+    details: ResolvedDetails | ActionableDetails | ReviewDetails | ReportDetails
 
     @model_validator(mode="after")
     def matching_projection(self) -> Self:
         # Empty outcomes fit either details class, so only rows decide the match.
         if self.details.outcomes:
             expected: type[ReportDetails]
-            if self.schema_version >= 5:
+            if self.schema_version >= 6:
+                expected = ResolvedDetails
+            elif self.schema_version == 5:
                 expected = ActionableDetails
             elif self.schema_version == 4:
                 expected = ReviewDetails
@@ -402,7 +423,7 @@ def build_report(
     input_url = (path.parent / inputs.path).resolve().as_uri()
     entry_links = {e.identity: f"{input_url}#/entries/{i}" for i, e in enumerate(source.data.entries)}
     pattern_links = {p.key: f"{input_url}#/patterns/{i}" for i, p in enumerate(source.data.patterns)}
-    outcomes: list[ActionableOutcome] = []
+    outcomes: list[ResolvedOutcome] = []
     decisions: set[str] = set()
     works = {digest(c.objective) for c in cards}
     deferred_work = {s["work_id"] for s in skipped if s["reason"] == "processing_limit"}
@@ -441,7 +462,7 @@ def build_report(
         reason = skip["reason"]
         kind = "deferred" if reason == "processing_limit" else "not_generated"
         outcomes.append(
-            ActionableOutcome(
+            ResolvedOutcome(
                 source_identity="+".join(entries) or "recipe:" + skip["object_key"],
                 candidate_id=skip.get("candidate_key"),
                 card_key=None,
@@ -468,6 +489,7 @@ def build_report(
                 next_action=NEXT_ACTIONS[kind],
                 review=None,
                 guidance=None,
+                cltk_resolution=None,
             )
         )
     calls = cast(list[dict[str, object]], execution.get("provider_calls", []))
@@ -476,7 +498,7 @@ def build_report(
     if permission is not None:
         for key in ("max_calls", "max_tokens", "timeout_seconds"):
             hosted[key] = min(hosted[key], getattr(permission, key))
-    details = ActionableDetails(
+    details = ResolvedDetails(
         limits={
             "local": configured.model_dump(mode="json"),
             "hosted": hosted,
@@ -547,7 +569,7 @@ def _card_outcome(
     pattern_links: dict[str, str],
     decisions: set[str],
     findings: list[dict[str, object]],
-) -> ActionableOutcome:
+) -> ResolvedOutcome:
     claims = {
         # Count a shared linguistic assertion once even when cards attach
         # different corroborating evidence. Decision commitments stay unchanged.
@@ -610,7 +632,12 @@ def _card_outcome(
     else:
         action = NEXT_ACTIONS[kind]
     review, guidance = describe(card, installed_content_unresolved=reason == "installed_content_unresolved")
-    return ActionableOutcome(
+    try:
+        # Only analysis that passed the bound diagnostic reader; a broken record shows no resolution.
+        resolution = resolution_report(e for c in diagnostic_checks(card) for e in c.evidence)
+    except ValueError:
+        resolution = None
+    return ResolvedOutcome(
         source_identity=card.binding.source_identity,
         candidate_id=digest(card.objective),
         card_key=card.claims.card_key,
@@ -637,6 +664,7 @@ def _card_outcome(
         next_action=action,
         review=review,
         guidance=guidance,
+        cltk_resolution=resolution,
     )
 
 

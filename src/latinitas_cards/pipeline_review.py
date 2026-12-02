@@ -14,11 +14,14 @@ from pathlib import Path
 from typing import cast
 
 from .acceptance_records import canonical
+from .cltk_resolution import GUIDANCE
 from .pipeline_reporting import (
     HOLD_LABELS,
     ActionableDetails,
     ActionableOutcome,
     Reporting,
+    ResolvedDetails,
+    ResolvedOutcome,
     ReviewDetails,
     ReviewOutcome,
     terminal,
@@ -46,7 +49,7 @@ def card_side(value: str) -> str:
 
 def render(report: dict[str, object], report_sha256: str) -> str:
     view = Reporting.read_json(canonical(report["outcome_report"]))
-    if not isinstance(view.details, (ReviewDetails, ActionableDetails)):
+    if not isinstance(view.details, (ReviewDetails, ActionableDetails, ResolvedDetails)):
         raise ValueError("review_requires_current_report")
     outcomes = view.details.outcomes
     counts = Counter(o.outcome for o in outcomes)
@@ -91,6 +94,10 @@ def render(report: dict[str, object], report_sha256: str) -> str:
                     f"  - Reason {inline(item.guidance.reason)} ({item.guidance.category}): {item.guidance.explanation}"
                 )
                 lines.append(f"  - Recommended action: {item.guidance.recommended_action}")
+                resolution = item.cltk_resolution if isinstance(item, ResolvedOutcome) else None
+                if resolution is not None:
+                    lines.append(f"  - CLTK guidance ({resolution.guidance_version}; not acceptance evidence):")
+                    lines.extend(f"    - {inline(g.code)}: {g.explanation}" for g in resolution.guidance)
                 lines.append("  - Captured assertions and analyzer provenance:")
                 lines.append(f"    - Presentation: {inline(item.review.presentation)}")
                 lines.append(f"    - Reviewed SHA-256: {inline(item.review.reviewed_sha256)}")
@@ -105,6 +112,27 @@ def render(report: dict[str, object], report_sha256: str) -> str:
                     lines.append(f"    - Analyzer provenance: {inline(canonical(evidence).decode())}")
                 for assertion in item.review.assertions:
                     lines.append(f"    - Assertion: {inline(canonical(assertion).decode())}")
+                if resolution is not None:
+                    lines.append(f"    - CLTK configuration SHA-256: {inline(resolution.configuration_sha256)}")
+                    for comparison in resolution.comparisons:
+                        lines.append(
+                            f"    - CLTK comparison {inline(comparison.exact)}: raw {comparison.raw_outcome}, "
+                            f"resolved {comparison.status}"
+                        )
+                        lines.append(f"      - Comparison SHA-256: {inline(comparison.comparison_sha256)}")
+                        lines.append(f"      - Resolution SHA-256: {inline(comparison.resolution_sha256)}")
+                        for variant in comparison.variants:
+                            lines.append(
+                                f"      - Query {variant.variant} {inline(variant.query)}: {variant.outcome}; "
+                                f"mapping {variant.mapping}; {inline(variant.reason)}"
+                            )
+                        lines.extend(f"      - Unresolved: {inline(r)}" for r in comparison.reasons)
+                        lines.extend(f"      - Reference SHA-256: {inline(r)}" for r in comparison.reference_sha256s)
+                    for commitment in resolution.reference_commitments:
+                        lines.append(
+                            f"    - Reference commitment {inline(commitment.sha256)}: "
+                            f"{inline(f'{commitment.source}: {commitment.reference} ({commitment.version})')}"
+                        )
             else:
                 lines.append(f"  - Prompt: {inline(item.preview_prompt)}")
                 lines.append(f"  - Answer: {inline(item.preview_answer)}")
@@ -162,12 +190,26 @@ def summary(result: dict[str, object]) -> str:
             if view.schema_version >= 4
             else f"not recorded in report v{view.schema_version}"
         )
+        guidance = Counter(
+            g.code
+            for o in view.details.outcomes
+            if isinstance(o, ResolvedOutcome) and o.cltk_resolution is not None
+            for g in o.cltk_resolution.guidance
+        )
         status = result.get("status")
         lines = [
             f"Pipeline run {view.record.run_id}: {status if isinstance(status, str) else 'status unknown'}",
             "Outcomes: " + (", ".join(f"{n} {k}" for k, n in sorted(outcomes.items())) or "none"),
             f"Withheld by hold: {held}",
             *paths,
+            *(
+                [
+                    "CLTK guidance (cltk-guidance/1; not acceptance evidence): "
+                    + (", ".join(f"{guidance[k]} {k}" for k in GUIDANCE if guidance[k]) or "none")
+                ]
+                if view.schema_version >= 6
+                else []
+            ),
             "File export only; not applied to Anki.",
         ]
     return "\n".join(map(terminal, lines))

@@ -154,6 +154,15 @@ def test_presentation_claims_and_independent_checks(
         (True, "verb_production", "v1"),
         (True, "verb_production", "config"),
         (True, "verb_production", "config-models"),
+        # Every comparison disagrees (exact ADV, stripped verb): complete independent support resolves it.
+        (True, "verb_production", "disagreement"),
+        # Genuine writer, consistent records: resolutions bound to another checker, assertion set or comparison.
+        (True, "verb_production", "resolution-checker"),
+        (True, "verb_production", "resolution-assertions"),
+        (True, "verb_production", "resolution-rebound"),
+        # Only the reader refuses these: the comparisons are unknown, so the rule checks still pass.
+        (True, "verb_production", "resolution-unresolved"),
+        (True, "verb_production", "resolution-reference"),
     ],
 )
 def test_rule_only_v3_eligibility_without_provider_calls(
@@ -172,6 +181,8 @@ def test_rule_only_v3_eligibility_without_provider_calls(
         rebind(profile, data)
 
     def unknown(self: CLTKLatinLibrary, text: str) -> WorkerResult:
+        disagreeing = forged in ("disagreement", "resolution-checker", "resolution-assertions", "resolution-rebound")
+        adverb = disagreeing and text != text.replace("ā", "a").replace("ō", "o")
         return WorkerResult(
             normalized=text,
             tokens=(
@@ -179,8 +190,8 @@ def test_rule_only_v3_eligibility_without_provider_calls(
                     text=text,
                     start=0,
                     end=len(text),
-                    lemma={"v": "amo", "n": "porta", "a": "bonus"}[entry],
-                    upos={"v": "VERB", "n": "NOUN", "a": "ADJ"}[entry],
+                    lemma=text if adverb else {"v": "amo", "n": "porta", "a": "bonus"}[entry],
+                    upos="ADV" if adverb else {"v": "VERB", "n": "NOUN", "a": "ADJ"}[entry],
                     feats="",
                 ),
             ),
@@ -204,7 +215,32 @@ def test_rule_only_v3_eligibility_without_provider_calls(
             return configuration.model_copy(update={"models": (model, *configuration.models[1:])})
 
         monkeypatch.setattr(pipeline_orchestration, "build_configuration", claimed)
-    if forged:
+    if forged and forged.startswith("resolution-"):
+        from latinitas_cards import pipeline_orchestration as orchestration
+        from latinitas_cards.cltk_resolution import resolve
+
+        previous: list[Any] = []
+
+        def misbound(comparison: Any, assertions: Any, checks: Any, checker: str) -> Any:
+            if forged == "resolution-unresolved":
+                return resolve(comparison, assertions, checks[:-1], checker)
+            if forged == "resolution-reference":
+                from latinitas_cards.latin_library import bennett_sections
+
+                # A valid pinned section the passing checks never cited.
+                other = tuple(c.model_copy(update={"evidence": bennett_sections(185)}) for c in checks)
+                return resolve(comparison, assertions, other, checker)
+            if forged == "resolution-checker":
+                return resolve(comparison, assertions, checks, "0" * 64)
+            if forged == "resolution-assertions":
+                return resolve(comparison, assertions[:-1], checks, checker)
+            genuine = resolve(comparison, assertions, checks, checker)
+            previous.append(genuine)
+            # Each comparison carries the previous comparison's (valid, same-status) resolution.
+            return previous[-2] if len(previous) > 1 else genuine
+
+        monkeypatch.setattr(orchestration, "resolve", misbound)
+    elif forged and forged != "disagreement":
         from latinitas_cards.cltk_configuration import build_configuration
         from latinitas_cards.cltk_execution import CLTKAnalysisV2, ComparisonV2
         from latinitas_cards.cltk_library import STANZA_VERSION, BoundComparison
@@ -292,7 +328,21 @@ def test_rule_only_v3_eligibility_without_provider_calls(
     assert all(c.result == "pass" for c in Analysis.read_json(card.analysis_path.read_bytes()).checks)
     assert sent == [] and report["provider_calls"] == []
     shown = call("preview", "--run", str(root))["cards"][0]
-    assert shown["state"] == ("accepted" if enabled and not forged else "withheld")
+    resolved = forged == "disagreement"
+    assert shown["state"] == ("accepted" if enabled and (resolved or not forged) else "withheld")
+    if resolved:
+        from latinitas_cards.cltk_resolution import bound
+
+        evidence = (e for c in Analysis.read_json(card.analysis_path.read_bytes()).checks for e in c.evidence)
+        pairs = bound(evidence)
+        # Each source/target disagreement is retained raw and resolved on its own.
+        assert len(pairs) == 3
+        assert {(c.outcome, r.status) for c, r in pairs} == {("disagreement", "reference-resolved")}
+        assert [[(o.query.text, o.outcome) for o in c.observations] for c, _ in pairs] == [
+            [("amō", "incompatible"), ("amo", "unknown")],
+            [("amāre", "incompatible"), ("amare", "compatible")],
+            [("amās", "incompatible"), ("amas", "unknown")],
+        ]
     if forged:
         return
     # Synthetic acceptance is a non-learning engineering control; never export it.
@@ -623,3 +673,103 @@ def test_v3_multisense_target_still_needs_meaning_authority(tmp_path: Path) -> N
     card = current_cards(profile, saved.profile, saved.objectives, root)[0][0]
     assert card.answer == "amās" and "lieben" not in card.prompt
     assert all(check.result != "pass" for check in rule_checks(load_source(profile, saved.profile), card, root))
+
+
+@pytest.mark.parametrize("case", ["caveat", "unavailable", "relabelled"])
+def test_v3_unresolved_disagreement_and_unavailable_analysis_stay_withheld(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    from pipeline_human_review_test import evidence_file, packet, review
+
+    from latinitas_cards.cltk_resolution import bound
+
+    profile, objectives = production_fixture(tmp_path)
+    if case in ("caveat", "relabelled"):
+        # A displayed caveat without independent support is a linguistic gap, not an analyzer failure.
+        raw = json.loads(objectives.read_bytes())
+        raw["forms"][0]["caveats"] = ["Required distinction needing independent review"]
+        write(objectives, raw)
+
+    def analyze(self: Any, text: str) -> WorkerResult:
+        if case == "unavailable":
+            return WorkerResult(normalized="", tokens=(), models=(), error="backend crashed", network_attempts=0)
+        adverb = text != text.replace("ā", "a").replace("ō", "o")
+        reading = (text, "ADV") if adverb else ("amo", "VERB")
+        token = Token(text=text, start=0, end=len(text), lemma=reading[0], upos=reading[1], feats="")
+        return WorkerResult(normalized=text, tokens=(token,), models=(), error=None, network_attempts=0)
+
+    resources = install_v2(monkeypatch, tmp_path, analyze)
+    output = tmp_path / "workflow"
+    arguments = ("--profile", str(profile), "--objectives", str(objectives), "--output", str(output))
+    call("run", *arguments, "--prepare-only", "--offline", *resources)
+    root = output / "run"
+    call("stage", "analyze", "--run", str(root))
+    saved = load_run(root)
+    card = current_cards(profile, saved.profile, saved.objectives, root)[0][0]
+    analysis = Analysis.read_json(card.analysis_path.read_bytes())
+    pairs = bound(e for c in analysis.checks for e in c.evidence)
+    expected = ("unavailable", "unavailable") if case == "unavailable" else ("disagreement", "unresolved")
+    assert pairs and {(c.outcome, r.status) for c, r in pairs} == {expected}
+    assert all(c.result != "pass" for c in analysis.checks)
+    shown = call("preview", "--run", str(root))["cards"][0]
+    assert shown["state"] == "withheld"
+    fresh = packet(root, shown)
+    attest = ("--decision", "accepted", "--attest-human-review")
+    # Analyzer output offered as the reviewer's evidence is never independent evidence.
+    dependent = evidence_file(
+        tmp_path / "dependent.json", fresh, evidence=[json.loads(canonical(pairs[0][0].evidence()))]
+    )
+    result = runner.invoke(app, review(root, shown, fresh["reviewed_sha256"], dependent, *attest))
+    refusal = "required_cltk_analysis" if case == "unavailable" else "not independent evidence"
+    assert result.exit_code != 0 and refusal in result.output
+    if case == "relabelled":
+        from latinitas_cards import human_review
+
+        comparison = pairs[0][0].evidence()
+        relabelled = [{"source": "CLTK analyzer", "reference": "retained run", "version": "1", "text": comparison.text}]
+        disguised = evidence_file(tmp_path / "disguised.json", fresh, evidence=relabelled)
+        result = runner.invoke(app, review(root, shown, fresh["reviewed_sha256"], disguised, *attest))
+        assert result.exit_code != 0 and "not independent evidence" in result.output
+        # A writer that skipped its guard (its first analysis read sees nothing): the retained
+        # provenance reader still refuses the decision before it is saved.
+        genuine, reads = human_review._analysis_evidence, iter((False,))
+        monkeypatch.setattr(human_review, "_analysis_evidence", lambda path: genuine(path) if next(reads, True) else ())
+        result = runner.invoke(app, review(root, shown, fresh["reviewed_sha256"], disguised, *attest))
+        assert result.exit_code != 0 and "review_not_recordable" in result.output
+        assert call("preview", "--run", str(root))["cards"][0]["state"] == "withheld"
+        return
+    evidence = evidence_file(tmp_path / "fresh.json", fresh)
+    result = runner.invoke(app, review(root, shown, fresh["reviewed_sha256"], evidence, *attest))
+    if case == "unavailable":
+        # Integrity/setup failures are non-bypassable through the human route.
+        assert result.exit_code != 0 and "required_cltk_analysis" in result.output
+        assert call("preview", "--run", str(root))["cards"][0]["state"] == "withheld"
+        return
+    assert result.exit_code == 0, result.output
+    assert call("preview", "--run", str(root))["cards"][0]["state"] == "accepted"
+    # A wrong-quantity rendering stays unresolved however the analyzer reads it.
+    from latinitas_cards.cltk_resolution import resolve
+
+    wrong = replace(card, answer=card.answer.replace("amās", "amas"))
+    checks = rule_checks(load_source(profile, saved.profile), wrong, root)
+    misquoted = resolve(pairs[-1][0], wrong.claims.assertions, checks, "c" * 64)
+    assert misquoted.status == "unresolved"
+    assert next(a for a in misquoted.assertions if a.assertion_id == "rendered").result == "fail"
+    # Changed isolation turns the analysis unavailable and invalidates the earlier approval.
+    from cltk_fakes import FakeRunner
+
+    from latinitas_cards import cltk_execution
+
+    verb = lambda t: (t, (Token(text=t, start=0, end=len(t), lemma="amo", upos="VERB", feats=""),))  # noqa: E731
+    monkeypatch.setattr(cltk_execution, "run_isolated", FakeRunner(verb, None, established=False))
+    call("stage", "analyze", "--run", str(root))
+    reanalyzed = Analysis.read_json(card.analysis_path.read_bytes())
+    assert {r.status for _, r in bound(e for c in reanalyzed.checks for e in c.evidence)} == {"unavailable"}
+    assert call("preview", "--run", str(root))["cards"][0]["state"] == "withheld"
+    result = runner.invoke(app, review(root, shown, fresh["reviewed_sha256"], evidence, *attest))
+    assert result.exit_code != 0 and "stale_review" in result.output
+    # A fresh packet and fresh evidence still cannot accept unavailable analysis.
+    latest = packet(root, shown)
+    renewed = evidence_file(tmp_path / "renewed.json", latest)
+    result = runner.invoke(app, review(root, shown, latest["reviewed_sha256"], renewed, *attest))
+    assert result.exit_code != 0 and "required_cltk_analysis" in result.output

@@ -48,6 +48,7 @@ from .cltk_configuration import AnalysisConfiguration, build_configuration
 from .cltk_evidence import production_comparisons
 from .cltk_execution import CLTKAnalysisV2, ComparisonV2
 from .cltk_library import BoundComparison, CLTKLatinLibrary
+from .cltk_resolution import resolve
 from .deck_evidence import CHECKER, DeckTask, analyze_deck
 from .form_additions import RECIPE_ADDITIONS, FormAdditionsTask, FormFacts, requested
 from .html_text import source_html_to_text
@@ -520,10 +521,28 @@ def _analyze(root: Path, state: AnyExecution, card: Rendered, source: Source) ->
             cached = cast(dict[str, object], metadata["outcome"])
             if cached.get("state") != "failed":
                 return {**cached, "_reused": True}
-    constraints: tuple[Evidence, ...] = ()
     library_state = "not_configured"
+    # A v1 record has no resolution; the acceptance reader refuses it in an execution-v2 run.
+    resolved = tuple(
+        (
+            c,
+            resolve(c, card.claims.assertions, independent, library.configuration.checker_sha256)
+            if isinstance(library, CLTKAnalysisV2) and isinstance(c, ComparisonV2)
+            else None,
+        )
+        for c in comparisons
+    )
+    constraints: tuple[Evidence, ...] = tuple(
+        e for c, r in resolved for e in (c.evidence(), *((r.evidence(),) if r else ()))
+    )
+    # Comparisons that withhold rule checks; only complete independent support lifts a disagreement.
+    blocking = tuple(
+        c
+        for c, r in resolved
+        if c.outcome in ("incompatible", "unavailable", "disagreement")
+        and (r is None or r.status != "reference-resolved")
+    )
     if comparisons:
-        constraints = tuple(c.evidence() for c in comparisons)
         # Execution-v2 combined outcomes keep the v1 library states downstream.
         v2 = {"corroboration": "compatible", "disagreement": "incompatible"}
         outcomes = {v2.get(c.outcome, c.outcome) for c in comparisons}
@@ -583,20 +602,9 @@ def _analyze(root: Path, state: AnyExecution, card: Rendered, source: Source) ->
         envelope = check_envelope(card.binding, card.versions, "rule", (assertion,), reference_constraints=evidence)
         stages.append(_stage(root, state, card, "analyze", envelope))
         check_result, objections = rule_check.result, rule_check.objections
-        if cltk_mode and library_state in ("incompatible", "unavailable"):
+        if cltk_mode and blocking:
             check_result = "unresolved"
-            objections = tuple(
-                dict.fromkeys(
-                    (
-                        *objections,
-                        *(
-                            f"cltk_{c.outcome}: {c.reason}"
-                            for c in comparisons
-                            if c.outcome in ("incompatible", "unavailable", "disagreement")
-                        ),
-                    )
-                )
-            )
+            objections = tuple(dict.fromkeys((*objections, *(f"cltk_{c.outcome}: {c.reason}" for c in blocking))))
         elif library_state == "unavailable":
             check_result, objections = "unresolved", ("processing_unavailable",)
         elif check_result == "pass" and library_state == "contradiction":

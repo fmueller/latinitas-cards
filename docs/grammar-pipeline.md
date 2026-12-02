@@ -108,7 +108,18 @@ publishing a run; runs prepared earlier keep T-266's adapter and still withhold 
 cards. Neither path downloads models or calls a provider.
 CLTK unknown is not agreement or quantity evidence. Only independent complete
 rules/references can pass the source v2, target v2 and full rendered v2 label
-assertions. Applicable evidence remains limited to attested porta/amō/bonus cells.
+assertions. Execution v2 records a `latinitas-cltk-resolution` v1 record (predicate
+`independent-complete/1`) beside each source and target comparison. A retained
+disagreement, including a fully mapped token split, becomes `reference-resolved`
+only when every displayed assertion already has a passing independent rule check
+citing the digest-pinned Bennett edition; corroboration or unknown with that support
+is `independently-supported`.
+Otherwise the comparison stays `unresolved` and the card withheld. A failed or open
+independent check never passes because CLTK agrees, analyzer output and prepared
+queries never count as references, and unavailable analysis stays unavailable. The
+whole-card human review can still cover an unresolved linguistic gap with fresh
+non-analyzer evidence, but never unavailable analysis, isolation or setup failures.
+Applicable evidence remains limited to attested porta/amō/bonus cells.
 Presentation, assertions and analyzer/resource bindings invalidate affected reuse
 and human reviews. The installed automatic policy is still disabled; this example
 neither qualifies it nor enables learning export. Real-resource acceptance belongs
@@ -964,6 +975,14 @@ reason explanation and recommended action. Captured assertions, binding and vers
 the analysis digest, available bound analyzer comparisons, optional omissions and
 the full whole-card review digest follow. Analyzer setup failures are
 not linguistic rejections; policy-only holds do not require routine human review.
+Report schema 6 adds `cltk_resolution` to execution-v2 card rows: the configuration
+hash, each comparison's raw and resolved outcome, query variants with mapping status,
+comparison/resolution digests, reference commitments and unresolved reasons. Fixed
+`cltk-guidance/1` explanations, in the order `reference_resolved`, `analyzer_query_only`,
+`isolation_unavailable` and `independent_support_unresolved`, follow the card sides
+and recommended action in `review.md` and are counted in the terminal summary. They
+are recommendations, not acceptance evidence. Reports of schema 5 and earlier stay
+readable unchanged.
 `pipeline review-packet` now emits packet v2 with the same `review` and `guidance`
 metadata, front/back first. Previously saved v1 packets are not rewritten. Evidence
 templates remain inert: only an explicit whole-card decision with fresh checks and
