@@ -493,6 +493,7 @@ class AcceptanceReader:
 
     def required_analysis_current(self) -> bool:
         """V3 production requires bound CLTK execution even for a human decision."""
+        from .cltk_configuration import AnalysisConfiguration
         from .cltk_execution import ComparisonV2
         from .cltk_library import BoundComparison
         from .pipeline_consumers import Analysis
@@ -545,14 +546,26 @@ class AcceptanceReader:
                 texts.add(source["cue"])
             texts.add(target["surface"])
             compared = {c.exact for c in comparisons}
-            # Execution-v2 versions carry the configuration hash; each comparison retains every observation.
+            configuration = (
+                AnalysisConfiguration.read_json((self.root / "analysis-config.json").read_bytes())
+                if any(isinstance(c, ComparisonV2) for c in comparisons)
+                else None
+            )
+            # Execution-v2 versions carry the configuration hash and the live resource fingerprint, which must
+            # be the configured one; each comparison retains every observation, whose resource fingerprints and
+            # loaded models must be the run configuration's own. A v1 record never stands in for a v2 one.
+            v2 = self.versions.analyzer.startswith("cltk-latin/2:")
             return texts <= compared <= texts | {source["lemma"]} and all(
                 (
-                    self.versions.analyzer.split(":")[1:2] == [c.configuration_sha256]
+                    configuration is not None
+                    and self.versions.analyzer.split(":")[1:]
+                    == [c.configuration_sha256, configuration.resources_sha256]
+                    and c.bound_to(configuration)
                     and c.outcome in ("corroboration", "unknown")
                 )
                 if isinstance(c, ComparisonV2)
-                else (
+                else not v2
+                and (
                     c.analyzer == self.versions.analyzer
                     and c.outcome in ("compatible", "unknown")
                     and c.network_attempts == 0

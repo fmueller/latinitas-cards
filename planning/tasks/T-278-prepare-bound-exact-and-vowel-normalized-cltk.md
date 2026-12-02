@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.0.md#cltk-input-and-evidence-resolution
 dependencies:
     - T-277-support-ordinary-python-cltk-with-verified-linux
-updated_at: "2026-12-02T06:15:32Z"
+updated_at: "2026-12-02T07:30:02Z"
 ---
 
 # T-278-prepare-bound-exact-and-vowel-normalized-cltk Prepare bound exact and vowel-normalized CLTK input
@@ -71,11 +71,45 @@ and permission refusal. Simplify/review/verify dispositions; final combined acce
 - Independent high-tier review (general/Python, isolation/trust, persisted data, claims/tests): blocker fixed —
   re-analysis churned analysis bytes and orphaned human reviews because timing/raw streams fed the reuse context;
   reuse now binds a stable outcome identity while evidence keeps raw records (regression test added). Also fixed:
-  cache requires matching worker configuration, docs drift, five missing refusal/precedence controls. Deferred
-  low findings: retained-reader resource/model recheck (T-279), empty input crash, reconcile re-read,
-  per-card fingerprint cost, stricter Stanza resolver mirror/Span bounds (all fail closed).
+  cache requires matching worker configuration, docs drift, five missing refusal/precedence controls.
 - Diagnostic run exposed and fixed a pre-existing shared adapter crash: UD `Mood=Imp` mapped to `imperfect`.
-  Remaining hardening (per-key legal values or unavailable on unmappable features) is deferred.
+- Coordinator correction (the earlier "deferred, all fail closed" note was wrong: empty input crashed, and
+  forged retained records with mutually equal wrong fingerprints/models could corroborate): empty or
+  whitespace-only input and an empty macron-stripped query are unavailable observations with an explicit error
+  and no dispatch. Span fields (`MappingUnit.original`, query selections, mapped token spans) are nonempty
+  (`start < end`); observation and query selections are bounded by their own text, and within a retained
+  comparison every mapping unit and token span is bounded by its text (queries must equal the re-prepared set).
+  The acceptance consumer requires every analyzed observation's resource fingerprints and loaded models to equal
+  the run's analysis configuration, requires the analyzer version (computed when the analyzer is built) to carry
+  the configured resource fingerprint, which it does only when a fresh preflight of the resources reproduces the
+  run configuration exactly (so edited models, package or fingerprints fail), and refuses v1 comparison records
+  in an execution-v2 run; every provider entry point, including reconciliation, revalidates
+  `analysis-config.json`. UD features map per key, so a value of another key stays a raw alternative instead of
+  crashing; this also applies to execution-v1 analysis, where such values previously crashed.
+  Scoped clarification of frozen section 4 (needs maintainer acknowledgement): to represent empty input as the
+  required unavailable observation, retained `exact` may be empty (selection `[0, 0]`) or whitespace-only (a
+  nonempty in-bounds selection), and `MappingUnit.query` is an ordered interval that may be empty. Inside a
+  comparison only a leading macron sequence removed entirely yields `[0, 0]`; a standalone observation with an
+  explicit error may retain any ordered query interval. All such records read back only as unavailable with an
+  explicit error and are never dispatched.
+  Per-analyzer cost: building an analyzer now preflights the configured package (model hashing) in addition to
+  the tree fingerprint: 1.4 s versus 0.33 s for the fingerprint alone on the real default resources, per analyzer.
+- Correction review (separate Task lanes; dispositions checked by separate verifiers): general, data-integrity
+  and test/claims lanes. Fixed: a v1 record standing in for v2 evidence, a consistently edited config/execution
+  claiming foreign resources or models (the latter found by a verifier; also open at HEAD), span/explicit-error
+  checks that no test could fail, misleading test comments and overstated note wording. Final verifier: all
+  four required behaviors hold; coverage limits: package-/checker-only config edits verified by probe only, and
+  resource-fingerprint forgery covered at unit level only.
+- Correction focused gates: Ruff/format (677 files), mypy (273), whitespace pass; `tests/unit` plus
+  cltk_evidence/production_presentation/pipeline_review/grammar_pipeline/corpus_output at `-n 6`: 1427 passed
+  in 11m38s; hosted_agent and cltk_isolation serially with real default resources: 169 passed, 0 skipped in
+  3m06s (the earlier `-n 6` timing failures do not occur serially). Full chain and exact-head matrix stay with
+  T-269/T-275; the 24-run diagnostic budget was not reused.
+  Remaining limit: run directories are not authenticated, so a writer who copies the correct fingerprints and
+  models can still fabricate a corroborating record; closing that needs authenticated records, out of scope.
+  Scoped support limit: the `resolve_models` mirror reads explicit package MWT and `md5` only; the frozen
+  default/perseus resources.json (sha256 `86e3410a…`) conform (explicit MWT, entry keys `md5`/`dependencies`).
+  Per-card resource fingerprint cost is unchanged.
 - Frozen diagnostic `cltk-input-diagnostic/1` (manifest sha256 `fd7d116682ad7f92d920eb97b39c3a5b1a4ce45d202dbe90cb97c9bceeb9606c`)
   executed once, 24/24 invocations, pre-dispatch fsynced ledger. Ordinal 8 (default D08) finished but its parent
   derivation crashed; it consumed its slot, was not redispatched or rescored, and the one recorded resume ran the
@@ -87,3 +121,5 @@ and permission refusal. Simplify/review/verify dispositions; final combined acce
   402 passed, 22 resource skips, 3 parallel-load timing failures in unchanged hosted-agent/T-277 isolation tests
   that pass alone 2/2. Full Ruff -> mypy -> pytest chain and exact-head CI matrix pending with T-269/T-275.
 - 2026-12-02T06:15:32Z: verification pass
+- 2026-12-02T06:22:05Z: verification fail
+- 2026-12-02T07:30:02Z: verification pass

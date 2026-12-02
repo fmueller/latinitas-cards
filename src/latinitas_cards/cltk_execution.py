@@ -12,11 +12,17 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
-from pydantic import BeforeValidator, Field, model_validator
+from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 
 from .acceptance_records import Hash, Record, Text, canonical, digest
 from .claim_review import Evidence
-from .cltk_configuration import AnalysisConfiguration, WorkerPayload, WorkerRequest, installed_versions
+from .cltk_configuration import (
+    AnalysisConfiguration,
+    WorkerPayload,
+    WorkerRequest,
+    build_configuration,
+    installed_versions,
+)
 from .cltk_isolation import IsolatedRun, IsolationProof, run_isolated
 from .cltk_library import (
     CLTK_VERSION,
@@ -31,8 +37,26 @@ from .cltk_library import (
 from .latin_library import ProcessingUnavailable
 
 type UInt = Annotated[int, Field(ge=0)]
-# JSON arrays nested below a record arrive as lists; spans stay strict pairs of integers.
-type Span = Annotated[tuple[UInt, UInt], BeforeValidator(lambda v: tuple(v) if type(v) is list else v)]
+
+
+def _ordered(pair: tuple[int, int]) -> tuple[int, int]:
+    if pair[0] > pair[1]:
+        raise ValueError("interval start must not exceed its end")
+    return pair
+
+
+def _nonempty(pair: tuple[int, int]) -> tuple[int, int]:
+    if pair[0] >= pair[1]:
+        raise ValueError("span must satisfy start < end")
+    return pair
+
+
+# JSON arrays nested below a record arrive as lists; intervals stay strict pairs of integers.
+type Interval = Annotated[
+    tuple[UInt, UInt], BeforeValidator(lambda v: tuple(v) if type(v) is list else v), AfterValidator(_ordered)
+]
+# Frozen Span: half-open and nonempty. Records also bound it by the length of its owning text.
+type Span = Annotated[Interval, AfterValidator(_nonempty)]
 type Runner = Callable[..., IsolatedRun]
 WORKER = "from latinitas_cards.cltk_configuration import worker_main; worker_main()"
 QUERY_ONLY = "non_exhaustive_comparison_not_quantity_authority"
@@ -44,8 +68,15 @@ def strip_macrons(text: str) -> str:
 
 
 class MappingUnit(Record):
+    # A leading sequence of only macrons maps to the empty query interval [0, 0]; such a
+    # mapping is never dispatched and is representable only in an unavailable observation.
     original: Span
-    query: Span
+    query: Interval
+
+    @model_validator(mode="after")
+    def unique_arrays(self) -> Self:
+        # Interval pairs are coordinates, not sets: [0, 0] is not a duplicate entry.
+        return self
 
 
 class Query(Record):
@@ -53,6 +84,12 @@ class Query(Record):
     text: str
     selected: Span | None
     mapping: tuple[MappingUnit, ...]
+
+    @model_validator(mode="after")
+    def selection_in_text(self) -> Self:
+        if self.selected is not None and not _valid(self.selected, len(self.text)):
+            raise ValueError("query selection must lie within its query text")
+        return self
 
 
 def _sequences(text: str) -> list[tuple[int, int]]:
@@ -80,8 +117,10 @@ def _valid(span: tuple[int, int] | None, length: int) -> bool:
     return span is not None and 0 <= span[0] < span[1] <= length
 
 
-def mapping_error(exact: str, selected: Span, query: Query) -> str | None:
+def mapping_error(exact: str, selected: Interval, query: Query) -> str | None:
     """Independently check that a query is the expected variant with a complete reversible mapping."""
+    if not exact.strip():
+        return "exact input is empty or whitespace-only"
     if not _valid(selected, len(exact)):
         return "selected span outside exact input"
     expected = exact if query.variant == "exact" else strip_macrons(exact)
@@ -107,7 +146,7 @@ def mapping_error(exact: str, selected: Span, query: Query) -> str | None:
     return None
 
 
-def prepare_queries(exact: str, selected: Span) -> tuple[Query, ...]:
+def prepare_queries(exact: str, selected: Interval) -> tuple[Query, ...]:
     """Exact first, then one macron-stripped query only when it differs."""
     queries = [
         Query(
@@ -181,7 +220,7 @@ type Derived = tuple[tuple[MappedToken, ...], tuple[ComparedReading, ...], Compa
 
 def _derive(
     exact: str,
-    selected: Span,
+    selected: Interval,
     query: Query,
     configuration_sha256: str,
     before: str | None,
@@ -246,11 +285,19 @@ def _derive(
     return tuple(mapped), observed, compare_all(permitted, observed), QUERY_ONLY
 
 
+def _selection_error(exact: str, selected: tuple[int, int]) -> str | None:
+    # Empty input keeps the only possible selection [0, 0] so its unavailable observation is retained.
+    if _valid(selected, len(exact)) or (exact, selected) == ("", (0, 0)):
+        return None
+    return "selected span must satisfy 0 <= start < end <= len(exact)"
+
+
 class Observation(Record):
     format: Literal["latinitas-cltk-observation"] = "latinitas-cltk-observation"
     version: Literal[1] = 1
-    exact: Text
-    selected: Span
+    # Empty or whitespace-only input is representable only as an unavailable observation with an error.
+    exact: str
+    selected: Interval
     query: Query
     configuration_sha256: Hash
     resources_before: Hash | None
@@ -267,6 +314,10 @@ class Observation(Record):
     @model_validator(mode="after")
     def unique_arrays(self) -> Self:
         # Observed readings keep backend multiplicity; derived fields must match their inputs.
+        if problem := _selection_error(self.exact, self.selected):
+            raise ValueError(problem)
+        if mapping_error(self.exact, self.selected, self.query) and not self.error:
+            raise ValueError("an unmappable or empty query requires an explicit error")
         derived = _derive(
             self.exact,
             self.selected,
@@ -287,7 +338,7 @@ class Observation(Record):
 
 def observe(
     exact: str,
-    selected: Span,
+    selected: Interval,
     query: Query,
     configuration_sha256: str,
     supplied: tuple[ComparedReading, ...],
@@ -349,15 +400,17 @@ def combine(observations: Sequence[Observation]) -> tuple[Combined, str]:
 class ComparisonV2(Record):
     format: Literal["latinitas-cltk-comparison"] = "latinitas-cltk-comparison"
     version: Literal[2] = 2
-    exact: Text
-    selected: Span
+    exact: str
+    selected: Interval
     configuration_sha256: Hash
     observations: tuple[Observation, ...]
     outcome: Combined
     reason: Text
 
     @model_validator(mode="after")
-    def complete_observations(self) -> Self:
+    def unique_arrays(self) -> Self:
+        # Replaces the generic duplicate check: [0, 0] is a coordinate pair, and the observations
+        # must equal the distinct prepared queries; each Observation bounds the shared selection.
         expected = prepare_queries(self.exact, self.selected)
         if tuple(o.query for o in self.observations) != expected:
             raise ValueError("comparison must retain the complete ordered query set")
@@ -373,6 +426,22 @@ class ComparisonV2(Record):
 
     def evidence(self) -> Evidence:
         return Evidence("bound-cltk-comparison", digest(self), "2", canonical(self).decode())
+
+    def bound_to(self, configuration: AnalysisConfiguration) -> bool:
+        """Whether every analyzed observation used exactly this configuration's resources and models.
+
+        Retained records can be internally consistent yet carry mutually equal wrong identities.
+        """
+        models = tuple(m.path for m in configuration.models)
+        return self.configuration_sha256 == digest(configuration) and all(
+            o.outcome == "unavailable"
+            or (
+                o.resources_before == o.resources_after == configuration.resources_sha256
+                and o.worker is not None
+                and o.worker.models == models
+            )
+            for o in self.observations
+        )
 
     def identity(self) -> object:
         """Reuse identity: every outcome-relevant field, without per-dispatch timing, raw streams or temp paths."""
@@ -406,8 +475,15 @@ class CLTKAnalysisV2:
             self._error = "CLTK 2.5.1 and Stanza 1.15.0 required; install the locked CPU annotate extra"
         elif implementation_digest() != configuration.checker_sha256:
             self._error = "CLTK analysis implementation changed since preparation; prepare a new run"
-        # The current tree fingerprint keeps cache/review identities from outliving changed resources.
-        self.version = f"{configuration.adapter}:{self.configuration_sha256}:{self._fingerprint() or 'unavailable'}"
+        # The current tree fingerprint keeps cache/review identities from outliving changed resources. It is
+        # present only when a fresh preflight of these resources reproduces the run configuration exactly, so
+        # an edited configuration (foreign models, package or fingerprint) never yields a matching identity.
+        try:
+            current = build_configuration(resources, configuration.package)
+        except (OSError, ProcessingUnavailable):
+            current = None
+        fingerprint = current.resources_sha256 if current == configuration else "unavailable"
+        self.version = f"{configuration.adapter}:{self.configuration_sha256}:{fingerprint}"
 
     def _fingerprint(self) -> str | None:
         try:
@@ -473,6 +549,8 @@ class CLTKAnalysisV2:
         selected: Span | None = None,
     ) -> ComparisonV2:
         span = selected or (0, len(exact))
+        if problem := _selection_error(exact, span):
+            raise ValueError(problem)
         observations = []
         for query in prepare_queries(exact, span):
             problem = mapping_error(exact, span, query)

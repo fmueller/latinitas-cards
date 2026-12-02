@@ -4,9 +4,10 @@ import hashlib
 import json
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
-from cltk_fakes import install_v2, pinned_versions, synthetic_resources
+from cltk_fakes import forge, install_v2, pinned_versions, synthetic_resources
 from grammar_pipeline_test import call, fixture, install_synthetic, rebind, runner, write
 
 from latinitas_cards.acceptance_records import canonical, digest
@@ -141,11 +142,22 @@ def test_presentation_claims_and_independent_checks(
 
 
 @pytest.mark.parametrize(
-    "enabled,recipe",
-    [(False, "verb_production"), (True, "verb_production"), (True, "noun_declension"), (True, "adjective_declension")],
+    "enabled,recipe,forged",
+    [
+        (False, "verb_production", None),
+        (True, "verb_production", None),
+        (True, "noun_declension", None),
+        (True, "adjective_declension", None),
+        # Retained records that are internally consistent but not this run's own analysis; the
+        # resource-fingerprint forgery is covered by the unit-level bound_to test.
+        (True, "verb_production", "models"),
+        (True, "verb_production", "v1"),
+        (True, "verb_production", "config"),
+        (True, "verb_production", "config-models"),
+    ],
 )
 def test_rule_only_v3_eligibility_without_provider_calls(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, enabled: bool, recipe: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, enabled: bool, recipe: str, forged: str | None
 ) -> None:
     from grammar_pipeline_test import configure_pipeline_http, synthetic_pipeline_http
 
@@ -178,6 +190,68 @@ def test_rule_only_v3_eligibility_without_provider_calls(
         )
 
     resources = install_v2(monkeypatch, tmp_path, unknown)
+    foreign = "f" * 64
+    if forged in ("config", "config-models"):
+        from latinitas_cards import pipeline_orchestration
+        from latinitas_cards.cltk_configuration import build_configuration as prepared
+
+        def claimed(*args: Any) -> Any:
+            # A run configuration and execution record consistently claiming resources or models not present.
+            configuration = prepared(*args)
+            if forged == "config":
+                return configuration.model_copy(update={"resources_sha256": foreign})
+            model = configuration.models[0].model_copy(update={"path": "la/a/forged.pt"})
+            return configuration.model_copy(update={"models": (model, *configuration.models[1:])})
+
+        monkeypatch.setattr(pipeline_orchestration, "build_configuration", claimed)
+    if forged:
+        from latinitas_cards.cltk_configuration import build_configuration
+        from latinitas_cards.cltk_execution import CLTKAnalysisV2, ComparisonV2
+        from latinitas_cards.cltk_library import STANZA_VERSION, BoundComparison
+
+        genuine = CLTKAnalysisV2.compare
+
+        def forging(self: CLTKAnalysisV2, *args: Any, **kwargs: Any) -> Any:
+            if forged == "models":
+                # A consistent retained record whose identities are mutually equal but not the run's own.
+                return forge(genuine(self, *args, **kwargs), forged)
+            real = build_configuration(self.resources, self.configuration.package)
+            result = genuine(CLTKAnalysisV2(real, self.resources), *args, **kwargs)
+            first = result.observations[0]
+            assert first.worker is not None
+            if forged == "v1":
+                # A v1 record claiming the run's own v2 analyzer identity.
+                return BoundComparison(
+                    exact=result.exact,
+                    normalized=first.worker.normalized,
+                    analyzer=self.version,
+                    adapter="cltk-latin/1",
+                    mapping="ud-latin/1",
+                    cltk="2.5.1",
+                    backend="stanza",
+                    backend_version=STANZA_VERSION,
+                    resources=foreign,
+                    configuration=self.configuration_sha256,
+                    lemma_normalization="none",
+                    models=first.worker.models,
+                    tokens=first.worker.tokens,
+                    supplied=first.supplied,
+                    attested=first.attested,
+                    observed=first.observed,
+                    network_attempts=0,
+                    outcome="compatible",
+                    reason="forged",
+                )
+            # Observations rekeyed to the edited configuration's hash and its claimed resources or models.
+            raw = json.loads(canonical(result).decode().replace(digest(real), self.configuration_sha256))
+            for observation in raw["observations"]:
+                if forged == "config":
+                    observation["resources_before"] = observation["resources_after"] = foreign
+                else:
+                    observation["worker"]["models"] = [m.path for m in self.configuration.models]
+            return ComparisonV2.read_json(canonical(raw))
+
+        monkeypatch.setattr(CLTKAnalysisV2, "compare", forging)
     if enabled:
         # The synthetic policy binds the analyzer identity of an execution-v2 run over the same resources.
         scratch = tmp_path / "policy-scope"
@@ -218,7 +292,9 @@ def test_rule_only_v3_eligibility_without_provider_calls(
     assert all(c.result == "pass" for c in Analysis.read_json(card.analysis_path.read_bytes()).checks)
     assert sent == [] and report["provider_calls"] == []
     shown = call("preview", "--run", str(root))["cards"][0]
-    assert shown["state"] == ("accepted" if enabled else "withheld")
+    assert shown["state"] == ("accepted" if enabled and not forged else "withheld")
+    if forged:
+        return
     # Synthetic acceptance is a non-learning engineering control; never export it.
     if not enabled:
         assert call("export", "--run", str(root), "--output", str(tmp_path / "denied.csv"))["exported"] == 0

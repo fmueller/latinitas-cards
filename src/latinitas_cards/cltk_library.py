@@ -124,37 +124,26 @@ def mapped_reading(token: Token) -> ComparedReading:
         "Mood": "mood",
         "Voice": "voice",
     }
-    values = {
-        "Nom": "nominative",
-        "Acc": "accusative",
-        "Gen": "genitive",
-        "Dat": "dative",
-        "Abl": "ablative",
-        "Voc": "vocative",
-        "Loc": "locative",
-        "Sing": "singular",
-        "Plur": "plural",
-        "Masc": "masculine",
-        "Fem": "feminine",
-        "Neut": "neuter",
-        "Pres": "present",
-        "Perf": "perfect",
-        "Imp": "imperfect",
-        "Fut": "future",
-        "Pqp": "pluperfect",
-        "Ind": "indicative",
-        "Sub": "subjunctive",
-        "Impv": "imperative",
-        "Act": "active",
-        "Pass": "passive",
-        "1": "1",
-        "2": "2",
-        "3": "3",
+    # Values are legal per key: UD spells Mood=imperative and Tense=imperfect both as Imp, and a
+    # value of another key (Mood=Pres) stays a raw retained alternative instead of a feature.
+    ud_values = {
+        "Case": {
+            "Nom": "nominative",
+            "Acc": "accusative",
+            "Gen": "genitive",
+            "Dat": "dative",
+            "Abl": "ablative",
+            "Voc": "vocative",
+            "Loc": "locative",
+        },
+        "Number": {"Sing": "singular", "Plur": "plural"},
+        "Gender": {"Masc": "masculine", "Fem": "feminine", "Neut": "neuter"},
+        "Person": {"1": "1", "2": "2", "3": "3"},
+        "Tense": {"Pres": "present", "Perf": "perfect", "Imp": "imperfect", "Fut": "future", "Pqp": "pluperfect"},
+        "Mood": {"Ind": "indicative", "Sub": "subjunctive", "Imp": "imperative", "Impv": "imperative"},
+        "Voice": {"Act": "active", "Pass": "passive"},
     }
     ud = dict(part.split("=", 1) for part in token.feats.split("|") if "=" in part)
-    # UD spells both Mood=imperative and Tense=imperfect as Imp.
-    moods = {**values, "Imp": "imperative"}
-    ud_values = {k: moods if k == "Mood" else values for k in names}
     return ComparedReading(
         lemma=token.lemma,
         pos={"NOUN": "noun", "ADJ": "adjective", "VERB": "verb", "AUX": "verb"}.get(token.upos, token.upos.lower()),

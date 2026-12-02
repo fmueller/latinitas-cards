@@ -206,6 +206,9 @@ def _config(profile: PipelineProfile, analysis: str | None = None) -> str:
 
 
 def _provider(root: Path, state: AnyExecution, profile: PipelineProfile) -> ProviderRun:
+    if isinstance(state, ExecutionV2):
+        # Every provider entry point, including reconciliation, refuses a tampered run configuration.
+        analysis_configuration(root, state)
     return ProviderRun(
         root / "providers",
         run_id=state.run_id,

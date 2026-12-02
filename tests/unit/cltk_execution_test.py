@@ -6,11 +6,19 @@ import json
 from pathlib import Path
 
 import pytest
-from cltk_fakes import FakeRunner, pinned_versions, synthetic_resources, token
+from cltk_fakes import FakeRunner, forge, pinned_versions, synthetic_resources, token
 
 from latinitas_cards.acceptance_records import canonical, digest
 from latinitas_cards.cltk_configuration import AnalysisConfiguration, build_configuration
-from latinitas_cards.cltk_execution import CLTKAnalysisV2, ComparisonV2, Query, mapping_error, prepare_queries
+from latinitas_cards.cltk_execution import (
+    CLTKAnalysisV2,
+    ComparisonV2,
+    MappedToken,
+    Observation,
+    Query,
+    mapping_error,
+    prepare_queries,
+)
 from latinitas_cards.cltk_library import ComparedReading, Token
 from latinitas_cards.latin_library import ProcessingUnavailable
 from latinitas_cards.phrase_inputs import Features
@@ -177,6 +185,64 @@ def test_alternatives_keep_compatible_readings_but_any_incompatible_reading_wins
     # The compatible alternative is not first: a first-reading-only comparator would disagree.
     assert compare(library, one, "bona", neut, fem).outcome == "corroboration"
     assert compare(library, one, "bona", neut).outcome == "disagreement"
+
+
+@pytest.mark.parametrize(
+    ("exact", "dispatched"), [("", []), ("  \t", []), ("\u0304", ["\u0304"]), ("\u0304a", ["\u0304a"])]
+)
+def test_empty_or_vanishing_queries_are_unavailable_without_dispatch(
+    library: tuple[Path, AnalysisConfiguration], exact: str, dispatched: list[str]
+) -> None:
+    runner = FakeRunner(lambda t: (t, (token(t, 0, "amo", "VERB", VERB),)))
+    result = compare(library, runner, exact, AMAS)
+    # A leading macron is a real exact query, but stripping removes its sequence entirely: never dispatched.
+    assert runner.calls == dispatched
+    assert result.outcome == "unavailable"
+    last = result.observations[-1]
+    assert last.outcome == "unavailable" and last.error and last.worker is None
+    # The unavailable form needs its explicit error; dropping it is not a readable record.
+    raw = json.loads(canonical(last))
+    with pytest.raises(ValueError, match="requires an explicit error"):
+        Observation.read_json(
+            canonical({**raw, "error": None, "resources_before": "a" * 64, "resources_after": "a" * 64})
+        )
+
+
+def test_retained_spans_are_strict_and_bound_to_their_text(library: tuple[Path, AnalysisConfiguration]) -> None:
+    analysis = CLTKAnalysisV2(library[1], library[0], runner=FakeRunner(lambda t: "backend crashed"))
+    for span in ((3, 1), (2, 2), (0, 9)):
+        with pytest.raises(ValueError):
+            analysis.compare("amās", (AMAS,), selected=span)
+    failed = json.loads(canonical(analysis.compare("amās", (AMAS,)).observations[0]))
+    # With an explicit error the outcome is unavailable before any mapping check, so only the span contract
+    # can refuse these reads.
+    failed["error"] = failed["reason"]
+    Observation.read_json(canonical(failed))
+    for change in (
+        {"selected": [0, 9]},
+        {"selected": [3, 1]},
+        {"query": {**failed["query"], "selected": [4, 2]}},
+        {"query": {**failed["query"], "selected": [0, 9]}},
+        {"query": {**failed["query"], "mapping": [{"original": [0, 1], "query": [1, 0]}]}},
+        {"query": {**failed["query"], "mapping": [{"original": [2, 2], "query": [2, 2]}]}},
+    ):
+        with pytest.raises(ValueError):
+            Observation.read_json(canonical({**failed, **change}))
+    with pytest.raises(ValueError):
+        MappedToken.read_json(canonical({"token_index": 0, "original": [3, 1], "query": [3, 1]}))
+
+
+def test_forged_fingerprints_or_models_are_not_bound_to_the_configuration(
+    library: tuple[Path, AnalysisConfiguration],
+) -> None:
+    resources, configuration = library
+    result = compare(library, FakeRunner(lambda t: (t, (token(t, 0, "amo", "VERB", VERB),))), "amās", AMAS)
+    assert result.outcome == "corroboration" and result.bound_to(configuration)
+    for forged in (forge(result, "resources"), forge(result, "models")):
+        # Mutually equal but wrong identities still read as a corroborating record.
+        assert forged.outcome == "corroboration" and not forged.bound_to(configuration)
+    other = build_configuration(resources, "perseus")
+    assert not result.bound_to(other)
 
 
 @pytest.mark.parametrize("control", ["communication", "termination", "refusal", "models", "resources"])

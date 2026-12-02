@@ -104,6 +104,19 @@ class FakeRunner:
         return IsolatedRun(canonical(payload), stderr, proof(**self.proof_changes), None)
 
 
+def forge(result: Any, identity: str) -> Any:
+    """Rewrite a ComparisonV2 with mutually equal but foreign resource fingerprints or loaded models."""
+    from latinitas_cards.cltk_execution import ComparisonV2
+
+    raw = json.loads(canonical(result))
+    for observation in raw["observations"]:
+        if identity == "resources":
+            observation["resources_before"] = observation["resources_after"] = "f" * 64
+        else:
+            observation["worker"]["models"] = ["la/pos/forged.pt"]
+    return ComparisonV2.read_json(canonical(raw))
+
+
 def install_v2(monkeypatch: pytest.MonkeyPatch, root: Path, load: Callable[[Any, str], WorkerResult]) -> list[str]:
     """Route public execution-v2 runs through a FakeRunner built from a v1-style fake; returns CLI arguments."""
     from latinitas_cards import cltk_execution

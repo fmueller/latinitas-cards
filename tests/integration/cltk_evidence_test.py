@@ -196,6 +196,10 @@ def test_execution_v2_preparation_binds_configuration_and_keeps_v1_runs(
     stored.write_bytes(canonical({**raw, "resources_sha256": "0" * 64}))
     resumed = runner.invoke(app, ["pipeline", "resume", "--run", str(root), "--json"])
     assert resumed.exit_code != 0 and "analysis configuration" in resumed.output
+    with pytest.raises(ValueError, match="analysis configuration"):
+        workflow.reconcile_call(
+            root, "unknown", response=None, abandon=True, request_sha256=None, provider_request_id=None
+        )
     # Historical execution-v1 records stay readable and are not upgraded.
     legacy = json.loads((root / "execution.json").read_bytes())
     del legacy["analysis_configuration_sha256"]

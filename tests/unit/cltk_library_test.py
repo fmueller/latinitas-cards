@@ -210,3 +210,7 @@ def test_ud_mood_and_tense_imp_map_to_their_own_features() -> None:
     assert compare_readings((imperative,), (mapped_reading(token),)) == "compatible"
     past = token.model_copy(update={"feats": "Mood=Ind|Person=3|Tense=Imp"})
     assert compare_readings((imperfect,), (mapped_reading(past),)) == "compatible"
+    # A value legal under another key is not mapped across keys; it stays a retained raw alternative.
+    crossed = mapped_reading(token.model_copy(update={"feats": "Mood=Pres|Tense=Ind|Case=Sing|Person=2"}))
+    assert crossed.features == Features(person="2")
+    assert crossed.feature_values == ("case=Sing", "mood=Pres", "person=2", "tense=Ind")
