@@ -188,7 +188,15 @@ def test_alternatives_keep_compatible_readings_but_any_incompatible_reading_wins
 
 
 @pytest.mark.parametrize(
-    ("exact", "dispatched"), [("", []), ("  \t", []), ("\u0304", ["\u0304"]), ("\u0304a", ["\u0304a"])]
+    ("exact", "dispatched"),
+    [
+        ("", []),
+        ("  \t", []),
+        ("\u0304", ["\u0304"]),
+        ("\u0304a", ["\u0304a"]),
+        ("\u1100\u1161\u0304", ["\u1100\u1161\u0304"]),
+        (" \u0304", [" \u0304"]),
+    ],
 )
 def test_empty_or_vanishing_queries_are_unavailable_without_dispatch(
     library: tuple[Path, AnalysisConfiguration], exact: str, dispatched: list[str]
@@ -200,6 +208,10 @@ def test_empty_or_vanishing_queries_are_unavailable_without_dispatch(
     assert result.outcome == "unavailable"
     last = result.observations[-1]
     assert last.outcome == "unavailable" and last.error and last.worker is None
+    assert all(Observation.read_json(canonical(o)) == o for o in result.observations)
+    # NFC can join starters across sequences (Hangul jamo); an irreversible mapping is retained incomplete,
+    # never with intervals outside its query text.
+    assert all(u.query[1] <= len(o.query.text) for o in result.observations for u in o.query.mapping)
     # The unavailable form needs its explicit error; dropping it is not a readable record.
     raw = json.loads(canonical(last))
     with pytest.raises(ValueError, match="requires an explicit error"):
@@ -225,9 +237,18 @@ def test_retained_spans_are_strict_and_bound_to_their_text(library: tuple[Path, 
         {"query": {**failed["query"], "selected": [0, 9]}},
         {"query": {**failed["query"], "mapping": [{"original": [0, 1], "query": [1, 0]}]}},
         {"query": {**failed["query"], "mapping": [{"original": [2, 2], "query": [2, 2]}]}},
+        # Ordered but not derived from the exact input: out of bounds, or an empty interval nothing deleted.
+        {"query": {**failed["query"], "mapping": [{"original": [0, 1], "query": [0, 99]}]}},
+        {"query": {**failed["query"], "mapping": [{"original": [0, 1], "query": [2, 2]}]}},
     ):
         with pytest.raises(ValueError):
             Observation.read_json(canonical({**failed, **change}))
+    with pytest.raises(ValueError):
+        Query.read_json(
+            canonical(
+                {"variant": "exact", "text": "ab", "selected": None, "mapping": [{"original": [0, 2], "query": [0, 9]}]}
+            )
+        )
     with pytest.raises(ValueError):
         MappedToken.read_json(canonical({"token_index": 0, "original": [3, 1], "query": [3, 1]}))
 

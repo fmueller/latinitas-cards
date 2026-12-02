@@ -89,6 +89,8 @@ class Query(Record):
     def selection_in_text(self) -> Self:
         if self.selected is not None and not _valid(self.selected, len(self.text)):
             raise ValueError("query selection must lie within its query text")
+        if any(unit.query[1] > len(self.text) for unit in self.mapping):
+            raise ValueError("query mapping must lie within its query text")
         return self
 
 
@@ -124,8 +126,10 @@ def mapping_error(exact: str, selected: Interval, query: Query) -> str | None:
     if not _valid(selected, len(exact)):
         return "selected span outside exact input"
     expected = exact if query.variant == "exact" else strip_macrons(exact)
-    if query.text != expected or not query.text:
+    if query.text != expected:
         return "prepared query text is not the configured variant of the exact input"
+    if not query.text.strip():
+        return "prepared query text is empty or whitespace-only"
     original = query_position = 0
     for unit in query.mapping:
         if unit.original[0] != original or unit.query[0] != query_position:
@@ -163,6 +167,9 @@ def prepare_queries(exact: str, selected: Interval) -> tuple[Query, ...]:
             length = len(strip_macrons(exact[start:end]))
             units.append(MappingUnit(original=(start, end), query=(position, position + length)))
             position += length
+        if position != len(stripped):
+            # NFC joined starters across sequences, so no per-sequence mapping is reversible: keep it incomplete.
+            units = []
         selection = _project(units, selected, to_query=True) if _valid(selected, len(exact)) else None
         queries.append(
             Query(
@@ -316,6 +323,10 @@ class Observation(Record):
         # Observed readings keep backend multiplicity; derived fields must match their inputs.
         if problem := _selection_error(self.exact, self.selected):
             raise ValueError(problem)
+        # Query provenance is derived, even in an unavailable observation: only the deterministic
+        # preparation of this exact input and selection, including a deleted cluster's [n, n], is retained.
+        if self.query not in prepare_queries(self.exact, self.selected):
+            raise ValueError("observation query is not prepared from its exact input and selection")
         if mapping_error(self.exact, self.selected, self.query) and not self.error:
             raise ValueError("an unmappable or empty query requires an explicit error")
         derived = _derive(
