@@ -3082,7 +3082,9 @@ def test_orchestrated_offline_stages_and_replay(tmp_path: Path) -> None:
 
 def as_historical(view: dict[str, Any], schema: int) -> dict[str, Any]:
     """Drop fields that did not exist in the selected historical schema."""
-    added = {"cltk_resolution"}
+    added = {"adaptive_chain"}
+    if schema < 6:
+        added |= {"cltk_resolution"}
     if schema < 5:
         added |= {"review", "guidance"}
     if schema < 4:
@@ -3533,16 +3535,20 @@ def test_pipeline_report_schema_rejects_invalid_version_and_counts(tmp_path: Pat
         with pytest.raises(ValueError):
             Reporting.read_json(canonical({**view, "details": {**view["details"], "outcomes": rows}}))
     # Schema 3 adds the contract_violation reason and 4 review outcomes; v1/v2 reports stay readable.
-    assert view["schema_version"] == 6
+    assert view["schema_version"] == 7
     assert Reporting.read_json(canonical(as_historical(view, 1))).record == Reporting.read_json(canonical(view)).record
     # Historical schemas never carry review fields, and current reports cannot drop them.
     assert Reporting.read_json(canonical(as_historical(view, 4))).record == Reporting.read_json(canonical(view)).record
     # Schema 6 adds cltk_resolution; a schema 5 report stays readable but cannot claim 6.
     assert Reporting.read_json(canonical(as_historical(view, 5))).record == Reporting.read_json(canonical(view)).record
+    # Schema 7 adds adaptive_chain; a schema 6 report stays readable but cannot claim 7.
+    assert Reporting.read_json(canonical(as_historical(view, 6))).record == Reporting.read_json(canonical(view)).record
     for mismatch in (
         {**view, "schema_version": 3},
         {**as_historical(view, 4), "schema_version": 5},
         {**as_historical(view, 5), "schema_version": 6},
+        {**as_historical(view, 6), "schema_version": 7},
+        {**view, "schema_version": 6},
         {**view, "schema_version": 5},
     ):
         with pytest.raises(ValueError, match="report_detail_schema_mismatch"):
@@ -4255,7 +4261,7 @@ def test_historical_prompt_store_is_readable_but_not_reused(tmp_path: Path) -> N
         assert [t["format"] for t in tasks] == ["latinitas-model-task"] * 2 + ["latinitas-form-additions-task"] * 2
         assert {r["reuse"] for r in current["stages"]["propose"]} == {"processed"}
         assert current["provider_calls"][:2] == stored["provider_calls"]
-        assert current["outcome_report"]["schema_version"] == 6
+        assert current["outcome_report"]["schema_version"] == 7
         assert all(p.read_bytes() == data for p, data in evidence.items())
 
         damaged, original = historical(tmp_path / "damaged", url)

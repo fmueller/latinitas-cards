@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-12-03T00:01:53Z"
+updated_at: "2026-12-03T01:21:24Z"
 active_spec_version: v0.5.0
 active_spec_path: specs/v0.5.0.md
 current_task: ""
@@ -11,8 +11,8 @@ blockers:
     - 'T-207-approve-deck-workflow-contract-and-calibration: maintainer-only contract approval: accept exact follow-up schemas, source-stream authority and independently judged calibration revisions before consumers'
     - 'T-200-evaluate-held-out-automatic-acceptance-against: Protected custody not demonstrated: provision an independently administered non-bypassable execution/storage boundary and sentinel denial evidence before reference appointments, feasibility or holdout work; qualified references, numerical freeze and separate execution approval also remain unpassed.'
     - 'T-201-validate-real-pipeline-and-linux-anki-desktop: Adaptive-chain latch: require independent integration acceptance of T-250/T-263/T-265/T-269 and T-275-verify-adaptive-chains-and-bounded-model on the exact post-amendment candidate before coordinator unblocks; optional model comparison gates reliability claims only, not this latch. Preserve hard T-200, qualification/custody/native and publication gates; reason latch, not dependency edges.'
-next_action: Select the next eligible task
-last_verification_result: pass for T-273-execute-adaptive-model-stages-within-durable at 2026-12-03T00:01:53Z
+next_action: Resolve blocker on T-201-validate-real-pipeline-and-linux-anki-desktop
+last_verification_result: pass for T-274-expose-adaptive-chain-provenance-and-safe-offline at 2026-12-03T01:21:24Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -41,11 +41,11 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-273-execute-adaptive-model-stages-within-durable at 2026-12-03T00:01:53Z
+- pass for T-274-expose-adaptive-chain-provenance-and-safe-offline at 2026-12-03T01:21:24Z
 
 ## Next Action
 
-- Select the next eligible task
+- Resolve blocker on T-201-validate-real-pipeline-and-linux-anki-desktop
 
 ## Relevant Artifacts
 
@@ -57,8 +57,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 19
+- todo: 18
 - in_progress: 0
-- completed: 256
+- completed: 257
 - blocked: 4
 - cancelled: 0

@@ -161,7 +161,9 @@ def test_v3_actionable_review_matches_packet(
     shown = call(
         "review-packet", "--run", str(root), "--note-id", outcome["note_id"], "--card-key", outcome["card_key"]
     )
-    assert result["outcome_report"]["schema_version"] == 6
+    assert result["outcome_report"]["schema_version"] == 7
+    # Profile v3 has no adaptive graph: no chain in the report or review.
+    assert outcome["adaptive_chain"] is None
     assert shown["version"] == 2
     assert shown["prompt"] == outcome["preview_prompt"]
     assert shown["answer"] == outcome["preview_answer"]
@@ -183,7 +185,7 @@ def test_v3_actionable_review_matches_packet(
     assert shown["review"]["omissions"][0]["reason"] == "optional_not_presented"
     assert shown["review"]["analyzer_evidence"]
     text = (output / "review.md").read_text()
-    assert "Review presentation: 2" in text
+    assert "Review presentation: 2" in text and "Adaptive chain" not in text
     html = MarkdownIt("commonmark").render(text)
     for label, expected in (("Front", shown["prompt"]), ("Back", shown["answer"])):
         body = re.search(rf"<li>{label}: (.*?)</li>", html, flags=re.DOTALL)

@@ -14,11 +14,14 @@ from pathlib import Path
 from typing import cast
 
 from .acceptance_records import canonical
+from .adaptive_report import STATUS_TEXT, AdaptiveChain
 from .cltk_resolution import GUIDANCE
 from .pipeline_reporting import (
     HOLD_LABELS,
     ActionableDetails,
     ActionableOutcome,
+    ChainDetails,
+    ChainOutcome,
     Reporting,
     ResolvedDetails,
     ResolvedOutcome,
@@ -49,7 +52,7 @@ def card_side(value: str) -> str:
 
 def render(report: dict[str, object], report_sha256: str) -> str:
     view = Reporting.read_json(canonical(report["outcome_report"]))
-    if not isinstance(view.details, (ReviewDetails, ActionableDetails, ResolvedDetails)):
+    if not isinstance(view.details, (ReviewDetails, ActionableDetails, ResolvedDetails, ChainDetails)):
         raise ValueError("review_requires_current_report")
     outcomes = view.details.outcomes
     counts = Counter(o.outcome for o in outcomes)
@@ -98,6 +101,8 @@ def render(report: dict[str, object], report_sha256: str) -> str:
                 if resolution is not None:
                     lines.append(f"  - CLTK guidance ({resolution.guidance_version}; not acceptance evidence):")
                     lines.extend(f"    - {inline(g.code)}: {g.explanation}" for g in resolution.guidance)
+                if isinstance(item, ChainOutcome) and item.adaptive_chain is not None:
+                    lines.extend(chain_lines(item.adaptive_chain))
                 lines.append("  - Captured assertions and analyzer provenance:")
                 lines.append(f"    - Presentation: {inline(item.review.presentation)}")
                 lines.append(f"    - Reviewed SHA-256: {inline(item.review.reviewed_sha256)}")
@@ -154,6 +159,51 @@ def render(report: dict[str, object], report_sha256: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def chain_lines(chain: AdaptiveChain) -> list[str]:
+    """The card's stage purpose, skips, attempts and identities; fixed texts only outside code spans."""
+    lines = [
+        f"  - Adaptive chain ({chain.recipe_contract}, interpretation unused; "
+        "schema validity and stage agreement are not acceptance):",
+        f"    - Status {inline(chain.status)}: {chain.explanation} Next: {chain.action}",
+    ]
+    if chain.skip is not None:
+        lines.append(f"    - No model call: {inline(chain.skip)}")
+    for stage in chain.stages:
+        outcome = inline(stage.state) + (f", reason {inline(stage.reason)}" if stage.reason else "")
+        lines.extend(
+            (
+                f"    - Stage {inline(stage.name)} ({stage.purpose}): {outcome}"
+                + (f", {stage.reuse}" if stage.reuse else "")
+                + f"; {stage.sends} sends, {stage.corrections} corrections, "
+                f"{stage.transport_attempts} transport attempts",
+                f"      - Prompt {inline(stage.prompt)}; at most {stage.max_corrections} corrections and "
+                f"{stage.max_presend_retries} pre-send retries per output",
+                f"      - Request/answer schema SHA-256: {inline(stage.request_schema_sha256)} / "
+                f"{inline(stage.answer_schema_sha256)}",
+                f"      - Endpoint/route SHA-256: {inline(stage.endpoint_sha256)} / {inline(stage.route_sha256)}",
+                *(f"      - Call: {inline(c)}" for c in stage.call_ids),
+            )
+        )
+    lines.extend(
+        (
+            f"    - Recipe {inline(chain.recipe)}; mapper {inline(chain.mapper)}; at most {chain.max_card_sends} "
+            f"sends, {chain.max_card_attempts} transport attempts and {chain.max_request_bytes} request bytes",
+            f"    - Graph SHA-256: {inline(chain.graph_sha256)}",
+            f"    - Producer: {inline(chain.producer)}",
+            f"    - Analyzer: {inline(chain.analyzer or 'not available')}",
+            f"    - Analysis configuration SHA-256: {inline(chain.analysis_configuration_sha256)}",
+            f"    - Root task SHA-256: {inline(chain.root_task_sha256 or 'not prepared')}",
+            f"    - Evidence registry SHA-256: {inline(chain.evidence_registry_sha256 or 'not prepared')}",
+            f"    - Stage request SHA-256: {inline(chain.stage_request_sha256 or 'not prepared')}",
+        )
+    )
+    lines.extend(
+        f"    - Evidence {inline(e.id)} ({e.kind}): {inline(f'{e.source}: {e.reference} ({e.version})')}"
+        for e in chain.evidence
+    )
+    return lines
+
+
 def pair_state(output: Path, report: bytes) -> dict[str, str]:
     """Compare review.md's recorded digest with these report.json bytes; never regenerates either file.
 
@@ -196,6 +246,11 @@ def summary(result: dict[str, object]) -> str:
             if isinstance(o, ResolvedOutcome) and o.cltk_resolution is not None
             for g in o.cltk_resolution.guidance
         )
+        chains: Counter[str] = Counter(
+            o.adaptive_chain.status
+            for o in view.details.outcomes
+            if isinstance(o, ChainOutcome) and o.adaptive_chain is not None
+        )
         status = result.get("status")
         lines = [
             f"Pipeline run {view.record.run_id}: {status if isinstance(status, str) else 'status unknown'}",
@@ -208,6 +263,14 @@ def summary(result: dict[str, object]) -> str:
                     + (", ".join(f"{guidance[k]} {k}" for k in GUIDANCE if guidance[k]) or "none")
                 ]
                 if view.schema_version >= 6
+                else []
+            ),
+            *(
+                [
+                    "Adaptive chains (schema validity and agreement are not acceptance): "
+                    + ", ".join(f"{chains[k]} {k}" for k in STATUS_TEXT if chains[k])
+                ]
+                if chains
                 else []
             ),
             "File export only; not applied to Anki.",

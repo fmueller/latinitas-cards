@@ -198,6 +198,110 @@ Those historical runs counted urllib3's import-time IPv6 socket probe as a denie
 attempt and were unavailable. Do not pre-import optional libraries, reset audit
 counts or weaken the guard to turn such a result into a pass.
 
+### Version 4 adaptive model chains
+
+Profile version 4 is an explicit opt-in for the five model-assisted recipes
+(`form_translation`, `ppp_translation`, `phrase_translation`, `phrase_recognition`,
+`phrase_form_cloze`). The [frozen contract](v0.5.0-adaptive-model-chains.md) defines
+it. It has exactly the v3 keys, including the required `processing.mode`, and keeps
+v3's defaults and presets. There is no profile-generator command and no conversion:
+write the JSON yourself for a **new** run. A saved run's version cannot change.
+
+```sh
+uv run python - <<'PY'
+import json
+from pathlib import Path
+
+from latinitas_cards.pipeline_profile import RecipeOverrides, resolve_recipes
+
+base = Path('.amp/in/orb-backup/v050-example/de')
+profile = json.loads((base / 'pipeline.json').read_text())
+profile['version'] = 4
+profile['production_presentation'] = 'answer-only'
+profile['processing']['mode'] = 'ordinary'
+assert 'accounting' not in profile['processing']
+profile['preset'] = None
+overrides = RecipeOverrides(include=('form_translation', 'form_recognition'), exclude=())
+profile['recipe_overrides'] = overrides.model_dump(mode='json')
+profile['recipes'] = list(resolve_recipes(None, overrides))
+# Both endpoints are required; an assisted recipe without them has no graph.
+endpoint = {'url': 'http://127.0.0.1:8080/v1/chat/completions', 'provider': 'openai',
+            'model': 'local-model', 'locality': 'local', 'credential_ref': None}
+profile['providers'] = {'proposal': endpoint, 'counter_check': endpoint}
+(base / 'adaptive-v4.json').write_text(json.dumps(profile, ensure_ascii=False))
+PY
+demo=.amp/in/orb-backup/v050-example/de
+uv run latinitas-cards pipeline validate --profile "$demo/adaptive-v4.json" --json
+uv run latinitas-cards pipeline run --profile "$demo/adaptive-v4.json" \
+  --objectives "$demo/objectives.json" --output "$demo/adaptive-v4-run" --prepare-only \
+  --library-resources .amp/in/orb-backup/cltk-latin --json
+```
+
+A v4 run always prepares execution v2, so it needs the local CLTK resources from
+[the setup below](#explicit-cpu-resource-setup-and-offline-verification) and accepts
+the same optional `--analysis-config`. Without them, preparation refuses. Use
+`pipeline stage`/`resume` as for other runs. No installed adapter qualifies a token
+bound, so an ordinary-mode stage on a real endpoint defers with
+`missing_token_bound` and sends nothing. The dispatch path is exercised only by the
+loopback engineering tests, which use synthetic bounds and no model:
+
+```sh
+uv run pytest -v tests/integration/adaptive_runtime_test.py -k public_v4
+```
+
+Each assisted card runs a proposal (`adaptive-proposal/1`, `proposal` endpoint), then
+a blind counter-check (`adaptive-blind/1`, `counter_check` endpoint). The
+counter-check gets the same root projection and never sees the proposal.
+Interpretation is unused. The six rule-only recipes make zero calls
+(`rule_only_no_model_additions`). A phrase skips with `reference_solved_phrase` only
+when pinned references or rules prove every displayed assertion. No current resource
+meets that bar, so real phrases run both stages. An assisted recipe missing an
+endpoint is reported `not_generated` with `adaptive_graph_requires_endpoints` and
+uses a `max_source_units` slot, like other processing limits. Curated recipes stay
+outside this pipeline.
+
+| Endpoint | Path | Corrections per stage |
+| --- | --- | --- |
+| hosted `openai-json-schema` / `openai` | Pydantic AI Agent | ≤ 2 |
+| local `openai-json-schema` / `openai`; local or hosted `ollama`, `latinitas-json/1` | strict custom reader | 0 |
+
+Every route refuses a request over 16,384 bytes before sending. Pre-send retries
+follow `processing.retries` (default 1, at most 2) per output step. With `retries: 2`,
+one card is capped at 6 sends and 18 transport attempts when both stages are hosted,
+2 and 6 when both are local, and the sum of the stage rows for mixed routes. The
+disclosed graph states the actual caps. Run,
+permission, token and deadline limits apply on top, and the lowest wins. Hosted stages
+need a `latinitas-hosted-permission` v5 (ordinary) or v6 (estimated) record binding
+the disclosed graphs and initial requests. Older permissions never authorize a v4
+graph. A hosted correction resends the disclosed root request, appending only that
+stage's own answer and allowlisted validation feedback. Custom routes never correct.
+`--retry-unknown` is refused on v4. An unknown call stops its route until
+`pipeline reconcile-call` retains or abandons it. It stays charged either way, and its
+stage never restarts in the run.
+
+Schema-valid output is not correct Latin, and agreement between the stages is not
+acceptance: `authorizes_acceptance` stays false and the installed policy stays
+disabled. Code maps answers onto the card's assertions. Translation readings and role
+tables answer the translation/roles claims; wording not on the finite reviewed
+meaning projection stays unresolved. Recognition and cloze compare only the target
+component of the rule-proven construction, not the whole phrase. Explanations,
+rendered sides and the recognition contribution are never model-checked. They keep
+their rule checks or whole-card human review. Analyzer readings in the evidence
+registry are shared hypotheses of both stages, not independent corroboration.
+
+Reuse and invalidation are offline. `pipeline report` and `review-packet` only read.
+`resume` reuses an exact completed stage without a send or charge. The stage identity
+binds the endpoint, route, graph, root task and stage request. The root task binds
+`config_sha256`, which digests the run's graphs and the checker implementation, so
+code changes to prompts, schemas or the mapper also count. A resume whose graph or
+endpoint changed never reuses or re-sends: the stage reports `chain_not_restartable`
+(or `prerequisite_artifact_invalid` when a changed scope breaks a prerequisite), and the
+card is not evaluated. Changed profile inputs are refused. Changed CLTK resources make
+the analysis unavailable and change the card's `reviewed_sha256`, so earlier human
+reviews do not transfer. To roll back, stop resuming the v4 run and start a new v3
+run. The v4 run keeps its calls, charges and reports readable, and nothing converts it
+or relabels its output as legacy.
+
 ## One-objective proposals
 
 `--objectives` names a strict `latinitas-grammar-objectives` version 1 document
@@ -1011,6 +1115,21 @@ comparison/resolution digests, reference commitments and unresolved reasons. Fix
 `isolation_unavailable` and `independent_support_unresolved`, follow the card sides
 and recommended action in `review.md` and are counted in the terminal summary. They
 are recommendations, not acceptance evidence. Reports of schema 5 and earlier stay
+readable unchanged.
+Report schema 7 adds `adaptive_chain` to profile-v4 card rows (null elsewhere): the
+recipe contract, mapper, graph, producer, analyzer and analysis-configuration
+identities, card bounds, the root task, evidence registry and stage request digests,
+and each registry item's source and kind (`analyzer-hypothesis` marks shared CLTK
+hypotheses). It also lists the zero-call `skip` and, per stage, its purpose, prompt,
+schema, endpoint and route digests, correction and retry limits, state, fixed reason
+code, reuse, sends, corrections, transport attempts and call IDs. One fixed `status`
+with explanation and action separates `zero_call`, `agreement`, `latin_contradiction`,
+`unresolved` (including abstention), `format_failure`, `unsupported_latin`,
+`missing_resources`, `budget_or_permission_denied`, `request_byte_limit`,
+`unknown_outcome` and `not_evaluated`. A status is not a confidence, and `authority`
+is always `not_acceptance`. `review.md` shows the chain, after its reason and
+recommended action, for each v4 card it lists, and the terminal summary counts
+statuses. Schema 6 and earlier stay
 readable unchanged.
 `pipeline review-packet` now emits packet v2 with the same `review` and `guidance`
 metadata, front/back first. Previously saved v1 packets are not rewritten. Evidence

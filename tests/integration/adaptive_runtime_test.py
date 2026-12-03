@@ -489,6 +489,22 @@ def test_public_v4_run_sends_two_blind_stages_and_skips_rule_only_cards(
     # Resume reuses exact completed stages: no new send or call.
     assert len(requests) == 2 * len(assisted) and replay["provider_calls"] == calls
     assert all(r["reuse"] == "reused" for r in replay["stages"]["counter_check"] if r.get("state") == "succeeded")
+    # The report shows each card's chain; unreviewed translation wording is compared, never graded.
+    for result, reuse in ((report, "processed"), (replay, "reused")):
+        assert result["outcome_report"]["schema_version"] == 7
+        chains = {o["card_key"]: o["adaptive_chain"] for o in result["outcome_report"]["details"]["outcomes"]}
+        rule = chains["form_recognition:standalone"]
+        assert (rule["status"], rule["skip"], rule["stages"]) == ("zero_call", "rule_only_no_model_additions", [])
+        chain = chains["form_translation:standalone"]
+        assert chain["status"] == "unresolved" and chain["authority"] == "not_acceptance"
+        assert {c["graph_sha256"] for c in calls} == {chain["graph_sha256"]}
+        assert {c["root_task_sha256"] for c in calls} == {chain["root_task_sha256"]}
+        assert [(s["prompt"], s["state"], s["sends"], s["corrections"], s["reuse"]) for s in chain["stages"]] == [
+            ("adaptive-proposal/1", "succeeded", 1, 0, reuse),
+            ("adaptive-blind/1", "succeeded", 1, 0, reuse),
+        ]
+        assert chain["stages"][1]["purpose"].startswith("Blind counter-check") and chain["interpretation"] == "unused"
+        assert {e["kind"] for e in chain["evidence"]} == {"source", "analyzer-hypothesis"}
 
 
 def test_public_v4_unreviewed_phrase_agreement_stays_unresolved(
@@ -640,6 +656,11 @@ def test_public_v4_phrase_answers_map_onto_the_card_assertions(
         entries=[],
     )
     assert len(requests) == 2 and replay["provider_calls"] == report["provider_calls"]
+    (chain,) = [o["adaptive_chain"] for o in report["outcome_report"]["details"]["outcomes"] if o["card_key"]]
+    expected = {"agree": "agreement", "abstain": "unresolved", "ambiguous": "unresolved"}.get(outcome)
+    if expected is None:
+        expected = "unresolved" if recipe == "phrase_translation" else "latin_contradiction"
+    assert chain["status"] == expected and chain["authority"] == "not_acceptance"
     run = load_run(root)
     (card,) = [c for c in current_cards(profile, run.profile, run.objectives, root)[0] if c.recipe == recipe]
     proof = read_source_comparison(root, card)
@@ -674,3 +695,76 @@ def test_public_v4_phrase_answers_map_onto_the_card_assertions(
     analysis = Analysis.read_json(card.analysis_path.read_bytes())
     assert {a.id for a in card.claims.assertions} - aligned <= {i for c in analysis.checks for i in c.assertion_ids}
     assert report["file_export"]["exported"] == 0
+
+
+@pytest.mark.parametrize("outcome", ["malformed", "withheld"])
+def test_public_v4_report_shows_chains_and_offline_reads_never_send(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str
+) -> None:
+    import socket
+
+    from grammar_pipeline_test import fixture, runner
+    from markdown_it import MarkdownIt
+
+    from latinitas_cards import adaptive_runtime
+    from latinitas_cards.adaptive_report import STATUS_TEXT
+    from latinitas_cards.cli import app
+    from latinitas_cards.providers import HTTPTransport
+
+    profile, objectives, _ = fixture(tmp_path)
+    if outcome == "withheld":
+
+        def unsupported(*args: object) -> None:
+            raise ValueError("cue <img src=https://evil.example/x.png> reveals the target")
+
+        monkeypatch.setattr(adaptive_runtime, "prepare", unsupported)
+    requests, report, replay, root = public_run(
+        tmp_path, monkeypatch, profile, objectives, ("form_translation", "form_recognition"), lambda body: "{}"
+    )
+    sent = len(requests)
+
+    def forbidden(*args: object, **kwargs: object) -> None:
+        pytest.fail("offline read attempted a network/provider call")
+
+    monkeypatch.setattr(socket.socket, "connect", forbidden)
+    monkeypatch.setattr(HTTPTransport, "__call__", forbidden)
+    # A later single-stage write rebuilds both files from saved records, not this invocation's stage rows.
+    select = runner.invoke(app, ["pipeline", "stage", "select", "--run", str(root), "--json"])
+    assert select.exit_code == 0, select.output
+    # Run, resume and the rebuilt view keep the run's own failure, never a restart or missing-row reason.
+    for result in (report, replay, json.loads(select.stdout)):
+        outcomes = result["outcome_report"]["details"]["outcomes"]
+        chain = next(o["adaptive_chain"] for o in outcomes if o["card_key"] == "form_translation:standalone")
+        propose, counter = chain["stages"]
+        if outcome == "malformed":
+            # The local route allows no correction: one malformed output, the blind stage never runs.
+            assert (chain["status"], sent) == ("format_failure", 1)
+            assert (propose["state"], propose["reason"], propose["sends"]) == ("failed", "malformed_output", 1)
+            assert (counter["sends"], counter["call_ids"]) == (0, [])
+        else:
+            # Withheld before any call; the preparation message never reaches the report.
+            assert (chain["status"], chain["skip"], sent) == ("unsupported_latin", "withheld_before_call", 0)
+            assert chain["root_task_sha256"] is None and propose["sends"] == counter["sends"] == 0
+        assert chain["explanation"] == STATUS_TEXT[chain["status"]][0]
+    review = (root.parent / "review.md").read_text()
+    html = re.sub(r"<code>.*?</code>", "", MarkdownIt("commonmark").render(review), flags=re.DOTALL)
+    assert "Adaptive chain" in review and "evil.example" not in review and "<img" not in html
+    shown = runner.invoke(app, ["pipeline", "report", "--run", str(root)])
+    status = "format_failure" if outcome == "malformed" else "unsupported_latin"
+    assert shown.exit_code == 0 and f"1 zero_call, 1 {status}" in shown.stdout
+    assert "(schema validity and agreement are not acceptance)" in shown.stdout
+    if outcome == "withheld":
+        return
+    # A changed graph neither reuses nor re-sends a stage: the card is not evaluated in this run.
+    raw = json.loads(profile.read_text())
+    raw["providers"]["counter_check"]["model"] = "gpt-4o-2024-08-06"
+    (tmp_path / "changed.json").write_bytes(canonical(raw))
+    changed = runner.invoke(
+        app, ["pipeline", "resume", "--run", str(root), "--profile", str(tmp_path / "changed.json"), "--json"]
+    )
+    assert changed.exit_code == 0, changed.output
+    data = json.loads(changed.stdout)
+    assert data["provider_calls"] == report["provider_calls"] and len(requests) == sent
+    outcomes = data["outcome_report"]["details"]["outcomes"]
+    chain = next(o["adaptive_chain"] for o in outcomes if o["card_key"] == "form_translation:standalone")
+    assert chain["status"] == "not_evaluated" and chain["stages"][0]["reason"] == "chain_not_restartable"

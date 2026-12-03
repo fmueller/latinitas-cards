@@ -7,6 +7,8 @@ import os
 import re
 import unicodedata
 from collections import Counter
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Literal, Self, cast
 
@@ -14,6 +16,8 @@ from pydantic import Field, JsonValue, TypeAdapter, model_validator
 
 from .acceptance import load_stage, stage_artifact
 from .acceptance_records import Assertion, Check, Hash, Record, Text, canonical, decode_json, digest
+from .adaptive_recipes import AdaptiveGraph
+from .adaptive_report import AdaptiveChain, chain
 from .claim_review import ClaimKind
 from .cltk_resolution import ResolutionReport
 from .cltk_resolution import report as resolution_report
@@ -25,6 +29,7 @@ from .pipeline_consumers import (
     _analysis_decision,
     _selected,
     _selection_snapshot,
+    adaptive_graphs,
     current_cards,
     human_destination,
     installed_handoff,
@@ -89,6 +94,9 @@ NEXT_ACTIONS: dict[str, str] = {
     "installed_content": "Resolve the previously installed note manually; see installed_handoff.",
     "processing": "Fix the processing problem, then resume the run.",
     "deferred": "Resume the run to finish deferred work.",
+    # A profile-v4 recipe without both endpoints has no graph; the skip used a source-unit slot.
+    "adaptive_graph_requires_endpoints": "Configure both proposal and counter_check endpoints in a new "
+    "profile-v4 run; this skip used a max_source_units slot.",
     "not_generated": "None. No supported recipe produced a card here.",
     "accepted": "None.",
 }
@@ -136,6 +144,18 @@ class ResolvedOutcome(ActionableOutcome):
     @model_validator(mode="after")
     def card_resolution(self) -> Self:
         if self.cltk_resolution is not None and self.card_key is None:
+            raise ValueError("report_review_context_mismatch")
+        return self
+
+
+class ChainOutcome(ResolvedOutcome):
+    """Schema 7 adds each profile-v4 card's adaptive chain; null for older profiles and skipped work."""
+
+    adaptive_chain: AdaptiveChain | None
+
+    @model_validator(mode="after")
+    def card_chain(self) -> Self:
+        if self.adaptive_chain is not None and self.card_key is None:
             raise ValueError("report_review_context_mismatch")
         return self
 
@@ -188,22 +208,28 @@ class ResolvedDetails(ReportDetails):
     outcomes: tuple[ResolvedOutcome, ...]
 
 
-# 3 adds the contract_violation reason; 4 review outcomes; 5 review context; 6 CLTK resolution.
-# 1/2 equal their profile's accounting version.
-REPORT_SCHEMA = 6
+class ChainDetails(ReportDetails):
+    outcomes: tuple[ChainOutcome, ...]
+
+
+# 3 adds the contract_violation reason; 4 review outcomes; 5 review context; 6 CLTK resolution;
+# 7 adaptive chains. 1/2 equal their profile's accounting version.
+REPORT_SCHEMA = 7
 
 
 class Reporting(Record):
     schema_version: Annotated[int, Field(strict=True, ge=1, le=REPORT_SCHEMA)]
     record: PipelineReport
-    details: ResolvedDetails | ActionableDetails | ReviewDetails | ReportDetails
+    details: ChainDetails | ResolvedDetails | ActionableDetails | ReviewDetails | ReportDetails
 
     @model_validator(mode="after")
     def matching_projection(self) -> Self:
         # Empty outcomes fit either details class, so only rows decide the match.
         if self.details.outcomes:
             expected: type[ReportDetails]
-            if self.schema_version >= 6:
+            if self.schema_version >= 7:
+                expected = ChainDetails
+            elif self.schema_version == 6:
                 expected = ResolvedDetails
             elif self.schema_version == 5:
                 expected = ActionableDetails
@@ -221,6 +247,8 @@ class Reporting(Record):
                 *(p.get("reason") for p in self.details.processing_outcomes),
             ):
                 raise ValueError("report_reason_schema_mismatch")
+        if self.record.version != 4 and any(getattr(o, "adaptive_chain", None) for o in self.details.outcomes):
+            raise ValueError("report_review_context_mismatch")
         rows = tuple(Outcome(**o.model_dump(include=set(Outcome.model_fields))) for o in self.details.outcomes)
         if rows != self.record.outcomes:
             raise ValueError("report_detail_identity_mismatch")
@@ -340,6 +368,8 @@ def build_report(
     )
     stages = dict(cast(dict[str, list[dict[str, object]]], execution.get("stages", {})))
     index = cast(dict[str, str], execution.get("stage_ids", {}))
+    # Zero-call skips of model stages that did not run in this invocation, from their card-bound stage records.
+    saved_skips: dict[tuple[str, str, str], dict[str, object]] = {}
     for name in ("ingest", "analyze", "propose", "counter_check"):
         if name in stages:
             continue
@@ -353,7 +383,11 @@ def build_report(
                     continue
                 previous_state, reason = old.state, old.reason
                 if old.state == "succeeded":
-                    stage_artifact(root, old)
+                    saved = cast(dict[str, list[dict[str, object]]], stage_artifact(root, old))
+                    if name in ("propose", "counter_check"):
+                        for row in saved.get("outcomes", []):
+                            if row.get("state") == "not_requested":
+                                saved_skips[card.claims.note_id, card.claims.card_key, name] = row
             except (OSError, ValueError, TypeError):
                 previous_state, reason = "failed", "invalid_stage_artifact"
             if previous_state != "succeeded":
@@ -423,8 +457,15 @@ def build_report(
     input_url = (path.parent / inputs.path).resolve().as_uri()
     entry_links = {e.identity: f"{input_url}#/entries/{i}" for i, e in enumerate(source.data.entries)}
     pattern_links = {p.key: f"{input_url}#/patterns/{i}" for i, p in enumerate(source.data.patterns)}
-    outcomes: list[ResolvedOutcome] = []
+    outcomes: list[ChainOutcome] = []
     decisions: set[str] = set()
+    calls = cast(list[dict[str, object]], execution.get("provider_calls", []))
+    graphs: dict[str, AdaptiveGraph | None] = {}
+    if profile.version == 4:
+        from .pipeline_orchestration import ExecutionV2, load_execution
+
+        # current_cards already refused a v4 run without its execution-v2 record.
+        graphs = adaptive_graphs(profile, cast(ExecutionV2, load_execution(root)).analysis_configuration_sha256)
     works = {digest(c.objective) for c in cards}
     deferred_work = {s["work_id"] for s in skipped if s["reason"] == "processing_limit"}
     works.update(s["work_id"] for s in skipped if "work_id" in s)
@@ -449,7 +490,16 @@ def build_report(
         elif "decide" not in stages and assessment.reason == "stale_evidence":
             kind, reason = "deferred", "assessment_not_run"
         findings = [row for rows in stages.values() for row in rows if (row.get("note_id"), row.get("card_key")) == ref]
-        outcome = _card_outcome(card, kind, reason, entry_links, pattern_links, decisions, findings)
+        chain_rows = {name: row for (*key, name), row in saved_skips.items() if tuple(key) == ref}
+        chain_rows.update(
+            (name, row)
+            for name in ("analyze", "propose", "counter_check")
+            for row in stages.get(name, [])
+            if (row.get("note_id"), row.get("card_key")) == ref
+        )
+        graph = graphs.get(card.recipe)
+        adaptive = partial(chain, root, card, graph, calls, chain_rows) if graph else None
+        outcome = _card_outcome(card, kind, reason, entry_links, pattern_links, decisions, findings, adaptive)
         if reason == "installed_content_unresolved":
             prior_ids = {i for h in handoffs if h.note_id == card.claims.note_id for i in h.previous_decision_ids}
             outcome = outcome.model_copy(update={"related_ids": tuple(sorted(set(outcome.related_ids) | prior_ids))})
@@ -462,7 +512,7 @@ def build_report(
         reason = skip["reason"]
         kind = "deferred" if reason == "processing_limit" else "not_generated"
         outcomes.append(
-            ResolvedOutcome(
+            ChainOutcome(
                 source_identity="+".join(entries) or "recipe:" + skip["object_key"],
                 candidate_id=skip.get("candidate_key"),
                 card_key=None,
@@ -486,19 +536,19 @@ def build_report(
                 preview_answer="",
                 hold="none",
                 claims=(),
-                next_action=NEXT_ACTIONS[kind],
+                next_action=NEXT_ACTIONS.get(reason, NEXT_ACTIONS[kind]),
                 review=None,
                 guidance=None,
                 cltk_resolution=None,
+                adaptive_chain=None,
             )
         )
-    calls = cast(list[dict[str, object]], execution.get("provider_calls", []))
     configured = Limits(**profile.processing.model_dump(include=set(Limits.model_fields)))
     hosted = configured.model_dump(mode="json")
     if permission is not None:
         for key in ("max_calls", "max_tokens", "timeout_seconds"):
             hosted[key] = min(hosted[key], getattr(permission, key))
-    details = ResolvedDetails(
+    details = ChainDetails(
         limits={
             "local": configured.model_dump(mode="json"),
             "hosted": hosted,
@@ -569,7 +619,8 @@ def _card_outcome(
     pattern_links: dict[str, str],
     decisions: set[str],
     findings: list[dict[str, object]],
-) -> ResolvedOutcome:
+    adaptive: Callable[[tuple[Check, ...]], AdaptiveChain] | None,
+) -> ChainOutcome:
     claims = {
         # Count a shared linguistic assertion once even when cards attach
         # different corroborating evidence. Decision commitments stay unchanged.
@@ -637,7 +688,7 @@ def _card_outcome(
         resolution = resolution_report(e for c in diagnostic_checks(card) for e in c.evidence)
     except ValueError:
         resolution = None
-    return ResolvedOutcome(
+    return ChainOutcome(
         source_identity=card.binding.source_identity,
         candidate_id=digest(card.objective),
         card_key=card.claims.card_key,
@@ -665,6 +716,7 @@ def _card_outcome(
         review=review,
         guidance=guidance,
         cltk_resolution=resolution,
+        adaptive_chain=adaptive(checks) if adaptive else None,
     )
 
 
