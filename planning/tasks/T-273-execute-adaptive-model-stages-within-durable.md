@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.0.md#cli-orchestration-and-provider-boundaries
 dependencies:
     - T-272-prepare-bound-cltk-and-rule-evidence-for-adaptive
-updated_at: "2026-12-02T23:14:41Z"
+updated_at: "2026-12-03T00:01:53Z"
 ---
 
 # T-273-execute-adaptive-model-stages-within-durable Execute adaptive model stages within durable shared bounds
@@ -93,9 +93,15 @@ T-272 preparation; no new recipe, policy authority or contract change):
   identical preparations bind the same root.
 
 Limits handed to T-274/T-275:
-- v4 phrase cards carry `translation-N`/`roles-N`/`rendered` assertions that the mapper never
-  answers and the contract maps to nothing; their comparison fails closed as unresolved
-  (`no_comparable_card_assertion`) after both charged stages, never a crash and never acceptance.
+- Phrase alignment (code-owned, `ANSWERED_BY` in semantic_comparison): mapper `translation` answers
+  every `translation-N`; `roles` answers `roles-N` only when every model reading gives one table;
+  recognition `target-features` (one selected reading) and cloze `target-surface` answer the target
+  component of the rule-proven `construction`. Existing source/meaning checks then decide; unreviewed
+  wording stays unresolved. `target-contribution`, explanations and `rendered` are displayed prose,
+  never model-checked, and keep their rule checks or whole-card human review. Agreement grants no
+  acceptance (policy disabled). Several selected recognition readings stay unresolved
+  (`unalignable_model_answer`). A recognition/cloze `semantic/construction` result compares only
+  the target component the model answered; every other component is the card's own rule-proven value.
 - Reference-solved cards would still record the per-recipe two-stage graph/Versions (unreachable
   today: real phrase `zero_call` returns None). The missing-endpoint skip
   (`adaptive_graph_requires_endpoints`) consumes a source-unit slot like `variant_limit`.
@@ -103,10 +109,12 @@ Limits handed to T-274/T-275:
   per-correction body hashes. A resume with changed scope/graph reports the prerequisite reader's
   `prerequisite_artifact_invalid`, not the provider's clearer reason; nothing is sent.
 
-Evidence: each fix observed red first (phrase counter-check crash, completed-stage re-send);
+Evidence: each fix observed red first (phrase counter-check crash, completed-stage re-send, empty
+phrase alignment in the public recognition control);
 graph-binding and hosted custom-route proof guards checked against mutants. Simplifier ran twice;
 independent high-tier review (eight lane subagents, coordinator verification, four dedicated
 verifier subagents, separate disposition verifier) found one blocker and five retained
 non-blocking findings, all fixed or disclosed above. Focused tests, Ruff, format and mypy pass;
 integrated Ruff → mypy → pytest and exact-head CI pending with T-275.
 - 2026-12-02T23:14:41Z: verification pass
+- 2026-12-03T00:01:53Z: verification pass

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Literal
 
 from .acceptance import check_envelope
-from .acceptance_records import Assertion, Check, decode_json, digest
+from .acceptance_records import Assertion, Check, canonical, decode_json, digest
 from .adaptive_recipes import AdaptiveTask
 from .form_additions import FormAdditionsTask
 from .meaning_evidence import meaning_checks
@@ -21,6 +21,16 @@ ADAPTIVE_IDS = {
     "phrase_translation": {"translation", "roles"},
     "phrase_recognition": {"target-features", "target-contribution"},
     "phrase_form_cloze": {"target-surface"},
+}
+# Code-owned alignment: the card claim (exact ID, or ID prefix per reference reading) each mapped answer
+# answers. Recognition features and the cloze surface answer the target constituent of the construction;
+# the recognition contribution, explanations and rendered prose are displayed claims never model-checked.
+ANSWERED_BY = {
+    "form_translation": {"translation": "translation"},
+    "ppp_translation": {"translation": "translation"},
+    "phrase_translation": {"translation-": "translation", "roles-": "roles"},
+    "phrase_recognition": {"construction": "target-features"},
+    "phrase_form_cloze": {"construction": "target-surface"},
 }
 type Relation = Literal["equivalent", "compatible_alternatives", "contradiction", "unresolved"]
 
@@ -44,6 +54,48 @@ def _content(assertion: Assertion) -> dict[str, object] | None:
         return None
 
 
+def _answered_by(recipe: str, claim: str) -> str | None:
+    for key, mapped in ANSWERED_BY[recipe].items():
+        if claim == key or (key.endswith("-") and claim.startswith(key) and claim[len(key) :].isdigit()):
+            return mapped
+    return None
+
+
+def _aligned(task: AdaptiveTask, claim: Assertion, answer: Assertion) -> Assertion | None:
+    """The mapped answer stated as the card claim it answers, or None when it cannot state one."""
+    if claim.id.startswith("translation"):
+        return answer.model_copy(update={"id": claim.id})
+    value = decode_json(answer.value)
+    if claim.id.startswith("roles-"):
+        # One contribution table per model reading; a card reading has one, so they must agree.
+        assert isinstance(value, list)
+        tables = {canonical(v) for v in value}
+        return answer.model_copy(update={"id": claim.id, "value": tables.pop().decode()}) if len(tables) == 1 else None
+    assert isinstance(value, dict) and task.target is not None
+    construction = decode_json(claim.value)
+    assert isinstance(construction, dict)
+    form = construction["components"][task.target]["form"]
+    if value["target"] != task.target:
+        return None
+    if "surface" in value:
+        form["text"] = value["surface"]
+    elif len(value["readings"]) == 1:
+        # Equal readings keep the card's own serialization; any other reading replaces the target's.
+        selected = Features.model_validate(value["readings"][0], strict=True)
+        if selected != Features.model_validate(form["features"], strict=True):
+            form["features"] = decode_json(canonical(selected))
+    else:
+        return None  # Several selected readings claim ambiguity the card's single reading does not.
+    return Assertion(
+        id=claim.id,
+        kind=claim.kind,
+        value=canonical(construction).decode(),
+        selected_sense=None,
+        alternatives=(),
+        evidence=answer.evidence,
+    )
+
+
 def compare_source_answers(
     source: Source,
     card: Rendered,
@@ -63,19 +115,30 @@ def compare_source_answers(
     if proposal_call.response_sha256 is None or counter_call.response_sha256 is None:
         raise ValueError("missing actual output commitments")
     expected, constraints, unsupported = source_claims(source, card.objective, card.versions)
-    meaning_results = []
-    for assertions in (card.claims.assertions, proposal.assertions, counter.assertions):
-        meanings, references = meaning_checks(source, card, assertions, expected)
-        meaning_results.append(meanings)
-        constraints = tuple(dict.fromkeys((*constraints, *references)))
-    # A form-additions task asks only for its additions; rules own every other assertion.
+    views: tuple[tuple[Assertion, ...], ...] = (proposal.assertions, counter.assertions)
     if isinstance(task, AdaptiveTask):
-        # Only card assertions a v4 stage answers are compared; the blind check stays unresolved without one.
+        # Answers are complete against the mapper's IDs, then compared as the card claims they answer.
         expected_ids = ADAPTIVE_IDS[task.request.recipe]
-    elif isinstance(task, FormAdditionsTask):
-        expected_ids = {r.name for r in task.requested}
+        answered = {a.id: m for a in card.claims.assertions if (m := _answered_by(task.request.recipe, a.id))}
+        compared = tuple(answered)
+        views = tuple(
+            tuple(
+                aligned
+                for claim in card.claims.assertions
+                if claim.id in answered
+                for mapped in view
+                if mapped.id == answered[claim.id] and (aligned := _aligned(task, claim, mapped)) is not None
+            )
+            for view in views
+        )
     else:
-        expected_ids = {a.id for a in card.claims.assertions}
+        # A form-additions task asks only for its additions; rules own every other assertion.
+        expected_ids = (
+            {r.name for r in task.requested}
+            if isinstance(task, FormAdditionsTask)
+            else {a.id for a in card.claims.assertions}
+        )
+        compared = tuple(a.id for a in card.claims.assertions if a.id in expected_ids)
     proposal_ids = [a.id for a in proposal.assertions]
     counter_ids = [a.id for a in counter.assertions]
     complete = (
@@ -83,20 +146,19 @@ def compare_source_answers(
         and len(set(counter_ids)) == len(counter_ids)
         and set(proposal_ids) == set(counter_ids) == expected_ids
     )
+    meaning_results = []
+    for assertions in (card.claims.assertions, *views):
+        meanings, references = meaning_checks(source, card, assertions, expected)
+        meaning_results.append(meanings)
+        constraints = tuple(dict.fromkeys((*constraints, *references)))
     global_objections = tuple(dict.fromkeys((*proposal.objections, *counter.objections)))
     global_alternatives = tuple(dict.fromkeys((*proposal.alternatives, *counter.alternatives)))
     coverage_objections = global_objections
     if not complete:
         coverage_objections = (*coverage_objections, "incomplete_model_assertion_coverage")
-    compared = tuple(a.id for a in card.claims.assertions if a.id in expected_ids)
-    if not compared:
-        # v4 phrase cards carry no assertion the stage answers (no frozen mapping), so nothing is compared.
-        coverage_objections = (*coverage_objections, "no_comparable_card_assertion")
     comparisons = []
-    for assertion in (a for a in card.claims.assertions if a.id in expected_ids):
-        answers = tuple(
-            next((a for a in answer.assertions if a.id == assertion.id), None) for answer in (proposal, counter)
-        )
+    for assertion in (a for a in card.claims.assertions if a.id in compared):
+        answers = tuple(next((a for a in view if a.id == assertion.id), None) for view in views)
         alternatives = tuple(
             dict.fromkeys(
                 (*assertion.alternatives, *global_alternatives, *(v for a in answers if a for v in a.alternatives))
@@ -114,7 +176,8 @@ def compare_source_answers(
         if assertion.id in expected:
             kind = "segmentation" if assertion.id == "stem" else "label"
             if any(a is None for a in answers):
-                reason = "missing_model_assertion"
+                # A complete answer that cannot state this claim (several readings, a foreign target) is not missing.
+                reason = "unalignable_model_answer" if complete else "missing_model_assertion"
             elif objections or alternatives:
                 reason = "open_objection_or_unqualified_alternative"
             elif any(
@@ -184,10 +247,10 @@ def compare_source_answers(
     }
     blind_check = Check(
         id="blind/transport",
-        assertion_ids=compared or tuple(a.id for a in card.claims.assertions),
+        assertion_ids=compared,
         method="blind_model",
         version=prompt_versions(task)["counter_check"],
-        result="pass" if compared and complete and not global_objections and not global_alternatives else "unresolved",
+        result="pass" if complete and not global_objections and not global_alternatives else "unresolved",
         evidence=tuple(i.evidence for i in task.request.evidence)
         if isinstance(task, AdaptiveTask)
         else task.source_evidence,

@@ -8,14 +8,14 @@ import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Event
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from adaptive_recipes_test import ROUTES, form, reply, root, temple, translation
 from hosted_agent_test import Receiver
 from providers_test import RecordedWaits
 
-from latinitas_cards.acceptance_records import canonical, digest
+from latinitas_cards.acceptance_records import Check, canonical, digest
 from latinitas_cards.adaptive_recipes import AdaptiveGraph, AdaptiveTask
 from latinitas_cards.providers import (
     Endpoint,
@@ -380,8 +380,9 @@ def public_run(
     include: tuple[str, ...],
     content: Any,
     exclude: tuple[str, ...] = (),
+    entries: list[str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any], Path]:
-    """Run then resume a v4 profile against a local receiver; `content(prompt)` is the model text."""
+    """Run then resume a v4 profile against a local receiver; `content(body)` is the model text."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from threading import Thread
 
@@ -398,7 +399,7 @@ def public_run(
         def do_POST(self) -> None:
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             requests.append(body)
-            payload = reply(LOCAL, content(body["messages"][0]["content"]))
+            payload = reply(LOCAL, content(body))
             self.send_response(200)
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
@@ -428,6 +429,8 @@ def public_run(
             version=4, preset=None, recipe_overrides=overrides.model_dump(), recipes=resolve_recipes(None, overrides)
         )
         raw["processing"].update(mode="ordinary", max_source_units=2)
+        if entries is not None:
+            raw["selection"]["entries"] = entries
         write(profile, raw)
         output = tmp_path / "workflow"
         report = call(
@@ -450,8 +453,8 @@ def test_public_v4_run_sends_two_blind_stages_and_skips_rule_only_cards(
     profile, objectives, _ = fixture(tmp_path)
 
     # Distinct stage answers: the blind stage's request must not carry the proposal's.
-    def content(prompt: str) -> str:
-        reading = "girl (blind)" if "adaptive-blind/1" in prompt else "girl (proposal)"
+    def content(body: dict[str, Any]) -> str:
+        reading = "girl (blind)" if "adaptive-blind/1" in body["messages"][0]["content"] else "girl (proposal)"
         return json.dumps(translation(reading, ids=("e1",)))
 
     # One assisted and one rule-only card of the same form keep the journey small.
@@ -488,13 +491,15 @@ def test_public_v4_run_sends_two_blind_stages_and_skips_rule_only_cards(
     assert all(r["reuse"] == "reused" for r in replay["stages"]["counter_check"] if r.get("state") == "succeeded")
 
 
-def test_public_v4_phrase_comparison_without_mapped_card_assertions_stays_unresolved(
+def test_public_v4_unreviewed_phrase_agreement_stays_unresolved(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Phrase cards assert translation-0/roles-0, never the mapper's translation/roles: nothing is comparable.
+    # Identical stage answers align onto the card, but without a reviewed meaning projection nothing is equivalent.
     from grammar_pipeline_test import phrase_fixture, runner
 
     from latinitas_cards.cli import app
+    from latinitas_cards.pipeline_consumers import current_cards, load_run
+    from latinitas_cards.pipeline_orchestration import read_source_comparison
 
     profile, objectives, _ = phrase_fixture(tmp_path, "en", "preposition-noun")
     phrase = {
@@ -515,16 +520,157 @@ def test_public_v4_phrase_comparison_without_mapped_card_assertions_stays_unreso
         profile,
         objectives,
         ("phrase_translation",),
-        lambda prompt: json.dumps(phrase),
+        lambda body: json.dumps(phrase),
         exclude=("form_translation", "ppp_translation", "form_recognition"),
     )
     assert len(requests) == 2 and report["provider_calls"] == replay["provider_calls"]
     # Both stages ran and stay charged; the comparison is unresolved, never a crash or an empty check.
-    for run in (report, replay):
-        counter = [r for r in run["stages"]["counter_check"] if r.get("state") == "succeeded"]
+    for result in (report, replay):
+        counter = [r for r in result["stages"]["counter_check"] if r.get("state") == "succeeded"]
         assert [r["semantic_comparison"] for r in counter] == ["unresolved"]
-    assert any("no_comparable_card_assertion" in p.read_text() for p in root.rglob("*.json"))
+    run = load_run(root)
+    (card,) = current_cards(profile, run.profile, run.objectives, root)[0]
+    proof = read_source_comparison(root, card)
+    assert proof is not None
+    comparisons = cast(list[dict[str, Any]], proof["comparisons"])
+    assert {c["assertion_id"]: c["relation"] for c in comparisons} == {
+        "translation-0": "unresolved",
+        "roles-0": "unresolved",
+    }
     # v4 refuses to re-dispatch unknown calls instead of silently ignoring the request.
     refused = runner.invoke(app, ["pipeline", "resume", "--run", str(root), "--retry-unknown", "--json"])
     assert refused.exit_code != 0 and "--retry-unknown is not available for profile v4" in refused.output
     assert len(requests) == 2
+
+
+# Independent grammar for the reviewed Bennett phrases (not the card, reference or renderer):
+# "porta hortī" is "the gate of the garden", its head porta nominative (not vocative) singular;
+# "cum ____" with porta in the ablative is cum portā.
+PHRASE_ANSWERS = {
+    "phrase_translation": ("noun-genitive", "en", "dependent"),
+    "phrase_recognition": ("noun-genitive", "de", "head"),
+    "phrase_form_cloze": ("preposition-noun", "en", "object"),
+}
+
+
+def phrase_reply(body: dict[str, Any], outcome: str) -> str:
+    """A controlled interpreter of the captured request; stages answer with distinct wording or evidence."""
+    blind = "adaptive-blind/1" in body["messages"][0]["content"]
+    request = json.loads(next(m["content"] for m in body["messages"] if m["role"] == "user"))
+    ids = [item["id"] for item in request["evidence"]]
+    common: dict[str, Any] = {"objections": [], "abstain": None}
+    if blind and outcome == "abstain":
+        return json.dumps({**common, **empty(request["recipe"]), "abstain": {"reason": "the context is not enough"}})
+    if request["recipe"] == "phrase_translation":
+        roles = {"head": "head: gate", "dependent": "genitive relation: garden"}
+        if blind and outcome == "disagree":
+            roles["dependent"] = "possessor: garden"
+        texts = ("the garden's gate",) if blind else ("the gate of the garden",)
+        if blind and outcome == "disagree":
+            texts = ("the gate's garden",)
+        readings = [
+            {
+                "text": text,
+                "role_contributions": [
+                    {
+                        "constituent_id": c["id"],
+                        "text": roles[c["id"]],
+                    }
+                    for c in request["constituents"]
+                ],
+                "evidence_ids": ids[-1:] if blind else ids[:1],
+            }
+            for text in texts
+        ]
+        assert set(roles) == {c["id"] for c in request["constituents"]}
+        return json.dumps({**common, "readings": readings, "alternatives": []})
+    options = request["options"]
+    if request["recipe"] == "phrase_recognition":
+        wanted = "vocative" if blind and outcome == "disagree" else "nominative"
+        cases = ("nominative", "vocative") if blind and outcome == "ambiguous" else (wanted,)
+        chosen = [o["id"] for o in options if o["features"]["case"] in cases and o["features"]["number"] == "singular"]
+        contribution = "Bezugswort des Genitivs" if blind else "Kern der Nominalgruppe"
+        return json.dumps({**common, "selected": chosen, "contribution": contribution, "evidence_ids": ids[:1]})
+    wanted = "portam" if blind and outcome == "disagree" else "portā"
+    chosen = [o["id"] for o in options if o["surface"] == wanted]
+    return json.dumps({**common, "selected": chosen, "evidence_ids": ids[-1:] if blind else ids[:1]})
+
+
+def empty(recipe: str) -> dict[str, Any]:
+    if recipe == "phrase_translation":
+        return {"readings": [], "alternatives": []}
+    return {"selected": [], "evidence_ids": [], **({"contribution": None} if recipe == "phrase_recognition" else {})}
+
+
+@pytest.mark.parametrize(
+    "recipe,outcome",
+    [
+        ("phrase_translation", "agree"),
+        ("phrase_recognition", "agree"),
+        ("phrase_form_cloze", "agree"),
+        ("phrase_translation", "disagree"),
+        ("phrase_recognition", "disagree"),
+        ("phrase_recognition", "ambiguous"),
+        ("phrase_form_cloze", "disagree"),
+        ("phrase_form_cloze", "abstain"),
+    ],
+)
+def test_public_v4_phrase_answers_map_onto_the_card_assertions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recipe: str, outcome: str
+) -> None:
+    from meaning_evidence_test import meaning_fixture
+
+    from latinitas_cards.pipeline_consumers import Analysis, current_cards, load_run
+    from latinitas_cards.pipeline_orchestration import read_source_comparison
+
+    family, language, target = PHRASE_ANSWERS[recipe]
+    profile, objectives = meaning_fixture(tmp_path, language, family)
+    if recipe != "phrase_translation":
+        raw = json.loads(objectives.read_text())
+        raw["phrases"][0].update(recipe=recipe, target=target, distinction="case")
+        objectives.write_bytes(canonical(raw))
+    requests, report, replay, root = public_run(
+        tmp_path,
+        monkeypatch,
+        profile,
+        objectives,
+        (recipe,),
+        lambda body: phrase_reply(body, outcome),
+        exclude=tuple(r for r in ("form_translation", "ppp_translation", "phrase_translation") if r != recipe),
+        entries=[],
+    )
+    assert len(requests) == 2 and replay["provider_calls"] == report["provider_calls"]
+    run = load_run(root)
+    (card,) = [c for c in current_cards(profile, run.profile, run.objectives, root)[0] if c.recipe == recipe]
+    proof = read_source_comparison(root, card)
+    if outcome == "abstain":
+        # A valid abstention is unresolved linguistic output: no comparison, never malformed or a pass.
+        (counter,) = report["stages"]["counter_check"]
+        assert (counter["state"], counter["reason"], proof) == ("failed", "abstained", None)
+        return
+    assert proof is not None
+    blind = cast(Check, proof["blind_check"])
+    relations = {c["assertion_id"]: c["relation"] for c in cast(list[dict[str, Any]], proof["comparisons"])}
+    # Code-owned alignment: translation/roles answer every reading's claims; recognition and cloze
+    # answer the target constituent of the rule-proven construction. Prose and rendering stay unchecked.
+    aligned = {"phrase_translation": {"translation-0", "roles-0"}}.get(recipe, {"construction"})
+    assert set(relations) == aligned
+    assert blind.assertion_ids == tuple(a.id for a in card.claims.assertions if a.id in aligned)
+    if outcome == "agree":
+        assert set(relations.values()) == {"equivalent"} and proof["relation"] == "equivalent"
+        assert blind.result == "pass"
+    elif recipe == "phrase_translation":
+        # Unlisted wording is never graded as a contradiction: it stays unresolved, never equivalent;
+        # the blind stage's own (wrong) role table is compared, not the card's.
+        assert relations == {"translation-0": "unresolved", "roles-0": "unresolved"}
+        assert proof["relation"] == "unresolved"
+    elif outcome == "ambiguous":
+        # Several selected readings claim an ambiguity the card's single reading lacks: unresolved, not missing.
+        (check,) = [cast(Check, c["check"]) for c in cast(list[dict[str, Any]], proof["comparisons"])]
+        assert relations == {"construction": "unresolved"} and "unalignable_model_answer" in check.objections
+    else:
+        assert set(relations.values()) == {"contradiction"} and proof["relation"] == "contradiction"
+    # Agreement is not acceptance: unchecked displayed claims keep their own rule checks and the policy stays off.
+    analysis = Analysis.read_json(card.analysis_path.read_bytes())
+    assert {a.id for a in card.claims.assertions} - aligned <= {i for c in analysis.checks for i in c.assertion_ids}
+    assert report["file_export"]["exported"] == 0
