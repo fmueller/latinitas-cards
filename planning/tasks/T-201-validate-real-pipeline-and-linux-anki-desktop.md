@@ -123,3 +123,7 @@ No publication permission is granted.
 - 2026-11-30T23:33:32Z: CLTK form-only latch: require independent acceptance of T-250, T-263, T-265 and T-269-verify-the-integrated-cltk-form-only-workflow-and on the exact post-amendment candidate before coordinator unblocks; preserve hard T-200, qualification/custody/native and publication gates. Reason latch, not dependency edges.
 - 2026-12-01T00:03:59Z: Adaptive-chain planning: administrative reason update only; T-200 remains blocked; no task execution
 - 2026-12-01T00:03:59Z: Adaptive-chain latch: require independent integration acceptance of T-250/T-263/T-265/T-269 and T-275-verify-adaptive-chains-and-bounded-model on the exact post-amendment candidate before coordinator unblocks; optional model comparison gates reliability claims only, not this latch. Preserve hard T-200, qualification/custody/native and publication gates; reason latch, not dependency edges.
+- 2026-12-03: T-275 evidence handoff for the adaptive-chain latch (not acceptance; coordinator
+  owns the latch): candidate is the T-275 commit on main; full chain 4,465 passed / 29 skipped;
+  independent real-CLTK QA receipt with isolation proofs on 3.13.5 and 3.14.7; optional model
+  comparison not run and claims no reliability. T-201 remains blocked.

@@ -80,6 +80,7 @@ from .pipeline_profile import PipelineProfile, load_pipeline_profile
 from .pipeline_reporting import build_report, safe_snapshot
 from .pipeline_review import pair_state, render
 from .providers import (
+    ChainStop,
     Endpoint,
     HostedPermission,
     HTTPTransport,
@@ -1072,9 +1073,14 @@ def execute(
                 assert graph is not None
                 scope = tuple(dict.fromkeys(_sources(card, source, profile)[1]))
                 planned = plan(root, card, source, graph, scope, _config(profile, _analysis(state)), v2)
-                plans[card.claims.note_id, card.claims.card_key] = planned
                 if isinstance(planned, CardStages):
-                    disclosures.append(decode_json(provider.stage_disclosure(planned.task, graph, scope)))
+                    try:
+                        disclosures.append(decode_json(provider.stage_disclosure(planned.task, graph, scope)))
+                    except ChainStop as stop:
+                        # A body over the byte cap, an uncarriable schema or a refused hosted SDK request
+                        # stops only this card, before any call.
+                        planned = stop.reason
+                plans[card.claims.note_id, card.claims.card_key] = planned
         elif not llm_off:
             for card in cards:
                 built = _task(card, source, profile, _analysis(state))

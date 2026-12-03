@@ -104,3 +104,11 @@ and study hashes/results; this task has no implicit new-study authorization.
   resources a4bb82d2…. Supplied before acceptance; this is not T-269 acceptance,
   not a candidate freeze and changes no custody, reference, qualification, holdout,
   policy or authorization gate.
+- 2026-12-03: T-275 metadata handoff (not acceptance, not a freeze, no gate change): adaptive
+  candidate is the T-275 commit on main (src/tests diff b99bb846… over d0710ca). Graph
+  latinitas-adaptive-graph v1, prompts adaptive-proposal/1 and adaptive-blind/1, mapper
+  adaptive-assertions/1, recipe contract adaptive-recipes/1, contextual analysis
+  latinitas-cltk-contextual-analysis/1, analyzer cltk-latin/2, checker implementation digest
+  bf79e1aa…, support registry d3f72931…, resources a4bb82d2…, analysis configuration 44b1a2ba…
+  (CPython 3.14.7). Answer schemas: form/ppp d6371949…, phrase_translation bf35fa03…,
+  phrase_recognition c07a2e22…, phrase_form_cloze add505c5…. T-200 remains blocked.

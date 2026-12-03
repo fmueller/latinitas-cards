@@ -9,12 +9,13 @@ grants acceptance; schema validity and agreement are not Latin correctness.
 
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
 from .acceptance import _immutable
 from .acceptance_records import canonical, digest
-from .adaptive_preparation import prepare, zero_call
+from .adaptive_preparation import ContextualAnalysis, Withheld, prepare, zero_call
 from .adaptive_recipes import AdaptiveGraph, AdaptiveTask
 from .cltk_execution import CLTKAnalysisV2
 from .pipeline_consumers import Rendered, Source, rule_checks
@@ -55,6 +56,10 @@ def plan(
     binding = card.binding.model_copy(update={"config_sha256": config_sha256})
     try:
         prepared = prepare(source, card.objective, binding, analyzer)
+    except Withheld as error:
+        # CLTK ran: keep its observations and isolation proofs for audit even though nothing is sent.
+        _retain(root, error.analysis)
+        return "withheld: " + str(error)
     except ValueError as error:
         return "withheld: " + str(error)
     checks = rule_checks(source, card, root)
@@ -65,7 +70,18 @@ def plan(
         _immutable(_root_path(root, card), canonical(prepared.task))
     except ValueError as error:
         return "withheld: prepared root changed: " + str(error)
+    _retain(root, prepared.analysis)
     return CardStages(prepared.task, graph, scope, card_key(card))
+
+
+def _retain(root: Path, analysis: ContextualAnalysis) -> None:
+    """Keep the first full record (isolation proofs, raw output) behind the digest the hypothesis cites.
+
+    An equal reference is the same outcome identity, so a record differing only in timing, raw streams
+    or proof detail outside that identity is not a conflict.
+    """
+    with suppress(ValueError):
+        _immutable(root / "adaptive-tasks" / "analyses" / (analysis.reference() + ".json"), canonical(analysis))
 
 
 def stored_root(root: Path, card: Rendered) -> AdaptiveTask:

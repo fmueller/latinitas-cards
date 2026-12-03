@@ -16,6 +16,7 @@ from hosted_agent_test import Receiver
 from providers_test import RecordedWaits
 
 from latinitas_cards.acceptance_records import Check, canonical, digest
+from latinitas_cards.adaptive_preparation import ContextualAnalysis
 from latinitas_cards.adaptive_recipes import AdaptiveGraph, AdaptiveTask
 from latinitas_cards.providers import (
     Endpoint,
@@ -505,6 +506,13 @@ def test_public_v4_run_sends_two_blind_stages_and_skips_rule_only_cards(
         ]
         assert chain["stages"][1]["purpose"].startswith("Blind counter-check") and chain["interpretation"] == "unused"
         assert {e["kind"] for e in chain["evidence"]} == {"source", "analyzer-hypothesis"}
+        # The shared hypothesis's reference resolves offline to the retained analysis with its isolation proofs.
+        (hypothesis,) = [e for e in chain["evidence"] if e["kind"] == "analyzer-hypothesis"]
+        path = root / "adaptive-tasks" / "analyses" / (hypothesis["reference"] + ".json")
+        retained = ContextualAnalysis.read_json(path.read_bytes())
+        assert retained.reference() == hypothesis["reference"]
+        observations = [o for c in retained.constituents for o in c.comparison.observations]
+        assert observations and all(o.worker and o.worker.isolation.established for o in observations)
 
 
 def test_public_v4_unreviewed_phrase_agreement_stays_unresolved(
@@ -557,6 +565,33 @@ def test_public_v4_unreviewed_phrase_agreement_stays_unresolved(
     refused = runner.invoke(app, ["pipeline", "resume", "--run", str(root), "--retry-unknown", "--json"])
     assert refused.exit_code != 0 and "--retry-unknown is not available for profile v4" in refused.output
     assert len(requests) == 2
+
+
+def test_public_v4_oversized_request_is_refused_without_crashing_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from grammar_pipeline_test import phrase_fixture
+
+    profile, objectives, _ = phrase_fixture(tmp_path, "en", "preposition-noun")
+    raw = json.loads(objectives.read_text())
+    # A premise long enough to push the initial wire body past the frozen 16,384-byte cap.
+    padding = dict(source="constructed-exercise-context", reference="synthetic", version="1", text="Pad. " * 4000)
+    raw["phrases"][0]["reference"]["evidence"].append(padding)
+    objectives.write_bytes(canonical(raw))
+    requests, report, replay, _ = public_run(
+        tmp_path,
+        monkeypatch,
+        profile,
+        objectives,
+        ("phrase_translation",),
+        lambda body: "{}",
+        exclude=("form_translation", "ppp_translation", "form_recognition"),
+    )
+    # Refused for this card before any reservation; run and resume complete instead of crashing.
+    assert requests == [] and report["provider_calls"] == replay["provider_calls"] == []
+    for result in (report, replay):
+        chains = {o["card_key"]: o["adaptive_chain"] for o in result["outcome_report"]["details"]["outcomes"]}
+        assert chains["phrase_translation:phrase"]["status"] == "request_byte_limit"
 
 
 # Independent grammar for the reviewed Bennett phrases (not the card, reference or renderer):

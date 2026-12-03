@@ -20,6 +20,7 @@ from latinitas_cards.adaptive_preparation import (
     REFERENCE_SOLVED,
     RULE_ONLY_REASON,
     ContextualAnalysis,
+    Withheld,
     contextual_analysis,
     prepare,
     zero_call,
@@ -290,8 +291,12 @@ def test_unsafe_alignment_withholds_while_hypothesis_disagreement_is_retained(
         outcome = analysis.constituents[1].comparison.outcome
         assert outcome == ("disagreement" if control == "split" else "unknown")
         return
-    with pytest.raises(ValueError, match="^cltk_analysis_unavailable: dependent|^cltk_analysis_unavailable: head"):
+    with pytest.raises(
+        Withheld, match="^cltk_analysis_unavailable: dependent|^cltk_analysis_unavailable: head"
+    ) as raised:
         prepare(source, objective, binding, analyzer)
+    # The attempted analysis travels with the reason, so the run can retain what CLTK did for audit.
+    assert [c.constituent for c in raised.value.analysis.constituents] == ["head", "dependent"]
     if control == "stale-resources":
         assert runner.calls == []
 
@@ -409,6 +414,22 @@ def test_cloze_with_a_single_option_is_withheld(tmp_path: Path, library: Library
     )
     analyzer, runner = library(words(("porta", "NOUN", ""), ("hortus", "NOUN", "")))
     with pytest.raises(ValueError, match="cloze options reveal the target"):
+        prepare(source, objective, binding, analyzer)
+    assert runner.calls == []
+
+
+def test_cloze_options_differing_only_in_normalization_are_withheld(tmp_path: Path, library: Library) -> None:
+    # The deck spells the ablative decomposed, the pinned table composed: kept exactly, they look identical.
+    source, objective, binding = phrase(
+        tmp_path,
+        "preposition-noun",
+        {"object": ("n", "abl")},
+        "phrase_form_cloze",
+        "object",
+        replace=(("portā", "porta\u0304"),),
+    )
+    analyzer, runner = library(words(("cum", "ADP", ""), ("porta", "NOUN", "")))
+    with pytest.raises(ValueError, match="cloze options differ only in Unicode normalization"):
         prepare(source, objective, binding, analyzer)
     assert runner.calls == []
 

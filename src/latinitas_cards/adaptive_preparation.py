@@ -126,14 +126,18 @@ class ContextualAnalysis(Record):
             "text": text,
             "constituents": constituents,
         }
-        # The reference binds outcome-relevant fields only: per-dispatch timing and raw streams would change
-        # the root on every preparation, so resume could never reuse an exact completed stage.
-        stable = (
-            self.text,
-            self.configuration_sha256,
-            [(c.constituent, c.comparison.identity()) for c in self.constituents],
+        return Evidence("cltk-analysis", self.reference(), CONTEXTUAL_ANALYSIS, canonical(projection).decode())
+
+    def reference(self) -> str:
+        """Outcome-relevant identity: per-dispatch timing and raw streams would change the root on every
+        preparation, so resume could never reuse an exact completed stage."""
+        return digest(
+            (
+                self.text,
+                self.configuration_sha256,
+                [(c.constituent, c.comparison.identity()) for c in self.constituents],
+            )
         )
-        return Evidence("cltk-analysis", digest(stable), CONTEXTUAL_ANALYSIS, canonical(projection).decode())
 
 
 def contextual_analysis(analyzer: CLTKAnalysisV2, text: str, items: Iterable[Item]) -> ContextualAnalysis:
@@ -200,13 +204,23 @@ def _mapping(
     return Evidence("confirmed-deck-mapping", source.scope + "/" + entry.identity, "1", canonical(selected).decode())
 
 
+class Withheld(ValueError):
+    """A reason to withhold after CLTK ran; the attempted analysis stays available for retention."""
+
+    def __init__(self, reason: str, analysis: ContextualAnalysis) -> None:
+        super().__init__(reason)
+        self.analysis = analysis
+
+
 def _withhold(analysis: ContextualAnalysis, analyzer: CLTKAnalysisV2) -> None:
     """Missing, stale or misaligned analysis withholds before any call; it is never a model fallback."""
     for c in analysis.constituents:
         if c.comparison.outcome == "unavailable":
-            raise ValueError(f"cltk_analysis_unavailable: {c.constituent}: {c.comparison.reason}")
+            raise Withheld(f"cltk_analysis_unavailable: {c.constituent}: {c.comparison.reason}", analysis)
         if not c.comparison.bound_to(analyzer.configuration):
-            raise ValueError(f"cltk_analysis_unavailable: {c.constituent}: analysis bound to other resources or models")
+            raise Withheld(
+                f"cltk_analysis_unavailable: {c.constituent}: analysis bound to other resources or models", analysis
+            )
 
 
 def _registry(items: Iterable[tuple[Kind, Evidence]]) -> tuple[RegistryItem, ...]:
@@ -299,6 +313,9 @@ def _prepare_phrase(source: Source, objective: PhraseObjective, binding: Binding
         if len({_key(o.surface) for o in surfaces}) < 2:
             # The only attested surface is the protected answer.
             raise ValueError("cloze options reveal the target")
+        if len({unicodedata.normalize("NFC", o.surface) for o in surfaces}) != len(surfaces):
+            # Kept exactly as attested, canonically equal spellings would be two identical-looking choices.
+            raise ValueError("cloze options differ only in Unicode normalization")
     analysis = contextual_analysis(analyzer, text, ((r, spans[r], *readings[r]) for r in roles))
     _withhold(analysis, analyzer)
 

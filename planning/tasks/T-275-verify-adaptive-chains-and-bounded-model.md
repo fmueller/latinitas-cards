@@ -1,12 +1,12 @@
 ---
 id: T-275-verify-adaptive-chains-and-bounded-model
 title: Verify adaptive chains and bounded model reliability comparison
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
     - T-274-expose-adaptive-chain-provenance-and-safe-offline
-updated_at: "2026-12-01T00:01:36Z"
+updated_at: "2026-12-03T07:19:00Z"
 ---
 
 # T-275-verify-adaptive-chains-and-bounded-model Verify adaptive chains and bounded model reliability comparison
@@ -101,3 +101,43 @@ productive-class/universal macron expansion, private replay/native demo and test
 - This planning delivery implements no product code and runs no CLTK models/providers,
   comparison, qualification, Anki operation or release. Full combined product checks,
   real contextual-resource proof and exact-head product CI remain future T-275 work.
+- 2026-12-03 checkpoint (T-275 execution): candidate is base
+  d0710ca3d74bbf652dc2415aeec1b1ebf52f233a plus the T-275 src/tests diff (`git diff -- src tests`
+  sha256 b99bb846fde5b19915bca446e3cd297111f83c6313387074a16e1a5bd1976ce2), delivered as the
+  T-275 commit on main.
+- Defects found and corrected, each with a regression test observed failing first: (1) the v4
+  analyzer hypothesis cited only a digest and the full contextual analysis (isolation proofs,
+  resource fingerprints, raw worker output) was never retained; plan() now keeps it at
+  adaptive-tasks/analyses/<reference>.json, first record wins, digest unchanged. (2) An initial
+  v4 body over 16,384 bytes crashed run and every resume; now only that card stops as
+  request_byte_limit before any reservation or send. (3) Cloze options differing only in Unicode
+  normalization were sent as identical-looking choices; such cards are withheld before any call.
+  (4) Cards withheld as cltk_analysis_unavailable kept no analysis; it is retained as well.
+- Final chain on that exact diff (unchanged before/after, run alone): ruff check passed; mypy no
+  issues in 283 source files; pytest -v exit 0, 4,465 passed / 29 skipped / 0 failed in 4,864.9 s.
+  Baseline T-269 at 11e2b69: 4,333 passed / 29 skipped in 4,656.1 s (+132 tests, +4.5% wall,
+  mainly the T-270–T-275 adaptive tests). meaning_evidence and production_presentation passed in
+  the combined run. An earlier full attempt's log was overwritten by a service restart and is not
+  counted.
+- Independent read-only real-CLTK QA (separate subagent, expectations written from the spec
+  before reading code; two rounds, about 26 stock-CLTK runs): CLTK 2.5.1, Stanza 1.15.0,
+  torch 2.14.1+cpu on CPython 3.14.7 and 3.13.5 with pinned interpreter hashes; resources
+  fingerprint a4bb82d2… before and after; every dispatched observation linux-netns-seccomp/3,
+  established, no communication attempts, no termination, exactly one qualified
+  cltk-platform-information refusal; cltk_isolation_test 104 passed / 0 skipped on both runtimes.
+  Public journeys covered all five assisted recipes (de/en, positives, wrong Latin, malformed,
+  abstain, unknown IDs), six rule-only recipes with zero sends in both presentations, leak
+  controls, syncretism, NFD and unsafe withholds, --retry-unknown refusal, missing endpoints,
+  max_calls dominance, offline report/review-packet/export in a network namespace, changed
+  endpoint and changed resources, inert hostile review text and v1/v3 compatibility. Disclosed
+  seam: token bound `len` (no installed adapter qualifies one). Policy stayed v050-disabled and no
+  human review was fabricated. Gaps: no genuinely conflicting reference via public inputs; hosted
+  corrections only in offline tests (loopback hosted endpoints are refused); v2 profile, unknown
+  reconciliation and ollama/latinitas-json not run live.
+- Optional old/new reliability comparison: preregistered requirements only (five assisted
+  recipes, de/en public or synthetic cases plus negatives, frozen models, settings, order,
+  independent expected support and finite attempt/token/dollar/deadline budgets, at most one
+  baseline and one candidate pass). NOT RUN: no fresh execution, data or cost permission and no
+  independent judgments. No reliability improvement is claimed; this does not gate integration
+  acceptance or T-201's latch.
+- 2026-12-03T07:19:00Z: verification pass
