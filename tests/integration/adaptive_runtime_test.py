@@ -16,7 +16,7 @@ from hosted_agent_test import Receiver
 from providers_test import RecordedWaits
 
 from latinitas_cards.acceptance_records import Check, canonical, digest
-from latinitas_cards.adaptive_preparation import ContextualAnalysis
+from latinitas_cards.adaptive_preparation import ContextualAnalysis, Withheld
 from latinitas_cards.adaptive_recipes import AdaptiveGraph, AdaptiveTask
 from latinitas_cards.providers import (
     Endpoint,
@@ -229,6 +229,74 @@ def test_old_foreign_or_expired_permissions_never_send(tmp_path: Path) -> None:
     assert r.calls() == ()
 
 
+def test_only_an_estimated_graph_permission_sends_under_estimated_accounting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from providers_test import allocate, estimated_settings
+
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    settings = estimated_settings(HOSTED)
+    campaign = allocate(settings)
+    r = ProviderRun(
+        tmp_path / "run",
+        run_id="synthetic-run",
+        config_sha256=digest("config"),
+        proposal=HOSTED,
+        counter_check=HOSTED,
+        accounting=settings,
+        limits=Limits(),
+    )
+    ordinary = provider(tmp_path / "ordinary")
+    task = form()
+    estimated: dict[str, Any] = {
+        "accounting": settings.model_dump(mode="json"),
+        "effective_limits_sha256": digest(r.limits),
+        "max_microdollars": 25000000,
+        "max_execution_seconds": 86400,
+        "possible_existing_credits_use": True,
+    }
+
+    def send(run: ProviderRun, permission: HostedPermission, token_bound: Any = None) -> tuple[Result, list[bytes]]:
+        # Estimated accounting settles against the provider-reported usage.
+        body = {
+            **json.loads(answer(HOSTED, "I loved")),
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+        }
+        receiver = Receiver([canonical(body)])
+        result = run.stage(
+            "proposal",
+            task,
+            graph(run, task),
+            card_key=KEY,
+            scope=SCOPE,
+            transport=receiver,
+            token_bound=token_bound,
+            permission=permission,
+        )
+        return result, receiver.requests
+
+    denied = {
+        "v5 under estimated accounting": (r, grant(r, task), None),
+        "v4 chain grant": (r, grant(r, task, legacy=True, version=4, **estimated), None),
+        "v6 for other limits": (
+            r,
+            grant(r, task, version=6, **{**estimated, "effective_limits_sha256": digest("x")}),
+            None,
+        ),
+        "v6 without accounting": (ordinary, grant(ordinary, task, version=6, **estimated), len),
+    }
+    for name, (run, permission, bound) in denied.items():
+        result, sent = send(run, permission, bound)
+        assert (result.state, result.reason, sent) == ("deferred", "permission_or_scope", []), name
+    assert r.calls() == ordinary.calls() == () and campaign.load().charges == ()
+    # Version 6 is admitted at the estimated rate: one send, reserved and charged before the ledger's call v3.
+    result, sent = send(r, grant(r, task, version=6, **estimated))
+    assert (result.state, result.reason, len(sent)) == ("succeeded", "transport_only_not_acceptance", 1)
+    (call,) = stage_calls(r)
+    (charge,) = campaign.load().charges
+    assert (call.version, charge.state, charge.reservation.request_sha256) == (3, "succeeded", call.request_sha256)
+
+
 def test_lower_run_budget_dominates_the_card_ceiling(tmp_path: Path) -> None:
     r = provider(tmp_path, max_calls=1)
     receiver = Receiver([malformed(HOSTED), answer(HOSTED, "I loved")])
@@ -382,6 +450,7 @@ def public_run(
     content: Any,
     exclude: tuple[str, ...] = (),
     entries: list[str] | None = None,
+    units: int = 2,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any], Path]:
     """Run then resume a v4 profile against a local receiver; `content(body)` is the model text."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -429,7 +498,7 @@ def public_run(
         raw.update(
             version=4, preset=None, recipe_overrides=overrides.model_dump(), recipes=resolve_recipes(None, overrides)
         )
-        raw["processing"].update(mode="ordinary", max_source_units=2)
+        raw["processing"].update(mode="ordinary", max_source_units=units)
         if entries is not None:
             raw["selection"]["entries"] = entries
         write(profile, raw)
@@ -447,7 +516,7 @@ def public_run(
 def test_public_v4_run_sends_two_blind_stages_and_skips_rule_only_cards(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from grammar_pipeline_test import fixture
+    from grammar_pipeline_test import call, fixture
 
     from latinitas_cards.pipeline_consumers import current_cards, load_run
 
@@ -513,6 +582,65 @@ def test_public_v4_run_sends_two_blind_stages_and_skips_rule_only_cards(
         assert retained.reference() == hypothesis["reference"]
         observations = [o for c in retained.constituents for o in c.comparison.observations]
         assert observations and all(o.worker and o.worker.isolation.established for o in observations)
+    # A record cut short (a crash mid-write) is never silently kept: the card is withheld, unsent.
+    path.write_bytes(path.read_bytes()[:64])
+    again = call("resume", "--run", str(root))
+    chain = next(
+        o["adaptive_chain"]
+        for o in again["outcome_report"]["details"]["outcomes"]
+        if o["card_key"] == "form_translation:standalone"
+    )
+    assert (chain["status"], chain["skip"]) == ("not_evaluated", "prepared_root_changed")
+    assert len(path.read_bytes()) == 64 and again["provider_calls"] == calls
+
+
+def test_public_v4_withheld_card_keeps_its_analysis_but_never_an_unreadable_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from grammar_pipeline_test import call, fixture
+
+    from latinitas_cards import adaptive_runtime
+    from latinitas_cards.adaptive_preparation import prepare
+
+    profile, objectives, _ = fixture(tmp_path)
+    attempted: dict[str, ContextualAnalysis] = {}
+
+    def unavailable(*args: Any) -> None:
+        analysis = prepare(*args).analysis
+        attempted[analysis.reference()] = analysis
+        raise Withheld("cltk_analysis_unavailable: synthetic", analysis)
+
+    monkeypatch.setattr(adaptive_runtime, "prepare", unavailable)
+    requests, report, replay, root = public_run(
+        tmp_path, monkeypatch, profile, objectives, ("form_translation",), lambda body: "{}"
+    )
+
+    def chain(result: dict[str, Any]) -> dict[str, Any]:
+        outcomes = result["outcome_report"]["details"]["outcomes"]
+        return next(o["adaptive_chain"] for o in outcomes if o["card_key"] == "form_translation:standalone")
+
+    assert requests == [] and [chain(r)["status"] for r in (report, replay)] == ["missing_resources"] * 2
+    # CLTK ran, so its observations stay on disk for audit although nothing was sent.
+    analyses = root / "adaptive-tasks" / "analyses"
+    records = {reference: analyses / (reference + ".json") for reference in attempted}
+    assert len(records) == 2
+    for reference, record in records.items():
+        assert ContextualAnalysis.read_json(record.read_bytes()).reference() == reference
+    # Another card's readable analysis in a record's place is reported instead of silently kept.
+    mine, other = records.values()
+    mine.write_bytes(other.read_bytes())
+    again = call("resume", "--run", str(root))
+    statuses = [
+        (o["adaptive_chain"]["status"], o["adaptive_chain"]["skip"])
+        for o in again["outcome_report"]["details"]["outcomes"]
+        if o["adaptive_chain"]
+    ]
+    # Only the card whose record was replaced changes; the other keeps its own withhold.
+    assert sorted(statuses) == [
+        ("missing_resources", "cltk_analysis_unavailable"),
+        ("not_evaluated", "prepared_root_changed"),
+    ]
+    assert mine.read_bytes() == other.read_bytes() and again["provider_calls"] == []
 
 
 def test_public_v4_unreviewed_phrase_agreement_stays_unresolved(
@@ -583,15 +711,22 @@ def test_public_v4_oversized_request_is_refused_without_crashing_the_run(
         monkeypatch,
         profile,
         objectives,
-        ("phrase_translation",),
+        ("phrase_translation", "form_translation"),
         lambda body: "{}",
-        exclude=("form_translation", "ppp_translation", "form_recognition"),
+        exclude=("ppp_translation", "form_recognition"),
+        entries=["n", "v"],
+        units=9,  # Through the first form card of v, which sorts after the phrase.
     )
-    # Refused for this card before any reservation; run and resume complete instead of crashing.
-    assert requests == [] and report["provider_calls"] == replay["provider_calls"] == []
+    # Refused for this card only, before any reservation: the five form cards of n sorted before it and the
+    # form card of v after it each still send one malformed local output, and run and resume complete.
+    assert len(requests) == len(report["provider_calls"]) == 6 and replay["provider_calls"] == report["provider_calls"]
     for result in (report, replay):
-        chains = {o["card_key"]: o["adaptive_chain"] for o in result["outcome_report"]["details"]["outcomes"]}
-        assert chains["phrase_translation:phrase"]["status"] == "request_byte_limit"
+        outcomes = result["outcome_report"]["details"]["outcomes"]
+        assert [(o["card_key"], o["adaptive_chain"]["status"]) for o in outcomes if o["adaptive_chain"]] == [
+            *[("form_translation:standalone", "format_failure")] * 5,
+            ("phrase_translation:phrase", "request_byte_limit"),
+            ("form_translation:standalone", "format_failure"),
+        ]
 
 
 # Independent grammar for the reviewed Bennett phrases (not the card, reference or renderer):

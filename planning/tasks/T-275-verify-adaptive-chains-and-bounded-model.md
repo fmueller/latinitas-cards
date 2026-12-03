@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
     - T-274-expose-adaptive-chain-provenance-and-safe-offline
-updated_at: "2026-12-03T07:19:00Z"
+updated_at: "2026-12-03T12:46:18Z"
 ---
 
 # T-275-verify-adaptive-chains-and-bounded-model Verify adaptive chains and bounded model reliability comparison
@@ -141,3 +141,26 @@ productive-class/universal macron expansion, private replay/native demo and test
   independent judgments. No reliability improvement is claimed; this does not gate integration
   acceptance or T-201's latch.
 - 2026-12-03T07:19:00Z: verification pass
+- 2026-12-03 post-delivery correction (supersedes the candidate above): independent custody,
+  coverage and claims review of the delivered commit found that retained analyses were silently
+  kept when unreadable or foreign (a record cut short by a crash survived every resume). The
+  runtime now keeps a conflicting record only if it is a readable analysis with the same
+  reference and otherwise withholds the card before any call (prepared_root_changed). New tests
+  cover that, retention for cards withheld after CLTK ran, the oversized-request stop with
+  cards on both sides, and permission v6 under estimated accounting. Candidate is d0710ca plus
+  src/tests diff sha256 d874dfc7bd4480f12a385925397704374d4c27eaec9d90612c2de6faacba2a66
+  (correction over 4034441: 0fdf8b351731822916e161bf93572b45ca56c729306c82f11ca615bf812f29f2).
+- Final chain on that exact diff (unchanged before/after, run alone, load about 1.0): ruff check
+  passed; mypy no issues in 283 source files; pytest -v exit 0, 4,467 passed / 29 skipped /
+  0 failed in 5,076.2 s (baseline T-269: 4,333 / 29 / 4,656.1 s; +134 tests, +9.0% wall).
+  meaning_evidence (31) and production_presentation (36) passed in the combined run.
+- QA provenance correction: rounds 1–2 ran on earlier diffs (571297a7…, aaafccae…); round 3
+  re-ran the affected journeys on the delivered diff b99bb846… and closed v2, unknown
+  reconciliation, Ollama/latinitas-json, hosted loopback corrections under a synthetic v5
+  permission and synthetic-policy export; round 4 re-checked custody on the corrected diff
+  with real CLTK (ordinary resume reused, truncated and foreign records withheld per card with
+  zero sends, withheld-after-CLTK retention), all with full isolation proofs. Remaining: a
+  real reference-solved phrase is not reachable publicly (zero_call stays None by design);
+  human-positive review is human-gated; a directory planted at a record path fails the whole
+  resume closed (pre-existing OSError behaviour of immutable records), deferred.
+- 2026-12-03T12:46:18Z: verification pass

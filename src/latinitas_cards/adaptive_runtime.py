@@ -9,7 +9,6 @@ grants acceptance; schema validity and agreement are not Latin correctness.
 
 from __future__ import annotations
 
-from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -58,7 +57,10 @@ def plan(
         prepared = prepare(source, card.objective, binding, analyzer)
     except Withheld as error:
         # CLTK ran: keep its observations and isolation proofs for audit even though nothing is sent.
-        _retain(root, error.analysis)
+        try:
+            _retain(root, error.analysis)
+        except ValueError as conflict:
+            return "withheld: prepared root changed: " + str(conflict)
         return "withheld: " + str(error)
     except ValueError as error:
         return "withheld: " + str(error)
@@ -68,9 +70,9 @@ def plan(
     try:
         # Calls bind this root; a later preparation that differs is withheld, never silently re-bound.
         _immutable(_root_path(root, card), canonical(prepared.task))
+        _retain(root, prepared.analysis)
     except ValueError as error:
         return "withheld: prepared root changed: " + str(error)
-    _retain(root, prepared.analysis)
     return CardStages(prepared.task, graph, scope, card_key(card))
 
 
@@ -78,10 +80,20 @@ def _retain(root: Path, analysis: ContextualAnalysis) -> None:
     """Keep the first full record (isolation proofs, raw output) behind the digest the hypothesis cites.
 
     An equal reference is the same outcome identity, so a record differing only in timing, raw streams
-    or proof detail outside that identity is not a conflict.
+    or proof detail outside that identity is not a conflict. An unreadable record (such as one cut short
+    by a crash) or another analysis's raises instead of being silently kept.
     """
-    with suppress(ValueError):
-        _immutable(root / "adaptive-tasks" / "analyses" / (analysis.reference() + ".json"), canonical(analysis))
+    reference = analysis.reference()
+    path = root / "adaptive-tasks" / "analyses" / (reference + ".json")
+    try:
+        _immutable(path, canonical(analysis))
+    except ValueError:
+        try:
+            same = ContextualAnalysis.read_json(path.read_bytes()).reference() == reference
+        except ValueError:
+            same = False
+        if not same:
+            raise ValueError("retained analysis record is unreadable or another analysis's") from None
 
 
 def stored_root(root: Path, card: Rendered) -> AdaptiveTask:

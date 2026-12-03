@@ -112,3 +112,8 @@ and study hashes/results; this task has no implicit new-study authorization.
   bf79e1aa…, support registry d3f72931…, resources a4bb82d2…, analysis configuration 44b1a2ba…
   (CPython 3.14.7). Answer schemas: form/ppp d6371949…, phrase_translation bf35fa03…,
   phrase_recognition c07a2e22…, phrase_form_cloze add505c5…. T-200 remains blocked.
+- 2026-12-03: T-275 correction metadata (supersedes the identities above; not acceptance, no
+  gate change): candidate src/tests diff d874dfc7… over d0710ca; checker implementation digest
+  6f65203e66e4f8d8cd798b6e1f2bec0d349ab4ed3ef06253a5a0ce42e1e94896, analysis configuration
+  2b0b3c54f339810916d4843942970c236192a01f9cfc15ab7aeb85423ef98a46 (CPython 3.14.7). Support
+  registry, resources, contracts and answer schemas unchanged. T-200 remains blocked.

@@ -127,3 +127,7 @@ No publication permission is granted.
   owns the latch): candidate is the T-275 commit on main; full chain 4,465 passed / 29 skipped;
   independent real-CLTK QA receipt with isolation proofs on 3.13.5 and 3.14.7; optional model
   comparison not run and claims no reliability. T-201 remains blocked.
+- 2026-12-03: T-275 correction handoff (not acceptance; coordinator owns the latch): candidate is
+  the T-275 correction commit on main (src/tests diff d874dfc7… over d0710ca); full chain
+  4,467 passed / 29 skipped; real-CLTK QA rounds 1–2 ran on earlier diffs, round 3 on the
+  delivered diff and round 4 on this candidate's custody path. T-201 remains blocked.
