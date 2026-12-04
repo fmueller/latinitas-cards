@@ -27,10 +27,16 @@ revisions. Structural coverage is a signal, not semantic acceptance.
 - Record drift with source/evidence revisions, impact and resolution. Explicitly reconcile
   approved design deltas. Unresolved release-impacting drift cannot pass.
 - Fix prerequisites of remaining release work there or through tracked spec-anchored
-  dependencies, not post-release follow-ups. Re-run affected scenarios and the full
-  mandatory chain after code fixes.
+  dependencies, not post-release follow-ups. Re-run affected scenarios after code
+  fixes; T-204 owns the named package's final full mandatory chain.
 
 ## Verification Notes
+
+For the 2026-12-04 limited release, audit the Bounded German Practical Acceptance
+amendment and its finite automatic authority instead of demanding the deferred broad
+held-out study. Check exact-cohort restriction and honest disabled/unqualified wider
+scope in CLI, docs and policy. Historical study failures remain historical. T-204 is
+the named package's final full-gate owner; use affected checks for intermediate fixes.
 
 Run taskrail validate/coverage and inspect active spec; inspect semantic contracts/evidence
 separately. Later contract changes require audit refresh before readiness/publication.

@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-12-04T05:34:24Z"
+updated_at: "2026-12-04T13:07:40Z"
 active_spec_version: v0.5.0
 active_spec_path: specs/v0.5.0.md
 current_task: ""
@@ -9,9 +9,8 @@ status_summary: blocked
 blockers:
     - 'T-205-publish-v0-5-0-through-the-maintainer-release-gate: maintainer release gate: readiness acceptance and separate publication permission required'
     - 'T-207-approve-deck-workflow-contract-and-calibration: maintainer-only contract approval: accept exact follow-up schemas, source-stream authority and independently judged calibration revisions before consumers'
-    - 'T-200-evaluate-held-out-automatic-acceptance-against: Protected custody not demonstrated: provision an independently administered non-bypassable execution/storage boundary and sentinel denial evidence before reference appointments, feasibility or holdout work; qualified references, numerical freeze and separate execution approval also remain unpassed.'
     - 'T-201-validate-real-pipeline-and-linux-anki-desktop: Bounded-reference latch reconciled: T-282 independently accepted corrected c39b85d64ffcdf5d940a3146abad5aba145dea70, receipt on main 70716b2f7d23815ff7db4871c72aaa8fcd7446bc, supported subset E01-E08 only; E09 unchanged, E10 excluded. Retain T-250/T-263/T-265/T-269/T-275 prerequisites and exact-candidate evidence; hard T-200 remains blocked and must qualify final checker/support identities. Preserve qualification, custody, native, readiness and maintainer-only publication gates. No task execution or policy enablement authorized.'
-next_action: Resolve blocker on T-201-validate-real-pipeline-and-linux-anki-desktop
+next_action: 'Start task T-200-evaluate-held-out-automatic-acceptance-against: Evaluate held-out automatic acceptance against independent judgments'
 last_verification_result: pass for T-282-verify-bounded-reference-coverage at 2026-12-04T05:24:36Z
 relevant_artifacts: []
 continuation_notes:
@@ -36,7 +35,6 @@ continuation_notes:
 
 - T-205-publish-v0-5-0-through-the-maintainer-release-gate: maintainer release gate: readiness acceptance and separate publication permission required
 - T-207-approve-deck-workflow-contract-and-calibration: maintainer-only contract approval: accept exact follow-up schemas, source-stream authority and independently judged calibration revisions before consumers
-- T-200-evaluate-held-out-automatic-acceptance-against: Protected custody not demonstrated: provision an independently administered non-bypassable execution/storage boundary and sentinel denial evidence before reference appointments, feasibility or holdout work; qualified references, numerical freeze and separate execution approval also remain unpassed.
 - T-201-validate-real-pipeline-and-linux-anki-desktop: Bounded-reference latch reconciled: T-282 independently accepted corrected c39b85d64ffcdf5d940a3146abad5aba145dea70, receipt on main 70716b2f7d23815ff7db4871c72aaa8fcd7446bc, supported subset E01-E08 only; E09 unchanged, E10 excluded. Retain T-250/T-263/T-265/T-269/T-275 prerequisites and exact-candidate evidence; hard T-200 remains blocked and must qualify final checker/support identities. Preserve qualification, custody, native, readiness and maintainer-only publication gates. No task execution or policy enablement authorized.
 
 ## Last Verification
@@ -45,7 +43,7 @@ continuation_notes:
 
 ## Next Action
 
-- Resolve blocker on T-201-validate-real-pipeline-and-linux-anki-desktop
+- Start task T-200-evaluate-held-out-automatic-acceptance-against: Evaluate held-out automatic acceptance against independent judgments
 
 ## Relevant Artifacts
 
@@ -57,8 +55,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 17
+- todo: 18
 - in_progress: 0
 - completed: 261
-- blocked: 4
+- blocked: 3
 - cancelled: 0

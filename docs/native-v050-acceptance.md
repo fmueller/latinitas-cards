@@ -5,6 +5,32 @@ actual candidate, client, settings, outputs and failures. This kit is not native
 acceptance, T-195 manual-resolution proof, an accuracy study or publication approval.
 It excludes AnkiMobile, sync and existing scheduled user collections.
 
+**Limited-release amendment, 2026-12-04:** T-201 now follows the spec's Bounded German
+Practical Acceptance contract and the current section of
+[the evaluation plan](v0.5.0-evaluation-plan.md). Actual fresh ordinary automatic
+E01–E09 exports require accepted T-200 finite authorization, not the deferred broad
+protected study. E10 magnīs remains withheld. Keep real native import/update,
+invalidation, themes, interaction and preservation checks below. Missing human or
+curated approval is a refusal control; it does not require a fabricated positive
+reviewer or new human homework. English/hosted/phrase positive qualification is
+outside this limited native release claim. The broader lanes below remain useful
+controls/history, not permission to expand finite authority or relabel a synthetic
+display as an accepted learning card. Publication is still separate.
+
+Required versus deferred lane disposition is explicit in T-201's dated amendment.
+Use its genuine automatic baseline in the source-correction and installed-checker/
+policy-invalidation sections below, replacing their old human/curated prerequisites.
+Run withdrawal probes on disposable installed copies; record missing native human-
+reviewed sibling presentation as a limitation. No hosted calls are authorized here.
+
+For this finite scope the checker-revision lane may use a genuine coordinator-reviewed
+checker change in a disposable installed copy, never committed or authorized, with
+the actual computed digest rather than a mocked identity; a real later re-binding
+revision is also valid. If no genuine source extraction error or eligible same-note
+sibling exists, disclose those cells as limitations in T-203/T-204, not passes or
+mandatory invented data. They do not block T-201 when policy/checker invalidation
+handoffs and preservation have actually passed.
+
 There are two evidence lanes. Keep their results separate:
 
 1. **Synthetic display/transport controls:** hand-built `display-*.csv` from the

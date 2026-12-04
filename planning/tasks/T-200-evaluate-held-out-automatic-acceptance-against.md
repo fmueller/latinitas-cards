@@ -1,56 +1,87 @@
 ---
 id: T-200-evaluate-held-out-automatic-acceptance-against
 title: Evaluate held-out automatic acceptance against independent judgments
-status: blocked
+status: todo
 priority: medium
 spec_ref: specs/v0.5.0.md#domain-specific-confidence-calibration
 dependencies:
     - T-199-document-v0-5-0-workflows-and-reconcile-cli
-updated_at: "2026-11-21T21:44:04Z"
+updated_at: "2026-12-04T13:07:26Z"
 ---
 
 # T-200-evaluate-held-out-automatic-acceptance-against Evaluate held-out automatic acceptance against independent judgments
 
 ## Description
 
-P50-7 evaluator owns empirical prerequisites and held-out evidence under the approved
-forward method. Follow docs/v0.5.0-evaluation-plan.md and the spec's isolation/final
-checks. The stages below are ordered gates inside this task, not permission for
-judges/research or a successor to an exhausted allocation. No automatic policy is
-enabled merely by starting or completing an evaluation.
+Own bounded practical acceptance for the nine independently source-backed German
+rule-only cases, following the maintainer's 2026-12-04 scope reduction and
+docs/v0.5.0-evaluation-plan.md. Keep this task's ID and historical failed evaluation
+notes. This is a finite release disposition, not a successful protected study or a
+measured reliability claim for arbitrary generated Latin.
 
 ## Acceptance
 
-- Before held-out sampling/exposure, record permitted acquisition/rights and actual
-  independently qualified reference/adjudicator appointments for each scope/language.
-  Preserve source-grounded solving, citation entailment, abstentions, actual exposure
-  and shared-dependency limitations; role names or agreement cannot qualify judges.
-- Then establish protected custody and development-only output feasibility for the
-  proposed frozen allocation, using separately authorized work. Preserve raw failures
-  and exact commitments; an exhausted failed study cannot be reopened/repaired.
-- Then obtain explicit maintainer acceptance of exact candidate policy/checker/support
-  registry, strata, justified minimum samples/accepted counts, error/coverage criteria,
-  uncertainty and stopping rules. Freeze before drawing/opening protected holdout.
-  Missing acquisition, qualification, feasibility or criteria stops the dependent
-  phase; an implementation-ready task graph does not satisfy these gates.
-- Run frozen held-out samples without tuning on answers. Record exact code/data/
-  policy/analyzer/model/checker revisions, strata, counts, adjudication and denominators
-  for errors, precision, coverage, withholdings and failures. Include counterexamples
-  and classical/biblical/varied materials. Obtain separate run authorization; use
-  isolated would-accept artifacts without ordinary learning export authority.
-- Compare measurements to approved sample sizes/thresholds. Model agreement/confidence
-  is not reference truth. Zero acceptance is not evaluable; inadequate samples or
-  missing independent judgments cannot pass.
-- Report coverage limits and failed/inconclusive strata. Block affected automatic paths;
-  narrowing/disabling requires maintainer disposition and refreshed affected review/
-  evidence, never silent threshold adjustment or claiming original scope passed.
-- Preserve human/automatic distinction, reliability over yield and no uncertain-card
-  learning deck to inflate counts.
-- Independently audit the report and record separate maintainer enablement against
-  exact evidence/policy/registry entries before any production automatic learning
-  export. A pass does not enable itself; insufficient/failed strata remain disabled.
-  Completing with reduced automatic scope requires an explicit maintainer amendment
-  and refreshed affected evidence, never a silently narrower v0.5.0 claim.
+- Freeze the final implementation, references, support registry, real CLTK resources,
+  source bindings, objectives and exact German question/answer/assertion identities.
+  The coordinator's conservative maximum cohort is E01–E09 from accepted T-282:
+  īnsulās, dominās, amīcās,
+  viās, silvās, puellās, amās, laudant and bonam. E10 magnīs stays excluded. Do not
+  shorten or alter claims to conceal unresolved evidence or force nine exports.
+- Reuse independently accepted T-280–T-282 evidence where commitments still match;
+  refresh only affected checks. Retain raw CLTK disagreement and its independent
+  resolution. No protected holdout, qualified judge-panel appointment, numerical
+  accuracy threshold, fresh source acquisition or model comparison is required for
+  this limited scope. Historical failures and exhausted allocations remain intact.
+- Implement the smallest application-owned finite authorization needed for this
+  cohort, if existing policy records cannot express it. The existing ScopeCell
+  recipe/language/material tuple alone is not an exact-card allowlist. Bind membership
+  to complete source/task/presentation/assertion identities and current evidence;
+  otherwise refuse. Default and unrelated policy remain disabled. Do not broaden
+  phrase, meaning, segmentation, adaptive or English acceptance by enabling a shared
+  cell. Retain strict historical readers and invalidate changed evidence normally.
+- Before activation/export, record the prospective maintainer instruction approving
+  this bounded scope, the independently reviewed concrete authorization and its exact
+  candidate/report/policy/manifest digests. The coordinator records this authorization
+  only after green exact-head CI on the executable state being bound, Opus review of
+  the IMPLEMENTED guard/manifest/policy digests (separate from this planning review),
+  and independent non-learning scope/refusal checks. After activation independently
+  verify actual ordinary positive exports AND refusal controls against real installed
+  authority before task acceptance. Exercise withdrawal/invalidation in disposable
+  copies, not by polluting the real registry's durable authorization history.
+  Follow the spec's approved_by/report/criteria commitment semantics; public records
+  must not leak low-entropy private fields through enumerable per-field hashes.
+  This is automatic acceptance, not a fabricated human linguistic attestation.
+  The instruction does not authorize a broader registry entry or publication.
+- Create fresh ordinary runs from the permitted sources, never convert development
+  stores or copy their decisions. Exercise public report/reader/export boundaries:
+  independently supported cohort cards can be automatically eligible; magnīs,
+  outside-cohort near matches, changed source/cue/quantity/target/presentation,
+  missing/stale evidence/resources and withdrawn authorization cannot inherit it.
+  Export only the actually eligible subset, with matching provenance and receipts;
+  fewer than nine is partial only for source/reference evidence reasons traceable to
+  T-280–T-282, never a code defect; zero eligible cards is failure and blocks positive
+  T-201 work. Every other source/card, including the wider deck, remains outside the
+  automatic scope. Recipe-wide authority is a deferred alternative.
+- Deliver an inspectable per-card acceptance/withholding matrix and finite policy
+  withdrawal/recovery instructions. Do not describe 9/10 as measured precision,
+  general Latin coverage or held-out success. Keep university source contents out of
+  committed authority records; bind private inputs by hashes in retained evidence.
+- Use focused TDD, lint/type/guard checks, simplification and independent review for
+  executable changes. T-204 owns the final combined full gate for this named
+  T-200–T-204 limited-readiness package; T-201 owns fresh native acceptance. Completion
+  requires independent bounded acceptance evidence, not merely passing fixtures.
+- Later executable changes invalidate authorization. The coordinator repeats affected
+  implemented-contract review, green code-state CI, exact binding and independent
+  positive/refusal checks before affected native/audit/readiness use. Final T-204
+  evidence must include current implementation-digest agreement and a fresh ordinary
+  export after all executable changes.
+
+### Superseded candidate requirements
+
+The pre-2026-12-04 protected-study requirements below describe the historical broader
+scope. Their candidate identity and custody safeguards still govern those historical
+stores and any separately approved future study, but are not prerequisites for the
+bounded practical acceptance above. No old qualification is transferred or relabelled.
 
 ### CLTK-backed form-only candidate amendment — 2026-11-30
 
@@ -86,12 +117,11 @@ independent-qualification, human and maintainer-enablement gate above.
 
 ## Verification Notes
 
-Independently inspect each prerequisite before dependent work, then split/provenance,
-adjudication and calculations. Repeat a measured slice only within its prospectively
-authorized allocation; demonstrate zero-acceptance and missing-prerequisite stops.
-Readiness requires approved criteria, supporting evidence and explicit enablement or
-an explicitly revised approved scope, not mocked results. Preserve historical protocol
-and study hashes/results; this task has no implicit new-study authorization.
+Use the 2026-12-04 bounded protocol and public positive/refusal scenarios above.
+Preserve historical protocol and study hashes/results. No new hosted inference,
+protected study or judge campaign is authorized. The coordinator may remove the old
+custody block through Taskrail only after the amended spec/tasks pass Opus review;
+T-201's hard dependency and separate coordinator latch remain until evidence is accepted.
 
 ## Implementation Notes
 
@@ -117,3 +147,4 @@ and study hashes/results; this task has no implicit new-study authorization.
   6f65203e66e4f8d8cd798b6e1f2bec0d349ab4ed3ef06253a5a0ce42e1e94896, analysis configuration
   2b0b3c54f339810916d4843942970c236192a01f9cfc15ab7aeb85423ef98a46 (CPython 3.14.7). Support
   registry, resources, contracts and answer schemas unchanged. T-200 remains blocked.
+- 2026-12-04T13:07:26Z: 2026-12-04: Maintainer requested bounded practical acceptance and unattended continuation. Opus 5.5 medium accepted both planning gates for v3 on base 9cbe48c91537d5ec187434b2284bb25a82eef047; archive SHA256 319023ae7c92ad396c7f74248f0535b6c93f8a390b67a5185f45fced524aa65e; no required corrections remain. Supersede the historical custody prerequisite only for the amended finite scope. T-201 remains latched until T-200 evidence is independently accepted. Planning review does not activate policy; implemented-guard review, green exact-head CI, coordinator binding and independent ordinary positive/refusal checks remain required. T-205 remains blocked.

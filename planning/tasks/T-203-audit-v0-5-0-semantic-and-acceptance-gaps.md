@@ -34,8 +34,20 @@ and final-check requirements.
 
 ## Verification Notes
 
+Apply the 2026-12-04 Bounded German Practical Acceptance scope. Classify broader
+protected-study, hosted/English/phrase and positive curated/human qualification as
+deferred where the amendment says so, not missing prerequisites for this finite
+release. Missing finite-card evidence, refusal boundaries or native preservation
+proof still blocks readiness. T-204 owns the named package's final combined gate.
+Explicitly record unexecuted native human-reviewed sibling presentation and all
+outside-cohort/hosted/English/phrase positive claims as limitations, not hidden passes.
+Also disclose unavailable genuine source-error/same-note-sibling native cells under
+T-201's finite-scope disposition; actual policy/checker handoff remains required.
+
 Replay representative positive/negative evidence and compare matrix against full spec.
 No open release-impacting gap passes; changes require refreshed affected evaluation,
 integration/drift evidence and this audit. Mandatory chain follows code fixes.
+For the named T-200–T-204 package, this means affected checks here and the final full
+chain with T-204, not a duplicate broad suite for an intermediate fix.
 
 ## Implementation Notes

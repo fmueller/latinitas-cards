@@ -19,12 +19,19 @@ docs/releasing.md and spec execution-isolation/final-check requirements.
 
 ## Acceptance
 
-- Confirm closed drift/gaps and exact candidate evidence for P50-1 through P50-6,
-  held-out criteria, real library/authorized endpoints, native Desktop, compatibility
-  and approved limitations. Missing prerequisites block readiness.
-- Confirm T-200's prerequisite/evaluation/enablement evidence for the original
-  automatic scope, or a separately adopted scope amendment with refreshed evidence.
-  Engineering completion or a disabled/human-only fallback is not full v0.5.0 acceptance.
+- Confirm closed drift/gaps and exact candidate evidence under the maintainer's
+  2026-12-04 Bounded German Practical Acceptance amendment: finite automatic authority,
+  real CLTK, native Desktop, compatibility and explicit reduced-release limitations.
+  No broad protected study or hosted/English/phrase positive qualification is required.
+- Confirm T-200's independently accepted finite authorization and T-201's real ordinary
+  automatic export/import evidence. A synthetic display or disabled/human-only fallback
+  cannot substitute for this limited automatic scope; do not claim the original broader
+  scope passed. magnīs and all unsupported identities remain withheld.
+- Match final implementation_digest() and policy commitments, then independently
+  verify a fresh ordinary export on that final executable state. Any later executable
+  fix loops through T-200's implemented-contract review, green code-state CI and
+  coordinator re-binding, followed by affected T-201 and audit evidence. No silent
+  hash refresh and no stale receipts accepted as a current positive.
 - Consolidate the requested bounded high-effort Sol 6.1 adversarial QA rounds and
   medium-effort fix evidence, plus the final real-Anki Desktop feature video with
   German cards on the verified candidate. A video is demonstration, not independent
@@ -40,7 +47,14 @@ docs/releasing.md and spec execution-isolation/final-check requirements.
   Distinguish preparation from publication; no unsupported Mobile/scheduled-collection/
   zero-error claims.
 - Request exact-candidate maintainer readiness acceptance and list remaining credentials,
-  CI/environment permissions and recovery steps. Publication stays separately blocked.
+  CI/environment permissions and recovery steps. Disclose that only the nine named
+  private-source card identities are covered (possibly fewer for evidence reasons),
+  every other input receives no automatic authority, native human-reviewed sibling
+  presentation is unexecuted, and acceptance uses independent-reference resolution
+  despite all ten raw CLTK aggregate summaries remaining incompatible. Disclose any
+  unavailable genuine source-error/same-note-sibling native cells, while requiring
+  actually executed policy/checker invalidation handoffs and preservation. Publication
+  stays separately blocked.
 
 ## Verification Notes
 

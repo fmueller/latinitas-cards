@@ -108,10 +108,66 @@ Keep accepted T-250/T-263/T-265/T-269, hard T-200 and all qualification/native/r
 gates. Administrative latch rewriting follows the serialized blocked-T-200 procedure
 above, without executing any task or enabling inference/policy/publication.
 
+### Bounded German release amendment — 2026-12-04
+
+For this release, the spec's Bounded German Practical Acceptance contract supersedes
+the earlier positive native/provider/judge requirements outside the finite cohort.
+Keep T-200 as the hard dependency. The coordinator alone releases this reason latch
+after accepting T-200's concrete finite authorization and independent integration
+evidence; earlier package receipts remain evidence, not new qualification homework.
+Do not unblock merely because the amended planning package is pushed.
+
+Use fresh ordinarily eligible E01–E09 cards with actual automatic provenance and
+export receipts; magnīs stays withheld. Prove initial import and a supported update/
+invalidation handoff, both themes, answer-only evidence, actual keyboard/pointer use,
+complete tags/personal-field preservation and closed-database history/scheduling
+comparisons in a disposable native Linux profile. No personal collection or sync.
+Absent human/curated approvals are negative controls; do not invent a positive human
+sibling or require genuine new approvals to finish this limited scope. Hosted/English/
+phrase positive reliability remains explicitly unqualified, not silently accepted.
+Capture reusable native evidence for T-204's final German feature demonstration.
+T-204 owns the named package's final combined gate; refresh affected controls here.
+
+Disposition of the five original Acceptance bullets for this finite path:
+1. Keep real CLTK, offline/no-network, input-boundary and reuse/invalidation controls.
+   Reuse applicable interruption/unknown-call evidence; model forms/phrases, hosted
+   qualification/accounting and hosted positive native runs are superseded/deferred.
+   No hosted calls are authorized by this task.
+2. More-than-20 full output, English positives and positive curated/rule/mnemonic
+   approval scenarios are deferred native coverage. Existing applicable automated
+   controls remain evidence; absent approval is a refusal control only.
+3. Keep actual automatic German import/update, themes, evidence, keyboard/pointer,
+   user data and identity preservation. A real human/automatic native sibling pair
+   is deferred; disclose missing native human-reviewed presentation in T-203/T-204.
+4. Keep source/checker/policy invalidation and supported retained-field/manual
+   resolution with history/scheduling preservation. Use disposable installed copies
+   for policy withdrawal; real curated withdrawal positives are deferred and missing
+   approval remains refused. Do not mutate real authorization history as a test.
+5. Keep exact-bound screenshots/clips and all Mobile/personal-collection exclusions.
+
+Required native-kit lanes are disposable setup, German automatic layout/import,
+appearance/interaction, closed baseline/update/omission, source correction and
+installed-checker/policy invalidation/manual resolution for the finite cards.
+Where those sections say human/curated baseline, use the genuine authorized automatic
+baseline instead; never fabricate a human record. Synthetic displays remain controls,
+not positive learning evidence. Later executable changes follow T-200's re-binding
+procedure before refreshed native evidence can pass.
+
+For the checker-revision lane, a genuine coordinator-reviewed checker change in a
+disposable installed copy is permitted solely to exercise computed staleness and
+the installed-card handoff. Change actual checker bytes, not a mocked digest; never
+commit or authorize that probe. A real later re-binding revision also qualifies.
+Where the finite cohort has no genuine source extraction error or eligible same-note
+sibling, record those source-correction/sibling cells as limitations, not passes, in
+T-203/T-204. Do not invent an error, sibling or application release to fill the kit.
+Those unavailable cells need not block this limited T-201 if the actual policy- and
+checker-invalidation handoffs and preservation checks execute successfully.
+
 ## Verification Notes
 
-Use independent expected results from kit/protocol. Run the full mandatory ruff/mypy/
-pytest chain before verify/complete. Name any unavailable environment as a blocker.
+Use independent expected results from kit/protocol. For the named T-200–T-204 package,
+run affected checks before verify/complete; T-204 owns the full ruff/mypy/pytest chain.
+Name any unavailable environment needed for the finite native scope as a blocker.
 No publication permission is granted.
 
 ## Implementation Notes
