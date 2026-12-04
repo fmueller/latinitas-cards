@@ -152,3 +152,22 @@ implementation and registry commitments still match, with zero executable delta.
 Taskrail verification passed and T-202 completed at **2026-12-04T19:14:42Z**.
 No successor was selected, started or unblocked. This lifecycle record does not
 complete T-203/T-204, refresh private runtime evidence or authorize publication.
+
+## Post-delivery CI correction
+
+The first audit commit's Build run 47406378556 failed both Python unit jobs on
+`packaging_metadata_test.test_readme_links_work_on_package_indexes`: this task
+introduced two relative README links that do not work on package indexes. Each
+job otherwise passed 1257 unit cases; downstream integration/E2E were skipped,
+not passed. Lint/type, packaging, policy guards, Taskrail and CodeQL passed; those
+results do not erase the unit failure. The initial local selection omitted the
+existing README packaging contract, so the earlier focused pass did not catch it.
+
+Reproduced the exact failure locally before changing only the two link targets to
+the existing absolute GitHub documentation pattern. Link labels, scope and receipt
+contents are unchanged. The failing check and affected packaging/installation-doc
+files then passed: **7 passed**, no skips, in 0.05 seconds, same upstream warning.
+Simplifier and scoped independent review verified this smallest correction with no
+remaining findings. Whitespace and Taskrail validation passed. No executable or
+authority rebinding is needed; no full-suite repeat was run. The coordinator
+authorized the focused correction and fresh exact-head CI subscription within T-202.
