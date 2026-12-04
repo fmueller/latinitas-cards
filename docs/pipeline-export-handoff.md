@@ -62,7 +62,11 @@ The shared receipt ledger also accepts separately assessed curated approval IDs
 and invalidation reasons. Exact rule/mnemonic/rendered-approval checking belongs
 to the curated consumer; a generic human decision cannot approve curated content.
 Synthetic ledger/automatic-policy fixtures are engineering controls, not semantic
-evaluation or policy enablement. Ordinary automatic learning export remains disabled.
+evaluation or policy enablement. Only the exact German E01–E09 identities have
+[finite automatic authority](v0.5.0-bounded-acceptance.md); E10 magnīs and wider
+automatic scope remain withheld. The [native receipt](v050-t201-native-receipt.md)
+records the bounded import/manual-resolution evidence without granting direct reimport,
+automatic retirement, wider collection qualification or publication permission.
 
 ## Opt-in acceptance answers
 

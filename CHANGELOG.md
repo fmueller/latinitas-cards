@@ -6,9 +6,11 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Added
 
+- German automatic export is enabled only for the nine exact accepted production
+  cards; magnīs and wider automatic scope remain withheld. Disposable Linux Anki
+  import/update evidence retains explicit manual invalidation and preservation limits.
 - Execution-v2 runs mark a CLTK disagreement reference-resolved only when the card's own
-  attested-form references support every displayed claim, and explain it in report and review;
-  automatic acceptance stays disabled.
+  attested-form references support every displayed claim, and explain it in report and review.
 - Pipeline review files and packets lead with exact card sides, fixed explanations
   and recommended actions, with assertions, analyzer provenance and review digests below.
 - Version 3 pipeline profiles offer answer-only production cards or an optional
@@ -22,7 +24,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - Provider profiles can opt into strict OpenAI-compatible JSON Schema output;
   MiniMax Chat uses prompt-only formatting with strict local answer validation.
 - A disposable offline walkthrough covers resumable grammar runs, curated review
-  and CSV handoffs; a separate Linux Desktop acceptance kit lists unexecuted steps.
+  and CSV handoffs; a separate Linux Desktop kit distinguishes the executed bounded
+  German checkpoint from broader unexecuted scenarios.
 - Opt-in `acceptance-1` answers show per-card review origin and collapsible evidence
   in German/English; migration proposals never replace installed templates.
 - `curated` previews German/English rule-application, formation, component and opt-in
@@ -48,7 +51,7 @@ Notable user-facing changes to Latinitas Cards are documented here.
   with opt-in estimated accounting and low-effort structured answers.
 - `pipeline run` checks finite amō, porta and bonus forms, five named stem analyses
   and six PPP recognition/cloze contexts against bundled grammar; unsupported
-  evidence and whole-card automatic exports stay withheld.
+  evidence and automatic exports outside the exact accepted cohort stay withheld.
 - `pipeline export` records acceptance-bound card identities; `pipeline handoff`
   lists unresolved prior exports and manual actions without changing Anki.
 - `pipeline review` records your attested decision on one complete card shown by

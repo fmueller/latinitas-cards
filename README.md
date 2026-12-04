@@ -18,9 +18,12 @@ repeatable UTF-8 Anki text-import CSVs without modifying source decks or texts.
 
 For unreleased v0.5.0 work, see the [development workflows](https://github.com/fmueller/latinitas-cards/blob/main/docs/v0.5.0-workflows.md)
 for disposable offline examples, resumable stages, exact curated approvals and
-CSV/manual handoffs, and the [planned Linux Desktop kit](https://github.com/fmueller/latinitas-cards/blob/main/docs/native-v050-acceptance.md).
-Automatic learning export remains disabled; synthetic engineering checks are not
-linguistic, model or native acceptance. Configuration is not hosted permission.
+CSV/manual handoffs. The [bounded German checkpoint](docs/v0.5.0-bounded-acceptance.md)
+enables only the exact E01–E09 card identities; E10 magnīs and wider automatic
+scope remain withheld. The [native receipt](docs/v050-t201-native-receipt.md)
+records disposable Linux Desktop acceptance and its limitations, not whole-version
+readiness or publication. Synthetic checks are not linguistic qualification.
+Configuration is not hosted permission.
 
 ## Workflow
 

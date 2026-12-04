@@ -1,12 +1,12 @@
 ---
 id: T-202-audit-v0-5-0-contract-and-implementation-drift
 title: Audit v0.5.0 contract and implementation drift
-status: todo
+status: completed
 priority: medium
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
     - T-201-validate-real-pipeline-and-linux-anki-desktop
-updated_at: "2026-11-02T23:10:11Z"
+updated_at: "2026-12-04T19:14:42Z"
 ---
 
 # T-202-audit-v0-5-0-contract-and-implementation-drift Audit v0.5.0 contract and implementation drift
@@ -44,3 +44,27 @@ Record run timestamps, not committed gitignored artifact paths. Execution-isolat
 final-check rules remain binding.
 
 ## Implementation Notes
+
+- 2026-12-04: Independently validated published base 13e7e4507dda5202d4b23b1e158c0404074e0363,
+  active v0.5.0 and exact T-202 selector before starting this task. No successor selected.
+  Audit candidate is docs/v050-t202-drift-audit.md; it maps binding contracts to source,
+  accepted design deltas, T-200/T-201 evidence and explicit limitations.
+- Corrected stale current-facing automatic-disabled/native-unexecuted claims in README,
+  unreleased changelog and three workflow/handoff guides. No product, reference, spec,
+  authority, historical receipt, human decision or golden changes. Recomputed implementation
+  96387ec708eb8eb94b2e2e63698209e4ef64069f8a6fef7e741d490dafc3c9f2 and parsed registry
+  9822e955a91411d12e6e4ac52f2a14abd8ebd54b561074df7f8e86d9af8a413d match acceptance.
+- Focused checks: 168 contract/schema/CLI/legacy-golden cases, 42 provider/hosted/batch/
+  sibling/curated/docs controls and 2 historical-profile cases passed with no skips;
+  only the upstream anyio pytest deprecation warning. Whitespace and Taskrail validation
+  passed. No full-suite run; integrated Ruff/mypy/pytest and release QA remain with T-204.
+- Required simplification made no edits. Medium-risk independent conventional review used
+  general and prose specialists plus a fresh adversarial verifier. Corrected two report
+  wordings (historical omitted output limit; missing withdrawal-byte custody); dispositions
+  verified, no findings remain. Review/checkpoint identities are recorded in the audit.
+  Coordinator accepted audit artifact revision 1 and exact checkpoint patch SHA256
+  b48f4bc1ef4ffeda5a1f9c23d41324751a44927a2a5ef6e72dc84da615ae048a on December 4,
+  before verify/complete or delivery. Acceptance permits only this documentation-only
+  task's lifecycle and focused main push; T-203/T-204 and blocked T-205 remain separate.
+- 2026-12-04T19:14:42Z: verification pass
+- 2026-12-04T19:14:42Z: Coordinator accepted exact documentation-only audit checkpoint before verification and delivery; focused checks passed with unchanged executable/authority. Integrated readiness remains with T204; no successor selected or started.

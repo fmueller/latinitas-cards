@@ -2,7 +2,16 @@
 
 For a runnable disposable setup, stage/run/resume commands and the distinction
 between processing limits and output batches, see [v0.5.0 workflows](v0.5.0-workflows.md).
-The [native kit](native-v050-acceptance.md) is planned acceptance, not an executed result.
+The [native receipt](v050-t201-native-receipt.md) records the bounded German Linux
+Desktop checkpoint; broader scenarios in the [native kit](native-v050-acceptance.md)
+are not all executed.
+
+**Current boundary, December 4:** [finite acceptance](v0.5.0-bounded-acceptance.md)
+enables only exact E01–E09 identities through three revision-1 policies. E10 magnīs
+and wider automatic scope remain withheld. Earlier implementation receipts below
+describe their dated disabled-policy checkpoints, not a rollback of this finite
+activation. They do not qualify whole recipes, decks, hosted, English or phrase
+output. The broader protected study is deferred; final readiness remains separate.
 
 `pipeline` is an opt-in consumer of the shared evidence store. Preview/export and
 reporting are offline; orchestration requires explicitly configured providers and
@@ -474,7 +483,7 @@ checks, trimmed assertion sets and edited/detached proofs cannot replace that se
 Verified proof structure is not eligibility: bounded complete-card positives remain
 research diagnostics, and every unsupported lexical, translation or rendered sibling
 still withholds the whole card. Policy authority is checked separately and ordinary
-automatic learning export stays disabled. Other producer classes still need
+model-assisted automatic learning export stays disabled. Other producer classes still need
 class-specific evidence contracts and separately lawful, qualified reference data.
 Offline synthetic transport tests are engineering checks, not product evaluation
 or completion of the v0.5 semantic prerequisite.
