@@ -1,12 +1,12 @@
 ---
 id: T-200-evaluate-held-out-automatic-acceptance-against
 title: Evaluate held-out automatic acceptance against independent judgments
-status: in_progress
+status: completed
 priority: medium
 spec_ref: specs/v0.5.0.md#domain-specific-confidence-calibration
 dependencies:
     - T-199-document-v0-5-0-workflows-and-reconcile-cli
-updated_at: "2026-12-04T13:10:21Z"
+updated_at: "2026-12-04T16:45:20Z"
 ---
 
 # T-200-evaluate-held-out-automatic-acceptance-against Evaluate held-out automatic acceptance against independent judgments
@@ -174,3 +174,5 @@ T-201's hard dependency and separate coordinator latch remain until evidence is 
   Opus review, independent high-effort non-learning QA, green exact-head code CI,
   coordinator exact binding, authorized activation and independent actual ordinary
   positive/refusal exports remain pending. T-201 latch and T-205 block preserved.
+- 2026-12-04T16:45:07Z: verification pass
+- 2026-12-04T16:45:20Z: Bounded practical acceptance approved by coordinator on exact executable/authority 879f92195e3ff461a6417d80189f390a35916a2e, activation-review artifact 85914998 revision 11; verification PASS at 2026-12-04T16:45:07Z. Nine exact E01-E09 automatic learning exports and E10 refusal, complete provenance/current readers, honest raw CLTK disagreement with independent resolution, and independent installed positive/refusal/withdrawal/invalidation controls accepted without product corrections. Final focused Ruff and mypy passed, 65 reader tests passed in 4.92s; 75 affected integration checks passed in 364.15s on unchanged implementation before registry installation. All activation-head Build/CodeQL checks passed. Final combined full gate remains with T204 under the approved T200-T204 integration package; not rerun here. No native/readiness/publication claim, inference, source acquisition, development-store conversion or fabricated human attestations. Preserve finite source/privacy limits, exact authority and resources; T201 manual latch and T205 publication block unchanged.
