@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-12-04T02:34:57Z"
+updated_at: "2026-12-04T05:24:46Z"
 active_spec_version: v0.5.0
 active_spec_path: specs/v0.5.0.md
 current_task: ""
@@ -12,7 +12,7 @@ blockers:
     - 'T-200-evaluate-held-out-automatic-acceptance-against: Protected custody not demonstrated: provision an independently administered non-bypassable execution/storage boundary and sentinel denial evidence before reference appointments, feasibility or holdout work; qualified references, numerical freeze and separate execution approval also remain unpassed.'
     - 'T-201-validate-real-pipeline-and-linux-anki-desktop: Adaptive-chain latch: require independent integration acceptance of T-250/T-263/T-265/T-269 and T-275-verify-adaptive-chains-and-bounded-model on the exact post-amendment candidate before coordinator unblocks; optional model comparison gates reliability claims only, not this latch. Preserve hard T-200, qualification/custody/native and publication gates; reason latch, not dependency edges.'
 next_action: Resolve blocker on T-201-validate-real-pipeline-and-linux-anki-desktop
-last_verification_result: pass for T-281-adopt-bounded-reference-coverage at 2026-12-04T02:34:57Z
+last_verification_result: pass for T-282-verify-bounded-reference-coverage at 2026-12-04T05:24:36Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -41,7 +41,7 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-281-adopt-bounded-reference-coverage at 2026-12-04T02:34:57Z
+- pass for T-282-verify-bounded-reference-coverage at 2026-12-04T05:24:36Z
 
 ## Next Action
 
@@ -57,8 +57,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 18
+- todo: 17
 - in_progress: 0
-- completed: 260
+- completed: 261
 - blocked: 4
 - cancelled: 0
