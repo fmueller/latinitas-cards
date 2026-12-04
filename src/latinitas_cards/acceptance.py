@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from .acceptance_policy import ScopeCell, policy_reason, supported
 from .acceptance_records import (
@@ -44,6 +44,9 @@ from .acceptance_records import (
     digest as digest,
 )
 from .claim_review import Evidence
+
+if TYPE_CHECKING:
+    from .pipeline_consumers import FormObjective, PhraseObjective
 
 
 def check_envelope(
@@ -407,6 +410,8 @@ class AcceptanceReader:
     policy_revision: str = "1"
     # A pipeline card's analysis file; its stored automatic decisions must carry exactly its checks.
     analysis: Path | None = None
+    objective: FormObjective | PhraseObjective | None = None
+    presentation_config: dict[str, object] | None = None
 
     def model_checks(self) -> tuple[tuple[Check, ...], tuple[str, ...]]:
         """Regenerate complete-card model evidence, not eligibility or authority.
@@ -500,13 +505,36 @@ class AcceptanceReader:
         from .cltk_configuration import AnalysisConfiguration
         from .cltk_execution import ComparisonV2
         from .cltk_library import BoundComparison
-        from .cltk_resolution import applicable_references, bound
+        from .cltk_resolution import ResolutionV2, applicable_references, bound
         from .pipeline_consumers import Analysis
         from .pipeline_profile import PRODUCTION_RECIPES
+        from .production_evidence import evidence_view
 
-        if not self.versions.analyzer.startswith("cltk-latin/") or not any(
-            cell.recipe in PRODUCTION_RECIPES for cell in self.cells
-        ):
+        production = any(cell.recipe in PRODUCTION_RECIPES for cell in self.cells)
+        view = None
+        if self.versions.checker.startswith("grammar-card/2:"):
+            try:
+                production = (
+                    production
+                    or (self.objective is not None and self.objective.recipe in PRODUCTION_RECIPES)
+                    or any(
+                        isinstance(value := decode_json(a.value), dict) and value.get("version") == 2
+                        for a in self.assertions
+                        if a.id == "source"
+                    )
+                )
+                if production:
+                    view = evidence_view(
+                        self.binding,
+                        self.versions,
+                        self.assertions,
+                        self.cells,
+                        self.objective,
+                        self.presentation_config,
+                    )
+            except (ValueError, OSError, TypeError, KeyError):
+                return False
+        if not self.versions.analyzer.startswith("cltk-latin/") or not production:
             return True
         if self.analysis is None:
             return False
@@ -544,7 +572,12 @@ class AcceptanceReader:
             )
             resolutions = dict(bound(e for check in analysis.checks for e in check.evidence))
             checks = {check.id: check for check in analysis.checks}
-            applicable = applicable_references(self.assertions)
+            if self.versions.checker.startswith("grammar-card/2:"):
+                if any(not isinstance(r, ResolutionV2) or r.evidence_view != view for r in resolutions.values()):
+                    return False
+            elif any(isinstance(r, ResolutionV2) for r in resolutions.values()):
+                return False
+            applicable = applicable_references(self.assertions, view)
 
             def permitted(c: ComparisonV2) -> bool:
                 r = resolutions[c]

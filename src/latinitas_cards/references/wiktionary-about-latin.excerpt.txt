@@ -1,0 +1,29 @@
+data-mw-thread-id="h-Vowel_length_marking-Creating_Latin_entries">Vowel length marking
+[edit]
+It is conventional for printed Latin dictionaries to mark vowels that are pronounced long by placing a macron (a horizontal bar, as in ā or ū) over such vowels in the headword. Macrons were only used by the Romans in scanning exercises; in normal writing, vowel length was sometimes marked using the apex. With the development of the comparative method and the rising interest in the Reconstructed Pronunciation of Latin, the practice of using macrons was taken from dictionaries of poetic scansion such as the Gradus ad Parnassum, and since the beginning of the 20th century has become standard in textbooks.
+Use macrons only within pages
+[edit]
+On Wiktionary, macrons should never be used in the names of entries, so the word līber would appear on the page liber. However, within the text of the page, macrons should be used wherever appropriate. For example:
+==Latin==
+===Adjective===
+{{la-adj|līber}}
+# [[free]]
+In this example, the forms that would normally appear in the headers of a printed dictionary appear in the line immediately following the part of speech header. Notice that the (masculine) form matching the entry page is not linked, and so only needs to have the macron.
+Macrons should also be used on a page when linking to a Latin word entry from an Etymology, from a set of Translations, from Related terms, and from similar sections.
+Breves should not be used (outside of exceptional circumstances)
+[edit]
+Some dictionaries and textbooks use the breve (a curved mark above the vowel, as in ă or ĭ) to mark vowels whose pronunciation is short. The convention on Wiktionary is to leave short vowels unmarked: breves should not be used either in the names of pages for Latin words, nor in any of the text associated with Latin entries. There is one exception to this:
+Ambiguous vowel length
+[edit]
+A few entries display vowels with both a macron and a breve over the same character; this indicates that the length of the original vowel is unknown or that the vowel scans sometimes as long and sometimes as short in poetry. Use notes in the pronunciation section to clarify which is the case.
+Sources for vowel length
+[edit]
+Latin dictionaries often include some information about vowel length, but many do not indicate length the same way that we do, and so should be used with caution as a source for vowel length.
+When a dictionary marks a vowel with a breve, it can safely be assumed the vowel is short.
+In contrast, when a dictionary leaves a vowel unmarked, it is not safe to assume the vowel is short. Lewis and Short routinely omits macrons from long vowels that occur in syllables ending in a consonant (as in āctus, ēmptum) or in final syllables (as in vulpēs). All of these should be marked with macrons on Wiktionary. Sometimes (e.g. in the modern edition of Félix Gaffiot's dictionary) an unmarked vowel letter in a dictionary entry may mean that the length of a vowel is unknown (which can be indicated on Wiktionary with a macron-breve, although this is ambiguous with the notation for a vowel of variable length).
+When a dictionary marks a vowel with a macron-breve or macron, it is not safe to assume the vowel is long.
+Lewis and Short routinely uses macron-breves over short vowels that are followed by consonant clusters that can be syllabified in a way as to make the preceding syllable "long by position": e.g. migrō, which can be syllabified in poetry as mi-grō or as mig-rō. In this context, the vowel itself is never actually long, so it should not receive any length marker on Wiktionary. Avoid Lewis and Short's use of the macron-breve before clusters of p t c b d g + r or l, unless there is a specific reason to believe the vowel itself could be long.
+Lewis and Short routinely uses macrons on vowels before -z-, but in fact many words spelled with this letter are pronounced with a short vowel followed by a double consonant sound (e.g. gaza). Avoid copying macrons from other dictionaries in this context. Instead, look at the length of the vowel in the Greek source word, which is expected to have been kept in words borrowed from Greek.
+Lewis and Short, as well as other dictionaries, routinely uses macrons on vowels followed by -j-/consonantal -i-, such as maior. This should not be copied: in such cases, normally it is the consonant /jj/ rather than the vowel that is long.
+Linguistic sources, such as Michel de Vaan's Etymological Dictionary of Latin and the other Italic Languages, can be useful for information on vowel length.
+In some cases, the length of a vowel in Latin can be inferred from rules. A vowel is always long whenever it is followed by one of the sequences "ns" or "nf". Despite being automatic, this length is marked on Wiktionary with a macron: ānser, īnfrā. It is sometimes assumed that a vowel is also always long before "gn", but this rule is debated: therefore, Wiktionary does not automatically use macrons on words such as dignus, signum, magnus.

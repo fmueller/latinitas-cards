@@ -10,6 +10,7 @@ from .html_text import source_html_to_text
 from .latin_library import ProcessingUnavailable
 from .phrase_inputs import Features
 from .phrase_recipes import _CANONICAL
+from .production_evidence import EvidenceView, production_cell
 from .terminology import feature_name, feature_value
 
 if TYPE_CHECKING:
@@ -73,9 +74,11 @@ def rendered_value(prompt: str, answer: str, presentation: str, objective: FormO
     }
 
 
-def expected_claims(source: Source, card: Rendered, target: dict[str, object] | None) -> tuple[dict[str, object], bool]:
+def expected_claims(
+    source: Source, card: Rendered, target: dict[str, object] | None, view: EvidenceView | None = None
+) -> tuple[dict[str, object], bool]:
     """Rebuild the projection from reference cells, never from generator output."""
-    from .pipeline_consumers import FormObjective, _entry
+    from .pipeline_consumers import FormObjective, _entry, _form
 
     objective = card.objective
     assert isinstance(objective, FormObjective)
@@ -85,6 +88,20 @@ def expected_claims(source: Source, card: Rendered, target: dict[str, object] | 
     if len(entry.senses) != 1 or objective.context:
         return {}, False
     source_claim = source_value(source, objective)
+    if view is not None:
+        try:
+            found = production_cell(source_claim, objective.target, view)
+        except ProcessingUnavailable:
+            return {}, False
+        if found is not None:
+            cell, _ = found
+            target = {
+                "surface": cell.surface,
+                "features": cell.features.model_dump(),
+                "source_role": "derived",
+                "anchors": decode_json(canonical(tuple(_form(source, entry, key) for key in objective.anchors))),
+                "rule": cell.rule,
+            }
     expected: dict[str, object] = {"source": source_claim, "target": {"version": 2, **target}}
     language = card.binding.language
     terms = source.deck.morphology.terminology

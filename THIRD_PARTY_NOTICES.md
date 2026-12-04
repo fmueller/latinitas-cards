@@ -11,6 +11,20 @@ here is without charge under those terms; this notice does not claim worldwide
 public-domain status. See [the acquisition/rights ledger](docs/t234-reference-acquisition.json)
 for exact URL, digest, scope, failed requests and retained unsuitable ASCII edition.
 
+## Bundled Wiktionary production references
+
+The retained Wiktionary Latin-entry HTML and extracted UTF-8 passages under
+`src/latinitas_cards/references/` are by Wiktionary contributors, licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The distributed
+`production-source-manifest.json` identifies the exact permanent revisions and
+HTML/excerpt hashes. The distributed `REFERENCE-NOTICE.txt` preserves contributor
+attribution, revision/history links, license terms and extraction modifications.
+The original HTML is unchanged; excerpts select Latin sections or quantity
+guidelines and convert markup with `source_html_to_text`. No image assets are
+redistributed. The conflicting magnus entry remains research-only, not adopted.
+Source material retains its own license; this notice does not relicense it under
+GPL-3.0-or-later or claim legal compatibility clearance or learning approval.
+
 ## Package dependency inventory
 
 Latinitas Cards (`latinitas-cards`) is licensed under GPL-3.0-or-later. This notice is

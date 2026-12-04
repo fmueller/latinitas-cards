@@ -685,7 +685,17 @@ def _card_outcome(
     review, guidance = describe(card, installed_content_unresolved=reason == "installed_content_unresolved")
     try:
         # Only analysis that passed the bound diagnostic reader; a broken record shows no resolution.
-        resolution = resolution_report(e for c in diagnostic_checks(card) for e in c.evidence)
+        checks = diagnostic_checks(card)
+        resolution = resolution_report(
+            (e for c in checks for e in c.evidence),
+            binding=card.binding,
+            versions=card.versions,
+            assertions=card.claims.assertions,
+            checks=checks,
+            cells=card.claims.decisions[0].reader.cells,
+            objective=card.objective,
+            presentation_config=card.presentation_config,
+        )
     except ValueError:
         resolution = None
     return ChainOutcome(

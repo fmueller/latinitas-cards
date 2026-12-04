@@ -231,17 +231,19 @@ def test_rule_only_v3_eligibility_without_provider_calls(
 
         previous: list[Any] = []
 
-        def misbound(comparison: Any, assertions: Any, checks: Any, checker: str) -> Any:
+        def misbound(comparison: Any, assertions: Any, checks: Any, checker: str, **scope: Any) -> Any:
             if forged == "resolution-unresolved":
-                return resolve(comparison, assertions, checks[:-1], checker)
+                return resolve(comparison, assertions, checks[:-1], checker, **scope)
             if forged == "resolution-applicability":
                 from latinitas_cards.latin_library import bennett_sections
 
                 genuine_applicable = cltk_resolution.applicable_references
                 shared = bennett_sections(23)
-                monkeypatch.setattr(cltk_resolution, "applicable_references", lambda a: {x.id: shared for x in a})
+                monkeypatch.setattr(
+                    cltk_resolution, "applicable_references", lambda a, view=None: {x.id: shared for x in a}
+                )
                 try:
-                    return resolve(comparison, assertions, checks, checker)
+                    return resolve(comparison, assertions, checks, checker, **scope)
                 finally:
                     monkeypatch.setattr(cltk_resolution, "applicable_references", genuine_applicable)
             if forged == "resolution-reference":
@@ -249,12 +251,12 @@ def test_rule_only_v3_eligibility_without_provider_calls(
 
                 # A valid pinned section the passing checks never cited.
                 other = tuple(c.model_copy(update={"evidence": bennett_sections(185)}) for c in checks)
-                return resolve(comparison, assertions, other, checker)
+                return resolve(comparison, assertions, other, checker, **scope)
+            genuine = resolve(comparison, assertions, checks, checker, **scope)
             if forged == "resolution-checker":
-                return resolve(comparison, assertions, checks, "0" * 64)
+                return genuine.model_copy(update={"checker_sha256": "0" * 64})
             if forged == "resolution-assertions":
-                return resolve(comparison, assertions[:-1], checks, checker)
-            genuine = resolve(comparison, assertions, checks, checker)
+                return genuine.model_copy(update={"assertions_sha256": digest(assertions[:-1])})
             previous.append(genuine)
             # Each comparison carries the previous comparison's (valid, same-status) resolution.
             return previous[-2] if len(previous) > 1 else genuine
@@ -358,12 +360,13 @@ def test_rule_only_v3_eligibility_without_provider_calls(
     resolved = forged == "disagreement"
     assert shown["state"] == ("accepted" if enabled and (resolved or not forged) else "withheld")
     if resolved:
-        from latinitas_cards.cltk_resolution import bound
+        from latinitas_cards.cltk_resolution import ResolutionV2, bound
 
         evidence = (e for c in Analysis.read_json(card.analysis_path.read_bytes()).checks for e in c.evidence)
         pairs = bound(evidence)
         # Each source/target disagreement is retained raw and resolved on its own.
         assert len(pairs) == 3
+        assert all(isinstance(r, ResolutionV2) and r.evidence_view.revision == "bennett/1" for _, r in pairs)
         assert {(c.outcome, r.status) for c, r in pairs} == {("disagreement", "reference-resolved")}
         assert [[(o.query.text, o.outcome) for o in c.observations] for c, _ in pairs] == [
             [("amō", "incompatible"), ("amo", "unknown")],

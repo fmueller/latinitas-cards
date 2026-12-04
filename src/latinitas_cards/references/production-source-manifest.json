@@ -1,0 +1,100 @@
+{
+  "base": "7a27328e637441b2ffe02e97ebcb8c12e65af7f6",
+  "retrieved_utc": "2026-12-04T00:41:47Z",
+  "initial_pass": "nine Wiktionary entries; existing pinned Bennett",
+  "gap_pass": "Wiktionary Latin entry guidelines for quantities; Gutenberg catalog fetch HTTP 503, no catalog evidence retained",
+  "families": 2,
+  "sources": [
+    {
+      "file": "bennett-1918.html",
+      "sha256": "13f80dd1202e958854117c9c9cb2914630e92e37de2967791a45237f571327e6",
+      "bytes": 1422632,
+      "reference": "https://www.gutenberg.org/ebooks/15665",
+      "attribution_terms": "Charles E. Bennett, New Latin Grammar (1918); retained GITenberg/Gutenberg edition with full Gutenberg license in original file; public domain in US, other jurisdictions must check local law",
+      "excerpt": "bennett-1918.excerpt.txt",
+      "excerpt_sha256": "ce8c2d871ab05b032315e20b1b724d5fa821bc09f302b0681538355bf9086b18"
+    },
+    {
+      "file": "wiktionary-about-latin.html",
+      "sha256": "923ca2e47741cbca4db7f9206feab9abd9cf9e82700026ebeaf0d4aad68b5cc3",
+      "bytes": 138433,
+      "reference": "https://en.wiktionary.org/w/index.php?title=Wiktionary:Latin_entry_guidelines&oldid=92425263",
+      "attribution_terms": "Wiktionary contributors; CC BY-SA 4.0; permanent revision link supplies contributor history; excerpts transformed by source_html_to_text",
+      "excerpt": "wiktionary-about-latin.excerpt.txt",
+      "excerpt_sha256": "6e19b6ecf5149ad33984f00488eb8ac058dbca3d5f1baef0669997ca406a297d"
+    },
+    {
+      "file": "wiktionary-amica.html",
+      "sha256": "085118037a0620a2e9a7421b86a9b9238c662c0568f2f31ef6265fde25c3caca",
+      "bytes": 99809,
+      "reference": "https://en.wiktionary.org/w/index.php?title=amica&oldid=95922407",
+      "attribution_terms": "Wiktionary contributors; CC BY-SA 4.0; permanent revision link supplies contributor history; excerpts transformed by source_html_to_text",
+      "excerpt": "wiktionary-amica.excerpt.txt",
+      "excerpt_sha256": "56112d55ef1ff99872faef5f024d3871a89d551ec458a18ed8466eb09d2ba267"
+    },
+    {
+      "file": "wiktionary-amo.html",
+      "sha256": "f19761a8417eb85d26b7401066e392fcf6ce99b32f1b0711df048a725649d403",
+      "bytes": 577939,
+      "reference": "https://en.wiktionary.org/w/index.php?title=amo&oldid=95922016",
+      "attribution_terms": "Wiktionary contributors; CC BY-SA 4.0; permanent revision link supplies contributor history; excerpts transformed by source_html_to_text",
+      "excerpt": "wiktionary-amo.excerpt.txt",
+      "excerpt_sha256": "13d631e107b9c3d45d80fd35ca98578631c61df058545e1f75605c11a77dd29e"
+    },
+    {
+      "file": "wiktionary-domina.html",
+      "sha256": "a376a1ec08ad45431cabd498e68cd3df85d9eb2a550370696790e1e240542db5",
+      "bytes": 311921,
+      "reference": "https://en.wiktionary.org/w/index.php?title=domina&oldid=96135158",
+      "attribution_terms": "Wiktionary contributors; CC BY-SA 4.0; permanent revision link supplies contributor history; excerpts transformed by source_html_to_text",
+      "excerpt": "wiktionary-domina.excerpt.txt",
+      "excerpt_sha256": "14e5bbeab7c4f443e9e2cdeb96e52727b5c6a293396ed80f479bcfa042fa7f3a"
+    },
+    {
+      "file": "wiktionary-insula.html",
+      "sha256": "d71eeb96e0207e3e23ba6d840baa8fb513531829121bf9dcce1e23b66a60351f",
+      "bytes": 176219,
+      "reference": "https://en.wiktionary.org/w/index.php?title=insula&oldid=95637833",
+      "attribution_terms": "Wiktionary contributors; CC BY-SA 4.0; permanent revision link supplies contributor history; excerpts transformed by source_html_to_text",
+      "excerpt": "wiktionary-insula.excerpt.txt",
+      "excerpt_sha256": "8b414cd3778a5bb01fb91f0afcdfdfab06e8f5ef2fc31afeb8733c3a8465716b"
+    },
+    {
+      "file": "wiktionary-laudo.html",
+      "sha256": "aeece81eb3fc6ad45a9d3a5905d3cd9544ed6d5fa336427a264505c956fddf27",
+      "bytes": 159028,
+      "reference": "https://en.wiktionary.org/w/index.php?title=laudo&oldid=91253289",
+      "attribution_terms": "Wiktionary contributors; CC BY-SA 4.0; permanent revision link supplies contributor history; excerpts transformed by source_html_to_text",
+      "excerpt": "wiktionary-laudo.excerpt.txt",
+      "excerpt_sha256": "f26e7175911daab15bb6cb73cf697678946cfde645e12d0d796df72c8eaf4ad4"
+    },
+    {
+      "file": "wiktionary-puella.html",
+      "sha256": "e73cb391d73070141b1f4cf54a34260666db6f2a2482a5fb2e5854cc30be5309",
+      "bytes": 100708,
+      "reference": "https://en.wiktionary.org/w/index.php?title=puella&oldid=95921734",
+      "attribution_terms": "Wiktionary contributors; CC BY-SA 4.0; permanent revision link supplies contributor history; excerpts transformed by source_html_to_text",
+      "excerpt": "wiktionary-puella.excerpt.txt",
+      "excerpt_sha256": "3683b4326e3c646a02a4e20ed95338663c9e2588407b5e17bb5cf0cba4a1d744"
+    },
+    {
+      "file": "wiktionary-silva.html",
+      "sha256": "38d042e24b16d953608a70db4d6a52155a2010a85213a049e8194bf0d8f075e1",
+      "bytes": 159260,
+      "reference": "https://en.wiktionary.org/w/index.php?title=silva&oldid=93631455",
+      "attribution_terms": "Wiktionary contributors; CC BY-SA 4.0; permanent revision link supplies contributor history; excerpts transformed by source_html_to_text",
+      "excerpt": "wiktionary-silva.excerpt.txt",
+      "excerpt_sha256": "6ccf6b83e0d816d014082c38d1536414e953000e2b4d2ac7405fd668fd2a3f8e"
+    },
+    {
+      "file": "wiktionary-via.html",
+      "sha256": "44231e4ae939dbdf1ec38f465829415b5c5d5ded41a786b40e7605a7ac311a7e",
+      "bytes": 449314,
+      "reference": "https://en.wiktionary.org/w/index.php?title=via&oldid=96022272",
+      "attribution_terms": "Wiktionary contributors; CC BY-SA 4.0; permanent revision link supplies contributor history; excerpts transformed by source_html_to_text",
+      "excerpt": "wiktionary-via.excerpt.txt",
+      "excerpt_sha256": "4a311a2ff2b9267f2390039106f73e5bc9eed904e6387880010ab6c61dff6021"
+    }
+  ],
+  "derived_from_sha256": "831ccefe9f59b0ab18eba4221f931a03c92b89450542f07029bd7ca2ba684255"
+}

@@ -1,0 +1,151 @@
+Latin
+[edit]
+Latin Wikipedia has an article on:
+via
+Wikipedia la
+Etymology
+[edit]
+Etymology tree
+Proto-Indo-European *weyh₁-
+Proto-Indo-European *-éh₂
+Proto-Indo-European *wih₁éh₂
+Proto-Italic *wiā
+Latin via
+From Proto-Italic *wiā, from Proto-Indo-European *wih₁eh₂,[1] from *weyh₁- (“to pursue, be strong”). Cognate with Lithuanian vyti (“to pursue”). See also vīs, invītus, invītō, Ancient Greek οἶμος (oîmos), Sanskrit वीथि (vīthi, “row, road”).
+Alternatively, from Proto-Indo-European *weǵʰyeh₂, from *weǵʰ- (whence vehō and English way).[2] This hypothesis is rejected by De Vaan.
+Pronunciation
+[edit]
+(Classical Latin) IPA(key): [ˈwi.a]
+(modern Italianate Ecclesiastical) IPA(key): [ˈviː.a]
+Noun
+[edit]
+Via Romana lapidea Pompeiis, Italia.
+via f (genitive viae); first declension
+road, street, path
+Synonym: platea
+via agrāria ― lane
+highway
+Antonym: sēmita
+way, method, manner, mode
+the right way
+(figuratively) journey, course, route
+Synonym: iter
+Late 4th century, Jerome [et al.], transl., edited by Roger Gryson, Biblia Sacra: Iuxta Vulgatam Versionem (Vulgate), 5th edition, Stuttgart: Deutsche Bibelgesellschaft, published 2007, →ISBN, Proverbiorum 30:19:
+viam aquilae in caelō viam colubrī super petram viam nāvis in mediō marī et viam virī in adulēscentulā
+The way of an eagle in the air, the way of a serpent upon a rock, the way of a ship in the midst of the sea, and the way of a man in youth. (Douay-Rheims trans., Challoner rev.; 1752 CE)
+Declension
+[edit]
+First-declension noun.
+singular
+plural
+nominative
+via
+viae
+genitive
+viae
+viārum
+dative
+viae
+viīs
+accusative
+viam
+viās
+ablative
+viā
+viīs
+vocative
+via
+viae
+Derived terms
+[edit]
+āvius
+bivia
+bivium
+bivius
+dēvius
+fluvius
+impervius
+invius
+obviō
+obvius
+pervius
+praevius
+quadrivia
+quadrivium
+quadrivius
+rupta via
+trivia
+trivium
+trivius
+viālis
+viārius
+viāticus
+viō
+Related terms
+[edit]
+bivium
+inviō
+triviālis
+Descendants
+[edit]
+Descendants
+→ Albanian: vijë
+Catalan: via
+→ Dutch: via
+Emilian: vî
+→ English: via
+Franco-Provençal: voué
+French: voie, via
+Galician: vía
+Istriot: veîa
+Italian: via
+Judeo-Italian: וִיאַה (wiʔah /⁠via⁠/)
+Piedmontese: via
+Portuguese: via
+Romanian: via
+Romansh: via, veia
+Sicilian: via
+Spanish: vía
+→ Swedish: via
+References
+[edit]
+^ De Vaan, Michiel (2008), “via”, in Etymological Dictionary of Latin and the other Italic Languages (Leiden Indo-European Etymological Dictionary Series; 7), Leiden, Boston: Brill, →ISBN, pages 673-4
+^ Edward A. Roberts, Bárbara Pastor, Diccionario etimológico indoeuropeo de la lengua española, Alianza Editorial 2009, →ISBN
+Further reading
+[edit]
+Charlton T. Lewis and Charles Short (1879), “via”, in A Latin Dictionary (in Latin), Oxford: Clarendon Press
+Charlton T. Lewis (1891), “via”, in An Elementary Latin Dictionary, New York: Harper & Brothers
+"via", in Charles du Fresne du Cange, Glossarium Mediæ et Infimæ Latinitatis (augmented edition with additions by D. P. Carpenterius, Adelungius and others, edited by Léopold Favre, 1883–1887)
+“via”, in Gaffiot, Félix (1934), Dictionnaire illustré latin-français, Hachette.
+Carl Meißner; Henry William Auden (1894), Latin Phrase-Book‎[6], London: Macmillan and Co.
+the country-house stands near the road: villa tangit viam
+the road is the same length: tantundem viae est
+to pave a road: viam sternere (silice, saxo)
+to make a gravel path: substruere viam glarea (Liv. 41. 27)
+a street, a made road: via strata
+a well-trodden, much-frequented way: via trita
+to make a road: viam munire
+to open a route: viam patefacere, aperire
+to cut one's way (through the enemies' ranks): ferro viam facere (per confertos hostes)
+to obstruct a road; to close a route: viam intercludere
+a road leads somewhere: via fert, ducit aliquo
+to set out on a journey: in viam se dare
+to set out on a journey: viae se committere
+to enter upon a route; to take a road: viam ingredi, inire (also metaphorically)
+to turn aside from the right way; to deviate: de via declinare, deflectere (also metaphorically)
+make way for any one: (de via) decedere alicui
+to set out by the Appian road: Appia via proficisci
+to direct a person who has lost his way: erranti viam monstrare
+to continue one's journey, pursue one's course: viam persequi (also metaphorically)
+to accomplish a long journey: longam viam conficere
+weary with travelling; way-worn: fessus de via
+in a straight line: recta (regione, via); in directum
+to bring a person back to the right way: in viam reducere aliquem
+to return to the right way: in viam redire
+to enter upon a career: viam vitae ingredi (Flacc. 42. 105)
+to give a scientific explanation of a thing: artificio et via tradere aliquid
+to proceed, carry on a discussion logically: ratione et via, via et ratione progredi, disputare (Or. 33. 116)
+to walk in the ways of virtue: viam virtutis ingredi (Off. 1. 32. 118)
+to receive tenders for the construction of temples, highroads: locare aedes, vias faciendas (Phil. 9. 7. 16)
+Harry Thurston Peck, editor (1898), “via”, in Harper’s Dictionary of Classical Antiquities, New York: Harper & Brothers
+Pokorny, Julius (1959), Indogermanisches etymologisches Wörterbuch [Indo-European Etymological Dictionary] (in German), Bern, München: Francke Verlag

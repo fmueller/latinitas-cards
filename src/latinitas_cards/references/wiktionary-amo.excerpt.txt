@@ -1,0 +1,458 @@
+Latin
+[edit]
+Pronunciation
+[edit]
+(Classical Latin) IPA(key): [ˈa.moː]
+(modern Italianate Ecclesiastical) IPA(key): [ˈaː.mo]
+Etymology 1
+[edit]
+Perhaps inherited from Proto-Italic *amāō, from Proto-Indo-European *h₃emh₃- (“to take hold of”).[1][2] Schrijver alternatively proposes that the term reflects an *ē-stative formed to a root present, adducing as evidence amor (“love”). Formations in -or are otherwise rare beside ā-verbs, but are common beside second conjugation stative verbs.[3]
+Verb
+[edit]
+amō (present infinitive amāre, perfect active amāvī, supine amātum); first conjugation
+(transitive, or in absolute use) to love
+Synonym: dīligō
+Antonyms: exsecror, abhorreō, abōminor, dēspuō, odiō
+ita mē dī ament/amābunt! ― so may god love me!, blessed be me!
+c. 200 BCE, Plautus, Mostellaria, 305:
+Tū mē amās, egō tē amō; meritō id fierī uterque exīstumat.
+You love me, I love you; and each of us believes it to be well-deserved.
+c. 65, Seneca Minor, Epistulae morales ad Lucilium, 9.6:
+Sī vīs amārī, amā.
+Love if you wish to be loved.
+to be fond of, like, admire
+Synonyms: dīligō, probō, approbō, comprobō
+Antonyms: improbō, reprobō
+(transitive) to be pleased by or with (someone or something) for (a particular reason); to derive pleasure from or for, delight in or for
+Synonym: dēlector
+23–13 BCE, Horatius, Carmina, 1.2.49–52:
+[…] hīc magnōs potius triumphōs,
+hīc amēs dīcī pater atque prī̆nceps,
+neu sinās Mēdōs equitāre inultōs
+tē duce, Caesar.
+[…] rather, may you delight in these great triumphs, to be called father and the first man (of state), and may you not allow the Medes to ride unpunished while you lead, Caesar.
+(reflexive) to be pleased (with oneself), to be content
+(poetic or post-Augustan) to do a thing willingly, to like, to be accustomed (to), enjoy an activity [with infinitive]
+to be thankful, grateful to, feel obliged for a service
+161 BCE, Publius Terentius Afer, Eunuchus, 455–457:
+Ō Thāis mea,
+meum sāvium, quid agitur? Ecquid nōs amās
+dē fīdīcinā istāc?
+O Thais, my sweetie, what's happening? Are you grateful to us for that harpist?
+160 BCE, Publius Terentius Afer, Adelphoe, 945–946:
+Bene facis,
+meritō tē amō.
+You're very kind, I'm rightly obliged to you.
+68–44 BCE, Cicero, Epistulae ad Atticum, 7.2.7:
+Dē raudusculō Numeriānō multum tē amō.
+Regarding Numerius' bit of coin I am very much obliged to you.
+The phrase raudusculo Numeriano, "Numerius' bit of coin", here refers to a small monetary debt assumedly having been owed by Cicero to Numerius, and paid for Cicero by Atticus
+(transitive, or in absolute use) to make love
+Near-synonyms: comprimō, coeō, dūcō, (vulgar) futuō
+c. 194 BCE, Plautus, Poenulus, 176:
+[dicatque] se amare velle atque obsequi animo suo
+(please add an English translation of this quotation)
+Usage notes
+[edit]
+The ancient Romans were accustomed to saying "I shall / will love you!" ("tē amābō" / "amābō tē") in supplication, and "I love you!" ("tē amō") when they were expressing gratitude. Latin "amāre" has a broader semantic range than English "to love", and so can be a semantically "weaker" or, perhaps, less intense verb. Amāre was therefore appropriate for speech etiquette in situations of supplication or the expression of gratitude. Because of the semantic differences between the Latin and English verbs, and especially of the narrower semantic range of English "to love", a literal translation into English will in such cases (involving supplication or gratitude) inevitably appear strange. Accordingly, translators have ever resorted to expressions like "appreciate", "be thankful" and "be obliged" as a workaround, but in some cases the Romans actually meant "love" as they construed that emotion.
+Conjugation
+[edit]
+Conjugation of amō (first conjugation)
+indicative
+singular
+plural
+first
+second
+third
+first
+second
+third
+active
+present
+amō
+amās
+amat
+amāmus
+amātis
+amant
+imperfect
+amābam
+amābās
+amābat
+amābāmus
+amābātis
+amābant
+future
+amābō
+amābis
+amābit
+amābimus
+amābitis
+amābunt
+perfect
+amāvī
+amāvistī,
+amāstī2
+amāvit,
+amāt2
+amāvimus,
+amāmus2
+amāvistis,
+amāstis2
+amāvērunt,
+amārunt,
+amāvēre2
+pluperfect
+amāveram,
+amāram2
+amāverās,
+amārās2
+amāverat,
+amārat2
+amāverāmus,
+amārāmus2
+amāverātis,
+amārātis2
+amāverant,
+amārant2
+future perfect
+amāverō,
+amārō2
+amāveris,
+amāris2
+amāverit,
+amārit2
+amāverimus,
+amārimus2
+amāveritis,
+amāritis2
+amāverint,
+amārint2
+sigmatic future1
+amāssō
+amāssis
+amāssit
+amāssimus
+amāssitis
+amāssint
+passive
+present
+amor
+amāris,
+amāre
+amātur
+amāmur
+amāminī
+amantur
+imperfect
+amābar
+amābāris,
+amābāre
+amābātur
+amābāmur
+amābāminī
+amābantur
+future
+amābor
+amāberis,
+amābere
+amābitur
+amābimur
+amābiminī
+amābuntur
+perfect
+amātus + present active indicative of sum
+pluperfect
+amātus + imperfect active indicative of sum
+future perfect
+amātus + future active indicative of sum
+subjunctive
+singular
+plural
+first
+second
+third
+first
+second
+third
+active
+present
+amem
+amēs
+amet
+amēmus
+amētis
+ament
+imperfect
+amārem
+amārēs
+amāret
+amārēmus
+amārētis
+amārent
+perfect
+amāverim,
+amārim2
+amāverīs,
+amārīs2
+amāverit,
+amārit2
+amāverīmus,
+amārīmus2
+amāverītis,
+amārītis2
+amāverint,
+amārint2
+pluperfect
+amāvissem,
+amāssem2
+amāvissēs,
+amāssēs2
+amāvisset,
+amāsset2
+amāvissēmus,
+amāssēmus2
+amāvissētis,
+amāssētis2
+amāvissent,
+amāssent2
+sigmatic aorist1
+amāssim
+amāssīs
+amāssīt
+amāssīmus
+amāssītis
+amāssint
+passive
+present
+amer
+amēris,
+amēre
+amētur
+amēmur
+amēminī
+amentur
+imperfect
+amārer
+amārēris,
+amārēre
+amārētur
+amārēmur
+amārēminī
+amārentur
+perfect
+amātus + present active subjunctive of sum
+pluperfect
+amātus + imperfect active subjunctive of sum
+imperative
+singular
+plural
+first
+second
+third
+first
+second
+third
+active
+present
+—
+amā
+—
+—
+amāte
+—
+future
+—
+amātō
+amātō
+—
+amātōte
+amantō
+passive
+present
+—
+amāre
+—
+—
+amāminī
+—
+future
+—
+amātor
+amātor
+—
+—
+amantor
+non-finite forms
+infinitive
+participle
+active
+passive
+active
+passive
+present
+amāre
+amārī
+amāns
+—
+future
+amātūrum esse
+amātum īrī
+amātūrus
+amandus
+perfect
+amāvisse,
+amāsse2
+amātum esse
+—
+amātus
+future perfect
+—
+amātum fore
+—
+—
+perfect potential
+amātūrum fuisse
+—
+—
+—
+verbal nouns
+gerund
+supine
+genitive
+dative
+accusative
+ablative
+accusative
+ablative
+amandī
+amandō
+amandum
+amandō
+amātum
+amātū
+1At least one use of the Old Latin "sigmatic future" and "sigmatic aorist" tenses is attested, which are used by Old Latin writers; most notably Plautus and Terence. The sigmatic future is generally ascribed a future or future perfect meaning, while the sigmatic aorist expresses a possible desire ("might want to").
+2At least one rare poetic syncopated perfect form is attested.
+Derived terms
+[edit]
+adamō
+amābilis
+amābō tē
+amāns
+amanter
+amāscō
+amāsius
+amāta
+amātio
+amātor
+amātōrius
+amātrīx
+amātūriō
+amātus
+amīcus
+amor
+deamō
+examō
+redamō
+Related terms
+[edit]
+amātercula
+amatides
+amātōriē
+amīca
+amīcē
+amīcitia
+amīcula
+amīculus
+amoenus
+Descendants
+[edit]
+Insular Romance:
+Sardinian: amai (Campidanese), amare (Logudorese)
+Italo-Dalmatian:
+Corsican: amà
+Dalmatian: amur
+Istriot: amà
+Italian: amare
+Neapolitan: ammare
+Sicilian: amari
+Venetan: amar
+Rhaeto-Romance:
+Friulian: amâ
+Romansh: amar
+Northern Gallo-Romance:
+Franco-Provençal: amar
+Old French: amer
+Middle French: aymer, aimer, amer
+French: aimer
+Antillean Creole: enmé
+Louisiana Creole: linmé
+Saint Dominican Creole French: haimé
+Norman: aimer
+Southern Gallo-Romance:
+Catalan: amar
+Occitan: aimar
+Ibero-Romance:
+Aragonese: aimar
+Mozarabic: امار (amār)
+Old Galician-Portuguese: amar
+Galician: amar
+Portuguese: amar
+Old Leonese:
+Asturian: amar
+Extremaduran: amal
+Leonese: amare
+Mirandese: amar
+Old Spanish: amar
+Ladino: amar / אמאר
+Spanish: amar
+References
+[edit]
+^ De Vaan, Michiel (2008), “amō, -āre”, in Etymological Dictionary of Latin and the other Italic Languages (Leiden Indo-European Etymological Dictionary Series; 7), Leiden, Boston: Brill, →ISBN, page 39
+^ de Vaan, Michiel (2012), “Latin deverbal presents in -ā-”, in Melchert, H. Craig, editor, The Indo-European Verb (Proceedings of the Conference of the Society for Indo-European Studies)‎[3], Wiesbaden: Reichert Verlag, page 322 of 315-332
+^ Schrijver, Peter C. H. (1991), The Reflexes of the Proto-Indo-European Laryngeals in Latin (Leiden Studies in Indo-European; 2), Amsterdam, Atlanta: Rodopi, →ISBN, page 399
+Further reading
+[edit]
+Carl Meißner; Henry William Auden (1894), Latin Phrase-Book‎[7], London: Macmillan and Co.
+to love some one very dearly, with all one's heart: aliquem toto pectore, ut dicitur, amare (Leg. 18. 49)
+to love deeply: aliquem ex animo or ex animi sententia amare (Q. Fr. 1. 1. 5)
+Etymology 2
+[edit]
+See hama.
+Noun
+[edit]
+amō f (genitive amōnis); third declension
+medieval spelling of hama (“water-bucket, pail”)
+Declension
+[edit]
+Third-declension noun.
+singular
+plural
+nominative
+amō
+amōnēs
+genitive
+amōnis
+amōnum
+dative
+amōnī
+amōnibus
+accusative
+amōnem
+amōnēs
+ablative
+amōne
+amōnibus
+vocative
+amō
+amōnēs
+Further reading
+[edit]
+Charlton T. Lewis and Charles Short (1879), “amo”, in A Latin Dictionary (in Latin), Oxford: Clarendon Press
+Charlton T. Lewis (1891), “amo”, in An Elementary Latin Dictionary, New York: Harper & Brothers
+"amo", in Charles du Fresne du Cange, Glossarium Mediæ et Infimæ Latinitatis (augmented edition with additions by D. P. Carpenterius, Adelungius and others, edited by Léopold Favre, 1883–1887)
+“amo”, in Gaffiot, Félix (1934), Dictionnaire illustré latin-français, Hachette.
+Carl Meißner; Henry William Auden (1894), Latin Phrase-Book‎[8], London: Macmillan and Co.
+to love some one very dearly, with all one's heart: aliquem toto pectore, ut dicitur, amare (Leg. 18. 49)
+to love deeply: aliquem ex animo or ex animi sententia amare (Q. Fr. 1. 1. 5)
+Niermeyer, Jan Frederik (1976), “amo”, in Mediae Latinitatis Lexicon Minus, Leiden, Boston: E. J. Brill, page 41/2

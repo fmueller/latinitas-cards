@@ -8,6 +8,7 @@ full-card gate at the actual writer boundary.
 from __future__ import annotations
 
 import hashlib
+from contextlib import suppress
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -68,6 +69,7 @@ from .preview_export import serialize_anki_csv
 from .principal_parts import PrincipalPartParseSuccess, parse_principal_parts
 from .production_contracts import rendered_value as production_rendered_value
 from .production_contracts import source_value as production_source_value
+from .production_evidence import EvidenceView, evidence_view, presentation_config, production_cell
 from .profile import DeckProfile, load_profile
 from .providers import PROMPT_VERSIONS, Limits, Role, stage_graph
 from .sources import CanonicalSourceRecord, read_source_records
@@ -156,6 +158,7 @@ class Rendered:
     analysis_path: Path
     objective: FormObjective | PhraseObjective
     production_presentation: str | None = None
+    presentation_config: dict[str, object] | None = None
 
 
 def _checked_file(base: Path, path: str, sha256: str) -> Path:
@@ -340,7 +343,10 @@ def _assertion(
 
 
 def source_role_target(
-    source: Source, objective: FormObjective | PhraseObjective, versions: Versions
+    source: Source,
+    objective: FormObjective | PhraseObjective,
+    versions: Versions,
+    view: EvidenceView | None = None,
 ) -> tuple[dict[str, object] | None, tuple[Evidence, ...], str]:
     """Reconstruct a source-role, attested derived cell or exact attested context.
 
@@ -412,6 +418,29 @@ def source_role_target(
                 reason = "independently_attested_contextual_ppp"
         elif objective.recipe in ("verb_production", "noun_declension", "adjective_declension"):
             reason = "generated_cell_requires_independent_applicability_evidence"
+            found = None
+            if view is not None and selected is None and not objective.context and len(entry.senses) == 1:
+                try:
+                    found = production_cell(production_source_value(source, objective), objective.target, view)
+                except ProcessingUnavailable:
+                    reason = "attested_morphology_resource_unavailable"
+            if found is not None:
+                production, constraints = found
+                expected = cast(
+                    dict[str, object],
+                    decode_json(
+                        canonical(
+                            {
+                                "surface": production.surface,
+                                "features": production.features,
+                                "source_role": "derived",
+                                "anchors": anchors,
+                                "rule": production.rule,
+                            }
+                        )
+                    ),
+                )
+                reason = "independently_attested_lexeme_and_cell"
             try:
                 paradigms = attested_paradigms()
             except ProcessingUnavailable:
@@ -495,13 +524,17 @@ def _segmentation(derived: DerivedForm) -> dict[str, object]:
 
 
 def source_claims(
-    source: Source, objective: FormObjective | PhraseObjective, versions: Versions, root: Path | None = None
+    source: Source,
+    objective: FormObjective | PhraseObjective,
+    versions: Versions,
+    root: Path | None = None,
+    view: EvidenceView | None = None,
 ) -> tuple[dict[str, object], tuple[Evidence, ...], str]:
     if isinstance(objective, PhraseObjective):
         from .phrase_evidence import phrase_claims
 
         return phrase_claims(source, objective, versions, root)
-    target, constraints, reason = source_role_target(source, objective, versions)
+    target, constraints, reason = source_role_target(source, objective, versions, view)
     if target is None:
         return {}, constraints, reason
     expected: dict[str, object] = {"target": target}
@@ -526,14 +559,30 @@ def source_claims(
 def rule_checks(source: Source, card: Rendered, root: Path | None = None) -> tuple[Check, ...]:
     from .meaning_evidence import meaning_checks
 
-    expected, constraints, reason = source_claims(source, card.objective, card.versions, root)
+    view = None
+    if card.presentation_config is not None:
+        with suppress(ValueError):
+            view = evidence_view(
+                card.binding,
+                card.versions,
+                card.claims.assertions,
+                tuple(
+                    ScopeCell(
+                        claim_class=a.kind, recipe=card.recipe, language=card.binding.language, material=card.material
+                    )
+                    for a in card.claims.assertions
+                ),
+                card.objective,
+                card.presentation_config,
+            )
+    expected, constraints, reason = source_claims(source, card.objective, card.versions, root, view)
     projection_mismatch = False
     if card.production_presentation is not None:
         from .production_contracts import expected_claims
 
         target = expected.get("target")
         assert target is None or isinstance(target, dict)
-        expected, projection_mismatch = expected_claims(source, card, target)
+        expected, projection_mismatch = expected_claims(source, card, target, view)
     meanings, meaning_constraints = meaning_checks(source, card, card.claims.assertions, expected)
     constraints = tuple(dict.fromkeys((*constraints, *meaning_constraints)))
     unsupported = {
@@ -899,7 +948,7 @@ def _versions(profile: PipelineProfile, prompts: dict[Role, str] | None) -> Vers
         analyzer=RULE_VERSION,
         proposal_prompt=prompts["proposal"] if prompts and model_path else None,
         counter_prompt=prompts["counter_check"] if prompts and model_path else None,
-        checker="grammar-card/1:" + current,
+        checker="grammar-card/2:" + current,
         comparison="source-role-comparison/1:" + current,
         policy=profile.policy.id,
         policy_sha256=profile.policy.sha256,
@@ -1148,6 +1197,13 @@ def current_cards(
                 else {"prompt": prompt, "answer": answer}
             )
             assertions += (_assertion("rendered", "label", canonical(rendered_claim).decode(), evidence),)
+            config = presentation_config(
+                profile.language,
+                source.data.registry_version,
+                analyzer_version,
+                production_presentation,
+                versions.checker,
+            )
             binding = Binding(
                 source_scope=source.scope,
                 source_identity=identity,
@@ -1167,19 +1223,7 @@ def current_cards(
                 ),
                 task_sha256=digest(objective),
                 language=profile.language,
-                config_sha256=digest(
-                    {
-                        "language": profile.language,
-                        "layout": {"id": "grammar-v1", "version": 1, "template_sha256": LAYOUT_SHA256},
-                        "registry": source.data.registry_version,
-                        **({"analyzer": analyzer_version} if analyzer_version is not None else {}),
-                        **(
-                            {"production_presentation": production_presentation, "assertion_protocol": 2}
-                            if production_presentation is not None
-                            else {}
-                        ),
-                    }
-                ),
+                config_sha256=digest(config),
             )
             cells = tuple(
                 ScopeCell(claim_class=a.kind, recipe=objective.recipe, language=profile.language, material=material)
@@ -1188,7 +1232,15 @@ def current_cards(
             reference = digest({"note": note_id, "card": key})
             analysis_path = root / "analyses" / (reference + ".json")
             reader = AcceptanceReader(
-                root, binding, versions, assertions, cells, profile.policy.version, analysis=analysis_path
+                root,
+                binding,
+                versions,
+                assertions,
+                cells,
+                profile.policy.version,
+                analysis=analysis_path,
+                objective=objective,
+                presentation_config=config,
             )
             revision = (
                 hashlib.sha256(analysis_path.read_bytes()).hexdigest()
@@ -1235,6 +1287,7 @@ def current_cards(
                     analysis_path,
                     objective,
                     production_presentation,
+                    config,
                 )
             )
         except (ValueError, KeyError) as exc:

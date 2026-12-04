@@ -134,8 +134,8 @@ def implementation_digest() -> str:
     return digest(
         [
             {"path": p.relative_to(package).as_posix(), "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
-            for p in sorted((*package.rglob("*.py"), *(package / "references").glob("*.html")))
-            if p.name != "acceptance_registry.py"
+            for p in sorted((*package.rglob("*.py"), *(package / "references").rglob("*")))
+            if p.is_file() and p.name != "acceptance_registry.py"
         ]
     )
 

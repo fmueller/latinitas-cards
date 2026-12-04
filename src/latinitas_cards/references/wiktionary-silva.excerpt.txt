@@ -1,0 +1,104 @@
+Latin
+[edit]
+Latin Wikipedia has an article on:
+silva
+Wikipedia la
+Silva
+Alternative forms
+[edit]
+silua (poetic)
+sylva
+Etymology
+[edit]
+Traditionally derived from Proto-Indo-European *s(w)el- (“firewood, wood, beam, board, frame, threshold”), and compared with Ancient Greek ὕλη (húlē, “wood, timber”) and Old English syl (“sill, threshold, foundation”). However, De Vaan is implicitly skeptical of this derivation, and leaves the origin open.
+Pronunciation
+[edit]
+silva:
+(Classical Latin) IPA(key): [ˈsɪɫ.wa]
+(modern Italianate Ecclesiastical) IPA(key): [ˈsil.va]
+silvā:
+(Classical Latin) IPA(key): [ˈsɪɫ.waː]
+(modern Italianate Ecclesiastical) IPA(key): [ˈsil.va]
+Noun
+[edit]
+silva f (genitive silvae); first declension
+wood; forest
+orchard; grove
+Declension
+[edit]
+First-declension noun.
+singular
+plural
+nominative
+silva
+silvae
+genitive
+silvae
+silvārum
+dative
+silvae
+silvīs
+accusative
+silvam
+silvās
+ablative
+silvā
+silvīs
+vocative
+silva
+silvae
+Derived terms
+[edit]
+silvānus
+Silvānus
+silvāticus
+silvēscō
+silvestris
+Silvia
+silvicaedus
+silvicola
+silvicolens
+silvicomus
+silvicultrīx
+silvifragus
+silviger
+Silvius
+silvōsus
+silvula
+Descendants
+[edit]
+Insular Romance:
+Sardinian: silva, sirva, sirba
+Italo-Romance:
+Italian: selva
+Rhaeto-Romance:
+Friulian: selve
+Gallo-Italic:
+Romagnol: sèiba, siba, sélva
+Gallo-Romance:
+Catalan: selva
+Occitan: selva
+Ibero-Romance:
+Aragonese: selva
+Asturian: selva, silva
+Old Galician-Portuguese: silva
+Galician: silva
+Portuguese: silva
+Old Spanish: selva
+Ladino: selva / סילב׳ה
+Spanish: selva
+Portuguese: selva (see there for further descendants)
+Borrowings:
+→ English: silva, sylva
+→ French: sylve
+→ Interlingua: silva
+→ Romanian: silvă
+References
+[edit]
+Charlton T. Lewis and Charles Short (1879), “silva”, in A Latin Dictionary (in Latin), Oxford: Clarendon Press
+Charlton T. Lewis (1891), “silva”, in An Elementary Latin Dictionary, New York: Harper & Brothers
+"silva", in Charles du Fresne du Cange, Glossarium Mediæ et Infimæ Latinitatis (augmented edition with additions by D. P. Carpenterius, Adelungius and others, edited by Léopold Favre, 1883–1887)
+“silva”, in Gaffiot, Félix (1934), Dictionnaire illustré latin-français, Hachette.
+Carl Meißner; Henry William Auden (1894), Latin Phrase-Book‎[1], London: Macmillan and Co.
+wooded hills: montes vestiti silvis
+De Vaan, Michiel (2008), Etymological Dictionary of Latin and the other Italic Languages (Leiden Indo-European Etymological Dictionary Series; 7), Leiden, Boston: Brill, →ISBN, page 564

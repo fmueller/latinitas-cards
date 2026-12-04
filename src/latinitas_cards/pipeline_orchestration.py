@@ -562,7 +562,17 @@ def _analyze(root: Path, state: AnyExecution, card: Rendered, source: Source) ->
     resolved = tuple(
         (
             c,
-            resolve(c, card.claims.assertions, independent, library.configuration.checker_sha256)
+            resolve(
+                c,
+                card.claims.assertions,
+                independent,
+                library.configuration.checker_sha256,
+                binding=card.binding,
+                versions=card.versions,
+                cells=card.claims.decisions[0].reader.cells,
+                objective=card.objective,
+                presentation_config=card.presentation_config,
+            )
             if isinstance(library, CLTKAnalysisV2) and isinstance(c, ComparisonV2)
             else None,
         )

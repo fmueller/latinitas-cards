@@ -1,0 +1,129 @@
+Latin
+[edit]
+Latin Wikipedia has an article on:
+insula
+Wikipedia la
+īnsula in marī Adriāticō (an island in the Adriatic Sea)
+Etymology
+[edit]
+The relation to similar forms such as Ancient Greek νῆσος (nêsos, “island”) and Proto-Celtic *enistī (“island”) (whence Breton enez, Irish inis and Welsh ynys) is unclear.
+Pokorny (1959) tentatively connects it to salum (“the sea”): he posits ellipsis from terra in salō (“land in the sea”) to in (“in”) + salō, invoking the similar Ancient Greek word ἔναλος (énalos, “maritime”). De Vaan considers this derivation phonetically solid, though semantically vague and unlikely. For an alternative he offers a connection of *-sul- to Proto-Indo-European *solh₂- (“place, ground”) as in solum; compare Lithuanian salà (“island”). Perhaps instead of foreign or substrate origin.[1]
+Pronunciation
+[edit]
+(Classical Latin) IPA(key): [ˈĩː.sʊ.ɫa]
+(modern Italianate Ecclesiastical) IPA(key): [ˈin.su.la]
+Noun
+[edit]
+īnsula f (genitive īnsulae); first declension
+island
+1772, Finnur Jónsson, chapter 1, in Historia Ecclesiastica Islandiæ [The Ecclesiastical History of Iceland]‎[2], volume 1, Copenhagen: Orphanotrophius Regii, section 1, page 1:
+Islandia eſt inſula valde montoſa pariter ac ſinuoſa, in mari Caledonio ſita ſub gradu latitud: 64. 55.
+[Īslandia est īnsula montōsa pariter ac sinuōsa, in marī Calēdoniō sita sub gradū *latitud: 64. 55.]
+Iceland is a both mountainous and likewise rugged island, situated in the Caledonian Sea at a latitude of 64 degrees 55 minutes.
+("latitud" is an invention by the author; lātitūdo would be the more normal term)
+insula (a residential or apartment block, usually for the lower class), tenement, apartment building
+Declension
+[edit]
+First-declension noun.
+singular
+plural
+nominative
+īnsula
+īnsulae
+genitive
+īnsulae
+īnsulārum
+dative
+īnsulae
+īnsulīs
+accusative
+īnsulam
+īnsulās
+ablative
+īnsulā
+īnsulīs
+vocative
+īnsula
+īnsulae
+Derived terms
+[edit]
+Īnsula
+īnsulānus
+īnsulāris
+īnsulārius
+īnsulēnsis
+īnsulō
+īnsulōsus
+paenīnsula
+Descendants
+[edit]
+Old Galician-Portuguese: inssoa, insoa, insua
+Galician: insua
+Portuguese: ínsua
+Rhaeto-Romance:
+Romansh: insla
+Reflexes of an assumed Vulgar Latin variant *īsula (with regular loss of n before s):
+Corsican: isula
+Emilian: îṡla, îsla
+Franco-Provençal: ila
+Italian: isola
+Lombard: isla
+Old Navarro-Aragonese:
+Aragonese: isla
+Old French: isle
+Middle French: isle, île
+French: île (see there for further descendants)
+Norman: île
+Walloon: iye
+→ Middle English: yle, ile
+English: isle
+Neapolitan: isule
+Old Catalan: illa
+Catalan: illa
+→ Old Galician-Portuguese: illa, ilha
+Galician: illa
+Portuguese: ilha (see there for further descendants)
+→ Leonese: illa
+→ Mirandese: ilha
+Old Occitan: illa, ilha, isla
+Occitan: iscla, illa
+Old Spanish: isla
+Ladino: ísla, ízla
+Spanish: isla (see there for further descendants)
+→ Asturian: islla, isla
+→ Extremaduran: isla
+→ Old Galician-Portuguese: ysla, yslla, yslha
+Piedmontese: isla
+Rhaeto-Romance:
+Friulian: isule, ìsule
+Sardinian: isula
+Sicilian: ìsula
+Venetan: ixoła, ixola
+→ Albanian: ishull
+Reflexion of *īsla which was early realised as *īscla (with a prosthetic c):
+Southern and insular Italian languages
+Neapolitan: Ischia, isca
+Calabrian: isca
+Sardinian: isca
+Sicilian: iscra, isca
+Borrowings:
+→ English: insula (learned)
+→ Proto-West Germanic: *insulā (see there for further descendants)
+→ Portuguese: ínsula
+→ Romanian: insulă
+→ Spanish: ínsula
+References
+[edit]
+^ De Vaan, Michiel (2008), “īnsula”, in Etymological Dictionary of Latin and the other Italic Languages (Leiden Indo-European Etymological Dictionary Series; 7), Leiden, Boston: Brill, →ISBN, page 306
+Further reading
+[edit]
+Charlton T. Lewis and Charles Short (1879), “insula”, in A Latin Dictionary (in Latin), Oxford: Clarendon Press
+Charlton T. Lewis (1891), “insula”, in An Elementary Latin Dictionary, New York: Harper & Brothers
+"insula", in Charles du Fresne du Cange, Glossarium Mediæ et Infimæ Latinitatis (augmented edition with additions by D. P. Carpenterius, Adelungius and others, edited by Léopold Favre, 1883–1887)
+“insula”, in Gaffiot, Félix (1934), Dictionnaire illustré latin-français, Hachette.
+Carl Meißner; Henry William Auden (1894), Latin Phrase-Book‎[3], London: Macmillan and Co.
+to double an island, cape: superare insulam, promunturium
+Harry Thurston Peck, editor (1898), “insula”, in Harper’s Dictionary of Classical Antiquities, New York: Harper & Brothers
+Samuel Ball Platner (1929), “insula”, in Thomas Ashby, editor, A Topographical Dictionary of Ancient Rome, London: Oxford University Press
+William Smith, editor (1854, 1857), “insula”, in A Dictionary of Greek and Roman Geography, volume 1 & 2, London: Walton and Maberly
+William Smith et al., editor (1890), “insula”, in A Dictionary of Greek and Roman Antiquities, London: William Wayte. G. E. Marindin

@@ -223,7 +223,9 @@ def test_every_comparison_needs_its_own_resolution(analyze) -> None:  # type: ig
                 replace(one.evidence(), text=canonical(resolve(first, ASSERTIONS, COMPLETE[:2], CHECKER)).decode()),
             )
         )
-    unsupported = replace(one.evidence(), version="2")
+    with pytest.raises(ValueError, match="versioned keys"):
+        bound((first.evidence(), replace(one.evidence(), version="2")))
+    unsupported = replace(one.evidence(), version="3")
     with pytest.raises(ValueError, match="unsupported resolution version"):
         bound((first.evidence(), unsupported))
 

@@ -1,0 +1,40 @@
+Bounded production reference material
+
+Wiktionary contributors, English Wiktionary Latin entries and Latin entry
+guidelines, retrieved 2026-12-04. Text is licensed under Creative Commons
+Attribution-ShareAlike 4.0 International (CC BY-SA 4.0):
+https://creativecommons.org/licenses/by-sa/4.0/
+https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+The production-source-manifest.json records each original page's permanent
+revision URL, original HTML digest, excerpt digest and contributor attribution.
+Those permanent pages link to contributor histories; full histories are also at:
+https://en.wiktionary.org/w/index.php?title=insula&action=history
+https://en.wiktionary.org/w/index.php?title=domina&action=history
+https://en.wiktionary.org/w/index.php?title=amica&action=history
+https://en.wiktionary.org/w/index.php?title=via&action=history
+https://en.wiktionary.org/w/index.php?title=silva&action=history
+https://en.wiktionary.org/w/index.php?title=puella&action=history
+https://en.wiktionary.org/w/index.php?title=amo&action=history
+https://en.wiktionary.org/w/index.php?title=laudo&action=history
+https://en.wiktionary.org/w/index.php?title=Wiktionary:Latin_entry_guidelines&action=history
+
+Modifications: the original retained HTML is unmodified. UTF-8 TXT excerpts
+select the Latin section (including usage warnings) or vowel-length guidelines
+and convert markup with latinitas_cards.html_text.source_html_to_text. The
+production manifest is a filtered derivative of the T-280 acquisition manifest
+(SHA256 831ccefe9f59b0ab18eba4221f931a03c92b89450542f07029bd7ca2ba684255):
+the conflicting magnus entry is not adopted or distributed. No embedded image
+assets are distributed or licensed by this notice. Only the finite adopted
+cells are production evidence; the pages do not grant broader applicability.
+
+Charles E. Bennett, New Latin Grammar (1918), Project Gutenberg eBook 15665,
+GITenberg HTML. The original HTML retains the complete Gutenberg license,
+attribution and jurisdiction caveat. The 1918 US publication is public domain
+in the US; check the law of other jurisdictions. The TXT excerpt selects
+sections 17, 20, 63 and 101, converted with source_html_to_text.
+https://www.gutenberg.org/ebooks/15665
+
+Source material retains its own terms, not the application's GPL-3.0-or-later
+license. This notice makes no legal compatibility clearance or worldwide
+public-domain claim. No source or reuse record grants learning approval.

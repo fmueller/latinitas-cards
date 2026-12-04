@@ -1,0 +1,77 @@
+Latin
+[edit]
+Etymology 1
+[edit]
+Pronunciation
+[edit]
+(Classical Latin) IPA(key): [aˈmiː.ka]
+(modern Italianate Ecclesiastical) IPA(key): [aˈmiː.ka]
+Noun
+[edit]
+amīca f (genitive amīcae, masculine amīcus); first declension
+female equivalent of amīcus: a female friend
+(Catullus) concubine, girlfriend
+c. 84–54 BCE, Catullus, Carmina, 72.3–4:
+Dilexi tum te non tantum ut uulgus amicam, / sed pater ut gnatos diligit et generos.
+I loved you not so much as the common man does his concubine, but as a father loves his children and sons-in-law.
+Declension
+[edit]
+First-declension noun.
+singular
+plural
+nominative
+amīca
+amīcae
+genitive
+amīcae
+amīcārum
+dative
+amīcae
+amīcīs
+accusative
+amīcam
+amīcās
+ablative
+amīcā
+amīcīs
+vocative
+amīca
+amīcae
+Related terms
+[edit]
+amīcus
+amō
+Descendants
+[edit]
+Asturian: amiga
+Catalan: amiga
+Dalmatian: amaica
+Franco-Provençal: amia
+French: amie
+Friulian: amie
+Galician: amiga
+Italian: amica
+→ Romanian: amică
+Old Piedmontese: amia
+Piedmontese: amìa
+Portuguese: amiga
+Romansh: amia
+Spanish: amiga
+References
+[edit]
+Charlton T. Lewis and Charles Short (1879), “amica”, in A Latin Dictionary (in Latin), Oxford: Clarendon Press
+Charlton T. Lewis (1891), “amica”, in An Elementary Latin Dictionary, New York: Harper & Brothers
+“amica”, in Gaffiot, Félix (1934), Dictionnaire illustré latin-français, Hachette.
+Etymology 2
+[edit]
+See the etymology of the corresponding lemma form.
+Adjective
+[edit]
+amīca
+inflection of amīcus:
+nominative/vocative feminine singular
+nominative/accusative/vocative neuter plural
+Adjective
+[edit]
+amīcā
+ablative feminine singular of amīcus

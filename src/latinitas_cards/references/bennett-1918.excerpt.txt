@@ -1,0 +1,281 @@
+17. There are six Cases in
+Latin:—
+Nominative,
+Case of Subject;
+Genitive,
+Objective with of, or Possessive;
+Dative,
+Objective with to or for;
+Accusative,
+Case of Direct Object;
+Vocative,
+Case of Address;
+Ablative,
+Objective with by, from, in, with.
+1. LOCATIVE. Vestiges of another case, the Locative (denoting
+place where), occur in names of towns and in a few other words.
+2. OBLIQUE CASES. The Genitive, Dative, Accusative, and Ablative are
+called Oblique Cases.
+3. STEM AND CASE-ENDINGS. The different cases are formed by appending
+certain case-endings to a fundamental part called the
+Stem.[12] Thus,
+portam (Accusative Singular) is formed by adding the case-ending
+-m to the stem porta-. But in most cases the final vowel of
+the stem has coalesced so closely with the actual case-ending that the
+latter has become more or less obscured. The apparent case-ending
+thus resulting is called a termination.
+THE FIVE DECLENSIONS.
+
+20. Pure Latin nouns of the First
+Declension regularly end, in the Nominative Singular, in -ă,
+weakened from -ā, and are of the Feminine Gender. They are
+declined as follows:—
+Porta, gate; stem, portā-.
+SINGULAR.
+CASES.
+MEANINGS.
+TERMINATIONS.
+Nom.
+porta
+a gate (as subject)
+-ă
+Gen.
+portae
+of a gate
+-ae
+Dat.
+portae
+to or for a gate
+-ae
+Acc.
+portam
+a gate (as object)
+-am
+Voc.
+porta
+O gate!
+-ă
+Abl.
+portā
+with, by, from, in a gate
+-ā
+PLURAL.
+Nom.
+portae
+gates (as subject)
+-ae
+Gen.
+portārum
+of gates
+-ārum
+Dat.
+portīs
+to or for gates
+-īs
+Acc.
+portās
+gates (as object)
+-ās
+Voc.
+portae
+O gates!
+-ae
+Abl.
+portīs
+with, by, from, in gates
+-īs
+1. The Latin has no article, and porta may mean either a
+gate or the gate; and in the Plural, gates or the
+gates.
+Peculiarities of Nouns of the First Declension.
+
+63. In these the Masculine is declined
+like hortus, puer, or ager, the Feminine like
+porta, and the Neuter like bellum. Thus, Masculine like
+hortus:—
+Bonus, good.
+SINGULAR.
+MASCULINE.
+FEMININE.
+NEUTER.
+Nom.
+bonus
+bona
+bonum
+Gen.
+bonī
+bonae
+bonī
+Dat.
+bonō
+bonae
+bonō
+Acc.
+bonum
+bonam
+bonum
+Voc.
+bone
+bona
+bonum
+Abl.
+bonō
+bonā
+bonō
+PLURAL.
+Nom.
+bonī
+bonae
+bona
+Gen.
+bonōrum
+bonārum
+bonōrum
+Dat.
+bonīs
+bonīs
+bonīs
+Acc.
+bonōs
+bonās
+bona
+Voc.
+bonī
+bonae
+bona
+Abl.
+bonīs
+bonīs
+bonīs
+1. The Gen. Sing. Masc. and Neut. of Adjectives in -ius ends in
+-iī (not in -ī as in case of Nouns; see § 25, 1; 2). So also the Voc. Sing. of such Adjectives
+ends in -ie, not in ī. Thus eximius forms Gen.
+eximiī; Voc. eximie.
+2. Distributives (see § 78, 1, c)
+regularly form the Gen. Plu. Masc. and Neut. in -um instead of
+-ōrum (compare § 25, 6); as,
+dēnum centēnum; but always singulōrum.
+
+101. Active Voice.—Amō, I
+love.
+PRINCIPAL PARTS.
+PRES. IND.
+PRES. INF.
+PERF. IND.
+PERF. PASS. PARTIC.
+amō
+amāre
+amāvī
+amātus
+INDICATIVE MOOD.
+PRESENT TENSE.
+SINGULAR.
+PLURAL.
+amō, I love,
+amāmus, we love,
+amās, you love,
+amātis, you love,
+amat, he loves;
+amant, they love.
+IMPERFECT.
+amābam, I was loving,[34]
+amābāmus, we were loving,
+amābās, you were loving,
+amābātis, you were loving,
+amābat, he was loving;
+amābant, they were loving
+FUTURE.
+amābō, I shall love,
+amābimus, we shall love,
+amābis, you will love,
+amābitis, you will love,
+amābit, he will love;
+amābunt, they will love.
+PERFECT.
+amāvī, I have loved, I loved,
+amāvimus, we have loved, we loved,
+amāvistī, you have loved, you loved
+amāvistis, you have loved, you loved,
+amāvit, he has loved, he loved;
+amāvērunt, -ēre, they have loved,
+they loved.
+PLUPERFECT.
+amāveram, I had loved,
+amāverāmus, we had loved,
+amāverās, you had loved,
+amāverātis, you had loved,
+amāverat, he had loved;
+amāverant, they had loved.
+FUTURE PERFECT.
+amāverō, I shall have loved,
+amāverimus, we shall have loved,
+amāveris, you will have loved,
+amāveritis, you will have loved,
+amāverit, he will have loved;
+amāverint, they will have loved.
+SUBJUNCTIVE.
+PRESENT.
+amem, may I love,
+amēmus, let us love,
+amēs, may you love,
+amētis, may you love,
+amet, let him love;
+ament, let them love.
+IMPERFECT.
+amārem, I should love,
+amārēmus, we should love,
+amārēs, you would love,
+amārētis, you would love,
+amāret, he would love;
+amārent, they would love.
+PERFECT.
+amāverim, I may have loved,
+amāverīmus, we may have loved,
+amāverīs, you may have loved,
+amāverītis, you may have loved,
+amāverit, he may have loved;
+amāverint, they may have loved.
+PLUPERFECT.
+amāvissem, I should have loved,
+amāvīssēmus, we should have loved,
+amāvissēs, you would have loved,
+amāvissētis, you would have loved,
+amāvisset, he would have loved;
+amāvissent, they would have loved.
+IMPERATIVE.
+Pres.
+amā, love thou;
+amāte, love ye.
+Fut.
+amātō, thou shalt love,
+amātōte, ye shall love,
+amātō, he shall love;
+amantō, they shall love.
+INFINITIVE.
+PARTICIPLE.
+Pres.
+amāre, to love.
+Pres.
+amāns,[35]
+loving.
+Perf.
+amāvisse, to have loved.
+(Gen. amantis.)
+Fut.
+amātūrus esse, to be about to love
+Fut.
+amātūrus, about to love.
+GERUND.
+SUPINE.
+Gen.
+amandī, of loving,
+Dat.
+amandō, for loving,
+Acc.
+amandum, loving,
+Acc.
+amātum, to love,
+Abl.
+amandō, by loving.
+Abl.
+amātū, to love, be loved.
