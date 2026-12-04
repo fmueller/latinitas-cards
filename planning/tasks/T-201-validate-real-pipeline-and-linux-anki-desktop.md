@@ -6,7 +6,7 @@ priority: medium
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
     - T-200-evaluate-held-out-automatic-acceptance-against
-updated_at: "2026-12-01T00:03:59Z"
+updated_at: "2026-12-04T05:34:24Z"
 ---
 
 # T-201-validate-real-pipeline-and-linux-anki-desktop Validate real pipeline and Linux Anki Desktop journeys
@@ -131,3 +131,34 @@ No publication permission is granted.
   the T-275 correction commit on main (src/tests diff d874dfc7… over d0710ca); full chain
   4,467 passed / 29 skipped; real-CLTK QA rounds 1–2 ran on earlier diffs, round 3 on the
   delivered diff and round 4 on this candidate's custody path. T-201 remains blocked.
+- 2026-12-04T05:34:24Z: Coordinator T-282 administrative reconciliation only: accepted corrected bounded-reference candidate c39b85d64ffcdf5d940a3146abad5aba145dea70 with receipt on 70716b2f7d23815ff7db4871c72aaa8fcd7446bc. Hard T-200 confirmed blocked; immediately re-blocking without starting any task.
+- 2026-12-04T05:34:24Z: Bounded-reference latch reconciled: T-282 independently accepted corrected c39b85d64ffcdf5d940a3146abad5aba145dea70, receipt on main 70716b2f7d23815ff7db4871c72aaa8fcd7446bc, supported subset E01-E08 only; E09 unchanged, E10 excluded. Retain T-250/T-263/T-265/T-269/T-275 prerequisites and exact-candidate evidence; hard T-200 remains blocked and must qualify final checker/support identities. Preserve qualification, custody, native, readiness and maintainer-only publication gates. No task execution or policy enablement authorized.
+
+### Coordinator acceptance receipt — 2026-12-04
+
+T-282 verification passed at 05:24:36Z and completion was recorded at 05:24:46Z.
+The coordinator verified the delivered receipt-only commit against the tested c39b85d
+candidate: no executable, test, packaging or lockfile changes. The final ordered Ruff,
+mypy and full pytest gate passed with 4,488 passed / 29 skipped / zero failures;
+pytest took 5,621.26 seconds. Final log SHA256 is
+`e2aeeaa2630ac45dd5780339c42fa06791daec55e2a561803e65a35505c218a1`.
+The coordinator independently verified all 795 final handoff files by size and SHA256.
+
+Independent corrected-candidate QA returned CLEAN within the exercised checkpoint:
+fresh all-ten real-CLTK public replay, refusal/retained-reader/shared-consumer controls
+and asymmetric semantic/report journeys. E01–E08 now have independent reference
+support; E09 remains the passing control. E10 magnīs retains its stem-quantity conflict
+and is excluded. Exact German card content and all 32 raw CLTK comparisons are unchanged;
+all ten aggregate library summaries remain incompatible. This acceptance resolves
+applicable claims independently, not by changing or suppressing library observations.
+QA's physical outside-repository wheel condition was unevaluated; the task owner's
+original outside-repository installed-wheel test passed. Earlier failed runs and the
+deleted disposable QA fixture export remain recorded, not counted as clean attempts.
+
+Evidence: T-282 acceptance receipt revision 9 and independent acceptance revision 2
+in the coordinator thread. Exact c39b85d Build 47259878956 and CodeQL 47259878664
+passed, including Python 3.13/3.14 runtime lanes. Receipt-only 70716b2 Build
+47273779441 and CodeQL 47273778720 passed with runtime lanes skipped as expected.
+This receipt records the bounded-reference integration prerequisite only. It does
+not transfer older qualifications, enable ordinary policy, authorize learning export,
+satisfy T-200 or native T-201 acceptance, or grant publication permission.
