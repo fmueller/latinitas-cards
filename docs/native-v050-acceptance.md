@@ -1,9 +1,19 @@
 # Planned Linux Anki Desktop acceptance kit
 
-**Status: prepared, native steps unexecuted in T-199.** T-201 must record the
-actual candidate, client, settings, outputs and failures. This kit is not native
+**Status: prepared in T-199; bounded T-201 checkpoint qualified ACCEPT.** The
+[execution receipt](v050-t201-native-receipt.md) records the actual candidate,
+client, settings, outputs and failures. This planned kit alone is not native
 acceptance, T-195 manual-resolution proof, an accuracy study or publication approval.
 It excludes AnkiMobile, sync and existing scheduled user collections.
+
+The [December 4 T-201 execution receipt](v050-t201-native-receipt.md) records
+the bounded German native run and its limitations. The coordinator accepted it
+against [independent acceptance revision 4](https://ampcode.com/artifacts/t-201-independent-acceptance-b5d02a6d-93f6-4ded-911c-a1042d8a7853);
+the broader planned scenarios below are not retroactively marked executed.
+Its final database equality permits only note metadata (`notes.mod`/`notes.usn`)
+and collection modification time (`col.mod`) bookkeeping exceptions. Scheduling,
+history, layout/deck columns and personal data remain unchanged; actual omission
+changed no table.
 
 **Limited-release amendment, 2026-12-04:** T-201 now follows the spec's Bounded German
 Practical Acceptance contract and the current section of

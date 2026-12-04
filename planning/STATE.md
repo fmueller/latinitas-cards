@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-12-04T16:49:33Z"
+updated_at: "2026-12-04T18:50:36Z"
 active_spec_version: v0.5.0
 active_spec_path: specs/v0.5.0.md
 current_task: ""
@@ -9,8 +9,8 @@ status_summary: blocked
 blockers:
     - 'T-205-publish-v0-5-0-through-the-maintainer-release-gate: maintainer release gate: readiness acceptance and separate publication permission required'
     - 'T-207-approve-deck-workflow-contract-and-calibration: maintainer-only contract approval: accept exact follow-up schemas, source-stream authority and independently judged calibration revisions before consumers'
-next_action: 'Start task T-201-validate-real-pipeline-and-linux-anki-desktop: Validate real pipeline and Linux Anki Desktop journeys'
-last_verification_result: pass for T-200-evaluate-held-out-automatic-acceptance-against at 2026-12-04T16:45:07Z
+next_action: Resolve blocker on T-207-approve-deck-workflow-contract-and-calibration
+last_verification_result: pass for T-201-validate-real-pipeline-and-linux-anki-desktop at 2026-12-04T18:50:27Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -37,11 +37,11 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-200-evaluate-held-out-automatic-acceptance-against at 2026-12-04T16:45:07Z
+- pass for T-201-validate-real-pipeline-and-linux-anki-desktop at 2026-12-04T18:50:27Z
 
 ## Next Action
 
-- Start task T-201-validate-real-pipeline-and-linux-anki-desktop: Validate real pipeline and Linux Anki Desktop journeys
+- Resolve blocker on T-207-approve-deck-workflow-contract-and-calibration
 
 ## Relevant Artifacts
 
@@ -53,8 +53,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 18
+- todo: 17
 - in_progress: 0
-- completed: 262
+- completed: 263
 - blocked: 2
 - cancelled: 0

@@ -1,12 +1,12 @@
 ---
 id: T-201-validate-real-pipeline-and-linux-anki-desktop
 title: Validate real pipeline and Linux Anki Desktop journeys
-status: todo
+status: completed
 priority: medium
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
     - T-200-evaluate-held-out-automatic-acceptance-against
-updated_at: "2026-12-04T16:49:33Z"
+updated_at: "2026-12-04T18:50:36Z"
 ---
 
 # T-201-validate-real-pipeline-and-linux-anki-desktop Validate real pipeline and Linux Anki Desktop journeys
@@ -219,3 +219,57 @@ This receipt records the bounded-reference integration prerequisite only. It doe
 not transfer older qualifications, enable ordinary policy, authorize learning export,
 satisfy T-200 or native T-201 acceptance, or grant publication permission.
 - 2026-12-04T16:49:33Z: 2026-12-04 coordinator release of bounded native latch: T-200 verified 2026-12-04T16:45:07Z and completed 16:45:20Z, completion main 1fd345fe18c8e845fc892b63b7e17bdb224be26f. Exact installed 879f92195e3ff461a6417d80189f390a35916a2e passed Opus implemented-contract review, independent enabled nine-card positive/refusal/disposable-withdrawal acceptance, and full exact-head Build/CodeQL; implementation 96387ec7, installed registry 9822e955. Completion has no executable delta and its CI succeeded. Preserve previously reconciled accepted T-250/T-263/T-265/T-269/T-275/T-282 evidence and privacy limits. The December 4 bounded amendment supersedes historical wider qualification homework. Authorize only fresh ordinary finite German native acceptance under T-201; E10 excluded, no hosted calls or fabricated human approval, no personal collection/sync. T-204 owns final combined gate; T-205 remains blocked.
+
+### T-201 bounded native checkpoint acceptance — 2026-12-04
+
+The coordinator accepted the qualified bounded German checkpoint against
+[independent acceptance revision 4](https://ampcode.com/artifacts/t-201-independent-acceptance-b5d02a6d-93f6-4ded-911c-a1042d8a7853).
+The December 4 amendment governs completion; the broader historical acceptance
+rows above are not claimed as executed. T-204 retains final combined acceptance
+and the Ruff/mypy/full-pytest gate. T-205 remains maintainer-only and blocked.
+
+The tested baseline is published f9c6a0a5957503e06e689afdb686218c0d142a53 with
+accepted activation 879f92195e3ff461a6417d80189f390a35916a2e. Implementation
+`96387ec708eb8eb94b2e2e63698209e4ef64069f8a6fef7e741d490dafc3c9f2`,
+parsed installed registry
+`9822e955a91411d12e6e4ac52f2a14abd8ebd54b561074df7f8e86d9af8a413d`
+and analysis configuration
+`5f25284515f3483230f1e210795e519c710652aeed1cc0ada21a8b418141d9d9`
+remain unchanged. This delivery changes documentation and lifecycle metadata only.
+
+Fresh ordinary E01–E09 exports reached native Linux Anki 26.09.4 with exact
+T-200 learning content and zero provider calls; E10 magnīs remained withheld.
+Actual initial import, supported E01 provenance update, E09-only omission,
+checker/policy refusal and manual native handoff/restoration, both themes and
+native pointer/keyboard disclosure passed. Independent QA verified 44 fresh
+preview/handoff pairs, all 14 tables across eight closed database images and
+exact CSV/native bindings. Nine cards, two actual review rows and seven new cards
+remain; no scheduling/history/layout/deck column or personal field/full-tag set
+changed. Final database equality permits only notes.mod/notes.usn and col.mod
+bookkeeping exceptions; actual omission changed no table.
+
+Retain the historical withdrawal-registry byte-custody gap, separately labelled
+retained follow-up fixture, unavailable genuine source-error/same-note-sibling/
+human/curated-positive cases and temporal-media observation limits. The approved
+checker byte probe was disposable and behaviorally redundant, not product authority.
+No wider deck/recipe/English/phrase/hosted, personal collection, sync, mobile or
+publication claim is made. See docs/v050-t201-native-receipt.md for the full scope.
+
+The immutable original bundle has SHA256
+`50b84810c6a8651d2c6a26f72d482872a29699936f3b4b0e77c235d19986fe73`;
+its 2,087-file manifest has SHA256
+`5f2cc5b6d3c8fffe54d511bd4648e22744ae062f1cdfb381a52456f580198038`.
+The independently accepted correction-only diff remains separate, SHA256
+`cbf417718e5a539e967520b45c218a4dabdf532dc78d2cd30670a4b4c049163a`.
+Reviewed corrected receipt/kit identities before acceptance-only prose were
+`cdb6f3f7edd79d513b9639c40f11eff38c52995d0f4c832df12742434ca21f75`
+and `d7558827fd89171c8a82f2c9f57860172ad0ea6eebc4b0f9e430d6b659c02989`.
+No private university bundle or per-field hashes are published.
+
+Dedicated simplification and independent conventional/high-risk QA passed with
+the qualifications retained. Focused bounded-reference, acceptance-presentation
+and card-acceptance tests passed: 52 passed, one dependency deprecation warning,
+174.04 seconds. The delivery owner records final documentation structural/affected
+contract checks and supported Taskrail verification/completion results below.
+- 2026-12-04T18:50:27Z: verification pass
+- 2026-12-04T18:50:36Z: Coordinator accepted qualified bounded checkpoint against independent acceptance revision4. Verification pass 2026-12-04T18:50:27Z; delivery contracts32 passed/1 warning132.34s; structural checks passed; original52 focused tests retained. Exact E01-E09 only, zero executable delta; all documented custody/missing-positive/media limits retained. T204 final combined acceptance pending; no successor selected and T205 remains blocked.
