@@ -201,13 +201,16 @@ def test_public_reader_never_exports_disabled_or_evaluation_results(tmp_path: Pa
         reader.export(evaluation)
 
 
-def test_synthetic_installed_policy_and_withdrawal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("finite", [False, True])
+def test_synthetic_installed_policy_and_withdrawal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, finite: bool
+) -> None:
     from latinitas_cards import acceptance_policy as policies
     from latinitas_cards.acceptance_records import canonical
 
     original = candidate(tmp_path / "original")
-    cell = ScopeCell(claim_class="label", recipe="form_recognition", language="de", material="source-form/1")
-    policy = policies.AutomaticPolicy(
+    cell = ScopeCell(claim_class="label", recipe="noun_declension", language="de", material="source-form/1")
+    historical = policies.AutomaticPolicy(
         id="synthetic-test-only",
         revision="fixture-7",
         checker_sha256=policies.implementation_digest(),
@@ -217,6 +220,17 @@ def test_synthetic_installed_policy_and_withdrawal(tmp_path: Path, monkeypatch: 
         criteria_sha256=digest("synthetic criteria; not empirical approval"),
         scope=(cell,),
     )
+    policy: policies.AutomaticPolicy | policies.FiniteAutomaticPolicy = historical
+    if finite:
+        policy = policies.FiniteAutomaticPolicy.read_json(
+            canonical(
+                {
+                    **historical.model_dump(),
+                    "version": 2,
+                    "members": (policies.card_membership(original.binding, original.assertions, (cell,)),),
+                }
+            )
+        )
     auth = policies.PolicyAuthorization(
         action="enable",
         policy_sha256=digest(policy),
@@ -243,6 +257,82 @@ def test_synthetic_installed_policy_and_withdrawal(tmp_path: Path, monkeypatch: 
     assert reader.handoff(produced_path, note_id="note", card_key="card") is None
     assert reader.export(path) == accepted.assertions
     assert reader.preview(path)["origin"] == "automatic"
+    if finite:
+        assert policies.PolicyRegistryEntry.read_json(canonical(entry)) == entry
+        assert policies.policy_reason(versions, "fixture-7", (cell,)) == "unsupported_policy_scope"
+        # Rebuilding valid checks cannot admit a near match under the same scope cell.
+        for field, value in (
+            ("source_identity", "different-entry"),
+            ("source_sha256", digest("different source")),
+            ("extraction_sha256", digest("different extraction")),
+            ("mapping_sha256", digest("different mapping")),
+            ("task_sha256", digest("different target or cue")),
+            ("config_sha256", digest("different presentation")),
+            ("language", "en"),
+        ):
+            changed_binding = accepted.binding.model_copy(update={field: value})
+            assert (
+                policies.policy_reason(
+                    versions, "fixture-7", (cell,), binding=changed_binding, assertions=accepted.assertions
+                )
+                == "unsupported_policy_scope"
+            )
+        changed_assertions = (accepted.assertions[0].model_copy(update={"value": "different quantity"}),)
+        assert (
+            policies.policy_reason(
+                versions, "fixture-7", (cell,), binding=accepted.binding, assertions=changed_assertions
+            )
+            == "unsupported_policy_scope"
+        )
+        outside = policies.FiniteAutomaticPolicy.read_json(
+            canonical({**policy.model_dump(), "members": (digest("outside cohort"),)})
+        )
+        outside_auth = auth.model_copy(update={"policy_sha256": digest(outside)})
+        outside_entry = policies.PolicyRegistryEntry(policy=outside, state="enabled", authorization=outside_auth)
+        monkeypatch.setattr(policies, "POLICY_REGISTRY", (canonical(outside_entry).decode(),))
+        outside_versions = versions.model_copy(update={"policy_sha256": digest(outside)})
+        outsider = candidate(tmp_path / "outsider", versions_override=outside_versions)
+        outside_reader = AcceptanceReader(
+            tmp_path / "outsider", outsider.binding, outside_versions, outsider.assertions, (cell,), "fixture-7"
+        )
+        refused = outside_reader.decide(
+            checks=outsider.checks, origin="automatic", human=None, stage_ids=outsider.stage_ids
+        )
+        refused_path = tmp_path / "refused.json"
+        save_acceptance(refused_path, refused)
+        assert outside_reader.preview(refused_path)["reason"] == "unsupported_policy_scope"
+        with pytest.raises(ValueError, match="unsupported_policy_scope"):
+            outside_reader.export(refused_path)
+        second = accepted.assertions[0].model_copy(update={"id": "second", "value": "separate complete claim"})
+        complete = (*accepted.assertions, second)
+        other_cell = cell.model_copy(update={"recipe": "verb_production"})
+        complete_policy = policies.FiniteAutomaticPolicy.read_json(
+            canonical(
+                {
+                    **policy.model_dump(),
+                    "scope": (cell, other_cell),
+                    "members": (policies.card_membership(accepted.binding, complete, (cell,)),),
+                }
+            )
+        )
+        complete_auth = auth.model_copy(update={"policy_sha256": digest(complete_policy)})
+        complete_entry = policies.PolicyRegistryEntry(
+            policy=complete_policy, state="enabled", authorization=complete_auth
+        )
+        monkeypatch.setattr(policies, "POLICY_REGISTRY", (canonical(complete_entry).decode(),))
+        complete_versions = versions.model_copy(update={"policy_sha256": digest(complete_policy)})
+        for claims, scope, expected in (
+            (complete, (cell,), None),
+            (accepted.assertions, (cell,), "unsupported_policy_scope"),
+            (complete, (other_cell,), "unsupported_policy_scope"),
+        ):
+            assert (
+                policies.policy_reason(
+                    complete_versions, "fixture-7", scope, binding=accepted.binding, assertions=claims
+                )
+                == expected
+            )
+        monkeypatch.setattr(policies, "POLICY_REGISTRY", (canonical(entry).decode(),))
     wrong_revision = AcceptanceReader(reader.root, reader.binding, versions, reader.assertions, (cell,), "1")
     with pytest.raises(ValueError):
         wrong_revision.export(path)

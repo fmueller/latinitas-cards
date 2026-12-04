@@ -1,12 +1,12 @@
 ---
 id: T-200-evaluate-held-out-automatic-acceptance-against
 title: Evaluate held-out automatic acceptance against independent judgments
-status: todo
+status: in_progress
 priority: medium
 spec_ref: specs/v0.5.0.md#domain-specific-confidence-calibration
 dependencies:
     - T-199-document-v0-5-0-workflows-and-reconcile-cli
-updated_at: "2026-12-04T13:07:26Z"
+updated_at: "2026-12-04T13:10:21Z"
 ---
 
 # T-200-evaluate-held-out-automatic-acceptance-against Evaluate held-out automatic acceptance against independent judgments
@@ -148,3 +148,29 @@ T-201's hard dependency and separate coordinator latch remain until evidence is 
   2b0b3c54f339810916d4843942970c236192a01f9cfc15ab7aeb85423ef98a46 (CPython 3.14.7). Support
   registry, resources, contracts and answer schemas unchanged. T-200 remains blocked.
 - 2026-12-04T13:07:26Z: 2026-12-04: Maintainer requested bounded practical acceptance and unattended continuation. Opus 5.5 medium accepted both planning gates for v3 on base 9cbe48c91537d5ec187434b2284bb25a82eef047; archive SHA256 319023ae7c92ad396c7f74248f0535b6c93f8a390b67a5185f45fced524aa65e; no required corrections remain. Supersede the historical custody prerequisite only for the amended finite scope. T-201 remains latched until T-200 evidence is independently accepted. Planning review does not activate policy; implemented-guard review, green exact-head CI, coordinator binding and independent ordinary positive/refusal checks remain required. T-205 remains blocked.
+- 2026-12-04: Inactive executable checkpoint from exact origin/main dd334ef;
+  Taskrail validated and selected only T-200 before supported start. Added strict
+  version-2 complete-card membership at the shared automatic assessment boundary;
+  version-1 records and the disabled installed registry remain unchanged. See
+  docs/v0.5.0-bounded-acceptance.md for the matrix, aggregate commitments and
+  withdrawal/recovery instructions. Prospective authority is three exact-version
+  records (six noun, two verb, one adjective members), never recipe-wide scope.
+  Ruff/mypy passed; 65 reader tests passed in 5.05s versus 64 in 4.68s at the
+  isolated base; 75 affected integration tests passed in 364.15s. One collected
+  case added, none removed. Initial missing-finite-policy RED and strengthened
+  dropped-claim/omitted-cell deliberate regression failures were observed before
+  correct GREEN. Strict format probes rejected 22 malformed/cross-version cases.
+  Dedicated simplification and high-risk conventional review with six lanes and
+  three independent challenge passes found no confirmed introduced defect.
+  Retain the reviewed distinction between exact-version installation trust and
+  schema representability, and ordinary live-resource preflight versus a bare
+  reader supplied stale versions. All ten fresh real-CLTK ordinary CLI replays
+  passed with unchanged German sides and 32 raw comparisons; E01-E09 complete
+  checks pass, E10 remains unresolved. All are withheld, calls/export zero.
+  Baseline 507 files, handoff 795 manifest files and seven resources verified.
+  No new inference, sources, development conversion or human attestation. Full
+  combined gate stays with T-204; optional uncomment unavailable and broader
+  mutation scope unmeasured. T-200 is NOT verified/completed: separate implemented
+  Opus review, independent high-effort non-learning QA, green exact-head code CI,
+  coordinator exact binding, authorized activation and independent actual ordinary
+  positive/refusal exports remain pending. T-201 latch and T-205 block preserved.

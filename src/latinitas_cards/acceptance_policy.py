@@ -8,7 +8,7 @@ from typing import Literal, Self
 
 from pydantic import model_validator
 
-from .acceptance_records import Hash, Record, Text, Timestamp, Versions, canonical, digest
+from .acceptance_records import Assertion, Binding, Hash, Record, Text, Timestamp, Versions, canonical, digest
 from .claim_review import ClaimKind
 
 
@@ -19,9 +19,8 @@ class ScopeCell(Record):
     material: Text
 
 
-class AutomaticPolicy(Record):
+class _Policy(Record):
     format: Literal["latinitas-automatic-policy"] = "latinitas-automatic-policy"
-    version: Literal[1] = 1
     id: Text
     revision: Text
     checker_sha256: Hash | None
@@ -50,6 +49,31 @@ class AutomaticPolicy(Record):
         return self
 
 
+class AutomaticPolicy(_Policy):
+    version: Literal[1] = 1
+
+
+class FiniteAutomaticPolicy(_Policy):
+    version: Literal[2] = 2
+    members: tuple[Hash, ...]
+
+    @model_validator(mode="after")
+    def finite_scope(self) -> Self:
+        if not self.scope or not self.members or self.members != tuple(sorted(self.members)):
+            raise ValueError("finite policy requires nonempty scope and sorted exact members")
+        if any(
+            c.language != "de" or c.recipe not in ("verb_production", "noun_declension", "adjective_declension")
+            for c in self.scope
+        ):
+            raise ValueError("finite policy only supports German rule-only production")
+        return self
+
+
+def card_membership(binding: Binding, assertions: tuple[Assertion, ...], cells: tuple[ScopeCell, ...]) -> str:
+    """Commit to the complete card, not enumerable private source-field hashes."""
+    return digest({"binding": binding, "assertions": assertions, "cells": cells})
+
+
 class PolicyAuthorization(Record):
     format: Literal["latinitas-policy-authorization"] = "latinitas-policy-authorization"
     version: Literal[1] = 1
@@ -62,7 +86,7 @@ class PolicyAuthorization(Record):
 
 
 class PolicyRegistryEntry(Record):
-    policy: AutomaticPolicy
+    policy: AutomaticPolicy | FiniteAutomaticPolicy
     state: Literal["disabled", "enabled", "withdrawn"]
     authorization: PolicyAuthorization | None
 
@@ -179,7 +203,14 @@ def lookup_policy(identity: str, revision: str, sha256: str) -> PolicyRegistryEn
     return found
 
 
-def policy_reason(versions: Versions, revision: str, cells: tuple[ScopeCell, ...]) -> str | None:
+def policy_reason(
+    versions: Versions,
+    revision: str,
+    cells: tuple[ScopeCell, ...],
+    *,
+    binding: Binding | None = None,
+    assertions: tuple[Assertion, ...] = (),
+) -> str | None:
     entry = lookup_policy(versions.policy, revision, versions.policy_sha256)
     if entry.state != "enabled":
         return "policy_withdrawn" if entry.state == "withdrawn" else "policy_not_enabled"
@@ -192,6 +223,10 @@ def policy_reason(versions: Versions, revision: str, cells: tuple[ScopeCell, ...
     ):
         return "stale_evidence"
     if not cells or any(c not in policy.scope or not supported(c) for c in cells):
+        return "unsupported_policy_scope"
+    if isinstance(policy, FiniteAutomaticPolicy) and (
+        binding is None or not assertions or card_membership(binding, assertions, cells) not in policy.members
+    ):
         return "unsupported_policy_scope"
     if any(c.material == "curated/1" for c in cells):
         return "human_approval_required"

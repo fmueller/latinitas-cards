@@ -253,7 +253,7 @@ def assess(
         if reason:
             return result(reason)
         if decision.origin == "automatic":
-            reason = policy_reason(versions, policy_revision, cells)
+            reason = policy_reason(versions, policy_revision, cells, binding=binding, assertions=assertions)
             if reason:
                 return result(reason)
             if {c.claim_class for c in cells} != {a.kind for a in assertions} or any(
