@@ -476,6 +476,11 @@ def test_no_translation_string_grading_in_source() -> None:
         ("cltk_execution.py", "_derive", "query.text[start:end] != token.text"),
         # Compare the rendered production projection to independent references, never grade learner translations.
         ("production_contracts.py", "expected_claims", "card.answer != answer"),
+        # Exact source anchors/features and pinned HTML/excerpt identity, never learner-answer grading.
+        ("production_evidence.py", "production_cell", "anchor.get('text') != cell.anchors[index]"),
+        ("production_evidence.py", "production_cell", "getattr(allowed, name) == value"),
+        ("production_evidence.py", "reference_evidence", "text != excerpt.decode('utf8')"),
+        ("production_evidence.py", "reference_evidence", "text != excerpt.decode('utf8')"),
         # Retained morphology-table lookup, not translation or learner-answer grading.
         ("lexical_evidence.py", "BennettLexicon.analyze", "surface == text"),
         ("meaning_evidence.py", "_qualified_entry", "a.surface == form.text"),

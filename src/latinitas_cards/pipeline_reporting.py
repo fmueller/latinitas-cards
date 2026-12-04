@@ -685,13 +685,13 @@ def _card_outcome(
     review, guidance = describe(card, installed_content_unresolved=reason == "installed_content_unresolved")
     try:
         # Only analysis that passed the bound diagnostic reader; a broken record shows no resolution.
-        checks = diagnostic_checks(card)
+        diagnostics = diagnostic_checks(card)
         resolution = resolution_report(
-            (e for c in checks for e in c.evidence),
+            (e for c in diagnostics for e in c.evidence),
             binding=card.binding,
             versions=card.versions,
             assertions=card.claims.assertions,
-            checks=checks,
+            checks=diagnostics,
             cells=card.claims.decisions[0].reader.cells,
             objective=card.objective,
             presentation_config=card.presentation_config,

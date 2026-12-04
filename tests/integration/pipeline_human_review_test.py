@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from grammar_pipeline_test import EVIDENCE, call, configure_pipeline_http, fixture, runner, write
 
+import latinitas_cards.acceptance_policy as acceptance_policy
 import latinitas_cards.pipeline_consumers as consumers
 import latinitas_cards.pipeline_orchestration as orchestration
 from latinitas_cards.acceptance import Acceptance, load_acceptance
@@ -231,7 +232,7 @@ def test_withheld_tampered_and_cross_run_reviews_fail_closed(tmp_path: Path, mon
     assert replace(reader, cells=curated).read(path)[1].reason == "human_approval_required"
     assert replace(reader, cells=unsupported).read(path)[1].reason == "unrepresentable_claim"
     # A code or model change invalidates the review without stranding the card: it can be reviewed again.
-    for module in (consumers, orchestration):
+    for module in (acceptance_policy, consumers, orchestration):
         monkeypatch.setattr(module, "implementation_digest", lambda: "changed-implementation")
     assert states(run)[ref][0] == "withheld"
     assert record_review(run, accepted, "accepted", tmp_path)["state"] == "accepted"
