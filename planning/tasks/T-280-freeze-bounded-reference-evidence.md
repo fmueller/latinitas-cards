@@ -1,13 +1,13 @@
 ---
 id: T-280-freeze-bounded-reference-evidence
 title: Freeze bounded reference evidence and applicability
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.0.md#bounded-independent-reference-coverage
 dependencies:
     - T-279-resolve-cltk-disagreements-with-independent
     - T-275-verify-adaptive-chains-and-bounded-model
-updated_at: "2026-12-04T00:03:47Z"
+updated_at: "2026-12-04T01:13:10Z"
 ---
 
 # T-280-freeze-bounded-reference-evidence Freeze bounded reference evidence and applicability
@@ -63,4 +63,19 @@ holdout access or real-card acceptance. Record negative research without unlocki
 
 ## Implementation Notes
 
-Planning-only candidate. No research execution or implementation has begun.
+Evidence acquired within the two-family/two-pass budget; candidate E01–E08 supported,
+E10 conflicting/not adopted, E09 unchanged. Concrete review v1 affirmed the evidence
+and requested contract text revisions B1–B3/N1–N4. Revised reader bindings, transient
+adaptive dispatch, packaging/installed-wheel requirements and all note dispositions
+are recorded in docs/v0.5.0-reference-coverage-plan.md. Opus correction-round-1 recheck
+passed with no blockers; the coordinator accepted archive c4ac9f3dab6d7ef9ff2ccfe26b7474219b7bc2f49f577b3488a85514c3aeda1e
+and contract 1d545a36e2805da70ecbfabaf3f1b2f2e8a6b4494004fec56db16b42fba5b904.
+No runtime adoption occurred. Medium-risk conventional review passed with independent
+general/prose coverage and fresh adversarial verification; no substantive findings
+remain. Optional historical-status/task-delivery wording was clarified without
+changing the accepted contract. Exact reviewed diff identity and review limits are
+recorded in the plan. Documentation-only structural checks own final verification;
+T-282 retains integrated runtime acceptance. T-281 stays blocked until the coordinator
+accepts the completed task handoff delivered to main.
+- 2026-12-04T01:13:03Z: verification pass
+- 2026-12-04T01:13:10Z: Evidence/design complete after accepted concrete v2 review and medium conventional review; documentation checks passed in verify run 20261204T011303Z. E01-E08 supported, E10 conflicting/not adopted, E09 unchanged. No runtime adoption. T-281 remains blocked until coordinator acceptance of completed task handoff delivered to main; T-282 owns integrated acceptance.

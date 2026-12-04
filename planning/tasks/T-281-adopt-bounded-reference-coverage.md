@@ -33,6 +33,13 @@ pipeline. The coordinator must discharge this task's evidence block before execu
   contract. Every displayed assertion and every required comparison must be covered.
   Preserve raw CLTK observations/variants, status semantics, isolation/setup/integrity
   refusals, ordinary disabled policy and withholding of unsupported optional details.
+- Extend AcceptanceReader.required_analysis_current with the objective and full trusted
+  presentation-config preimage from current_cards. Validate the objective/task digest,
+  derive recipe/material from cells and verify profile-derived presentation/config
+  binding; do not trust resolution-declared scope. Preserve adaptive_preparation.zero_call's
+  transient, unpersisted Bennett-only resolution-v1 predicate without inventing a Binding
+  or exposing the new production view. Persisted bound card resolutions use the reviewed
+  resolution-v2 contract; semantic_comparison.VERSION stays source-role-comparison/1.
 - Implement the frozen production-only view rather than widening the general shared
   attested registry. Preserve semantic outputs/eligibility outside answer-only production:
   supported-details segmentation, lexical/meaning/phrase evidence, CLTK corroboration
@@ -43,6 +50,14 @@ pipeline. The coordinator must discharge this task's evidence block before execu
   cache, permission, review, decision, retained-reader and export checks. Changed/removed
   references, including non-HTML bytes, invalidate affected evidence. Preserve valid old
   record/report format reading without transferring stale authority or rewriting history.
+- Extend pyproject.toml package-data to ship every adopted manifest, excerpt and notice
+  alongside HTML. Add a Wiktionary CC BY-SA 4.0 section in THIRD_PARTY_NOTICES.md and a
+  distributed reference notice preserving source license, contributor attribution,
+  revision/history links and extraction modifications. Do not claim GPLv3 compatibility
+  clearance or silently relicense sources; return concrete reuse blockers to the coordinator.
+  Build/install a wheel in a disposable environment outside the checkout and validate
+  all adopted resources plus a supported cell and missing/changed non-HTML refusals
+  through the installed package, with no source-tree import fallback.
 - Public behavioral regression controls distinguish supported cells from wrong quantity
   (vīās/laudānt), wrong features/lexemes/roles, changed cue, missing/conflicting/altered
   support, stale evidence and unavailable CLTK. Contrast synthetic non-learning eligible
