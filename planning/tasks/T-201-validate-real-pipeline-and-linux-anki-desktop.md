@@ -1,12 +1,12 @@
 ---
 id: T-201-validate-real-pipeline-and-linux-anki-desktop
 title: Validate real pipeline and Linux Anki Desktop journeys
-status: blocked
+status: todo
 priority: medium
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
     - T-200-evaluate-held-out-automatic-acceptance-against
-updated_at: "2026-12-04T05:34:24Z"
+updated_at: "2026-12-04T16:49:33Z"
 ---
 
 # T-201-validate-real-pipeline-and-linux-anki-desktop Validate real pipeline and Linux Anki Desktop journeys
@@ -218,3 +218,4 @@ passed, including Python 3.13/3.14 runtime lanes. Receipt-only 70716b2 Build
 This receipt records the bounded-reference integration prerequisite only. It does
 not transfer older qualifications, enable ordinary policy, authorize learning export,
 satisfy T-200 or native T-201 acceptance, or grant publication permission.
+- 2026-12-04T16:49:33Z: 2026-12-04 coordinator release of bounded native latch: T-200 verified 2026-12-04T16:45:07Z and completed 16:45:20Z, completion main 1fd345fe18c8e845fc892b63b7e17bdb224be26f. Exact installed 879f92195e3ff461a6417d80189f390a35916a2e passed Opus implemented-contract review, independent enabled nine-card positive/refusal/disposable-withdrawal acceptance, and full exact-head Build/CodeQL; implementation 96387ec7, installed registry 9822e955. Completion has no executable delta and its CI succeeded. Preserve previously reconciled accepted T-250/T-263/T-265/T-269/T-275/T-282 evidence and privacy limits. The December 4 bounded amendment supersedes historical wider qualification homework. Authorize only fresh ordinary finite German native acceptance under T-201; E10 excluded, no hosted calls or fabricated human approval, no personal collection/sync. T-204 owns final combined gate; T-205 remains blocked.
