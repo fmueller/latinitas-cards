@@ -4,6 +4,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-05
+
 ### Added
 
 - German automatic export requires accepted evidence for each exact card;
@@ -305,7 +307,8 @@ and export them for import into Anki, without modifying the source.
 - Legacy splitting/APKG mutation, annotation, Ollama analysis, and corpus cloze
   workflows remain experimental. This release is available on GitHub, not PyPI.
 
-[Unreleased]: https://github.com/fmueller/latinitas-cards/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/fmueller/latinitas-cards/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/fmueller/latinitas-cards/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/fmueller/latinitas-cards/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/fmueller/latinitas-cards/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/fmueller/latinitas-cards/compare/v0.2.0...v0.2.1

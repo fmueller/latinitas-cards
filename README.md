@@ -10,13 +10,13 @@ phrase and form-parsing workflows, and corpus-first exercises with German or Eng
 study content. Confirm profiles and annotation claims, preview cards, then export
 repeatable UTF-8 Anki text-import CSVs without modifying source decks or texts.
 
-> **This version:** 0.4.0. See
-> [release readiness and limits](https://github.com/fmueller/latinitas-cards/blob/main/docs/release-v0.4.0.md)
-> for publication status, accepted Linux Anki Desktop evidence and compatibility boundaries.
+> **This version:** 0.5.0. See
+> [publication status and limits](https://github.com/fmueller/latinitas-cards/blob/main/docs/release-v0.5.0.md)
+> for the release record and compatibility boundaries.
 > Start with the [corpus-first walkthrough](https://github.com/fmueller/latinitas-cards/blob/main/docs/corpus-first-cards.md)
 > or the [deck-first quick start](#quick-start).
 
-For unreleased v0.5.0 work, see the [development workflows](https://github.com/fmueller/latinitas-cards/blob/main/docs/v0.5.0-workflows.md)
+For v0.5.0, see the [pipeline and curated workflows](https://github.com/fmueller/latinitas-cards/blob/main/docs/v0.5.0-workflows.md)
 for disposable offline examples, resumable stages, exact curated approvals and
 CSV/manual handoffs. Automatic export requires accepted evidence for the exact
 card; unsupported or unresolved claims remain withheld. This is not general
@@ -83,7 +83,7 @@ The default install needs no CLTK, Stanza or PyTorch.
 
 Choose one isolated install from [PyPI](https://pypi.org/project/latinitas-cards/).
 These commands install the latest published version; check `latinitas-cards --version`
-and the release record above when comparing it with this 0.4.0 documentation.
+and the release record above when comparing it with this 0.5.0 documentation.
 
 ```bash
 uv tool install latinitas-cards
@@ -109,11 +109,11 @@ your own USFX path and optionally `--descriptor FILE` for corpus metadata.
 ### Git development checkout
 
 The development checkout remains available with [uv](https://docs.astral.sh/uv/).
-The command below checks out the v0.4.0 release tag once available. To work on
-the latest development version instead, clone without `--branch v0.4.0`.
+The command below checks out the v0.5.0 release tag once available. To work on
+the latest development version instead, clone without `--branch v0.5.0`.
 
 ```bash
-git clone --branch v0.4.0 --depth 1 https://github.com/fmueller/latinitas-cards.git
+git clone --branch v0.5.0 --depth 1 https://github.com/fmueller/latinitas-cards.git
 cd latinitas-cards
 uv sync --locked
 uv run latinitas-cards --help

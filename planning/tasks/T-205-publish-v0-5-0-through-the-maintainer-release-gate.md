@@ -1,7 +1,7 @@
 ---
 id: T-205-publish-v0-5-0-through-the-maintainer-release-gate
 title: Publish v0.5.0 through the maintainer release gate
-status: blocked
+status: in_progress
 priority: low
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
@@ -26,7 +26,7 @@ dependencies:
     - T-202-audit-v0-5-0-contract-and-implementation-drift
     - T-203-audit-v0-5-0-semantic-and-acceptance-gaps
     - T-204-check-v0-5-0-release-readiness-without-publication
-updated_at: "2026-12-05T05:48:35Z"
+updated_at: "2026-12-05T05:53:55Z"
 ---
 
 # T-205-publish-v0-5-0-through-the-maintainer-release-gate Publish v0.5.0 through the maintainer release gate
@@ -62,3 +62,4 @@ external writes.
 - 2026-11-02T23:10:47Z: maintainer release gate: readiness acceptance and separate publication permission required
 - 2026-12-05T05:48:35Z: Maintainer explicitly accepted readiness and authorized: Go ahead and release v0.5.0. Specific publication delegation; not autonomous backlog work.
 - 2026-12-05T05:48:35Z: Current PyPI Trusted Publisher tuple requires maintainer confirmation; private settings redirect to login. GitHub pypi required reviewer/tag-only protection and recorded license/provenance confirmed. No tag or upload attempted.
+- 2026-12-05T05:53:55Z: 2026-12-05 maintainer confirms all four current PyPI Trusted Publisher values match: fmueller / latinitas-cards / release.yml / pypi; explicitly instructs continue the release.

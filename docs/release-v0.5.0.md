@@ -1,6 +1,6 @@
 # v0.5.0 publication record
 
-## Status: blocked before tagging
+## Status: authorized candidate preparation
 
 On 2026-12-05, the maintainer accepted readiness and explicitly authorized
 "Go ahead and release v0.5.0". This delegates T-205 publication work under
@@ -31,10 +31,11 @@ selection. No v0.5.0 tag, upload or GitHub release has been created by this task
   0.5.0 JSON endpoint returned 404.
 - Current PyPI Trusted Publisher settings are not independently visible:
   [publisher settings](https://pypi.org/manage/project/latinitas-cards/settings/publishing/)
-  redirect to login. The maintainer must confirm the current tuple: owner
+  redirect to login. On 2026-12-05, the maintainer explicitly confirmed the current tuple: owner
   `fmueller`, repository `latinitas-cards`, workflow `release.yml`, environment
-  `pypi`. The historical v0.4.0 confirmation does not establish current settings.
-  No test publication was attempted to discover this prerequisite.
+  `pypi`: "Confirmed—all four PyPI Trusted Publisher values match; continue the release".
+  This is current maintainer confirmation, not independent access to private
+  settings. No test publication was attempted to discover this prerequisite.
 
 ## Public wording and remaining work
 
@@ -44,12 +45,22 @@ Anki handoffs, hosted-accounting limits and the absence of general linguistic
 validation. Precise qualification remains in the existing readiness/spec records.
 
 T-205 was unblocked and started through Taskrail under this specific authorization,
-then blocked on current publisher confirmation. T-207 and successor work were not
-selected. The changelog remains Unreleased and README retains the published
-v0.4.0 installation reference until publication can proceed.
+then blocked on current publisher confirmation. After confirmation it was unblocked
+and started again through Taskrail. T-207 and successor work were not selected.
+The changelog is dated 2026-12-05 with an empty Unreleased section and updated
+comparison links. README now describes v0.5.0 and points to this publication record.
+The installation documentation contract changes only its expected clone tag from
+v0.4.0 to v0.5.0; no product executable, dependency or workflow changes are included.
+The frozen product acceptance remains unchanged; affected documentation contracts
+and exact-head candidate CI are required for this release preparation.
 
-After confirmation: finish dated release notes and version links, pass affected
-documentation contracts and exact-candidate CI, push one annotated tag, verify the
+Preparation validation: targeted Ruff passed; whole-project mypy passed for 286
+source files; installation-doc and release-workflow contracts passed (5 tests,
+one existing pytest deprecation warning); Taskrail validation and diff checks
+passed. The ordered full product gate remains the T-204 receipt's evidence;
+it was not rerun for this documentation/tag-reference-only change.
+
+Remaining: pass exact-candidate CI, push one annotated tag, verify the
 workflow's newly built distributions, obtain the required human environment
 approval, compare every PyPI file hash to those release artifacts, verify a real
 PyPI install, publish the GitHub release, and record final evidence before Taskrail

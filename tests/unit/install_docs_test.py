@@ -26,7 +26,7 @@ def test_installation_guide() -> None:
         "latinitas-cards --version",
         "### PyPI installation\n",
         "development checkout",
-        "git clone --branch v0.4.0 --depth 1 https://github.com/fmueller/latinitas-cards.git",
+        "git clone --branch v0.5.0 --depth 1 https://github.com/fmueller/latinitas-cards.git",
         "release tag once available",
         "default install needs no CLTK, Stanza or PyTorch",
         "Both `annotate` and `annotate-gpu` are experimental",

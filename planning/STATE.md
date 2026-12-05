@@ -1,15 +1,14 @@
 ---
 schema_version: 1
-updated_at: "2026-12-05T05:48:35Z"
+updated_at: "2026-12-05T05:53:55Z"
 active_spec_version: v0.5.0
 active_spec_path: specs/v0.5.0.md
-current_task: ""
-current_task_title: ""
-status_summary: blocked
+current_task: T-205-publish-v0-5-0-through-the-maintainer-release-gate
+current_task_title: Publish v0.5.0 through the maintainer release gate
+status_summary: in_progress
 blockers:
     - 'T-207-approve-deck-workflow-contract-and-calibration: maintainer-only contract approval: accept exact follow-up schemas, source-stream authority and independently judged calibration revisions before consumers'
-    - 'T-205-publish-v0-5-0-through-the-maintainer-release-gate: Current PyPI Trusted Publisher tuple requires maintainer confirmation; private settings redirect to login. GitHub pypi required reviewer/tag-only protection and recorded license/provenance confirmed. No tag or upload attempted.'
-next_action: Resolve blocker on T-205-publish-v0-5-0-through-the-maintainer-release-gate
+next_action: Implement T-205-publish-v0-5-0-through-the-maintainer-release-gate and run targeted tests
 last_verification_result: pass for T-204-check-v0-5-0-release-readiness-without-publication at 2026-12-05T04:42:54Z
 relevant_artifacts: []
 continuation_notes:
@@ -24,16 +23,16 @@ continuation_notes:
 
 ## Current Focus
 
-- Task: none
+- Task: `T-205-publish-v0-5-0-through-the-maintainer-release-gate`
+- Title: Publish v0.5.0 through the maintainer release gate
 
 ## Status
 
-- blocked
+- in_progress
 
 ## Blockers
 
 - T-207-approve-deck-workflow-contract-and-calibration: maintainer-only contract approval: accept exact follow-up schemas, source-stream authority and independently judged calibration revisions before consumers
-- T-205-publish-v0-5-0-through-the-maintainer-release-gate: Current PyPI Trusted Publisher tuple requires maintainer confirmation; private settings redirect to login. GitHub pypi required reviewer/tag-only protection and recorded license/provenance confirmed. No tag or upload attempted.
 
 ## Last Verification
 
@@ -41,7 +40,7 @@ continuation_notes:
 
 ## Next Action
 
-- Resolve blocker on T-205-publish-v0-5-0-through-the-maintainer-release-gate
+- Implement T-205-publish-v0-5-0-through-the-maintainer-release-gate and run targeted tests
 
 ## Relevant Artifacts
 
@@ -54,7 +53,7 @@ continuation_notes:
 ## Task Counts
 
 - todo: 14
-- in_progress: 0
+- in_progress: 1
 - completed: 266
-- blocked: 2
+- blocked: 1
 - cancelled: 0
