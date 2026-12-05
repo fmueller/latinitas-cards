@@ -1,15 +1,15 @@
 ---
 schema_version: 1
-updated_at: "2026-12-05T04:43:04Z"
+updated_at: "2026-12-05T05:48:35Z"
 active_spec_version: v0.5.0
 active_spec_path: specs/v0.5.0.md
 current_task: ""
 current_task_title: ""
 status_summary: blocked
 blockers:
-    - 'T-205-publish-v0-5-0-through-the-maintainer-release-gate: maintainer release gate: readiness acceptance and separate publication permission required'
     - 'T-207-approve-deck-workflow-contract-and-calibration: maintainer-only contract approval: accept exact follow-up schemas, source-stream authority and independently judged calibration revisions before consumers'
-next_action: Resolve blocker on T-207-approve-deck-workflow-contract-and-calibration
+    - 'T-205-publish-v0-5-0-through-the-maintainer-release-gate: Current PyPI Trusted Publisher tuple requires maintainer confirmation; private settings redirect to login. GitHub pypi required reviewer/tag-only protection and recorded license/provenance confirmed. No tag or upload attempted.'
+next_action: Resolve blocker on T-205-publish-v0-5-0-through-the-maintainer-release-gate
 last_verification_result: pass for T-204-check-v0-5-0-release-readiness-without-publication at 2026-12-05T04:42:54Z
 relevant_artifacts: []
 continuation_notes:
@@ -32,8 +32,8 @@ continuation_notes:
 
 ## Blockers
 
-- T-205-publish-v0-5-0-through-the-maintainer-release-gate: maintainer release gate: readiness acceptance and separate publication permission required
 - T-207-approve-deck-workflow-contract-and-calibration: maintainer-only contract approval: accept exact follow-up schemas, source-stream authority and independently judged calibration revisions before consumers
+- T-205-publish-v0-5-0-through-the-maintainer-release-gate: Current PyPI Trusted Publisher tuple requires maintainer confirmation; private settings redirect to login. GitHub pypi required reviewer/tag-only protection and recorded license/provenance confirmed. No tag or upload attempted.
 
 ## Last Verification
 
@@ -41,7 +41,7 @@ continuation_notes:
 
 ## Next Action
 
-- Resolve blocker on T-207-approve-deck-workflow-contract-and-calibration
+- Resolve blocker on T-205-publish-v0-5-0-through-the-maintainer-release-gate
 
 ## Relevant Artifacts
 

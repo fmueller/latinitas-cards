@@ -6,9 +6,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Added
 
-- German automatic export is enabled only for the nine exact accepted production
-  cards; magnīs and wider automatic scope remain withheld. Disposable Linux Anki
-  import/update evidence retains explicit manual invalidation and preservation limits.
+- German automatic export requires accepted evidence for each exact card;
+  unsupported or unresolved claims remain withheld.
 - `pipeline` previews evidence-gated German/English form and controlled-phrase cards,
   with opt-in production drills and PPP cards. Real CLTK observations retain
   disagreements; exact references can resolve supported claims without erasing them.
@@ -38,11 +37,11 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Limitations
 
-- Automatic learning authority covers only nine private-source German identities,
-  not general Latin accuracy. All ten raw CLTK summaries remain incompatible;
-  independent reference resolution supports nine, with magnīs unresolved.
-- Broader English/phrase/hosted, human/curated native positives and genuine source-error/
-  same-note sibling native cases remain unqualified. No Mobile, sync or personal-collection claim.
+- Automatic acceptance is scope-specific, not general linguistic validation.
+  CLTK disagreements remain visible; supported claims require accepted evidence.
+- Broader English, phrase and hosted-provider workflows and human-reviewed or
+  curated Anki cards require further qualification. Source-error and same-note
+  sibling handling in Anki remain unqualified. No Mobile, sync or personal-collection claim.
 - Guaranteed hosted accounting needs a proven input-token bound; estimated mode is
   opt-in, not a guaranteed billing cap or export authority. Runtime dispatch needs requalification.
 - Historical hosted runs with superseded request formats need a new run and permission.
