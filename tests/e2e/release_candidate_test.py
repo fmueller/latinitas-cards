@@ -288,9 +288,12 @@ def test_v050_candidate_metadata_preserves_v040_publication_and_audit_snapshot()
 
     assert project["project"]["version"] == "0.5.0"
     assert next(package["version"] for package in lock["package"] if package["name"] == "latinitas-cards") == "0.5.0"
+    assert re.search(r"^## \[0\.5\.0\] - \d{4}-\d{2}-\d{2}$", changelog, flags=re.MULTILINE)
+    assert changelog.index("## [Unreleased]") < changelog.index("## [0.5.0]") < changelog.index("## [0.4.0]")
+    assert "compare/v0.5.0...HEAD" in changelog
+    assert "compare/v0.4.0...v0.5.0" in changelog
     assert re.search(r"^## \[0\.4\.0\] - \d{4}-\d{2}-\d{2}$", changelog, flags=re.MULTILINE)
     assert changelog.index("## [Unreleased]") < changelog.index("## [0.4.0]")
-    assert "compare/v0.4.0...HEAD" in changelog
     assert "compare/v0.3.0...v0.4.0" in changelog
     assert "## [0.3.0] - 2026-10-20" in changelog
     assert changelog.index("## [Unreleased]") < changelog.index("## [0.3.0]")
@@ -302,11 +305,11 @@ def test_v050_candidate_metadata_preserves_v040_publication_and_audit_snapshot()
     assert changelog.index("## [Unreleased]") < changelog.index("## [0.2.1]")
     assert "## [0.1.1] - 2026-10-04" in changelog
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "git clone --branch v0.4.0 --depth 1" in readme
-    assert "**This version:** 0.4.0" in readme
+    assert "git clone --branch v0.5.0 --depth 1" in readme
+    assert "**This version:** 0.5.0" in readme
     assert (
-        "[release readiness and limits]"
-        "(https://github.com/fmueller/latinitas-cards/blob/main/docs/release-v0.4.0.md)" in readme
+        "[publication status and limits]"
+        "(https://github.com/fmueller/latinitas-cards/blob/main/docs/release-v0.5.0.md)" in readme
     )
     quick_start = readme.split("## Quick start\n", 1)[1].split("## ", 1)[0]
     assert 'source="/path/to/your/latin-deck.apkg"' in quick_start

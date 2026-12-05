@@ -60,6 +60,18 @@ one existing pytest deprecation warning); Taskrail validation and diff checks
 passed. The ordered full product gate remains the T-204 receipt's evidence;
 it was not rerun for this documentation/tag-reference-only change.
 
+The first finalized candidate, `61808f4dd4ab4eb4a33f741b2bd68d294d0b1014`,
+passed [CodeQL](https://github.com/fmueller/latinitas-cards/actions/runs/47486273381)
+and all [Build](https://github.com/fmueller/latinitas-cards/actions/runs/47486272627)
+stages except E2E and the aggregate result. Both Python E2E jobs failed the same
+stale documentation assertion requiring the Unreleased comparison to start at
+v0.4.0; local reproduction confirmed it. The corrected E2E contract now expects
+the dated v0.5.0 section, its comparison links and current README version/tag,
+while retaining historical release and license-audit assertions. No product code
+changed. Whole-project Ruff and mypy passed, then the documentation contracts
+and complete local E2E suite passed (22 tests, one existing deprecation warning).
+The corrected candidate requires fresh exact-head CI before tagging.
+
 Remaining: pass exact-candidate CI, push one annotated tag, verify the
 workflow's newly built distributions, obtain the required human environment
 approval, compare every PyPI file hash to those release artifacts, verify a real
