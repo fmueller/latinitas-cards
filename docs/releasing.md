@@ -6,6 +6,27 @@ this document does not assert current PyPI availability. T-038 stays blocked unt
 all other v0.3.0 tasks are complete and the maintainer authorizes publication.
 Later releases reuse this workflow; no v0.2.x native acceptance gate is reopened.
 
+## v0.5.0 preparation boundary
+
+T-204 prepares the December 4 bounded German candidate; T-205 remains the
+separate blocked maintainer publication gate. The candidate metadata may say
+`0.5.0` before publication. This does not assert that version is on PyPI or
+authorize a tag, release workflow, environment approval, upload or deployment.
+Keep the changelog under `Unreleased` until the authorized release date is known.
+
+Require the [readiness receipt](v050-t204-release-readiness.md), exact-candidate
+coordinator acceptance, full ordered local checks, distribution smoke checks and
+exact-head Build/applicable CodeQL evidence before any publication decision.
+Historical 0.4.0 wheels are not 0.5.0 artifacts. Local candidate hashes identify
+the tested files only; the later release workflow's separately built files need
+their own verification and published-file hash comparison below.
+
+The release scope is nine exact private-source German identities, not their
+recipes or a whole deck. magnīs and unsupported inputs remain withheld; wider
+linguistic/native/hosted qualification stays deferred. Preserve every limitation
+in the readiness receipt and current bounded/native receipts in release notes.
+Readiness acceptance is not a human linguistic decision or publication approval.
+
 ## Prerequisites (maintainer-owned)
 
 - Confirm the PyPI project `latinitas-cards` and its pending Trusted Publisher:

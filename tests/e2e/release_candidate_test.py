@@ -275,7 +275,7 @@ def test_release_candidate_managed_updates_preserve_user_owned_notes() -> None:
     assert changed.personal_notes == "Review this next week"
 
 
-def test_release_metadata_and_audit_snapshot_are_versioned_for_v040_candidate() -> None:
+def test_v050_candidate_metadata_preserves_v040_publication_and_audit_snapshot() -> None:
     with (ROOT / "pyproject.toml").open("rb") as project_file:
         project = tomllib.load(project_file)
     with (ROOT / "uv.lock").open("rb") as lock_file:
@@ -286,8 +286,8 @@ def test_release_metadata_and_audit_snapshot_are_versioned_for_v040_candidate() 
     audit = (ROOT / "docs" / "license-compatibility-audit.md").read_text(encoding="utf-8")
     notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
 
-    assert project["project"]["version"] == "0.4.0"
-    assert next(package["version"] for package in lock["package"] if package["name"] == "latinitas-cards") == "0.4.0"
+    assert project["project"]["version"] == "0.5.0"
+    assert next(package["version"] for package in lock["package"] if package["name"] == "latinitas-cards") == "0.5.0"
     assert re.search(r"^## \[0\.4\.0\] - \d{4}-\d{2}-\d{2}$", changelog, flags=re.MULTILINE)
     assert changelog.index("## [Unreleased]") < changelog.index("## [0.4.0]")
     assert "compare/v0.4.0...HEAD" in changelog

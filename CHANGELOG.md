@@ -9,65 +9,24 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - German automatic export is enabled only for the nine exact accepted production
   cards; magnīs and wider automatic scope remain withheld. Disposable Linux Anki
   import/update evidence retains explicit manual invalidation and preservation limits.
-- Execution-v2 runs mark a CLTK disagreement reference-resolved only when the card's own
-  attested-form references support every displayed claim, and explain it in report and review.
-- Pipeline review files and packets lead with exact card sides, fixed explanations
-  and recommended actions, with assertions, analyzer provenance and review digests below.
-- Version 3 pipeline profiles offer answer-only production cards or an optional
-  stem/base line, with resource-bound CLTK checks and unchanged automatic-policy limits.
-- Hosted OpenAI-compatible pipeline calls may re-prompt each role/card up to twice
-  after invalid JSON or answer shape; every attempt is recorded and charged.
-- Pipeline profiles, including estimated-accounting ones, can set `processing.retries`
-  up to 2; only connection failures that sent no request retry, each separately charged.
-- Development pipeline profiles can select up to 8192 output tokens per call;
-  defaults stay at 2048, with unchanged total budgets.
-- Provider profiles can opt into strict OpenAI-compatible JSON Schema output;
-  MiniMax Chat uses prompt-only formatting with strict local answer validation.
-- A disposable offline walkthrough covers resumable grammar runs, curated review
-  and CSV handoffs; a separate Linux Desktop kit distinguishes the executed bounded
-  German checkpoint from broader unexecuted scenarios.
-- Opt-in `acceptance-1` answers show per-card review origin and collapsible evidence
-  in German/English; migration proposals never replace installed templates.
-- `curated` previews German/English rule-application, formation, component and opt-in
-  mnemonic cards; CSV export requires exact human content and rendered-card review.
-- Saved `grammar-study` selections combine curated recipes with production drills;
-  receipt-backed CSV handoffs report withdrawals without changing installed cards.
 - `pipeline` previews evidence-gated German/English form and controlled-phrase cards,
-  with opt-in conjugation/declension drills, confirmed PPP cards and manual CSV export.
-- `pipeline export` supports optional receipt-bound batches, replay and explicit
-  reconciliation; default output includes every eligible card after suppression.
-- `pipeline run` orchestrates inspectable stages with resumable provider journals,
-  scoped hosted permission and cancellation; CSV files never apply changes to Anki.
-- `pipeline report` explains material yield with source links, grouped examples and
-  versioned JSON, separating deferred work, processing failures and acceptance.
-- `pipeline run`/`resume` also write `review.md`, listing each withheld card by reason
-  with its preview, claims and next action, and print short counts with both paths.
-- `pipeline run` checks five selected bilingual lexical readings and finite grammar
-  tables, with source-grounded meaning/clause diagnostics for bounded translation
-  cards; unsupported claims and disabled-policy automatic exports remain withheld.
-- `pipeline run` supports explicitly estimated accounting with shared campaign
-  limits and separate usage records; token totals and charges are not guaranteed caps.
-- `pipeline run` supports MiniMax-M3.1-Flash at its qualified HTTPS Chat endpoint
-  with opt-in estimated accounting and low-effort structured answers.
-- `pipeline run` checks finite amō, porta and bonus forms, five named stem analyses
-  and six PPP recognition/cloze contexts against bundled grammar; unsupported
-  evidence and automatic exports outside the exact accepted cohort stay withheld.
-- `pipeline export` records acceptance-bound card identities; `pipeline handoff`
-  lists unresolved prior exports and manual actions without changing Anki.
+  with opt-in production drills and PPP cards. Real CLTK observations retain
+  disagreements; exact references can resolve supported claims without erasing them.
+- `pipeline run`/`resume` retain inspectable stages, scoped hosted permissions and
+  bounded attempts. Reports separate deferred, failed, withheld and exported work.
+- `pipeline export` supports receipt-bound batches and reconciliation; `pipeline handoff`
+  lists manual actions. CSV export and omission never apply or retire cards in Anki.
 - `pipeline review` records your attested decision on one complete card shown by
-  `pipeline review-packet`; an accepted card then exports as human-reviewed.
+  `pipeline review-packet`; review files lead with card sides and required actions.
+- `curated` previews rule, formation, component and opt-in mnemonic cards; export
+  requires exact human content and rendered-card approvals, not model agreement.
+- Saved `grammar-study` selections and an offline walkthrough cover production,
+  curated review and CSV handoffs. Opt-in answers show collapsible evidence and origin.
 
 ### Fixed
 
-- `pipeline run` rejects malformed nested model answers as `malformed_output` and form
-  answers that break their card format as `contract_violation`; reports use schema 3.
-- `pipeline resume` refreshes model stages after an output-token allowance change,
-  retaining earlier receipts and charges and requiring fresh exact hosted permission.
-- `pipeline run` model requests (`proposal/3`, `blind/3`) state answer shapes once and
-  more precisely, without reusing answer field names; they need fresh permission.
-- `pipeline run` keeps rule-derived forms, stems, cues and layout: production, recognition
-  and cloze cards make no model calls, and translation cards ask only for typed nested
-  readings (`form-additions-proposal/1`, `form-additions-blind/1`), with fresh permission.
+- `pipeline run` retains rule-derived forms, cues and layout, rejects malformed
+  model answers, and requires fresh permission when changed requests invalidate reuse.
 - Focused answer-evidence disclosures in Anki Desktop use Enter/Space to toggle
   without grading the card; ordinary review shortcuts outside them are unchanged.
 - German cards render withheld-status explanations, blank markers and reference
@@ -79,11 +38,15 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Limitations
 
-- Guaranteed `pipeline run` accounting still requires a proven input-token bound;
-  estimated mode is explicit opt-in, not linguistic or export authority; synthetic
-  checks retained wrong Latin answers. Offline/local-only restrictions persist on resume.
-- Hosted OpenAI-compatible runs started before the re-prompt change cannot resume;
-  start a new run with fresh permission. Estimated runtime dispatch is unavailable until requalified.
+- Automatic learning authority covers only nine private-source German identities,
+  not general Latin accuracy. All ten raw CLTK summaries remain incompatible;
+  independent reference resolution supports nine, with magnīs unresolved.
+- Broader English/phrase/hosted, human/curated native positives and genuine source-error/
+  same-note sibling native cases remain unqualified. No Mobile, sync or personal-collection claim.
+- Guaranteed hosted accounting needs a proven input-token bound; estimated mode is
+  opt-in, not a guaranteed billing cap or export authority. Runtime dispatch needs requalification.
+- Historical hosted runs with superseded request formats need a new run and permission.
+  Template replacement and installed-card invalidation remain explicit manual operations.
 
 ## [0.4.0] - 2026-11-01
 
