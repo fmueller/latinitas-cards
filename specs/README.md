@@ -28,15 +28,16 @@ This repository uses versioned specs under `specs/`.
   v0.4.0 is released on PyPI and GitHub under the maintainer-authorized T-173
   procedure; publication and artifact-hash evidence are recorded in that guide.
   This status does not relax the Fixed Contracts or activate a future spec.
-- `specs/v0.5.0.md` is the active spec, activated through Taskrail after maintainer
-  approval of the planning package. It adds low-review forms and controlled
+- `specs/v0.5.0.md` defines the completed release spec and remains the active spec
+  until a separately authorized transition. It adds low-review forms and controlled
   phrase practice, the shared library/LLM verification and automatic-acceptance pipeline,
   CLI orchestration, outcome reports, Anki acceptance metadata and morphology presentation.
   Curated grammar rules and mnemonics retain their separate human-approval requirement.
-  Its approved Taskrail decomposition is T-184–T-205, with blocked maintainer design and
-  publication gates. The delivery map ends with independent linguistic/native acceptance,
-  drift and gap audits, then release readiness. Activation does not resolve those gates
-  or authorize publication.
+  Its approved Taskrail decomposition is T-184–T-205. The maintainer separately
+  accepted qualified readiness and authorized publication through T-205; v0.5.0
+  is released on PyPI and GitHub. The [publication record](../docs/release-v0.5.0.md)
+  preserves the artifact hashes, interpreter qualification and acceptance limits.
+  Publication does not widen linguistic/native acceptance or activate a successor.
 - `specs/v0.5.1.md` is an approved, inactive deck-workflow follow-up. The maintainer
   approved its planning package and version slot on 2026-11-05 without activation.
   It maps eight v0.4.0 user requests to nominal

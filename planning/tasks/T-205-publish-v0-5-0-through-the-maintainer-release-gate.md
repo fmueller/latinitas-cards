@@ -1,7 +1,7 @@
 ---
 id: T-205-publish-v0-5-0-through-the-maintainer-release-gate
 title: Publish v0.5.0 through the maintainer release gate
-status: in_progress
+status: completed
 priority: low
 spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
 dependencies:
@@ -26,7 +26,7 @@ dependencies:
     - T-202-audit-v0-5-0-contract-and-implementation-drift
     - T-203-audit-v0-5-0-semantic-and-acceptance-gaps
     - T-204-check-v0-5-0-release-readiness-without-publication
-updated_at: "2026-12-05T05:53:55Z"
+updated_at: "2026-12-05T13:46:50Z"
 ---
 
 # T-205-publish-v0-5-0-through-the-maintainer-release-gate Publish v0.5.0 through the maintainer release gate
@@ -63,3 +63,5 @@ external writes.
 - 2026-12-05T05:48:35Z: Maintainer explicitly accepted readiness and authorized: Go ahead and release v0.5.0. Specific publication delegation; not autonomous backlog work.
 - 2026-12-05T05:48:35Z: Current PyPI Trusted Publisher tuple requires maintainer confirmation; private settings redirect to login. GitHub pypi required reviewer/tag-only protection and recorded license/provenance confirmed. No tag or upload attempted.
 - 2026-12-05T05:53:55Z: 2026-12-05 maintainer confirms all four current PyPI Trusted Publisher values match: fmueller / latinitas-cards / release.yml / pypi; explicitly instructs continue the release.
+- 2026-12-05T13:46:50Z: verification pass
+- 2026-12-05T13:46:50Z: Published v0.5.0 on PyPI and GitHub under explicit maintainer authorization and actual protected pypi approval. Release47494126756 attempt1 succeeded; approved workflow and downloaded PyPI file hashes match; explicit 3.13/3.14 install evidence and workflow interpreter qualification retained in docs/release-v0.5.0.md. Verification pass 2026-12-05; qualified acceptance and general safety limits preserved. No successor activated.
