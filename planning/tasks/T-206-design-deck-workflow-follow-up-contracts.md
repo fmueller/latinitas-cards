@@ -13,7 +13,7 @@ updated_at: "2026-11-05T22:11:24Z"
 
 ## Description
 
-Draft shared contracts for FR-1 through FR-8 against approved v0.5.0 interfaces.
+Draft shared contracts for FR-1 through FR-10 against approved v0.5.0 interfaces.
 Own profile/role, extraction, review, presentation and checkpoint proposals, not
 policy approval or consumer implementation. This inactive package needs separate
 approval/activation before execution.
@@ -47,6 +47,15 @@ approval/activation before execution.
   CSV omission is not installed-content resolution.
 - Supply valid/invalid payloads, compatibility fixtures, shared-module ownership,
   exact contract revisions and remaining maintainer decisions before consumers.
+- FR-9 amendment: define independent front/back Meaning controls, persisted defaults
+  and overrides, no-leak rendering, stable identities/ordinals and explicit layout/
+  approval migration. Stored meaning is not removed; no direct Anki writer.
+- FR-10 amendment: define distinct agent-delegated decision provenance, scope-bound
+  commissioning mandate, exact content/evidence bindings, expiry/revocation, independent
+  check count/blindness/conflicts, export policy and unknown-origin compatibility.
+  Specify supported external-authored bridge or explicit unsupported boundary, with
+  positive and refusal payloads. Human/automatic origins are never relabeled.
+  Present these unresolved choices for T-207 approval before T-285 can execute.
 
 ## Verification Notes
 

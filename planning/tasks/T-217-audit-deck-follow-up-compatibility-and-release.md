@@ -27,6 +27,11 @@ This task grants no publication authority.
   absent evidence and rerun affected checks after fixes.
 - Supply runnable docs for all requested workflows and limitations, accurate
   checkpoint semantics and documented unsupported input-specific outcomes.
+- Own FR-9/FR-10 top-level documentation integration: update README, AGENTS.md and
+  relevant architecture/development and command/workflow guides for presentation,
+  migration, human attestation, delegated review and automatic authority. Audit those
+  documents against actual release behavior; drift is a finding, not a passing count.
+  Do not expose private source material or internal sample counts in public notes.
 - Require v0.5.0 readiness, exact-candidate linguistic/native acceptance, findings
   closed and maintainer readiness acceptance. Build/install/check artifacts and record
   hashes and mandatory-chain results on the same candidate.

@@ -6,6 +6,8 @@ priority: medium
 spec_ref: specs/v0.5.1.md#delivery-and-acceptance-plan
 dependencies:
     - T-215-persist-setup-terminology-and-warn-on-misleading
+    - T-284-separate-prompt-meaning-from-answer-disclosure
+    - T-285-record-explicitly-delegated-agent-card-review
 updated_at: "2026-11-05T22:11:24Z"
 ---
 
@@ -13,7 +15,7 @@ updated_at: "2026-11-05T22:11:24Z"
 
 ## Description
 
-Own independent whole-spec linguistic/native acceptance for all eight requests on
+Own independent whole-spec linguistic/native acceptance for FR-1 through FR-10 on
 one exact candidate. Use disposable Linux Anki Desktop and redistributable fixtures;
 private collection runs require separate access/permission.
 
@@ -51,6 +53,14 @@ private collection runs require separate access/permission.
   accessible disclosures and no front leakage. Retain inspected captures/interaction
   evidence. Check suffix warning and terminology persistence end to end.
 - Run full mandatory ruff → mypy → pytest chain and rerun affected acceptance after fixes.
+- FR-9: inspect both meaning choices in completion/recognition, back disclosures and
+  no front leakage. Apply the explicitly approved layout/update in disposable Anki;
+  compare all identities, ordinals, fields/tags, scheduling and history with closed
+  pre/post images. Exercise incompatible/stale refusal and documented rollback.
+- FR-10: independently exercise mandate-bound agent-delegated review through export,
+  distinct provenance and current eligibility, then revoke/change evidence and inspect
+  existing receipt/manual handoff obligations. No fabricated human attestation; check
+  refused conflict/inconclusive cases and the approved external-authored bridge scope.
 
 ## Verification Notes
 
