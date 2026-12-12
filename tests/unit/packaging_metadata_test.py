@@ -88,7 +88,7 @@ def test_ci_test_stages_are_sequential_and_disjoint() -> None:
     ):
         job = jobs[f"{stage}-tests"]
         assert f"    needs: [changes, {predecessor}]\n" in job
-        workers = " -n 2 --dist=loadfile" if stage == "integration" else ""
+        workers = " -n 4 --dist=load --maxschedchunk=1 --durations=20" if stage == "integration" else ""
         assert f"        run: uv run pytest -v{workers} tests/{stage}\n" in job
         assert '        python-version: ["3.13", "3.14"]' in job
         assert "    if: needs.changes.outputs.full == 'true'\n" in job

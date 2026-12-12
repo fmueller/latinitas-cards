@@ -1,0 +1,59 @@
+---
+id: T-288-reduce-ci-runtime-and-repair-mutation-wheel-tests
+title: Reduce CI runtime and repair mutation wheel tests
+status: todo
+priority: medium
+spec_ref: specs/v0.5.0.md#whole-spec-acceptance-and-final-checks
+dependencies: []
+updated_at: "2026-12-12T21:05:21Z"
+---
+
+# T-288-reduce-ci-runtime-and-repair-mutation-wheel-tests Reduce CI runtime and repair mutation wheel tests
+
+## Description
+
+Restore the weekly mutation baseline and reduce integration wall time for
+the whole-spec checks. Keep the same tests, both Python versions, and all
+mutation completeness checks. Leave application and layout code alone.
+
+## Acceptance
+
+- Exercise the isolated wheel under instrumentation and with ordinary runtime
+  dependencies. Keep all reference integrity checks and isolated imports.
+- Allow coverage, statistics and clean tests to run before the mutant campaign.
+  Still fail on interruption, unchecked mutants or missing reports.
+- Compare integration timings and test identities on Python 3.13 and 3.14.
+  Confirm the full build and all eight mutation shards on hosted runners.
+
+## Verification Notes
+
+- Base 8a54767. In run 47739957226, generation took 78 to 103 minutes.
+  Six shards exhausted the two-hour job limit while gathering statistics.
+  Shards 5 and 6 failed because the isolated wheel lacked mutmut.
+- Reproduced the missing import locally. With the fix, the wheel test passed
+  statistics and clean checks in disposable copies using the same 18 files
+  per shard as jobs 5 and 6. One selected canonical mutant survived and one
+  identity mutant was killed. These probes are not full-shard results.
+- On two local CPUs, 16 integration cases (public controlled families, drills,
+  disabled authority, preset CLI and mutation sharding) passed with identical
+  node IDs. Changing pytest from two loadfile workers to four load workers
+  took 30.25 to 25.32 seconds on 3.13 and 26.17 to 23.23 seconds on 3.14.
+  A smaller ten-case sample without the six family cases slowed from 21.62
+  to 23.23 seconds and 20.70 to 21.74 seconds respectively.
+- Replaying per-worker log intervals from 47753434471 through xdist's load
+  scheduler assigned all 3,243 cases exactly once per Python version. Actual
+  four-core hosted timings and the complete weekly campaign remain unverified.
+- The four-worker run covering providers, CLTK isolation, full USFX, the wheel
+  and mutation infrastructure passed 249 tests on each version with the same
+  22 stock-resource skips. No cases were added, removed or newly skipped.
+- After rebasing onto ef8d252, Ruff, mypy, workflow guards, Taskrail validation
+  and 156 focused checks covering both CI and destination updates passed.
+  Independent review and Taskrail completion remain outstanding.
+
+## Implementation Notes
+
+The old two workers finished within 14 seconds of each other. Four workers
+can use the public runner's extra cores only if they can split large files.
+Report the slowest cases to check this against the next full build. The
+mutation step gets 345 minutes inside a 360-minute job. Per-mutant timeouts,
+covered lines, source assignment and scoring stay unchanged.

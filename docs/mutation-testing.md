@@ -1,6 +1,6 @@
 # Mutation testing
 
-Latinitas Cards uses mutmut to measure whether the unit suite detects changes to
+Latinitas Cards uses mutmut to measure whether the test suite detects changes to
 Python behavior. Mutation testing supplements ruff, mypy, and pytest; it does
 not replace any part of the normal validation chain.
 
@@ -99,7 +99,16 @@ Mutation generation is limited to lines exercised by the test suite through
 denominator, not evidence of effective tests. Coverage exclusions also apply;
 do not add exclusions merely to improve the mutation score. No application
 modules or diagnostic strings are excluded from the combined campaign.
-Each CI shard allows 120 minutes; a timeout still fails the completeness gate.
+
+Each shard has six hours. The mutation step can use 345 minutes, leaving the
+rest for setup and reporting. A step timeout fails the shard even if it uploads
+partial results. The time limit for each individual mutant stays unchanged.
+
+The isolated wheel test installs runtime dependencies only in ordinary builds.
+Under mutmut it also installs the locked mutmut runtime and exposes the sandbox
+configuration so the instrumented wheel can record calls. It still imports the
+installed wheel with isolated Python and exercises the same integrity checks.
+
 Mutmut copies tests automatically; `tool.mutmut.also_copy` also includes the
 documentation, release metadata, the spec index, task notes, both mirrored
 extraction skill directories, and scripts used by repository-file tests

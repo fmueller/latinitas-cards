@@ -40,7 +40,14 @@ def test_installed_wheel_evidence_and_non_html_integrity(tmp_path: Path) -> None
     venv = tmp_path / "installed"
     run("uv", "venv", "--python", sys.executable, str(venv))
     python = str(venv / "bin" / "python")
-    run("uv", "pip", "install", "--python", python, "-r", str(requirements), str(next(wheel_dir.glob("*.whl"))))
+    dependencies = ["-r", str(requirements)]
+    if "MUTANT_UNDER_TEST" in environment:
+        # Instrumented wheels import mutmut, and stats trampolines read its config from cwd.
+        constraints = tmp_path / "constraints.txt"
+        constraints.write_text(run("uv", "export", "--locked", "--only-dev", "--no-hashes", cwd=project))
+        dependencies.extend(["-c", str(constraints), "mutmut"])
+        (tmp_path / "pyproject.toml").symlink_to(project / "pyproject.toml")
+    run("uv", "pip", "install", "--python", python, *dependencies, str(next(wheel_dir.glob("*.whl"))))
     output = run(
         python,
         "-I",

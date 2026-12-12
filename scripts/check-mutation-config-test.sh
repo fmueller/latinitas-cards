@@ -22,7 +22,8 @@ grep -F 'bash scripts/check-mutation-config-test.sh' "$root/mise.toml" >/dev/nul
 
 workflow="$root/.github/workflows/mutation.yml"
 [ -f "$workflow" ] || fail 'mutation workflow is missing'
-grep -Eq '^    timeout-minutes: 120$' "$workflow" || fail 'mutation workflow must allow 120 minutes'
+grep -Fxq '    timeout-minutes: 360' "$workflow" || fail 'mutation workflow must allow six hours'
+grep -Fxq '        timeout-minutes: 345' "$workflow" || fail 'reserve 15 minutes for mutation reports'
 grep -F 'shard: [0, 1, 2, 3, 4, 5, 6, 7]' "$workflow" >/dev/null || fail 'mutation workflow must cover all eight shards'
 grep -F 'fail-fast: false' "$workflow" >/dev/null || fail 'a failed shard must not cancel other results'
 grep -F 'scripts/configure-mutation-shard.py "$SHARD" 8' "$workflow" >/dev/null || fail 'shard configuration is missing'

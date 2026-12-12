@@ -1,6 +1,6 @@
 name: Mutation tests
 
-# The full suite runs once per mutant, so keep it out of pull-request CI. Use
+# Every shard runs full-suite baselines before testing individual mutants. Use
 # `mise run test:mutate` for a differential local run while changing logic.
 on:
   schedule:
@@ -18,7 +18,7 @@ jobs:
   mutation-tests:
     name: Mutation Baseline (shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
@@ -46,6 +46,7 @@ jobs:
       # step evaluates both command outcomes and report completeness.
       - name: Run mutation tests
         id: mutation
+        timeout-minutes: 345
         continue-on-error: true
         run: uv run mutmut run
 
