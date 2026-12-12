@@ -1,5 +1,6 @@
 """Synthetic offline evidence; no Anki collection or native-import claims."""
 
+import hashlib
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -23,9 +24,20 @@ from latinitas_cards.notes import AUTHORITATIVE_NOTE_FIELDS
 
 
 @pytest.mark.parametrize(
-    "layout", ["legacy_identity", "legacy_schema", "template_task", "template_front", "legacy_css"]
+    "layout",
+    [
+        "legacy_identity",
+        "legacy_schema",
+        "template_task",
+        "template_front",
+        "template_name",
+        "missing_template",
+        "unbound_css",
+        "unbound_back",
+    ],
 )
 def test_incompatible_layout_offers_safe_choices(evidence: dict[str, Any], layout: str) -> None:
+    templates = evidence["schema"]["templates"]
     if layout == "legacy_identity":
         identity = "latinitas-v1-old-exercise"
         evidence["managed_set"]["members"][0][0] = identity
@@ -34,19 +46,62 @@ def test_incompatible_layout_offers_safe_choices(evidence: dict[str, Any], layou
     elif layout == "legacy_schema":
         evidence["schema"]["version"] = "2"
     elif layout == "template_task":
-        evidence["schema"]["templates"][0]["semantic_key"] = "different_task"
-    elif layout == "legacy_css":
+        templates[0]["semantic_key"] = "different_task"
+    elif layout == "template_front":
+        # Fronts decide which cards Anki generates, so even a valid digest is structural.
+        templates[0]["front_digest"] = hashlib.sha256(b"unguarded front").hexdigest()
+    elif layout == "template_name":
+        templates[0]["name"] = "Renamed"
+    elif layout == "missing_template":
+        templates.pop()
+    elif layout == "unbound_css":
         evidence["schema"]["css_digest"] = "previous-style-digest"
     else:
-        evidence["schema"]["templates"][0]["front_digest"] = "changed-front"
+        del templates[0]["back_digest"]
     with pytest.raises(ReconciliationRequired, match="separate destination.*no inherited scheduling"):
         read_snapshot(evidence, bound(evidence))
 
 
-def test_style_migration_requires_separately_reviewed_manual_setup(evidence: dict[str, Any]) -> None:
-    evidence["schema"]["css_digest"] = "old-v1"
-    with pytest.raises(ReconciliationRequired, match="separately reviewed manual setup.*scheduled templates"):
-        read_snapshot(evidence, bound(evidence))
+def test_user_presentation_is_bound_and_must_survive_a_content_update(evidence: dict[str, Any]) -> None:
+    custom = hashlib.sha256(b".card { text-align: left }").hexdigest()
+    evidence["schema"]["css_digest"] = custom
+    evidence["schema"]["templates"][0]["back_digest"] = hashlib.sha256(b"<details>Bedeutung</details>").hexdigest()
+    before = read_snapshot(evidence, bound(evidence))
+    assert before.payload["schema"]["css_digest"] == custom
+    pending = begin_observation(adopt(before, ownership(), "adopt"), before, "plan-1", operations(evidence), "approved")
+    after = deepcopy(evidence)
+    after["snapshot_id"] = "capture-after"
+    for note, target in zip(after["notes"], operations(evidence).values(), strict=True):
+        note["fields"], note["tags"] = target["fields"], target["tags"]
+    replaced = deepcopy(after)
+    replaced["schema"] = schema_contract("model-1")
+    with pytest.raises(ReconciliationRequired, match="wrong observed destination"):
+        observe(pending, "plan-1", read_snapshot(replaced, bound(replaced)), "report", interval_confirmed=True)
+    result = observe(pending, "plan-1", read_snapshot(after, bound(after)), "report", interval_confirmed=True)
+    assert result["plans"]["plan-1"]["status"] == "complete"
+    assert result["binding"]["schema"] == evidence["schema"]
+    for note in evidence["notes"]:
+        anchor = result["anchors"][note["identity"]]
+        assert (anchor["guid"], anchor["local_id"]) == (note["guid"], note["local_id"])
+        assert (anchor["cards"], anchor["history"]) == (note["cards"], note["history"])
+
+
+def test_unscoped_membership_binds_only_native_guid_sources(evidence: dict[str, Any]) -> None:
+    from latinitas_cards.identity import derive_latinitas_id
+
+    identity = derive_latinitas_id("anki-guid", "lexeme")
+    membership = {"scope": "", "members": [[identity, "", "anki-guid", "lexeme"]]}
+    assert BoundDestination("c", "p", evidence["schema"], membership).payload()["managed_set"] == membership
+    for members in (
+        [[derive_latinitas_id("anki-guid", "lexeme", source_scope="csv"), "", "anki-guid", "lexeme"]],
+        [[identity, "", "anki-guid", "lexeme"], ["other", "csv", "row-1"]],
+    ):
+        with pytest.raises(ReconciliationRequired):
+            BoundDestination("c", "p", evidence["schema"], {"scope": "", "members": members}).payload()
+    with pytest.raises(ReconciliationRequired, match="ambiguous managed-set identity"):
+        BoundDestination(
+            "c", "p", evidence["schema"], {"scope": "csv", "members": [[identity, "", "anki-guid"]]}
+        ).payload()
 
 
 def test_changed_presentation_cannot_confirm_an_approved_payload(evidence: dict[str, Any]) -> None:

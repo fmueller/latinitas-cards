@@ -4,6 +4,15 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- `managed capture` keeps your own CSS and card backs, such as left alignment or a
+  collapsible meaning, and observation fails if an import replaced them. Changed
+  fields, template names, ordinals or fronts are still rejected.
+- `managed capture` reads Anki 26.x collections with newer SQLite, empty custom-study
+  decks and review logs of deleted cards, and binds notes from `.apkg`/`.colpkg`
+  sources with an empty source scope.
+
 ## [0.5.0] - 2026-12-05
 
 ### Added

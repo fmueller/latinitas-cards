@@ -6,6 +6,7 @@ import reuse check-managed-anki.py; production capture itself opens only SQLite.
 """
 
 import argparse
+import hashlib
 import json
 import runpy
 import shlex
@@ -26,9 +27,24 @@ def main() -> None:
     output.mkdir(parents=True, exist_ok=False)
     reference = runpy.run_path(str(Path(__file__).with_name("check-managed-anki.py")))
     write = reference["write"]
-    note = reference["generated"]("fixture-object")
+    # An APKG/COLPKG-sourced note: globally scoped GUID, empty Source Scope.
+    note = reference["generated"]("fixture-object", None)
     original = output / "disposable.anki2"
     reference["create"](original, [note], output / "initial.csv")
+    # Representative user customizations that a content update must keep:
+    # left-aligned style, a collapsible meaning on one back, an emptied custom study deck.
+    from anki.collection import Collection
+
+    collection = Collection(str(original))
+    try:
+        model = collection.models.by_name(reference["MODEL"])
+        model["css"] += "\n.card { text-align: left; }\n"
+        model["tmpls"][0]["afmt"] += '\n<details class="meaning"><summary>Bedeutung</summary>{{Meaning}}</details>'
+        collection.models.update_dict(model)
+        custom_css, custom_back = model["css"], model["tmpls"][0]["afmt"]
+        collection.sched.empty_filtered_deck(collection.decks.new_filtered("Custom Study Session"))
+    finally:
+        collection.close()
     # Add personal/history/user suspension evidence only to this owned fixture.
     with closing(sqlite3.connect(original)) as db, db:
         nid, fields = db.execute("SELECT id,flds FROM notes").fetchone()
@@ -38,6 +54,8 @@ def main() -> None:
         cid = db.execute("SELECT id FROM cards ORDER BY id LIMIT 1").fetchone()[0]
         db.execute("UPDATE cards SET queue=-1,due=765,ivl=19,reps=8 WHERE id=?", (cid,))
         db.execute("INSERT INTO revlog VALUES (1000000000000,?,0,3,19,7,2500,1234,1)", (cid,))
+        # Anki keeps the review history of deleted cards.
+        db.execute("INSERT INTO revlog VALUES (1000000000001,999,0,3,1,0,2500,1000,0)")
         model_id = db.execute("SELECT mid FROM notes").fetchone()[0]
     backup = output / "before.anki2"
     shutil.copyfile(original, backup)
@@ -46,8 +64,8 @@ def main() -> None:
         "profile": "sanitized-profile",
         "note_type_id": str(model_id),
         "managed_set": {
-            "scope": "native-scope",
-            "members": [[note.latinitas_id, "native-scope", "synthetic-entry", note.object_key]],
+            "scope": "",
+            "members": [[note.latinitas_id, "", "synthetic-entry", note.object_key]],
         },
     }
     write(output / "selection.json", selection)
@@ -81,6 +99,9 @@ def main() -> None:
         artifact="snapshot.json",
     )
     before_tables = snapshot["export_options"]["tables"]
+    templates = {row["ordinal"]: row for row in snapshot["schema"]["templates"]}
+    assert snapshot["schema"]["css_digest"] == hashlib.sha256(custom_css.encode()).hexdigest()
+    assert templates[0]["back_digest"] == hashlib.sha256(custom_back.encode()).hexdigest()
     cli(
         "adopt",
         str(output / "snapshot.json"),
@@ -159,6 +180,7 @@ def main() -> None:
         artifact="after-snapshot.json",
     )
     after_tables = observed["export_options"]["tables"]
+    assert observed["schema"] == snapshot["schema"]
     for table in reference["TABLES"]:
         if table != "notes":
             assert before_tables[table] == after_tables[table], table
@@ -187,7 +209,10 @@ def main() -> None:
         == "reviewed fixture update"
     )
     write(output / "commands.json", transcript)
-    print("PASS: installed CLI capture/adopt/plan/approve/emit/observe; full card/history/model/deck tables unchanged")
+    print(
+        "PASS: installed CLI capture/adopt/plan/approve/emit/observe; customized CSS/back and "
+        "full card/history/model/deck tables unchanged"
+    )
 
 
 if __name__ == "__main__":

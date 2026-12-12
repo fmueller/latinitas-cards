@@ -41,9 +41,10 @@ There is no script dependency. **Static is the unverified-client default.**
 CSV installs neither CSS nor templates. Paste the versioned reference CSS below
 only as a separately reviewed manual setup step. Styling v4 supports both themes and
 fixed light/dark or automatic client night mode on the managed answer, without
-changing field order, recipe keys, slots or scheduled template bindings. Existing destination CSS/template
-digest mismatches block acquisition pending manual setup/review; no scheduled
-template rebinding, provisioning or migration is performed. Presentation changes
+changing field order, recipe keys, slots or scheduled template bindings. Managed capture keeps
+your own CSS and card backs as observed; changed fields, template names, ordinals or
+fronts block acquisition pending manual setup/review. No scheduled template
+rebinding, provisioning or migration is performed. Presentation changes
 alter generated fields and therefore require renewed destination payload approval,
 not reuse of an old observation plan. Current-schema prompt/answer changes on
 observed retained cards are supported through the
@@ -77,9 +78,9 @@ It is a separately reviewed manual style update, not a CSS installation or migra
 Install the complete v4 CSS below manually in Styling, or use a separately reviewed
 carrier with that exact CSS in a disposable/fresh note type. CSV does not install
 it. Older carriers are not current-style acceptance kits. Back up scheduled collections first;
-an old CSS digest requires reviewed manual setup and fresh capture/reconciliation,
-not payload approval alone. Do not silently rebind scheduled templates or bypass
-the exact layout/CSS binding above. Moving existing fixed markup to auto
+installing new CSS is your own presentation change: capture it fresh before the next
+plan, because a baseline binds the CSS it observed. Do not silently rebind scheduled templates or bypass
+the layout binding above. Moving existing fixed markup to auto
 changes managed answers and requires renewed payload approval and an approved
 retained update reimport after manual CSS setup and fresh binding evidence; it must
 not add notes or reset slots. Linguistic changes also require renewed claim review;
@@ -144,8 +145,9 @@ This block is generated from the authoritative contract; a test fails if this
 published copy drifts from it. Do not hand-edit inside the markers.
 Reference styling `v4` supports morphology markup `v1`.
 CSV carries managed markup, never installs CSS or provisions/rebinds templates.
-Existing destinations with a different CSS/template digest are blocked for
-separately reviewed manual setup; do not rewrite scheduled templates.
+Existing destinations keep their own CSS and backs; a different field, template name,
+ordinal or front is blocked for separately reviewed manual setup; do not rewrite
+scheduled templates.
 
 ### Reference fields (43, exact order)
 

@@ -109,6 +109,34 @@ def _schema(rows: dict[str, list[dict[str, Any]]], note_type_id: str) -> dict[st
     return schema
 
 
+def _read_tables(path: Path) -> dict[str, list[dict[str, Any]]]:
+    """Complete rows in binary order from an immutable read-only database."""
+    compared: list[bool] = []
+
+    def unicase(left: str, right: str) -> int:
+        # Newer SQLite needs the collation declared by Anki's name columns and
+        # indexes just to open those tables. A binary-ordered scan never compares
+        # with it; if SQLite ever does, fail instead of emulating Anki's ordering.
+        compared.append(True)
+        return 0
+
+    with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro&immutable=1", uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        db.create_collation("unicase", unicase)
+        for table, columns in COLUMNS.items():
+            if {row["name"].lower() for row in db.execute(f"PRAGMA table_info({table})")} != set(columns.split()):
+                raise ReconciliationRequired(f"unknown or missing native {table} columns; complete schema 18 required")
+        rows = {
+            table: [
+                dict(row) for row in db.execute(f"SELECT * FROM {table} ORDER BY 1 COLLATE BINARY,2 COLLATE BINARY")
+            ]
+            for table in COLUMNS
+        }
+    if compared:
+        raise ReconciliationRequired("capture required Anki's unicase ordering; no substitute collation is trusted")
+    return rows
+
+
 def _file_signature(stat: os.stat_result) -> tuple[int, ...]:
     return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
 
@@ -134,21 +162,7 @@ def capture_backup(
         copy.write_bytes(contents)
         # Bind SQL reads and the digest to these exact privately acquired bytes,
         # not a pathname that can be replaced while the connection is open.
-        with closing(sqlite3.connect(f"{copy.as_uri()}?mode=ro&immutable=1", uri=True)) as db:
-            db.row_factory = sqlite3.Row
-            for table, columns in COLUMNS.items():
-                if {row["name"].lower() for row in db.execute(f"PRAGMA table_info({table})")} != set(columns.split()):
-                    raise ReconciliationRequired(
-                        f"unknown or missing native {table} columns; complete schema 18 required"
-                    )
-            # Native indexes use Anki's unicase collation; don't guess it or load
-            # a backend. Capture complete table rows with binary ordering.
-            rows = {
-                table: [
-                    dict(row) for row in db.execute(f"SELECT * FROM {table} ORDER BY 1 COLLATE BINARY,2 COLLATE BINARY")
-                ]
-                for table in COLUMNS
-            }
+        rows = _read_tables(copy)
         if signature != _file_signature(os.fstat(source.fileno())) or signature != _file_signature(path.stat()):
             raise ReconciliationRequired("backup changed during capture; recapture")
         if any(Path(f"{path}{suffix}").exists() for suffix in ("-wal", "-shm", "-journal")):
@@ -165,18 +179,23 @@ def capture_backup(
     configs = {row["id"] for row in rows["deck_config"]}
     for row in rows["deck_config"]:
         _decode("deck_config", "DeckConfig.Config", row["config"])
+    filtered = set()
     for row in rows["decks"]:
         _decode("decks", "Deck.Common", row["common"])
         kind = _decode("decks", "Deck.KindContainer", row["kind"])
-        if kind.WhichOneof("kind") != "normal" or kind.normal.config_id not in configs:
-            raise ReconciliationRequired("unsupported filtered deck or missing deck config binding")
+        if kind.WhichOneof("kind") == "filtered":
+            filtered.add(row["id"])
+        elif kind.WhichOneof("kind") != "normal" or kind.normal.config_id not in configs:
+            raise ReconciliationRequired("unsupported deck kind or missing deck config binding")
+    # An empty filtered deck holds no scheduling; a card moved into one changes did/odid.
+    if any(row["did"] in filtered or row["odid"] for row in rows["cards"]):
+        raise ReconciliationRequired("cards are in a filtered deck; empty it in Anki before the backup")
     note_ids = {row["id"] for row in rows["notes"]}
-    card_ids = {row["id"] for row in rows["cards"]}
     deck_ids = {row["id"] for row in rows["decks"]}
     if any(row["nid"] not in note_ids or row["did"] not in deck_ids for row in rows["cards"]):
         raise ReconciliationRequired("orphan card/note/deck binding")
-    if any(row["cid"] not in card_ids for row in rows["revlog"]):
-        raise ReconciliationRequired("orphan review history binding; incomplete backup")
+    # Anki keeps review logs of deleted cards. They stay in table evidence but bind
+    # to no captured card; a missing managed card still fails its enabled-slot check.
     notes = []
     seen: set[str] = set()
     for row in rows["notes"]:

@@ -68,18 +68,21 @@ def write(path: Path, value: object) -> None:
 
 def tables(path: Path) -> dict[str, list[dict[str, Any]]]:
     # Call only after Collection.close(); never inspect a live collection.
-    with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as db:
-        db.row_factory = sqlite3.Row
-        return {
-            table: [
-                {key: value.hex() if isinstance(value, bytes) else value for key, value in dict(row).items()}
-                for row in db.execute(f"select * from {table} order by 1 collate binary,2 collate binary")
-            ]
-            for table in TABLES
-        }
+    # Reuse capture's reader, which handles Anki's unicase tables on newer SQLite.
+    from latinitas_cards.destination_capture import _read_tables
+
+    rows = _read_tables(path)
+    return {
+        table: [
+            {key: value.hex() if isinstance(value, bytes) else value for key, value in row.items()}
+            for row in rows[table]
+        ]
+        for table in TABLES
+    }
 
 
-def generated(key: str) -> GeneratedNote:
+def generated(key: str, scope: str | None = "native-scope") -> GeneratedNote:
+    """A CSV-scoped note by default; ``scope=None`` mimics an APKG/COLPKG source."""
     parsed = ParsedPrincipalParts(
         "amo",
         "amo",
@@ -87,9 +90,9 @@ def generated(key: str) -> GeneratedNote:
     )
     return GeneratedNote.create(
         source_identity="synthetic-entry",
-        source_scope="native-scope",
+        source_scope=scope,
         object_key=key,
-        provenance=GeneratedNoteProvenance("csv", "synthetic row", source_scope="native-scope"),
+        provenance=GeneratedNoteProvenance("csv" if scope else "colpkg", "synthetic row", source_scope=scope),
         metadata=GenerationMetadata("native-profile"),
         content=ManagedNoteContent("amo", "amo, amavi", f"old {key}", ("source",)),
         cards=render_cards(parsed, selected_recipes=("principal_part_completion", "principal_part_recognition")),
@@ -758,7 +761,8 @@ def main() -> None:
     assert len(absent_tables["notes"]) == 1 and len(absent_tables["cards"]) == 4
     reports["cases"]["absence"]["full_tables_unchanged"] = True
 
-    # CSS drift is acquired from the real native model, never asserted as a matching contract.
+    # User styling is acquired from the real native model and bound as observed, so it
+    # cannot silently match a baseline that observed different styling.
     shutil.copyfile(backup, path)
     collection = Collection(str(path))
     try:
@@ -767,7 +771,21 @@ def main() -> None:
         collection.models.update(model)
     finally:
         collection.close()
-    reports["cases"]["unsupported"]["css-mismatch"] = reject(lambda: snapshot(path, notes, "css-drift", root))
+    drifted = snapshot(path, notes, "css-drift", root)
+    assert drifted.payload["schema"]["css_digest"] != initial.payload["schema"]["css_digest"]
+    reports["cases"]["unsupported"]["css-baseline-drift"] = reject(
+        lambda: compose_plan(drifted, state, [propose(drifted, Meaning="stale styling")], PROFILE)
+    )
+    # A changed front decides card generation, so it stays an incompatible layout.
+    shutil.copyfile(backup, path)
+    collection = Collection(str(path))
+    try:
+        model = collection.models.by_name(MODEL)
+        model["tmpls"][0]["qfmt"] += "<!-- independently changed front -->"
+        collection.models.update(model)
+    finally:
+        collection.close()
+    reports["cases"]["unsupported"]["front-mismatch"] = reject(lambda: snapshot(path, notes, "front-drift", root))
 
     # Fresh start is a different destination with new scheduling, never structural update permission.
     shutil.copyfile(backup, path)

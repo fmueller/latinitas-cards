@@ -24,8 +24,8 @@ Missing evidence is explicitly `unknown`, never an empty set or permission to ov
 |---|---|
 | Envelope | Contract version; snapshot ID; acquisition UTC time; client/version; export method/options; source artifact SHA-256; evidence level (`note-only` or `collection`); completeness and freshness status. |
 | Destination | Persisted operator-assigned collection binding, profile/export provenance, and selected dedicated Latinitas note type. Collection file paths, deck labels and local numeric IDs alone are not portable collection identity. A copied collection needs explicit binding reconciliation, not automatic reuse of its baseline. |
-| Schema | Actual note-type ID bound only within that collection; ordered field names/ownership, note schema version, template names/ordinals/semantic keys, registry version/digest, and actual front/back/CSS digests. Compare with `notes.AUTHORITATIVE_NOTE_FIELDS` and `cards.TEMPLATE_REGISTRY`, not the note-type name alone. Initially schema 3 / registry v1; unknown, reordered, repurposed or incompatible slots block normal apply. |
-| Managed set | Explicit source scope and immutable source/object-to-`LatinitasID` membership; selection/export query and exclusions; expected versus observed note counts; evidence the whole bound set was exported, including retired notes. Do not filter only currently generated or active notes. Parser failure/incomplete input is not evidence of retirement. |
+| Schema | Actual note-type ID bound only within that collection; ordered field names/ownership, note schema version, template names/ordinals/semantic keys, registry version/digest, and actual front/back/CSS digests. Compare with `notes.AUTHORITATIVE_NOTE_FIELDS` and `cards.TEMPLATE_REGISTRY`, not the note-type name alone. Initially schema 3 / registry v1; unknown, reordered, repurposed or incompatible slots and changed fronts (which decide card generation) block normal apply. User-customized CSS and backs are bound as observed and must stay unchanged through an import. |
+| Managed set | Explicit source scope (empty only for APKG/COLPKG sources, whose native GUIDs are already global) and immutable source/object-to-`LatinitasID` membership; selection/export query and exclusions; expected versus observed note counts; evidence the whole bound set was exported, including retired notes. Do not filter only currently generated or active notes. Parser failure/incomplete input is not evidence of retirement. |
 | Notes | Unique `LatinitasID`, immutable source/object provenance, destination native GUID and local note ID when available, note-type binding, exact managed field values, exact destination tag set, and modification evidence when available. Missing/duplicate identity or source/object ambiguity requires reconciliation. Absence means create only when complete membership evidence proves it. |
 | Ownership | Applied-baseline reference/version, separate source-inherited and configured tag contributions, lifecycle provenance, explicit keep-as-user-owned overrides and conflict decisions. Destination namespace prefixes do not prove tag ownership. Personal Notes and other user-owned fields are excluded from managed values/writes/baseline ownership; retain local comparison evidence separately. |
 | Cards (collection evidence only) | Parent GUID/local note ID, local card ID, semantic task and frozen slot binding, deck/sibling relationships, full card rows (including scheduling and suspension), full review-log rows, deck options/burying configuration, and expected card coverage. Numeric IDs are bindings inside this collection, not matching instructions for APKG. |
@@ -334,8 +334,9 @@ baseline/destination/proposal/resolved field differences, full tags, card effect
 blocked operations and transport capability flags. Card effects are candidates for
 inspection: they carry no lifecycle approval and cannot be approved or applied in
 v0.2.0. Missing baselines require adoption;
-wrong, incomplete, stale, duplicate and incompatible evidence fails closed. An old CSS
-digest requires separately reviewed manual setup, never automatic template migration.
+wrong, incomplete, stale, duplicate and incompatible evidence fails closed. A changed
+field, template name, ordinal or front requires separately reviewed manual setup, never
+automatic template migration; customized CSS and backs are kept as observed.
 
 ```bash
 uv run latinitas-cards managed plan request.json > plan.json
@@ -449,5 +450,5 @@ approved prompt/answer payload updates are supported by the offline CSV handoff 
 retained principal-part, parsing and phrase slots only when exact eligibility guards and
 layout binding remain unchanged. This is not native import certification. Slot guard/eligibility
 edits, card addition/retirement/reactivation, schema migration and APKG application remain
-unsupported. Incompatible CSS requires separate manual setup and new evidence, not automatic
-migration.
+unsupported. Incompatible fronts or slots require separate manual setup and new evidence, not
+automatic migration; customized CSS and backs are preserved, not replaced.

@@ -100,8 +100,12 @@ def test_retained_payloads_use_bound_layout_and_reject_structural_changes(
     assert any(op["kind"] == "retire" and not op["supported"] for op in withdrawn["notes"][0]["operations"])
     with pytest.raises(ReconciliationRequired, match="unsupported"):
         approve_plan(withdrawn, [op["id"] for op in withdrawn["notes"][0]["operations"]], "review")
+    # User styling is captured as observed but never matches a baseline of other styling.
     stale = deepcopy(data)
     stale["schema"]["css_digest"] = "0" * 64
+    with pytest.raises(ReconciliationRequired, match="wrong destination"):
+        compose_plan(capture(stale), state, [proposal], {})
+    stale["schema"]["templates"][slot.ordinal]["front_digest"] = "0" * 64
     with pytest.raises(ReconciliationRequired, match="layout"):
         capture(stale)
 

@@ -343,8 +343,9 @@ explanatory prose or translations.
 Changing terminology preserves claim fingerprints, linguistic reviews, identities and
 frozen card slots. Changed answer payloads require renewed managed approval, not renewed
 linguistic review. Separately approved retained-slot updates are available for current
-principal-part, parsing and phrase layouts. CSV installs no templates or CSS; old layout
-digests fail closed and need reviewed manual setup, never silent scheduled-template rebinding.
+principal-part, parsing and phrase layouts. CSV installs no templates or CSS. Your own CSS
+and card backs are kept and must survive each import; changed fields, template names,
+ordinals or fronts fail closed and need reviewed manual setup, never silent rebinding.
 
 ### Card language
 

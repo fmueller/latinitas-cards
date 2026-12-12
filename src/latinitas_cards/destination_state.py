@@ -88,7 +88,9 @@ def schema_contract(note_type_id: str, version: str = NOTE_SCHEMA_VERSION) -> di
 
 def _membership(value: object) -> dict[str, Any]:
     data = _object(value)
-    scope = _text(data.get("scope"))
+    # "" binds only APKG/COLPKG sources: their native GUIDs are globally scoped and
+    # their notes store an empty Source Scope. Every member must then be unscoped too.
+    scope = "" if data.get("scope") == "" else _text(data.get("scope"))
     members = data.get("members")
     if not isinstance(members, list):
         raise ReconciliationRequired("missing whole managed-set membership")
@@ -98,7 +100,9 @@ def _membership(value: object) -> dict[str, Any]:
     for member in members:
         if not isinstance(member, list) or len(member) not in (3, 4):
             raise ReconciliationRequired("invalid membership")
-        identity, source_scope, source_id, *object_key = (_text(item) for item in member)
+        identity, source_scope, source_id, *object_key = (
+            item if index == 1 and item == "" else _text(item) for index, item in enumerate(member)
+        )
         if incompatible_managed_identity(identity):
             raise ReconciliationRequired("incompatible portable identity layout. " + INCOMPATIBLE_LAYOUT_CHOICES)
         source = (source_scope, source_id, *object_key)
@@ -106,13 +110,35 @@ def _membership(value: object) -> dict[str, Any]:
         if pair in keyed_sources and keyed_sources[pair] != bool(object_key):
             raise ReconciliationRequired("ambiguous mixed source/object membership")
         keyed_sources[pair] = bool(object_key)
-        if object_key and identity != derive_latinitas_id(source_id, object_key[0], source_scope=source_scope):
+        if object_key and identity != derive_latinitas_id(source_id, object_key[0], source_scope=source_scope or None):
             raise ReconciliationRequired("inconsistent coherent-object identity")
         if source_scope != scope or identity in identities or source in sources:
             raise ReconciliationRequired("ambiguous managed-set identity")
         identities.add(identity)
         sources.add(source)
     return {"scope": scope, "members": sorted(members)}
+
+
+def _structure(schema: dict[str, Any]) -> dict[str, Any] | None:
+    """Exact layout without the user-owned CSS and answer sides, which never generate cards.
+
+    Fields, template names, ordinals and fronts decide which cards exist, so they stay exact.
+    The actual style and back digests remain in the binding, so an import must preserve them.
+    """
+    templates = schema.get("templates")
+    if not isinstance(templates, list) or not all(isinstance(template, dict) for template in templates):
+        return None
+    digests = [schema.get("css_digest"), *(template.get("back_digest") for template in templates)]
+    if not all(
+        isinstance(digest, str) and len(digest) == 64 and set(digest) <= set("0123456789abcdef") for digest in digests
+    ):
+        return None
+    return {
+        **{key: value for key, value in schema.items() if key != "css_digest"},
+        "templates": [
+            {key: value for key, value in template.items() if key != "back_digest"} for template in templates
+        ],
+    }
 
 
 @dataclass(frozen=True)
@@ -130,7 +156,7 @@ class BoundDestination:
             expected = schema_contract(_text(schema.get("note_type_id")), _text(schema.get("version")))
         except ValueError:
             expected = None
-        if schema != expected:
+        if expected is None or _structure(schema) is None or _structure(schema) != _structure(expected):
             raise ReconciliationRequired(
                 "unknown schema/template/style layout; separately reviewed manual setup required; "
                 "do not rebind scheduled templates. " + INCOMPATIBLE_LAYOUT_CHOICES

@@ -16,6 +16,10 @@ from latinitas_cards.cli import app
 from latinitas_cards.destination_state import load_state, schema_contract
 from latinitas_cards.reference_templates import REFERENCE_CARD_CSS, REFERENCE_CARD_TEMPLATES, REFERENCE_NOTE_TYPE_FIELDS
 
+EMPTY_FILTERED_DECK = (
+    "INSERT INTO decks(id,name,common,kind) VALUES (2,'Custom Study','{}','{\"kind\":\"filtered\",\"config_id\":0}');"
+)
+
 
 @pytest.fixture
 def backup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path, str]:
@@ -254,15 +258,43 @@ def test_capture_and_adopt_actual_rows(backup: tuple[Path, Path, str], tmp_path:
         ("UPDATE cards SET ord=999", "template"),
         ("INSERT INTO cards(id,nid,did,ord,queue,due) SELECT 31,nid,did,ord,queue,due FROM cards", "ambiguous"),
         ("UPDATE cards SET nid=999", "orphan"),
-        ("UPDATE revlog SET cid=999", "orphan"),
+        ("UPDATE cards SET odid=1", "filtered"),
+        (
+            EMPTY_FILTERED_DECK + "UPDATE cards SET did=2",
+            "filtered",
+        ),
     ],
 )
 def test_capture_rejects_unsafe_backup(backup: tuple[Path, Path, str], sql: str, error: str) -> None:
     with sqlite3.connect(backup[0]) as db:
-        db.execute(sql)
+        db.executescript(sql)
     result = capture(backup, "--closed-backup", "--interval-confirmed")
     assert result.exit_code == 1, result.output
     assert error in result.output.lower()
+
+
+def test_capture_reads_native_collation_and_ordinary_collection_leftovers(backup: tuple[Path, Path, str]) -> None:
+    expected = json.loads(capture(backup, "--closed-backup", "--interval-confirmed").output)
+    with sqlite3.connect(backup[0]) as db:
+        # Anki's own definitions; newer SQLite cannot even scan them without the collation.
+        db.create_collation(
+            "unicase", lambda left, right: (left.lower() > right.lower()) - (left.lower() < right.lower())
+        )
+        db.executescript(
+            "ALTER TABLE fields RENAME TO plain_fields;"
+            "CREATE TABLE fields (ntid integer NOT NULL, ord integer NOT NULL, name text NOT NULL COLLATE unicase,"
+            " config blob NOT NULL, PRIMARY KEY (ntid, ord)) without rowid;"
+            "CREATE UNIQUE INDEX idx_fields_name_ntid ON fields (name, ntid);"
+            "INSERT INTO fields SELECT * FROM plain_fields; DROP TABLE plain_fields;"
+            # Anki keeps deleted cards' reviews and empty custom-study decks.
+            "INSERT INTO revlog(id,cid,ivl) VALUES (41,999,5);" + EMPTY_FILTERED_DECK
+        )
+    result = capture(backup, "--closed-backup", "--interval-confirmed")
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+    assert data["notes"] == expected["notes"]
+    assert data["export_options"]["tables"]["fields"] == expected["export_options"]["tables"]["fields"]
+    assert [row["cid"] for row in data["export_options"]["tables"]["revlog"]] == [30, 999]
 
 
 def test_capture_absence_and_unknown_identity(backup: tuple[Path, Path, str]) -> None:

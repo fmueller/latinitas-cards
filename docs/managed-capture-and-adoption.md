@@ -13,8 +13,11 @@ plan/approve/emit/observe/reconcile gates and structural restrictions are unchan
 2. Use only a disposable **closed, checkpointed SQLite backup copy**, never a running
    user's `collection.anki2`. Capture rejects `-wal`, `-shm` and `-journal` sidecars;
    do not delete them to force success. Obtain a properly closed complete copy instead.
-   `.apkg`/`.colpkg` archives, schema-11 backups and collections with filtered decks
-   are not accepted by this command.
+   `.apkg`/`.colpkg` archives and schema-11 backups are not accepted by this command.
+   Empty filtered decks (such as an emptied Custom Study Session) are fine; empty
+   every filtered deck in Anki before the backup, because a card inside one is
+   rejected. Review logs of deleted cards stay in the table evidence and bind to
+   no managed note.
    It does not unpack, migrate, provision, or open a collection through Anki.
 3. Record the operator-assigned original collection and profile bindings. A path,
    deck name, model ID or `col.id` is not a portable collection identity. Rebinding a
@@ -23,17 +26,28 @@ plan/approve/emit/observe/reconcile gates and structural restrictions are unchan
 4. Supply the dedicated compatible Latinitas note-type ID and **whole managed-set
    membership**, including retired and currently absent source/object identities.
    Use immutable provenance from the generation source, never infer identity from
-   visible Latin text. The command derives the actual schema from stored field names/
-   order, template names/ordinals/front/back and CSS and compares it with the frozen
-   registry/reference contract. Different layouts require separately reviewed manual
-   setup; no scheduled templates are rebound.
+   visible Latin text. Notes generated from an `.apkg`/`.colpkg` source store an empty
+   Source Scope; bind them with `"scope": ""` and an empty scope in every member.
+   The command derives the actual schema from stored field names/order, template
+   names/ordinals/front/back and CSS and compares it with the frozen registry/reference
+   contract. Fields, template names, ordinals and fronts must match exactly, because
+   fronts decide which cards Anki generates. Your own CSS and card backs (for example
+   left alignment or a collapsible meaning) are accepted and recorded as observed
+   digests: an import must leave them unchanged, and observation fails if it did not.
+   Other layouts require separately reviewed manual setup; no scheduled templates
+   are rebound, installed or replaced.
 
 The supported storage layout is Anki SQLite schema 18, tested with `anki==26.9.3`.
 Its native model/template configs are protobuf blobs. The optional pinned package
 supplies generated protobuf definitions only; capture uses read-only, immutable
 SQLite and never constructs `Collection` or invokes the native backend. Other commands
-and the default installation do not require Anki. No guess at native collations or
-storage formats is substituted for missing definitions.
+and the default installation do not require Anki; when the optional package is missing,
+capture says so and names the `--with anki==26.9.3` invocation. Newer SQLite needs
+Anki's `unicase` collation just to read the name-indexed tables. Capture registers that
+name but reads in binary order and fails if SQLite ever compares with it, so no guess
+at Anki's ordering is substituted. Collections saved by later Anki clients are read
+only while they keep schema 18 and decode with these definitions; that is not a claim
+of full compatibility with those clients.
 
 ## Selection and capture
 
@@ -219,6 +233,19 @@ The exact request/envelope formats are in the
    Never replay the old CSV blindly. On complete successful observation, no
    reconciliation or new scheduling is needed.
 
+## Customized presentation after adoption
+
+A baseline binds the CSS and backs it observed. If you change your styling or a back
+later, the next `managed plan` stops with a wrong-destination error instead of mixing
+presentations. After every pending plan is observed or reconciled, capture a fresh
+closed backup and adopt it into a **new** journal file with the same ownership review.
+Changing a front, field, template name or ordinal is not a presentation change.
+
+Enabling a disabled slot, such as filling an empty `CompletionPPPEnabled`, would make
+Anki create a card. Plans report it as an unsupported `add` card effect, approval
+refuses it, and the journal rejects it; there is no tag or field workaround. Only
+corrections to existing cards' payloads and other managed content fields are supported.
+
 ## Executable sanitized walkthrough
 
 From the checkout, run the README recipe:
@@ -229,7 +256,9 @@ uv run --with anki==26.9.3 python scripts/check-managed-capture.py \
   --output-dir "$work/evidence"
 ```
 
-The new output directory contains generated selection/ownership/request/handoff/
+The disposable collection carries a customized CSS and Completion Present back, an
+APKG-sourced note with an empty Source Scope, an emptied custom-study deck and a
+review log of a deleted card. The new output directory contains generated selection/ownership/request/handoff/
 observation files, snapshots and the baseline, CSV and native import report.
 `commands.json` records the exact installed CLI invocations. The recipe reuses the
 existing native fixture provisioning/import code, takes only its own disposable paths,
