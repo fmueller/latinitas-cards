@@ -53,9 +53,16 @@ approval/activation before execution.
 - FR-10 amendment: define distinct agent-delegated decision provenance, scope-bound
   commissioning mandate, exact content/evidence bindings, expiry/revocation, independent
   check count/blindness/conflicts, export policy and unknown-origin compatibility.
-  Specify supported external-authored bridge or explicit unsupported boundary, with
-  positive and refusal payloads. Human/automatic origins are never relabeled.
-  Present these unresolved choices for T-207 approval before T-285 can execute.
+  Implement the confirmed product policy in the technical proposal: project/source/
+  recipe-scoped mandate, author plus one blind separate-session reviewer, optional
+  different model, second reviewer for objections, no majority override, source-bound
+  justification and independent recheck after correction. No routine per-card human
+  signoff, implicit spending or destination-write authority.
+  Define durable mandates with optional explicit expiry, revocation and affected-only
+  staleness. Specify the first pipeline and current external-authored bridges with
+  positive/refusal payloads; structural import is not review acceptance. Human and
+  automatic origins are never relabeled. Freeze schema/command/adapter and audit
+  details for T-207 approval before T-285 executes; do not reopen the product choices.
 
 ## Verification Notes
 

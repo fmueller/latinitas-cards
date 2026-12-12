@@ -60,7 +60,10 @@ private collection runs require separate access/permission.
 - FR-10: independently exercise mandate-bound agent-delegated review through export,
   distinct provenance and current eligibility, then revoke/change evidence and inspect
   existing receipt/manual handoff obligations. No fabricated human attestation; check
-  refused conflict/inconclusive cases and the approved external-authored bridge scope.
+  both pipeline and current external-authored positive/refusal journeys, a batch with
+  an unresolved objection, blind separate-session review, correction/recheck, explicit
+  expiry and affected-only staleness. Two-versus-one agreement cannot resolve an
+  objection; export eligibility does not grant native import/edit authority.
 
 ## Verification Notes
 
