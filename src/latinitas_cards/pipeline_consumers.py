@@ -1774,6 +1774,8 @@ def _export(
     after_receipt: str | None,
     reconcile_receipt: str | None,
     effective_profile: PipelineProfile | None = None,
+    *,
+    resume: bool = False,
 ) -> dict[str, object]:
     if output.is_symlink() or output.resolve().is_relative_to(root.resolve()):
         raise ValueError("choose an output outside the evidence store")
@@ -1808,17 +1810,28 @@ def _export(
     batches = Batches(root, digest(str(root.resolve())))
     batches.recover(snapshot)
     handoffs, commitments = installed_handoff(batches, cards, source, profile)
-    request_id, replay, emitted = batches.request(
-        snapshot, limit, profile.layout.template_sha256, after_receipt, reconcile_receipt
-    )
     unresolved_notes = {h.note_id for h in handoffs}
+
+    def current_handoffs(batch: Receipt) -> bool:
+        raw = batch.result.get("export_receipt")
+        if raw is None:
+            return not handoffs
+        prior = ExportReceipt.read_json(canonical(raw))
+        return handoffs == prior.ineligible and not any(c.note_id in unresolved_notes for c in prior.cards)
+
+    request_id, replay, emitted = batches.request(
+        snapshot,
+        limit,
+        profile.layout.template_sha256,
+        after_receipt,
+        reconcile_receipt,
+        resume_if=current_handoffs if resume else None,
+    )
     if replay is not None:
-        raw = replay.result.get("export_receipt")
-        prior = ExportReceipt.read_json(canonical(raw)) if raw is not None else None
-        if handoffs != (prior.ineligible if prior is not None else ()) or (
-            prior is not None and any(c.note_id in unresolved_notes for c in prior.cards)
-        ):
+        if not current_handoffs(replay):
             raise ValueError("installed content changed; explicit reconciliation required")
+        if reconcile_receipt is not None and batches.index.snapshot != snapshot:
+            batches.activate(replay)
         return batches.result(replay)
     if output.exists():
         raise ValueError("choose a new output outside the evidence store")

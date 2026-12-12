@@ -6,7 +6,7 @@ import fcntl
 import hashlib
 import os
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
@@ -163,14 +163,38 @@ class Batches:
             raise ValueError("batch output hash mismatch")
         return receipt
 
+    def _replay(self, request_id: str) -> Receipt:
+        receipt = self.read(self.index.requests[request_id])
+        if receipt.request_id != request_id:
+            raise ValueError("batch receipt request mismatch")
+        return receipt
+
     def request(
-        self, snapshot: str, limit: int | None, layout: str, predecessor: str | None, reconcile: str | None
+        self,
+        snapshot: str,
+        limit: int | None,
+        layout: str,
+        predecessor: str | None,
+        reconcile: str | None,
+        *,
+        resume_if: Callable[[Receipt], bool] | None = None,
     ) -> tuple[str, Receipt | None, tuple[CardRef, ...]]:
         if predecessor is not None and reconcile is not None:
             raise ValueError("choose continuation or reconciliation, not both")
-        request_id = digest((self.run_id, snapshot, predecessor, limit, layout, reconcile))
+        request = (self.run_id, snapshot, predecessor, limit, layout)
+        request_id = digest((*request, reconcile))
+        if resume_if is not None and reconcile is None and self.index.snapshot == snapshot:
+            # A reconciled empty selection can carry handoffs that the initial empty export lacked.
+            matches = {digest((*request, prior)) for prior in self.index.requests.values()} & self.index.requests.keys()
+            current = [receipt for key in matches if resume_if(receipt := self._replay(key))]
+            if len(current) > 1:
+                raise ValueError("multiple reconciled exports; specify --reconcile-receipt")
+            if current:
+                return current[0].request_id, current[0], ()
+            if matches:
+                raise ValueError("installed content changed; explicit reconciliation required")
         if request_id in self.index.requests:
-            return request_id, self.read(self.index.requests[request_id]), ()
+            return request_id, self._replay(request_id), ()
         prior_id = predecessor or reconcile
         previous = self.read(prior_id) if prior_id is not None else None
         if predecessor and previous is not None and previous.selection_sha256 != snapshot:
@@ -228,16 +252,19 @@ class Batches:
         if path.is_symlink() or (path.exists() and path.read_bytes() != receipt_bytes):
             raise ValueError("receipt conflict")
         _atomic(path, receipt_bytes)
-        index = Index(
-            requests={**self.index.requests, receipt.request_id: receipt_id}, snapshot=receipt.selection_sha256
-        )
-        _atomic(self.root / "index.json", canonical(index))
-        self.index = index
+        self.activate(receipt)
         (self.root / "pending.json").unlink(missing_ok=True)
         _sync_directory(self.root)
         staged.unlink()
         _sync_directory(output.parent)
         return self.result(receipt)
+
+    def activate(self, receipt: Receipt) -> None:
+        index = Index(
+            requests={**self.index.requests, receipt.request_id: digest(receipt)}, snapshot=receipt.selection_sha256
+        )
+        _atomic(self.root / "index.json", canonical(index))
+        self.index = index
 
     @staticmethod
     def result(receipt: Receipt) -> dict[str, object]:

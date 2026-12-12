@@ -1260,7 +1260,7 @@ def execute(
                     rows = [{"state": "not_requested", "reason": "isolated_artifact_not_learning_export"}]
                 else:
                     output = Path(state.output) / ("cards-" + digest(preview(root)) + ".csv")
-                    exported = _export(root, output, None, None, None, reconcile_receipt)
+                    exported = _export(root, output, None, None, None, reconcile_receipt, resume=only is None)
                     report["file_export"] = exported
                     rows = [exported]
             outcomes[name] = rows

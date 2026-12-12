@@ -6,6 +6,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Fixed
 
+- `pipeline resume` reuses the matching reconciled export and its manual handoffs
+  instead of writing duplicate cards or failing on the existing CSV.
 - `managed capture` keeps your own CSS and card backs, such as left alignment or a
   collapsible meaning, and observation fails if an import replaced them. Changed
   fields, template names, ordinals or fronts are still rejected.

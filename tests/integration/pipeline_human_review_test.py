@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from grammar_pipeline_test import EVIDENCE, call, configure_pipeline_http, fixture, runner, write
+from grammar_pipeline_test import EVIDENCE, call, configure_pipeline_http, fixture, rebind, runner, write
 
 import latinitas_cards.acceptance_policy as acceptance_policy
 import latinitas_cards.pipeline_consumers as consumers
@@ -173,6 +173,65 @@ def record_review(run: Path, target: dict[str, Any], choice: str, evidence_dir: 
     result = runner.invoke(app, args)
     assert result.exit_code == 0, result.output
     return dict(json.loads(result.stdout))
+
+
+def test_resume_replays_only_current_reconciled_exports(tmp_path: Path) -> None:
+    profile, objectives, _ = fixture(tmp_path)
+    raw = json.loads(objectives.read_bytes())
+    write(objectives, {**raw, "forms": [raw["forms"][0], raw["forms"][2]]})
+    output = tmp_path / "workflow"
+    run = output / "run"
+    first = call(
+        "run", "--profile", str(profile), "--objectives", str(objectives), "--output", str(output), "--offline"
+    )
+    receipt = first["file_export"]["receipt_id"]
+    resume = ["resume", "--run", str(run), "--offline"]
+    data = json.loads((tmp_path / "inputs.json").read_bytes())
+    invalidated: set[tuple[str, str, str]] = set()
+    cards = call("preview", "--run", str(run))["cards"]
+    assert len(cards) == 2
+    for card in cards:
+        identity = packet(run, card)["binding"]["source_identity"]
+        record_review(run, card, "accepted", tmp_path)
+        refused = runner.invoke(app, ["pipeline", *resume, "--json"])
+        assert refused.exit_code == 1 and "reconciliation required" in refused.output
+        exported = export_after_run(run, receipt, tmp_path / f"{identity}.csv")
+        files = {p: p.read_bytes() for p in tmp_path.rglob("*.csv")}
+        assert call(*resume)["file_export"] == exported
+        assert {p: p.read_bytes() for p in tmp_path.rglob("*.csv")} == files
+
+        if not invalidated:
+            index = run / "selection/index.json"
+            original = index.read_bytes()
+            index.write_bytes(original.replace(exported["receipt_id"].encode(), receipt.encode()))
+            redirected = runner.invoke(app, ["pipeline", *resume, "--json"])
+            assert redirected.exit_code == 1 and "request mismatch" in redirected.output
+            index.write_bytes(original)
+
+            settings = json.loads(profile.read_bytes())
+            alternate = tmp_path / "alternate.json"
+            write(alternate, {**settings, "selection": {**settings["selection"], "variants_per_binding": 2}})
+            call(*resume, "--profile", str(alternate), "--reconcile-receipt", exported["receipt_id"])
+            assert call(*resume, "--profile", str(profile), "--reconcile-receipt", receipt)["file_export"] == exported
+            assert call(*resume)["file_export"] == exported
+
+        # Each evidence change returns to the same empty selection with a different manual handoff.
+        entry = next(e for e in data["entries"] if e["identity"] == identity)
+        entry["evidence"][0]["text"] = "Revised synthetic reference"
+        rebind(profile, data)
+        changed = call(*resume, "--profile", str(profile), "--reconcile-receipt", exported["receipt_id"])["file_export"]
+        invalidated.add((card["note_id"], card["card_key"], "manual"))
+        assert changed["exported"] == 0
+        assert {
+            (h["note_id"], h["card_key"], h["resolution"]) for h in changed["export_receipt"]["ineligible"]
+        } == invalidated
+        assert call(*resume)["file_export"] == changed
+        receipt = changed["receipt_id"]
+
+    branch = export_after_run(run, receipt, tmp_path / "branch.csv")
+    ambiguous = runner.invoke(app, ["pipeline", *resume, "--json"])
+    assert ambiguous.exit_code == 1 and "multiple reconciled exports" in ambiguous.output
+    assert call(*resume, "--reconcile-receipt", receipt)["file_export"] == branch
 
 
 def test_withheld_tampered_and_cross_run_reviews_fail_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
