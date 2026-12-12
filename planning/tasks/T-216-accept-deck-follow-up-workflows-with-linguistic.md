@@ -8,6 +8,7 @@ dependencies:
     - T-215-persist-setup-terminology-and-warn-on-misleading
     - T-284-separate-prompt-meaning-from-answer-disclosure
     - T-285-record-explicitly-delegated-agent-card-review
+    - T-287-enable-disabled-card-slots
 updated_at: "2026-11-05T22:11:24Z"
 ---
 
@@ -15,7 +16,7 @@ updated_at: "2026-11-05T22:11:24Z"
 
 ## Description
 
-Own independent whole-spec linguistic/native acceptance for FR-1 through FR-10 on
+Own independent whole-spec linguistic/native acceptance for FR-1 through FR-11 on
 one exact candidate. Use disposable Linux Anki Desktop and redistributable fixtures;
 private collection runs require separate access/permission.
 
@@ -64,6 +65,9 @@ private collection runs require separate access/permission.
   an unresolved objection, blind separate-session review, correction/recheck, explicit
   expiry and affected-only staleness. Two-versus-one agreement cannot resolve an
   objection; export eligibility does not grant native import/edit authority.
+- FR-11: in disposable Anki, add approved PPP cards to a reviewed note with customized
+  CSS/backs; confirm exactly the new rows and unchanged existing cards, history,
+  identities and presentation, and exercise stale and unapproved-addition refusal.
 
 ## Verification Notes
 
