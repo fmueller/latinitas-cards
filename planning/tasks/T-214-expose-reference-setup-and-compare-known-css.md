@@ -6,7 +6,8 @@ priority: medium
 spec_ref: specs/v0.5.1.md#reference-setup-and-css-diagnostics
 dependencies:
     - T-213-retain-checkpoints-and-valid-reviews-across
-updated_at: "2026-11-05T22:11:24Z"
+    - T-294-disclose-meaning-on-the-answer-side
+updated_at: "2026-12-22T00:40:00Z"
 ---
 
 # T-214-expose-reference-setup-and-compare-known-css Expose reference setup and compare known CSS versions
@@ -20,7 +21,8 @@ canonical generator, including nominal layout versions. No direct Anki writes.
 
 - reference-setup --format md|json [--out PATH] exposes ordered fields, named front/
   back templates, full CSS and actual layout/CSS versions. Output alone permits
-  manual setup and agrees with canonical docs/templates.
+  manual setup and agrees with canonical docs/templates, including the nominal layout
+  and the Meaning disclosure from T-294.
 - inspect/preview require exact fields/templates before reporting known-old versus
   current CSS. Distinguish custom/unknown CSS and nonmatching templates; CSV-only
   comparison reports unavailable.

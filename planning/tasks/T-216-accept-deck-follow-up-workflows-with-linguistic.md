@@ -5,74 +5,48 @@ status: todo
 priority: medium
 spec_ref: specs/v0.5.1.md#delivery-and-acceptance-plan
 dependencies:
-    - T-215-persist-setup-terminology-and-warn-on-misleading
-    - T-284-separate-prompt-meaning-from-answer-disclosure
-    - T-285-record-explicitly-delegated-agent-card-review
-    - T-287-enable-disabled-card-slots
-updated_at: "2026-11-05T22:11:24Z"
+    - T-296-accept-offline-workflows-and-linguistic-evidence
+    - T-297-prepare-native-anki-acceptance-kit
+updated_at: "2026-12-22T00:40:00Z"
 ---
 
 # T-216-accept-deck-follow-up-workflows-with-linguistic Accept deck follow-up workflows with linguistic and native evidence
 
 ## Description
 
-Own independent whole-spec linguistic/native acceptance for FR-1 through FR-11 on
-one exact candidate. Use disposable Linux Anki Desktop and redistributable fixtures;
-private collection runs require separate access/permission.
+Independently accept FR-1 through FR-11 in a disposable Linux Anki Desktop profile, on the
+exact candidate accepted offline in T-296, using T-297's kit. Private collection runs
+need separate access and permission.
 
 ## Acceptance
 
-- Trace every spec acceptance clause to executed scenario, expected result, source/
-  config/candidate revision and evidence. Independently judge linguistic/calibration
-  outcomes against approved criteria. Failed/unavailable is failed/not evaluable.
-- Execute mixed source → setup → review/calibrate → preview → generate → reference
-  setup → native import → rename/re-export/update. Exactly 10 accepts/2 rejects leave
-  other rows open; PPP/supine/missing/future controls hold. Valid reviewed state
-  survives rename; changed evidence invalidates applicable decisions only.
-- Verify nominal template additions without renumbering verb cards, retained fields/
-  identities and actual scheduling/history before/after import/update. Exercise old/
-  custom CSS and explicit migrations, never production collection mutations.
-- Approved expanded FR-4 amendment: verify displayed compound markers versus pipe-free
-  canonical answer equivalence on the approved answer surface and German deponent/
-  semi-deponent labels. No assumed typing/grading UI. Inspect annotation preservation
-  and defective/impersonal exclusions, not only recovered regular paradigms.
-- Require cards for all eight named cases: ab|sūmere, re|ferre, ad|esse, esse
-  (est - sunt), timēre, placēre, dīcere (PPP) and iubēre (infinitive), with
-  confirmed/reviewed evidence but no source-note edits. Assert dīcere PPP/iubēre
-  infinitive cards and both recipes, retained raw fields/annotations and unchanged
-  source checksums; displayed pipes must not be required for answer equivalence.
-  A skip reason does not pass these positive cases.
-- Reconcile distinct-note JSON/table/CSV results for unchanged-policy baseline and
-  post-fix recovery separately. If the exact private snapshot is available, check
-  its 115/100 and 65/24/2/6/2/1 baseline counts, then account for all 215 Verb notes
-  and recovered/residual outcomes with fixes enabled. Otherwise mark private-count
-  acceptance not evaluable; redistributable fixtures cannot verify those totals.
-- Install calibration-accepted card, withdraw calibration/reference, regenerate and
-  execute installed-identity handoff plus supported managed/manual resolution. Old
-  acceptance is not asserted; omission is not repair; history/scheduling survive.
-- Inspect default/hidden/neutral/mixed morphology in German/English light/dark with
-  accessible disclosures and no front leakage. Retain inspected captures/interaction
-  evidence. Check suffix warning and terminology persistence end to end.
-- Run full mandatory ruff → mypy → pytest chain and rerun affected acceptance after fixes.
-- FR-9: inspect both meaning choices in completion/recognition, back disclosures and
-  no front leakage. Apply the explicitly approved layout/update in disposable Anki;
-  compare all identities, ordinals, fields/tags, scheduling and history with closed
-  pre/post images. Exercise incompatible/stale refusal and documented rollback.
-- FR-10: independently exercise mandate-bound agent-delegated review through export,
-  distinct provenance and current eligibility, then revoke/change evidence and inspect
-  existing receipt/manual handoff obligations. No fabricated human attestation; check
-  both pipeline and current external-authored positive/refusal journeys, a batch with
-  an unresolved objection, blind separate-session review, correction/recheck, explicit
-  expiry and affected-only staleness. Two-versus-one agreement cannot resolve an
-  objection; export eligibility does not grant native import/edit authority.
-- FR-11: in disposable Anki, add approved PPP cards to a reviewed note with customized
-  CSS/backs; confirm exactly the new rows and unchanged existing cards, history,
-  identities and presentation, and exercise stale and unapproved-addition refusal.
+- Trace every native acceptance clause to an executed scenario, expected result, client
+  version, candidate revision and evidence. Failed or unavailable is recorded as such.
+- Follow reference setup → native import → rename/re-export → managed update for a mixed
+  nominal and verb profile. Nominal templates are added without renumbering verb cards;
+  fields, identities, scheduling and history match before and after.
+- Exercise old and custom CSS and the explicit migrations, never a production collection.
+- Inspect displayed compound pipes, deponent and semi-deponent labels, and default,
+  hidden, neutral and mixed morphology in German/English and light/dark, with no front
+  leakage. Keep inspected captures.
+- FR-9: apply the approved layout/update, inspect the Meaning choices and the keyboard
+  disclosure, compare closed pre/post images, and exercise incompatible/stale refusal
+  and the documented rollback.
+- FR-10: import a delegated card, revoke its mandate and execute the manual handoff. No
+  human origin is fabricated, and export eligibility grants no import or edit authority.
+- FR-11: add approved PPP cards to a reviewed note with customized CSS/backs. Confirm
+  exactly the new rows, unchanged existing cards, history and presentation, and refusal
+  of stale and unapproved additions.
+- If T-293 enabled calibration: install a calibration-accepted card, withdraw the
+  calibration, regenerate and execute the handoff and resolution. History survives and
+  the old acceptance is not asserted. If calibration is disabled, record this scenario
+  as not applicable.
 
 ## Verification Notes
 
-Native resources, independently judged references and optional private data are
-explicit prerequisites, not assumed present. Bind evidence to exact revisions.
-Synthetic fixtures cannot prove the reported collection yield; record limits honestly.
+Synthetic fixtures cannot prove the reported collection's yield; record that limit.
+A code fix invalidates affected evidence from T-296 and this task, so rerun it.
+Run the mandatory ruff → mypy → pytest chain. Follow the spec's compatibility,
+evidence and permission requirements.
 
 ## Implementation Notes

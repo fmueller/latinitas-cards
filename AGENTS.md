@@ -72,19 +72,20 @@ issue first, not necessarily a code regression.
 
 Planning and task state live in the repo, managed by the `taskrail` CLI.
 
-- `specs/` — versioned specs. Releases through v0.4.0 are complete;
-  `specs/v0.5.0.md` is active for low-review forms, controlled phrases, shared
-  evidence/acceptance, orchestration and curated mnemonics. Activate later specs
-  through Taskrail.
+- `specs/` — versioned specs. Releases through v0.5.0 are complete;
+  `specs/v0.5.1.md` is active for nominal cards, claim review sheets, verb parsing,
+  stable checkpoints, meaning presentation and delegated review. Activate later
+  specs through Taskrail.
 - `planning/STATE.md` — current focus, blockers, next action.
 - `planning/tasks/` — one file per task, each linked to a spec heading via `spec_ref`.
 - `planning/artifacts/` — verification artifacts, gitignored.
 
-The v0.5.0 loop follows the approved spec and its design/acceptance prerequisites.
-T-186 is a blocked maintainer-only contract/evaluation approval gate; implementation
-consumers remain unready until the maintainer approves the exact design revisions.
-T-205 is the blocked maintainer-only publication gate, not autonomous loop work.
-Only the maintainer unblocks these gates; activation does not authorize publication.
+The v0.5.1 loop follows the approved spec and its design/acceptance prerequisites.
+T-207 is the blocked maintainer-only gate for the shared contracts drafted in T-206.
+T-291 is the separate blocked maintainer-only gate for calibration; only T-211, T-293
+and final acceptance wait for it. T-298 needs the maintainer's authorization of exact
+policy digests. Only the maintainer unblocks these. Activation does not authorize
+publication, and v0.5.1 has no publication task yet.
 Preserve v0.4.0's Fixed Contracts and exclusions for existing workflows;
 German deck-first output stays byte-identical to the T-154 characterization goldens.
 

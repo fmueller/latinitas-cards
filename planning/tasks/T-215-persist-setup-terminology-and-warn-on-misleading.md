@@ -6,7 +6,7 @@ priority: low
 spec_ref: specs/v0.5.1.md#profile-setup-clarity
 dependencies:
     - T-214-expose-reference-setup-and-compare-known-css
-updated_at: "2026-11-05T22:11:24Z"
+updated_at: "2026-12-22T00:40:00Z"
 ---
 
 # T-215-persist-setup-terminology-and-warn-on-misleading Persist setup terminology and warn on misleading profile suffixes

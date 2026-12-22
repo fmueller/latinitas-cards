@@ -28,8 +28,7 @@ This repository uses versioned specs under `specs/`.
   v0.4.0 is released on PyPI and GitHub under the maintainer-authorized T-173
   procedure; publication and artifact-hash evidence are recorded in that guide.
   This status does not relax the Fixed Contracts or activate a future spec.
-- `specs/v0.5.0.md` defines the completed release spec and remains the active spec
-  until a separately authorized transition. It adds low-review forms and controlled
+- `specs/v0.5.0.md` defines the completed release spec. It adds low-review forms and controlled
   phrase practice, the shared library/LLM verification and automatic-acceptance pipeline,
   CLI orchestration, outcome reports, Anki acceptance metadata and morphology presentation.
   Curated grammar rules and mnemonics retain their separate human-approval requirement.
@@ -37,15 +36,18 @@ This repository uses versioned specs under `specs/`.
   accepted qualified readiness and authorized publication through T-205; v0.5.0
   is released on PyPI and GitHub. The [publication record](../docs/release-v0.5.0.md)
   preserves the artifact hashes, interpreter qualification and acceptance limits.
-  Publication does not widen linguistic/native acceptance or activate a successor.
-- `specs/v0.5.1.md` is an approved, inactive deck-workflow follow-up. The maintainer
-  approved its planning package and version slot on 2026-11-05 without activation.
+  Publication does not widen linguistic/native acceptance.
+- `specs/v0.5.1.md` is the active spec, a deck-workflow follow-up. The maintainer
+  approved its planning package and version slot on 2026-11-05 and separately
+  authorized Taskrail activation on 2026-12-22.
   It maps eight v0.4.0 user requests to nominal
   lexical cards, cited morphology/calibration, individual review sheets, parsing/skip
   reports, stable checkpoint/review continuity and CLI/profile setup improvements.
-  Approved tasks T-206–T-217 preserve the reported priorities, reuse v0.5.0 contracts
-  and include a blocked maintainer contract gate and independent native acceptance.
-  Planning approval does not change the active spec, approve contracts or authorize execution.
+  Later requests add meaning presentation, delegated review and approved card additions.
+  Tasks T-206–T-217, T-284, T-285, T-287 and T-290–T-298 deliver it, with separate blocked
+  maintainer gates for the shared contracts (T-207) and calibration (T-291). It may ship
+  with calibration recorded as not evaluable. Activation does not unblock either gate or
+  authorize publication.
 - `specs/v0.5.5.md` is planned and inactive, after v0.5.1 and before v0.6.0. It reuses
   that pipeline for corpus sentence functions and constructions, both deck-driven examples
   and reading-driven exercises, and optional syntax presentation. Its required morphology
@@ -77,7 +79,7 @@ This repository uses versioned specs under `specs/`.
 5. `specs/v0.3.0.md`
 6. `specs/v0.4.0.md`
 7. `specs/v0.5.0.md`
-8. `specs/v0.5.1.md` (approved, inactive)
+8. `specs/v0.5.1.md` (active)
 9. `specs/v0.5.5.md`
 10. `specs/v0.6.0.md`
 11. `specs/v0.7.0.md`

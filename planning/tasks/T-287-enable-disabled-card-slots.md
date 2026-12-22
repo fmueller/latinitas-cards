@@ -5,7 +5,7 @@ status: todo
 priority: medium
 spec_ref: specs/v0.5.1.md#approved-card-additions-for-disabled-slots
 dependencies: []
-updated_at: "2026-12-12T20:41:30Z"
+updated_at: "2026-12-22T00:40:00Z"
 ---
 
 # T-287-enable-disabled-card-slots Enable disabled card slots as approved card additions
@@ -26,7 +26,8 @@ template ordinals and user presentation (CSS and backs) unchanged. Do not
 install, replace or migrate templates, and do not add slots that the bound
 layout lacks.
 
-Deliver FR-11. It starts only once v0.5.1 is active; it needs no T-206 contract.
+Deliver FR-11. It needs no T-206 contract and may run while T-207 is blocked, but not
+in the same checkout as another active task.
 The existing v0.2.0 contract in `specs/v0.2.0.md#safe-update-application`
 already requires expected-row enumeration for card additions.
 
@@ -36,7 +37,10 @@ already requires expected-row enumeration for card additions.
   that binds the guard, prompt and answer values with the expected semantic
   key, template name and ordinal. Approving content alone never enables a slot.
 - Emission refuses additions for unknown, repurposed or missing template slots,
-  for retired or suspended objects, and for stale snapshots or baselines.
+  for retired objects, and for stale snapshots, baselines or approvals. A sibling
+  card the user suspended neither blocks an addition nor changes.
+- If the note's Principal Parts text would still show a review marker for the added
+  part, the plan says so and offers that field update as its own operation.
 - Observation confirms exactly the approved new card rows: one per approved
   slot, new card IDs, new-card scheduling and no review history. Every
   existing card row, review log, note ID, GUID, LatinitasID, Personal Notes
@@ -52,6 +56,16 @@ already requires expected-row enumeration for card additions.
   the remaining limits.
 
 ## Verification Notes
+
+Test each refusal and stale case through the public managed commands. Update the
+`new-slot` case in `scripts/check-managed-anki.py`, which asserts that additions are
+unsupported, and run it natively:
+`uv run --with anki==26.9.3 python scripts/check-managed-anki.py --output-dir <new-dir>`.
+Correct the text that calls additions unsupported in
+`docs/managed-capture-and-adoption.md` and
+`docs/destination-snapshots-and-file-transport.md`. Leave the preview text in
+`commands/principal_parts.py`, because the frozen v0.4.0 goldens contain it. Run the mandatory ruff → mypy → pytest chain. Follow the spec's compatibility,
+evidence and permission requirements.
 
 ## Implementation Notes
 

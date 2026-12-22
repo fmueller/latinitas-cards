@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.1.md#nominal-lexical-forms
 dependencies:
     - T-208-parse-confirmed-verb-variants-and-report
-updated_at: "2026-11-05T22:11:24Z"
+updated_at: "2026-12-22T00:40:00Z"
 ---
 
 # T-209-generate-reviewed-nominal-completion-and Generate reviewed nominal completion and recognition cards
@@ -27,6 +27,11 @@ role/layout contracts. Own profile routing and card/template consumers after par
   forms, in completion and recognition with German role/gender labels.
 - Preview separates nominal/verb eligible, withheld and skipped counts. Preserve
   verb output, identities and ordinals; new layouts use explicit setup/migration.
+- A verb-only profile keeps its registry digest, columns, golden bytes and existing
+  checkpoint without fresh-import approval, as T-206's approved layout defines.
+  Recorded verb decisions stay valid, and enabling nominal cards on an existing verb
+  profile keeps its checkpoint.
+- Apply the Meaning settings to nominal cards as the approved contract states.
 
 ## Verification Notes
 

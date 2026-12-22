@@ -5,9 +5,9 @@ status: todo
 priority: high
 spec_ref: specs/v0.5.1.md#withheld-analysis-presentation
 dependencies:
-    - T-211-propose-cited-morphology-and-reuse-reviewed
+    - T-210-round-trip-individually-attested-claim-review
     - T-198-present-acceptance-evidence-and-morphology-without
-updated_at: "2026-11-05T22:11:24Z"
+updated_at: "2026-12-22T00:40:00Z"
 ---
 
 # T-212-hide-withheld-morphology-through-persisted Hide withheld morphology through persisted presentation settings
@@ -19,7 +19,9 @@ managed CSS/layout contracts. Preserve the old default.
 
 ## Acceptance
 
-- Persist presentation mode. Hide mode contains no withheld placeholders; neutral
+- Cover the answer panel, the Principal Parts field and serialized analysis data. A
+  completion front keeps its neutral review marker for a withheld role.
+- Persist presentation mode. Hide mode contains no withheld placeholders there; neutral
   mode shows at most one line. Accepted analysis remains visible in mixed cards.
 - Hiding never accepts claims, changes decisions or unlocks cards. Preserve identity
   and retained fields; installed-template changes require explicit migration.

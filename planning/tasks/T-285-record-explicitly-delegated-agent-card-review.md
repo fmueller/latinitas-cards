@@ -2,24 +2,26 @@
 id: T-285-record-explicitly-delegated-agent-card-review
 title: Record explicitly delegated agent card review
 status: todo
-priority: medium
+priority: high
 spec_ref: specs/v0.5.1.md#delegated-agent-review
 dependencies:
     - T-207-approve-deck-workflow-contract-and-calibration
-    - T-284-separate-prompt-meaning-from-answer-disclosure
-updated_at: "2026-12-08T23:41:42Z"
+    - T-294-disclose-meaning-on-the-answer-side
+updated_at: "2026-12-22T00:40:00Z"
 ---
 
 # T-285-record-explicitly-delegated-agent-card-review Record explicitly delegated agent card review
 
 ## Description
 
-Deliver FR-10 through the approved shared decision adapters, acceptance readers
-and pipeline public review/preview/export/report commands. Reuse the existing store.
+Deliver FR-10 for pipeline cards through the approved shared decision adapters,
+acceptance readers and pipeline public review/preview/export/report commands. T-295
+owns the bridge for externally authored cards. Reuse the existing store.
 T-206 encodes FR-10's confirmed mandate, independent-check and input-path policy in
 versioned schemas/commands/adapters; T-207 approves those exact technical revisions.
 Do not invent policy in this consumer.
-Run after T-284 to serialize overlapping profile/presentation/export contracts.
+Runs second because the spec makes it the must-have after FR-9. Stop when a pipeline
+card passes review, export, refusal and revocation.
 
 ## Acceptance
 
@@ -41,23 +43,27 @@ Run after T-284 to serialize overlapping profile/presentation/export contracts.
 - Retain source justification and CLTK disagreements. Test partial batch progress,
   same-session review refusal, unresolved two-versus-one disagreement, explicit expiry,
   no artificial expiry for unchanged mandates and affected-only policy/reference drift.
+- After a mandate extension, refuse old bindings that lack current scope validation.
+  Refuse `curated/1` cards even under a mandate for all recipes.
+- Store the reviewer's exact input or match its digest to a regenerable verdict-free
+  packet, and refuse input that contains the author's verdict. State that session
+  identity is self-asserted.
+- An unrelated package code change keeps decisions valid; a changed checking rule
+  invalidates affected ones without a manual version change.
 - Reuse and revocation emit receipt/manual handoff obligations without claiming an
   installed Anki change. Existing automatic/human records and historical readers
   remain compatible or explicitly refuse unsupported versions, never relabel them.
-- Support pipeline cards and a current-format external-authored bridge under approved
-  T-206 contracts, with bound positive/changed-content/provenance refusal journeys.
-  Reject unscoped kinds/versions. Structural authored validation is not an acceptance
-  seal. No new dispatch/spending/import/destination-edit grant follows from review.
+- Reject unscoped kinds/versions, including authored input until T-295. No new
+  dispatch/spending/import/destination-edit grant follows from review.
 
 ## Verification Notes
 
 Use public commands and persisted records/receipts for the positive and negative
 matrix in FR-10; preserve historical reader and human/automatic compatibility tests.
 Read FR-10, the approved T-206 delegation contract, acceptance.py, shared decision
-adapters, pipeline command seams and current authored import/render/export seams.
-One review-to-export slice stops at offline handoff; T-216 owns integrated native
-qualification. Context fit is unverified because executor capacity is unknown;
-if the approved bridge cannot fit this cycle, split it before execution rather than
-drop its positive acceptance. No actual provider/network or private data required.
+adapters and pipeline command seams. One review-to-export slice stops at offline
+handoff; T-216 owns integrated native qualification. Context fit is unverified
+because executor capacity is unknown. No actual provider/network or private data
+required. Run the mandatory ruff → mypy → pytest chain.
 
 ## Implementation Notes

@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.1.md#delivery-and-acceptance-plan
 dependencies:
     - T-206-design-deck-workflow-follow-up-contracts
-updated_at: "2026-11-05T22:11:32Z"
+updated_at: "2026-12-22T00:40:00Z"
 ---
 
 # T-207-approve-deck-workflow-contract-and-calibration Approve deck workflow contract and calibration revisions
@@ -14,13 +14,15 @@ updated_at: "2026-11-05T22:11:32Z"
 ## Description
 
 Maintainer-only exact-revision approval gate. Remain blocked until the maintainer
-decides; completing contract drafting is not approval.
+decides; completing contract drafting is not approval. The blocker text recorded
+below predates the calibration split; this section defines the gate.
 
 ## Acceptance
 
-- Record explicit maintainer acceptance of exact contract and independently judged
-  evaluation revisions, reference rights, source-stream authority and review-state
-  migration. Unsupported/inconclusive calibration blocks dependent work.
+- Record explicit maintainer acceptance of the exact shared contract revision from
+  T-206, including source-stream authority and review-state migration. Calibration,
+  reference rights and evaluation evidence are decided separately in T-291 and do
+  not hold up this gate.
 - Resolve consequential choices before consumers and preserve T-186/T-205 authority.
   Planning-package approval does not approve these future design artifacts.
 - Record schemas/upgrades, ownership and compatibility/native evidence requirements.

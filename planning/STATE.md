@@ -1,14 +1,15 @@
 ---
 schema_version: 1
-updated_at: "2026-12-12T23:10:50Z"
-active_spec_version: v0.5.0
-active_spec_path: specs/v0.5.0.md
+updated_at: "2026-12-22T00:46:46Z"
+active_spec_version: v0.5.1
+active_spec_path: specs/v0.5.1.md
 current_task: ""
 current_task_title: ""
 status_summary: blocked
 blockers:
     - 'T-207-approve-deck-workflow-contract-and-calibration: maintainer-only contract approval: accept exact follow-up schemas, source-stream authority and independently judged calibration revisions before consumers'
-next_action: Resolve blocker on T-207-approve-deck-workflow-contract-and-calibration
+    - 'T-291-approve-calibration-reference-and-evaluation: maintainer-only calibration approval: accept the exact T-290 reference, rights, evaluation criteria and judges, or record calibration as not evaluable'
+next_action: 'Start task T-206-design-deck-workflow-follow-up-contracts: Design deck workflow follow-up contracts'
 last_verification_result: pass for T-289-replay-reconciled-offline-exports at 2026-12-12T23:10:50Z
 relevant_artifacts: []
 continuation_notes:
@@ -19,7 +20,7 @@ continuation_notes:
 
 ## Active Spec
 
-- `specs/v0.5.0.md`
+- `specs/v0.5.1.md`
 
 ## Current Focus
 
@@ -32,6 +33,7 @@ continuation_notes:
 ## Blockers
 
 - T-207-approve-deck-workflow-contract-and-calibration: maintainer-only contract approval: accept exact follow-up schemas, source-stream authority and independently judged calibration revisions before consumers
+- T-291-approve-calibration-reference-and-evaluation: maintainer-only calibration approval: accept the exact T-290 reference, rights, evaluation criteria and judges, or record calibration as not evaluable
 
 ## Last Verification
 
@@ -39,7 +41,7 @@ continuation_notes:
 
 ## Next Action
 
-- Resolve blocker on T-207-approve-deck-workflow-contract-and-calibration
+- Start task T-206-design-deck-workflow-follow-up-contracts: Design deck workflow follow-up contracts
 
 ## Relevant Artifacts
 
@@ -51,8 +53,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 18
+- todo: 26
 - in_progress: 0
 - completed: 269
-- blocked: 1
+- blocked: 2
 - cancelled: 0
