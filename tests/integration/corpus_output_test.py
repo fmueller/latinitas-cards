@@ -11,6 +11,7 @@ from typing import Any, cast
 import pytest
 from corpus_exercises_test import profile
 from corpus_facts_test import Fixture, morph, text
+from source_guard_helpers import active_source_tree
 from typer.testing import CliRunner
 
 from latinitas_cards import preview_export
@@ -395,7 +396,7 @@ def translation_equalities(source: str) -> list[tuple[str, str]]:
         for child in ast.iter_child_nodes(node):
             collect(child, owner)
 
-    collect(ast.parse(source))
+    collect(active_source_tree(source, count_once=True))
     found: list[tuple[str, str]] = []
     for owner, nodes in scopes.items():
         aliases = payloads.copy()
@@ -542,3 +543,16 @@ def test_no_translation_string_grading_in_source() -> None:
 def test_translation_equality_controls(body: str, expected: list[str]) -> None:
     source = "def grade(candidate, submitted):\n" + "\n".join(f"    {line}" for line in body.splitlines())
     assert translation_equalities(source) == [("grade", expression) for expression in expected]
+
+
+def test_translation_inventory_counts_instrumented_functions_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    body = "(answer, given):\n    return answer == given\n"
+    changed = body.replace("==", "!=")
+    source = (
+        f"@_mutmut_mutated(mutants_x_grade__mutmut)\ndef grade{body}"
+        f"def x_grade__mutmut_orig{body}def x_grade__mutmut_1{changed}"
+    )
+    monkeypatch.delenv("MUTANT_UNDER_TEST", raising=False)  # Set for every test under mutmut.
+    assert len(translation_equalities(source)) == 3
+    monkeypatch.setenv("MUTANT_UNDER_TEST", "stats")
+    assert translation_equalities(source) == [("grade", "answer == given")]

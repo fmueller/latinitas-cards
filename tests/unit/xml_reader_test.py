@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from source_guard_helpers import active_source_tree
 
 from latinitas_cards.cli_contract import Code, ContractError
 from latinitas_cards.xml_reader import XmlEventReader
@@ -151,7 +152,7 @@ def test_only_the_shared_module_creates_expat_parsers() -> None:
     creators = []
     for path in sorted((ROOT / "src/latinitas_cards").rglob("*.py")):
         source = path.read_text()
-        for node in ast.walk(ast.parse(source)):
+        for node in ast.walk(active_source_tree(source, count_once=True)):
             if isinstance(node, ast.Attribute) and node.attr == "ParserCreate":
                 creators.append(path.name)
             # cltk_isolation's security-event pipe reader shares the name but parses no XML.

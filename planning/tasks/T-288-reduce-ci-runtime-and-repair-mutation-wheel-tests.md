@@ -49,6 +49,25 @@ mutation completeness checks. Leave application and layout code alone.
 - After rebasing onto ef8d252, Ruff, mypy, workflow guards, Taskrail validation
   and 156 focused checks covering both CI and destination updates passed.
   Independent review and Taskrail completion remain outstanding.
+- Run 50718632985 on 3fdc377 failed in every shard. Shards 0 to 6 stopped
+  while gathering statistics because the translation comparison guard counted
+  mutmut's function copies. Shard 7 hit the 345-minute step limit with 1,100
+  of 4,042 mutants unchecked; its baselines alone took 202 minutes.
+- Diagnostic run 50934482184 kept going after failures. It found one more
+  guard with the same fault, the expat parser guard in shard 4. Its other
+  failures came from the diagnostic's own PYTHONPATH; those tests pass on
+  instrumented code when run the way mutmut runs them.
+- Both guards now count each original function once under mutmut. Their
+  expected inventories and ordinary runs are unchanged. Independent review
+  confirmed this over all modules and found that the new regression test
+  failed under mutmut; that test is corrected.
+- Eight shards cannot finish at the current cost. Random samples of 24 to 224
+  mutants per shard project roughly 26 to 470 four-core hours per shard and
+  about 1,100 in total, against about 2.4 available per shard after the
+  baselines. Samples are small and still-running mutants were cut off, so
+  these are rough and probably low. Of 4,419 tests, 66 take 63% of test time.
+- Hosted confirmation of all eight shards and Taskrail completion remain
+  outstanding until the maintainer decides how to fit the campaign.
 
 ## Implementation Notes
 
