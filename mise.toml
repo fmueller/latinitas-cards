@@ -20,12 +20,8 @@ run = [
 ]
 
 [tasks."test:mutate"]
-description = "Mutate Python modules changed from BASE (default: main)"
+description = "Mutate Python modules changed from BASE (default: main) against the unit tests"
 run = "bash scripts/mutate-diff.sh"
-
-[tasks."test:mutate:gate"]
-description = "Run and validate the complete report-only mutation baseline"
-run = "bash scripts/mutate-all.sh"
 
 [tasks.check]
 description = "Run the full local gate mirroring the CI checks"

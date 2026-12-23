@@ -20,8 +20,8 @@ setup and evidence-supported pruning for T-239. No tests have been deleted.
 
 The dev environment pins mutmut 3.8.1. Version 3.8.0 failed statistics collection
 with pytest 9.2 because it accessed removed `item._nodeid`; 3.8.1 uses `item.nodeid`.
-Keep the root mutation configuration for the existing broader workflow. Run this
-calibration in an ignored copy so its selection does not replace that workflow.
+The root mutation configuration serves `mise run test:mutate`. Run this
+calibration in an ignored copy so its selection does not replace that one.
 No hosted inference is involved; the selected journeys use synthetic local HTTP.
 
 From the repository root, prepare a fresh disposable workspace:

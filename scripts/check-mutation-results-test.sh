@@ -102,5 +102,4 @@ if printf '%s\n' "$weak" | bash "$checker" --floor 70 >/dev/null 2>&1; then
 fi
 
 bash "$script_dir/mutate-diff-test.sh"
-bash "$script_dir/mutate-all-test.sh"
 printf 'mutation result checks passed\n'

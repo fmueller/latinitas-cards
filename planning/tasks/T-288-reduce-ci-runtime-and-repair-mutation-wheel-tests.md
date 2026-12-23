@@ -12,18 +12,23 @@ updated_at: "2026-12-12T21:05:21Z"
 
 ## Description
 
-Restore the weekly mutation baseline and reduce integration wall time for
-the whole-spec checks. Keep the same tests, both Python versions, and all
-mutation completeness checks. Leave application and layout code alone.
+Reduce integration wall time for the whole-spec checks and keep mutation testing
+at a cost its results justify. Keep the same tests in ordinary CI and both Python
+versions. Leave application and layout code alone.
+
+The task first aimed to restore the weekly full campaign. On 2026-12-22 the
+maintainer delegated the cost decision, and the campaign was retired in favour of
+on-demand runs. `docs/mutation-testing.md` records the reasons.
 
 ## Acceptance
 
 - Exercise the isolated wheel under instrumentation and with ordinary runtime
   dependencies. Keep all reference integrity checks and isolated imports.
-- Allow coverage, statistics and clean tests to run before the mutant campaign.
-  Still fail on interruption, unchecked mutants or missing reports.
+- Remove the weekly campaign with its sharding and summary code. `mise run
+  test:mutate` stays, uses the unit tests and still fails on interruption,
+  unchecked mutants or missing results.
 - Compare integration timings and test identities on Python 3.13 and 3.14.
-  Confirm the full build and all eight mutation shards on hosted runners.
+  Confirm the full build on hosted runners.
 
 ## Verification Notes
 
@@ -66,8 +71,9 @@ mutation completeness checks. Leave application and layout code alone.
   about 1,100 in total, against about 2.4 available per shard after the
   baselines. Samples are small and still-running mutants were cut off, so
   these are rough and probably low. Of 4,419 tests, 66 take 63% of test time.
-- Hosted confirmation of all eight shards and Taskrail completion remain
-  outstanding until the maintainer decides how to fit the campaign.
+- The build for 9f6ce2f passed on both Python versions (run 50973130605).
+- After retiring the campaign, ruff, mypy and the full suite passed locally: 4,477
+  passed, 29 skipped.
 
 ## Implementation Notes
 
