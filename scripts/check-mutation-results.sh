@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Validate and summarize the raw statuses from a completed mutmut run.
 #
-# This initial policy is deliberately report-only for efficacy. It fails when
-# results are absent or incomplete, but it does not copy a numerical floor from
-# another project before Latinitas Cards has a clean baseline of its own.
+# Efficacy is report-only: there is no score target (docs/mutation-testing.md).
+# Missing or incomplete results and unknown statuses fail.
 #
 # Reads `mutmut results --all true` on stdin, or runs it when given no input.
 # Repeat --module with exact dotted module names for a differential run.

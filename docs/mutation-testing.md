@@ -22,16 +22,21 @@ BASE=origin/main mise run test:mutate
 
 The run uses the merge base, maps changed files to exact module names and ignores
 unrelated cached outcomes. One changed module with 252 mutants took 13 minutes on
-two CPUs, including preparation. The command removes `mutants/mutmut-stats.json`
-first, so that mutmut rebuilds its map from tests to mutants without discarding
-other results. Unchecked, interrupted or unknown outcomes fail the command.
-Survivors do not.
+two CPUs, including preparation. The command first removes
+`mutants/mutmut-stats.json` and the cached mutants of the changed modules, so that
+mutmut maps tests to mutants again and an interrupted run cannot pass on earlier
+results. Unchecked or interrupted mutants, missing results and unknown statuses fail
+the command. Survivors and crashed mutants (`segfault`, `suspicious`) are reported
+without failing it. Delete `mutants/` after switching or updating branches, removing
+tests or changing package data, because mutmut can reuse old copies.
 
 `tool.mutmut` selects `tests/unit` and mutates only lines those tests execute.
-A module without such lines reports missing results, which is not evidence about
-its tests. For modules covered by integration tests, select the few tests that own
-the behavior in a disposable copy. [The scoped adapter](../mutation/setup.md) has a
-worked example.
+The command fails for a changed module that yields no mutants, with `missing results`
+or with mutmut's `nothing matches` when no changed module yields any. Neither is
+evidence about its tests. For modules covered by integration tests, select the few
+tests that own the behavior in a disposable copy. [The scoped adapter](../mutation/setup.md)
+has a worked example. If those tests read repository files, copy the whole repository
+and keep the root `also_copy` list.
 
 `tool.mutmut.also_copy` lists repository files that tests read inside mutmut's
 sandbox. Keep it in sync with `tests/unit/mutation_config_test.py`. Copy
@@ -46,8 +51,8 @@ suite in eight shards. It was retired because its cost outgrew its use:
 - The complete run on 2026-10-24 left 5,655 of 24,501 mutants undetected. No task
   followed up on them. Fixing the campaign itself took several.
 - By 2026-12-22 the code had 60,299 covered mutants. Small random samples put a
-  full run at roughly 1,100 four-core hours. The eight shards had about 20 left
-  after their baselines.
+  full run at roughly 1,100 four-core hours. The eight shards had at most about 20
+  left after their baselines.
 
 Scoped runs did pay off: a 10-minute run of one reader found a missing rejection
 test. Reconsider a scheduled run only if its results have an owner and it fits in

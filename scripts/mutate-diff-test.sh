@@ -21,6 +21,9 @@ printf '%s\n' "$*" >>"$MUTATION_CALLS"
 case "$*" in
   "$EXPECTED_RUN")
     [ ! -e mutants/mutmut-stats.json ] || echo 'stale stats' >>"$MUTATION_CALLS"
+    for stale in mutants/src/latinitas_cards/cli.py*; do
+      [ ! -e "$stale" ] || echo 'stale verdicts' >>"$MUTATION_CALLS"
+    done
     exit "${RUN_STATUS:-0}" ;;
   'run mutmut results --all true') cat "$MUTATION_FIXTURE"; exit "${RESULT_STATUS:-0}" ;;
   *) exit 2 ;;
@@ -28,11 +31,11 @@ esac
 SH
 chmod +x "$tmp/bin/"*
 export PATH="$tmp/bin:$PATH"
-mkdir -p "$tmp/project/mutants/src"
+mkdir -p "$tmp/project/mutants/src/latinitas_cards"
 cd "$tmp/project"
 
 printf '{}\n' >mutants/mutmut-stats.json
-touch mutants/src/kept
+touch mutants/src/latinitas_cards/{cli,cloze}.py{,.meta,.spans}
 for i in $(seq 1 10); do
   status=survived
   [ "$i" -le 3 ] && status=killed
@@ -51,7 +54,14 @@ if grep -Fx 'stale stats' "$MUTATION_CALLS" >/dev/null || [ -e mutants/mutmut-st
   echo 'FAIL: differential run reused a stale mutmut stats cache' >&2
   exit 1
 fi
-[ -e mutants/src/kept ] || { echo 'FAIL: removed more than the stats cache'; exit 1; }
+# An interrupted mutmut run exits 0 and leaves earlier verdicts in place.
+if grep -Fx 'stale verdicts' "$MUTATION_CALLS" >/dev/null; then
+  echo 'FAIL: differential run kept earlier verdicts for a selected module' >&2
+  exit 1
+fi
+for kept in mutants/src/latinitas_cards/cloze.py{,.meta,.spans}; do
+  [ -e "$kept" ] || { echo 'FAIL: removed the cache of an unselected module'; exit 1; }
+done
 
 for variable in RUN_STATUS RESULT_STATUS; do
   if env "$variable=7" bash "$script_dir/mutate-diff.sh" >"$tmp/output" 2>&1; then

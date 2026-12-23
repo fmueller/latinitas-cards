@@ -71,7 +71,7 @@ for representation in direct continued folded '|-' '|2-' '|-2' block block-bare 
     done
   done
 done
-for entry in 'build.yml|id-token: write' 'mutation.yml|pypa/gh-action-pypi-publish@bad' \
+for entry in 'build.yml|id-token: write' 'caches.yml|pypa/gh-action-pypi-publish@bad' \
   'extra.yml|twine upload dist/*' 'extra.yaml|uv publish' 'extra.yaml|environment: pypi' \
   'build.yml|permissions: {"id-token": "write"}' "extra.yaml|permissions: {'id-token': 'write'}"; do
   fresh

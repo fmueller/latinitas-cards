@@ -15,6 +15,7 @@ grep -F 'testpaths = ["tests"]' "$root/pyproject.toml" >/dev/null || fail 'pytes
 grep -F 'name = "mutmut"' "$root/uv.lock" >/dev/null || fail 'mutmut is absent from the lock'
 
 grep -F '[tasks."test:mutate"]' "$root/mise.toml" >/dev/null || fail 'differential mutation task is missing'
+grep -F 'run = "bash scripts/mutate-diff.sh"' "$root/mise.toml" >/dev/null || fail 'mutation task bypasses the fail-closed wrapper'
 grep -F 'bash scripts/check-mutation-results-test.sh' "$root/mise.toml" >/dev/null || fail 'result checks are absent from the ordinary gate'
 grep -F 'bash scripts/check-mutation-config-test.sh' "$root/mise.toml" >/dev/null || fail 'configuration checks are absent from the ordinary gate'
 

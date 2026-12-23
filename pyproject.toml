@@ -91,7 +91,7 @@ pythonpath = ["tests"]
 [tool.mutmut]
 source_paths = ["src/latinitas_cards/"]
 mutate_only_covered_lines = true
-# The full suite makes one mutant cost minutes. See docs/mutation-testing.md.
+# With the full suite, mutants average minutes each. See docs/mutation-testing.md.
 pytest_add_cli_args_test_selection = ["tests/unit"]
 # Repository-file assertions run from inside mutmut's sandbox too.
 also_copy = [

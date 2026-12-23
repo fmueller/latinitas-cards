@@ -31,13 +31,15 @@ while IFS= read -r path; do
     patterns+=("$module.*")
   fi
   scope+=(--module "$module")
+  # An interrupted mutmut run exits 0, so earlier verdicts would read as complete.
+  rm -f "mutants/$path"{,.meta,.spans}
 done <<<"$changed"
 
 echo "mutate-diff: mutating ${#patterns[@]} module(s) changed since $base"
 printf '  %s\n' "${patterns[@]}"
 
 # Rebuild mutmut test-to-mutant coverage so existing tests are considered for
-# newly added functions. Keep other cached mutant state for faster iteration.
+# newly added functions. Keep unselected modules' mutants for faster iteration.
 rm -f mutants/mutmut-stats.json
 uv run mutmut run "${patterns[@]}"
 uv run mutmut results --all true | bash "$(dirname "${BASH_SOURCE[0]}")/check-mutation-results.sh" "${scope[@]}"
