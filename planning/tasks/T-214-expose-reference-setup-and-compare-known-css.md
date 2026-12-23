@@ -7,7 +7,7 @@ spec_ref: specs/v0.5.1.md#reference-setup-and-css-diagnostics
 dependencies:
     - T-213-retain-checkpoints-and-valid-reviews-across
     - T-294-disclose-meaning-on-the-answer-side
-updated_at: "2026-12-22T00:40:00Z"
+updated_at: "2026-12-22T23:45:00Z"
 ---
 
 # T-214-expose-reference-setup-and-compare-known-css Expose reference setup and compare known CSS versions
@@ -26,6 +26,9 @@ canonical generator, including nominal layout versions. No direct Anki writes.
 - inspect/preview require exact fields/templates before reporting known-old versus
   current CSS. Distinguish custom/unknown CSS and nonmatching templates; CSV-only
   comparison reports unavailable.
+- Store the text or digest of every earlier released CSS version in the package. The
+  code holds only the current one; recover the others from the Git history of
+  `reference_templates.py` and test each against the released text.
 - Never imply inspection of an unseen destination or replace custom CSS. Empty-model
   APKG is not required and must not be promised without native evidence.
 

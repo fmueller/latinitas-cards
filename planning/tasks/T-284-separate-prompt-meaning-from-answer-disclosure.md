@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.1.md#independent-meaning-presentation
 dependencies:
     - T-207-approve-deck-workflow-contract-and-calibration
-updated_at: "2026-12-22T00:40:00Z"
+updated_at: "2026-12-22T23:45:00Z"
 ---
 
 # T-284-separate-prompt-meaning-from-answer-disclosure Separate prompt meaning from answer disclosure
@@ -23,6 +23,8 @@ settings keep decisions valid.
 
 - Persist front-meaning visibility under the approved profile contract, with an
   explicit command override. Unchanged profiles keep their exact output.
+- Choose the setting the way T-206's approved contract defines, through public `setup`.
+  Reconfiguring keeps the saved value unless changed.
 - Completion and recognition fronts omit hidden Meaning entirely, including hidden
   markup and accessibility labels. The back still shows it as today, and stored
   Meaning stays intact. Cover empty Meaning, saved reopen and override precedence.

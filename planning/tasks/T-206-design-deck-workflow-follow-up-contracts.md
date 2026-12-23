@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.1.md#delivery-and-acceptance-plan
 dependencies:
     - T-186-approve-v0-5-0-contracts-and-evaluation-policy
-updated_at: "2026-12-22T00:40:00Z"
+updated_at: "2026-12-22T23:45:00Z"
 ---
 
 # T-206-design-deck-workflow-follow-up-contracts Design deck workflow follow-up contracts
@@ -61,6 +61,12 @@ this task's Implementation Notes.
   discovery/reattachment through approved decision adapters, never a second store.
 - Define canonical reference output/CSS comparison, persisted terminology provenance
   and JSON suffix warnings.
+- Define how a learner turns on each new profile setting: `setup` options and prompts,
+  what reconfiguration preserves, and any setting that stays a documented profile edit.
+  Cover the existing `pipe_alternatives` and `trailing_poet_hint`, which `setup` cannot
+  set today.
+- State for each new or changed layout how `known_layouts()` recognizes it, and whether
+  managed capture and planning still accept the previous layout.
 - Supply valid/invalid payloads, compatibility fixtures and exact contract revisions.
   Assign one owning task at a time for each shared module: `profile.py`, `cards.py`,
   `reference_templates.py`, `checkpoint.py`, `claim_review.py`, `claim_sidecar.py`,

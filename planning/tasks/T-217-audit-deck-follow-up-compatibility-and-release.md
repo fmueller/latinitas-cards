@@ -7,7 +7,7 @@ spec_ref: specs/v0.5.1.md#delivery-and-acceptance-plan
 dependencies:
     - T-298-requalify-bounded-automatic-acceptance
     - T-204-check-v0-5-0-release-readiness-without-publication
-updated_at: "2026-12-22T00:40:00Z"
+updated_at: "2026-12-22T23:45:00Z"
 ---
 
 # T-217-audit-deck-follow-up-compatibility-and-release Audit deck follow-up compatibility and release readiness
@@ -41,6 +41,9 @@ This task grants no publication authority.
   disabled calibration or withheld automatic acceptance as a release limitation. State
   that human pipeline reviews are needed again after the upgrade, and the `-` change. Build/install/check artifacts and record
   hashes and mandatory-chain results on the same candidate.
+- Document whether v0.5.0 can read a profile saved by v0.5.1, with and without new
+  settings, and how to go back. Test it with the released v0.5.0 package; its profile
+  models reject unknown settings.
 - Do not publish/tag/push/trigger releases or unblock maintainer gates. Publication
   requires a separate authorized release task/procedure after readiness.
 

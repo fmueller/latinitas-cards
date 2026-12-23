@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.1.md#independent-meaning-presentation
 dependencies:
     - T-284-separate-prompt-meaning-from-answer-disclosure
-updated_at: "2026-12-22T00:40:00Z"
+updated_at: "2026-12-22T23:45:00Z"
 ---
 
 # T-294-disclose-meaning-on-the-answer-side Disclose meaning on the answer side
@@ -26,6 +26,9 @@ Own reference_templates.py until T-214 publishes the result.
   grading, and ordinary review keys still work. The front leaks no meaning.
 - Preserve note/card identities, verb ordinals, warnings and evidence. Publish explicit
   layout and manual update instructions; never install or replace templates.
+- Choose the back disclosure through public `setup`, as T-206's approved contract
+  defines. Register the changed layout as a managed layout: capture and planning
+  recognize it and handle the previous layout as the contract states.
 - Reject incompatible or stale update inputs with actionable diagnostics, and describe
   rollback from a closed-collection backup.
 

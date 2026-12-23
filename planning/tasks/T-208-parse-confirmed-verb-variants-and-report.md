@@ -7,7 +7,7 @@ spec_ref: specs/v0.5.1.md#verb-parsing-and-skip-reports
 dependencies:
     - T-207-approve-deck-workflow-contract-and-calibration
     - T-285-record-explicitly-delegated-agent-card-review
-updated_at: "2026-12-22T00:40:00Z"
+updated_at: "2026-12-22T23:45:00Z"
 ---
 
 # T-208-parse-confirmed-verb-variants-and-report Parse confirmed verb variants and report exhaustive skips
@@ -39,6 +39,8 @@ exclusions behave as specified in `preview` and `generate`.
   but retain source fields/provenance, verified before/after; no cleaned substitutes.
   Use the reconstructed rows in the spec's FR-4 table and say in the fixture that they
   are reconstructed. Preserve existing macron/identity policy and review gates.
+- Turn on the normalization and compound-pipe options the way T-206's approved contract
+  defines, through public `setup`. Reconfiguring keeps saved values unless changed.
 - Enabling these options keeps unaffected claim decisions valid and existing verb
   checkpoints usable.
 - Reviewed loquī/loquor/locūtus sum and audēre/audeō/ausus sum generate cards with
