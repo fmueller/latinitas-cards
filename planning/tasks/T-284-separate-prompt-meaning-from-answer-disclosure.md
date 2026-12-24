@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.1.md#independent-meaning-presentation
 dependencies:
     - T-207-approve-deck-workflow-contract-and-calibration
-updated_at: "2026-12-24T12:37:09Z"
+updated_at: "2026-12-24T14:54:27Z"
 ---
 
 # T-284-separate-prompt-meaning-from-answer-disclosure Separate prompt meaning from answer disclosure
@@ -65,11 +65,13 @@ and the spec are unchanged. No statement in the contract had to be bent or dropp
   acceptance that now matches again. Neither version's `claims record` was seen to leave
   such a file.
 - `preview` names where the meaning setting comes from: default, profile or option.
-- During `setup --reconfigure`, choosing the saved meaning column as the lexical or
-  principal-parts field clears the meaning. A newly proposed meaning column that is
-  already in use is left out. Any other collision between an option, a proposal and a kept
+- During `setup --reconfigure`, a collision between an option, a proposal and a kept
   setting stops setup, which names both settings, the column and the options that change
-  them. A collision in the interactive answers gives the general validation error.
+  them. This includes an option that takes the saved meaning column; section 13 requires
+  it, and the first version cleared the meaning instead. If an interactive answer takes
+  that column, setup says so and asks for another meaning column or none. Another collision
+  in the answers gives the general validation error. If the saved meaning column no longer
+  exists and the newly proposed one is already in use, the meaning is left out.
 
 ### Modules edited outside section 15
 
@@ -146,5 +148,11 @@ Ruff, mypy and the whole pytest suite passed on the final code on Python 3.14: 4
 passed, 29 skipped, 1 h 30 min. Python 3.13 runs in CI. 53 tests were added and none
 removed. The `uncomment` tool for the comment check is not installed, so that check was
 skipped. Nothing was imported into Anki.
+
+A follow-up commit makes `setup --reconfigure` stop when an option takes the saved
+meaning column, and lets one test in `meaning_front_test.py` pass when the output is
+coloured, as on GitHub Actions. An independent review of the reconfigure fix found
+nothing blocking. The same full chain passed again on that code, with the same counts.
 - 2026-12-24T12:37:09Z: verification pass
 - 2026-12-24T12:37:09Z: Implemented the T-284 parts of the approved contract. Parsing baselines, the rematched list and archive-stale stay with T-208, T-292 and T-210.
+- 2026-12-24T14:54:27Z: verification pass

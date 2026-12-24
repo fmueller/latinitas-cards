@@ -1024,8 +1024,24 @@ def test_reconfigure_proposes_missing_fields_again_and_stops_on_a_setting_that_n
     # Options are judged together, not against the saved values that they replace.
     moved = _reconfigure(source, profile_path, "--meaning-field", "Reference", "--source-identity-strategy", "manifest")
     assert moved.exit_code == 0, moved.output
-    assert _reconfigure(source, profile_path, "--lexical-entry-field", "Reference").exit_code == 0
-    assert load_profile(profile_path).fields.meaning_field is None
+    # An option that takes the saved meaning column must not drop the meaning silently.
+    before = profile_path.read_bytes()
+    for option, name in (
+        ("--lexical-entry-field", "lexical_entry_field"),
+        ("--principal-parts-field", "principal_parts_field"),
+    ):
+        stopped = _reconfigure(source, profile_path, option, "Reference")
+        assert stopped.exit_code == 2, stopped.output
+        message = " ".join(stopped.output.split())
+        assert f"{name} and meaning_field would both use the column Reference" in message
+        assert f"{option}, --meaning-field or --without-meaning-field" in message
+        assert profile_path.read_bytes() == before
+    for settle, meaning in ((("--without-meaning-field",), None), (("--meaning-field", "Bedeutung"), "Bedeutung")):
+        profile_path.write_bytes(before)
+        settled = _reconfigure(source, profile_path, "--lexical-entry-field", "Reference", *settle)
+        assert settled.exit_code == 0, settled.output
+        fields = load_profile(profile_path).fields
+        assert (fields.lexical_entry_field, fields.meaning_field) == ("Reference", meaning)
 
     # Duplicate IDs must not switch the identity strategy, which would renumber every note.
     saved.apply_overrides({"fields": {"lexical_entry_field": "Latein", "meaning_field": "Bedeutung"}}).save(
@@ -1081,16 +1097,26 @@ def test_interactive_reconfigure_defaults_to_saved_values(tmp_path: Path, monkey
     shown = _reconfigure(source, profile_path, answers="\n" * 11 + "maybe\nshow\ny\n")
     assert shown.exit_code == 0, shown.output
     assert load_profile(profile_path) == saved.apply_overrides({"presentation": {"meaning_front": "show"}})
-    # A column answered for another field is no longer offered as the meaning.
+    # A column answered for another field is no longer offered as the meaning, and setup says why.
     moved = _reconfigure(source, profile_path, answers="\nGerman gloss\n" + "\n" * 9 + "y\n")
     assert moved.exit_code == 0, moved.output
     fields = load_profile(profile_path).fields
     assert (fields.lexical_entry_field, fields.meaning_field) == ("German gloss", None)
+    assert "The meaning field German gloss is now used for another field" in moved.output
     saved.save(profile_path)
     # Without a meaning field there is nothing to hide, so setup does not ask.
     cleared = _reconfigure(source, profile_path, answers="\n" * 3 + "-\n" + "\n" * 7 + "y\n")
     assert cleared.exit_code == 0, cleared.output
     assert load_profile(profile_path).fields.meaning_field is None
+
+    # The same notice follows when the earlier field choice takes the saved meaning column.
+    source.write_text('Stable ID,Wort,Forms,German gloss\ne1,dare,"dare,dō,dedī,datum",dare\n')
+    propose_profile(source).profile.apply_overrides(
+        {"fields": {"lexical_entry_field": "Gone", "meaning_field": "German gloss"}}
+    ).save(profile_path)
+    chosen = _reconfigure(source, profile_path, answers="German gloss\n" + "\n" * 11 + "y\n")
+    assert chosen.exit_code == 0, chosen.output
+    assert "The meaning field German gloss is now used for another field" in chosen.output
 
 
 def test_setup_says_that_options_without_reconfigure_are_not_saved(tmp_path: Path) -> None:

@@ -182,6 +182,7 @@ def setup(
             proposal = apply_profile_overrides(proposal, explicit_overrides)
         if not json_output:
             _print_proposal(proposal, status="proposal")
+        saved_meaning = proposal.profile.fields.meaning_field if saved_profile is not None else None
         if proposal.field_choices_required and not non_interactive and not confirm:
             proposal = _prompt_for_field_choices(proposal)
             if not json_output:
@@ -189,7 +190,7 @@ def setup(
         if proposal.field_choices_required and confirm:
             raise ProfileSetupError(_field_choice_error(proposal))
         if not non_interactive and not confirm:
-            proposal = _prompt_for_corrections(proposal, keep_meaning_field=saved_profile is not None)
+            proposal = _prompt_for_corrections(proposal, saved_meaning=saved_meaning)
             if not json_output:
                 _print_proposal(proposal, status="corrected")
         issues = profile_source_issues(proposal.profile, inspection)
@@ -402,7 +403,7 @@ def _prompt_for_names(text: str, current: tuple[str, ...]) -> tuple[str, ...]:
 
 
 def _prompt_for_corrections(
-    proposal: ProfileSetupProposal, *, keep_meaning_field: bool = False
+    proposal: ProfileSetupProposal, *, saved_meaning: str | None = None
 ) -> ProfileSetupProposal:
     if not interaction._is_interactive():
         raise interaction.prompt_required("--confirm", "--non-interactive")
@@ -410,8 +411,9 @@ def _prompt_for_corrections(
     note_type = typer.prompt("Source note type", default=current.note_type)
     lexical_field = typer.prompt("Lexical-entry field", default=current.fields.lexical_entry_field)
     principal_field = typer.prompt("Principal-parts field", default=current.fields.principal_parts_field)
-    saved_meaning = current.fields.meaning_field if keep_meaning_field else None
-    if saved_meaning in (lexical_field, principal_field):
+    if saved_meaning is not None and saved_meaning in (lexical_field, principal_field):
+        shown = safe_source_value(saved_meaning, saved_meaning)
+        typer.echo(f"The meaning field {shown} is now used for another field; choose another or none.", err=True)
         saved_meaning = None
     if saved_meaning is None:
         meaning_field = typer.prompt(

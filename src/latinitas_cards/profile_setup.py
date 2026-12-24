@@ -358,8 +358,6 @@ def reconfigure_proposal(
     chosen = overrides.fields.model_dump(exclude_unset=True) if overrides.fields is not None else {}
     chosen = {name: value for name, value in chosen.items() if value is not None or name == "meaning_field"}
     fields = {**values["fields"], **chosen}
-    if "meaning_field" not in chosen and fields["meaning_field"] in chosen.values():
-        fields["meaning_field"] = None
     values["fields"] = fields
     for name in ("lexical_entry_field", "principal_parts_field"):
         if name not in chosen and fields[name] not in available:

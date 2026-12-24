@@ -5,6 +5,7 @@ import json
 import re
 from pathlib import Path
 
+import click
 import pytest
 from typer.testing import CliRunner
 
@@ -123,5 +124,5 @@ def test_meaning_front_rejects_unknown_values_and_needs_a_profile(tmp_path: Path
     unknown = runner.invoke(app, [name, "--input", source, "--profile", deck, "--meaning-front", "maybe", *output])
     assert unknown.exit_code == 2 and "meaning_front" in unknown.output
     alone = runner.invoke(app, [name, "--input", source, "--meaning-front", "hide", *output])
-    assert alone.exit_code == 2 and "require --profile" in alone.output
+    assert alone.exit_code == 2 and "require --profile" in click.unstyle(alone.output)
     assert not (tmp_path / "out.csv").exists()
