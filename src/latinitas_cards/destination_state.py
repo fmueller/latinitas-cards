@@ -184,21 +184,28 @@ def _binding(data: dict[str, Any]) -> dict[str, Any]:
     ).payload()
 
 
-def presentation_change(before: object, after: dict[str, Any]) -> str:
-    """Explain a binding mismatch that replaced backs or CSS alone cause; empty for any other mismatch.
+def presentation_difference(expected: object, source: str, snapshot: dict[str, Any]) -> str:
+    """Explain a binding mismatch that different backs or CSS alone cause; empty for any other mismatch.
 
-    ``before`` can come from an unchecked plan, so a malformed binding is another mismatch.
+    ``source`` names where ``expected`` comes from. Either side can be the older one, so the text
+    claims no order. An unchecked plan can hold a malformed binding, which is another mismatch.
     """
-    if not isinstance(before, dict) or not isinstance(before.get("schema"), dict):
+    if not isinstance(expected, dict) or not isinstance(expected.get("schema"), dict):
         return ""
-    old, new = before["schema"], after["schema"]
-    if old == new or {**after, "schema": old} != before or _structure(old) != _structure(new):
+    wanted, found = expected["schema"], snapshot["schema"]
+    if wanted == found or {**snapshot, "schema": wanted} != expected or _structure(wanted) != _structure(found):
         return ""
-    old_backs, new_backs = captured_backs(old), captured_backs(new)
-    changed = f"card backs ({old_backs} -> {new_backs})" if old_backs != new_backs else "card backs or CSS"
+    wanted_backs, found_backs = captured_backs(wanted), captured_backs(found)
+    if wanted_backs != found_backs:
+        difference = f"card backs differ: {found_backs} in the snapshot, {wanted_backs} in the {source}"
+    else:
+        difference = f"card backs or CSS differ between the snapshot and the {source}"
+    # A request names its binding apart from the journal, so a new journal alone does not replace it.
+    use = "use the binding of a journal" if source == "binding" else "use a journal"
     return (
-        f"; the {changed} changed. Use a fresh capture; if no journal has these backs yet, "
-        "adopt it into a new journal. To finish a pending plan first, put the earlier backs and CSS back"
+        f"; the {difference}. If the snapshot is older, capture again. If the {source} is older, {use} "
+        "with the current backs and CSS; if there is none, adopt a fresh capture into a new journal. "
+        "Only to finish a pending plan, paste the backs and CSS it was made for into Anki again"
     )
 
 
@@ -361,7 +368,7 @@ def _snapshot_payload(payload: object, expected: BoundDestination | None) -> dic
     binding = _binding(data)
     if expected is not None and binding != (wanted := expected.payload()):
         raise ReconciliationRequired(
-            "wrong destination/schema/managed-set binding" + presentation_change(wanted, binding)
+            "wrong destination/schema/managed-set binding" + presentation_difference(wanted, "binding", binding)
         )
     if data.get("version") != 1 or data.get("complete") is not True or data.get("fresh") is not True:
         raise ReconciliationRequired("incomplete, stale, or unknown snapshot")
@@ -672,7 +679,7 @@ def observe(
     if observed_data is not None:
         if (observed := _binding(observed_data)) != result["binding"]:
             raise ReconciliationRequired(
-                "wrong observed destination" + presentation_change(result["binding"], observed)
+                "wrong observed destination" + presentation_difference(result["binding"], "journal", observed)
             )
         notes = {note["identity"]: note for note in observed_data["notes"]}
     advanced = False
@@ -742,7 +749,7 @@ def review_reconciliation(
     previous = _state(state)
     if previous["binding"] != (current := _binding(snapshot.payload)):
         raise ReconciliationRequired(
-            "wrong reconciliation destination" + presentation_change(previous["binding"], current)
+            "wrong reconciliation destination" + presentation_difference(previous["binding"], "journal", current)
         )
     result = adopt(snapshot, ownership, approval)
     result["version"] = previous["version"] + 1

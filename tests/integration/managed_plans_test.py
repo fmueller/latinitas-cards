@@ -338,16 +338,45 @@ def test_replaced_backs_make_earlier_evidence_stale_and_say_what_to_do() -> None
     before, state = fixture(generated())
     after = with_backs(before, REFERENCE_BACK_VARIANTS["disclosure-de-1"])
     proposal = request(before)
-    plan = compose_plan(before, state, [proposal], {})
-    operations = [op["id"] for op in plan["notes"][0]["operations"] if op.get("field") == "Meaning"]
-    approval = approve_plan(plan, operations, "reviewed")
-    remedy = "card backs.*inline-1 -> disclosure-de-1.*if no journal has these backs yet.*new journal"
-    with pytest.raises(ReconciliationRequired, match=f"stale snapshot.*{remedy}"):
-        verify_approval(plan, approval, after, state)
-    with pytest.raises(ReconciliationRequired, match=f"wrong destination.*{remedy}"):
-        compose_plan(after, state, [proposal], {})
-    with pytest.raises(ReconciliationRequired, match=f"wrong destination.*{remedy}"):
-        read_snapshot(after.payload, BoundDestination(**state["binding"]))
+    ownership: dict[str, list[str]] = {
+        key: [] for key in ("source_tags", "configured_tags", "keep_tags", "keep_fields")
+    }
+    adopted = adopt(after, {proposal["identity"]: ownership}, "reviewed")
+
+    def approved(snapshot: DestinationSnapshot, journal: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+        plan = compose_plan(snapshot, journal, [proposal], {})
+        operations = [op["id"] for op in plan["notes"][0]["operations"] if op.get("field") == "Meaning"]
+        return plan, approve_plan(plan, operations, "reviewed")
+
+    # Either side can be the older one, so the error names both and gives a step for each case.
+    for snapshot, has, other, journal, expected in (
+        (after, "disclosure-de-1", before, state, "inline-1"),
+        (before, "inline-1", after, adopted, "disclosure-de-1"),
+    ):
+        differ = f"card backs differ: {has} in the snapshot, {expected} in the"
+        steps = (
+            "If the snapshot is older, capture again. If the {0} is older, use {1} with .*new journal. "
+            "Only to finish a pending plan"
+        )
+        plan, approval = approved(other, journal)
+        with pytest.raises(
+            ReconciliationRequired, match=f"stale snapshot.*{differ} plan. {steps.format('plan', 'a journal')}"
+        ):
+            verify_approval(plan, approval, snapshot, journal)
+        with pytest.raises(
+            ReconciliationRequired, match=f"wrong dest.*{differ} journal. {steps.format('journal', 'a journal')}"
+        ):
+            compose_plan(snapshot, journal, [proposal], {})
+        with pytest.raises(
+            ReconciliationRequired,
+            match=f"wrong dest.*{differ} binding. {steps.format('binding', 'the binding of a journal')}",
+        ):
+            read_snapshot(snapshot.payload, BoundDestination(**journal["binding"]))
+    styled = before.payload
+    styled["schema"]["css_digest"] = "0" * 64
+    with pytest.raises(ReconciliationRequired, match="card backs or CSS differ between the snapshot and the journal"):
+        compose_plan(DestinationSnapshot(json.dumps(styled)), state, [proposal], {})
+    plan, approval = approved(before, state)
     # A malformed plan is refused like any other mismatch.
     malformed: tuple[object, ...] = (None, {}, plan["binding"] | {"schema": {}}, plan["binding"] | {"schema": None})
     for binding in malformed:

@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.1.md#independent-meaning-presentation
 dependencies:
     - T-284-separate-prompt-meaning-from-answer-disclosure
-updated_at: "2026-12-24T19:21:02Z"
+updated_at: "2026-12-24T19:51:17Z"
 ---
 
 # T-294-disclose-meaning-on-the-answer-side Disclose meaning on the answer side
@@ -51,7 +51,8 @@ and the spec are unchanged.
 - `managed capture` prints `Card backs: NAME` on stderr, so its JSON on stdout is unchanged.
 - A plan contains `card_backs` only when the captured backs differ from the wanted set.
   `managed plan` also says so on stderr. Custom backs always count as a difference.
-- The errors for stale evidence name the old and new backs and the next step. No new
+- The errors for stale evidence say which backs the snapshot and the journal, binding or
+  plan have. They give a next step for either being the older one. No new
   refusal condition was added; for one effect on plans from unreleased builds, see Review.
 - `setup` asks for the back setting, and `preview` names the manual step, only if a meaning
   field is mapped.
@@ -81,7 +82,7 @@ and the spec are unchanged.
 The maintainer replaced the full local pytest run with the tests this change can affect.
 The full suite is left to CI on the pushed commit and has not passed locally.
 
-- All results below are for the committed code: `ruff check` and `mypy` passed.
+- All results below are for the code of commit `28491ce`: `ruff check` and `mypy` passed.
 - The 11 changed test files passed with terminal colours on, as in GitHub Actions
   (307 tests).
 - 70 affected test files passed: the changed ones, tests of the edited modules and their
@@ -92,6 +93,11 @@ The full suite is left to CI on the pushed commit and has not passed locally.
   it finished and is left to CI.
 - An earlier full run failed in `interaction_test.py`: the new prompt helper in
   `setup_flow.py` lacked the interactive guard. The guard was added and the test passes.
+
+A later fix of the error about different backs changed `destination_state.py`,
+`managed_plans.py` and two test files. On its final code `ruff check` and `mypy` passed, as
+did 234 tests of the edited modules and their users; the two test files also passed with
+colours on. A short independent review found one wrong next step, which was corrected.
 
 ### Review
 
@@ -112,3 +118,4 @@ emitted is refused with "replan". Plans from v0.5.0 are not affected.
   Check Enter, Space and the number keys while the control has focus, after Tab and after a
   click. Try the switch, the restore with a one-way sync, and the control on mobile.
 - 2026-12-24T19:21:02Z: verification pass
+- 2026-12-24T19:51:17Z: verification pass

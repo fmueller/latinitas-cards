@@ -251,8 +251,9 @@ be compared. This is a report, not a refusal; without a difference the entry is 
 
 Replacing the backs makes earlier snapshots, plans, approvals and the old journal stale.
 The commands can notice this only from a new capture, so never emit or import a plan made
-before the switch. With a new capture they refuse the old evidence, and the error names the
-old and new set if the name changed. Follow
+before the switch. If a snapshot and a journal, binding or plan have different backs, the
+commands refuse them. The error says which set each one has if the names differ. It cannot
+tell which is older, so it gives the next step for both cases. Follow
 [switching to other card backs](reference-note-type.md#switching-to-other-card-backs) for
 the manual steps, the closed-collection backup and the way back. If you replaced the backs
 while a plan was pending, paste the earlier backs again and finish that plan first.

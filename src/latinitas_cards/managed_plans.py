@@ -22,7 +22,7 @@ from .destination_state import (
     _state,
     _strings,
     _text,
-    presentation_change,
+    presentation_difference,
     require_content_only_card_set,
 )
 from .managed_layouts import captured_backs, layout_fields, layout_version
@@ -66,7 +66,8 @@ def compose_plan(
         baseline["binding"] != _binding(data) or baseline["deck_options"] != data["deck_options"]
     ):
         raise ReconciliationRequired(
-            "wrong destination or changed deck options" + presentation_change(baseline["binding"], _binding(data))
+            "wrong destination or changed deck options"
+            + presentation_difference(baseline["binding"], "journal", _binding(data))
         )
     notes = {note["identity"]: note for note in data["notes"]}
     members = {member[0]: member for member in data["managed_set"]["members"]}
@@ -363,7 +364,8 @@ def verify_approval(plan: object, approval: object, snapshot: DestinationSnapsho
         or data["baseline_digest"] != _digest(baseline)
     ):
         raise ReconciliationRequired(
-            "stale snapshot/baseline; replan and renew approval" + presentation_change(data["binding"], current)
+            "stale snapshot/baseline; replan and renew approval"
+            + presentation_difference(data["binding"], "plan", current)
         )
     if data != compose_plan(snapshot, baseline, data["requests"], data["effective_profile"]):
         raise ReconciliationRequired("plan differs from recomputed derived operations; replan")

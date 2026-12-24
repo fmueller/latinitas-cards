@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-12-24T19:21:02Z"
+updated_at: "2026-12-24T19:51:17Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
@@ -8,8 +8,8 @@ current_task_title: ""
 status_summary: blocked
 blockers:
     - 'T-291-approve-calibration-reference-and-evaluation: maintainer-only calibration approval: accept the exact T-290 reference, rights, evaluation criteria and judges, or record calibration as not evaluable'
-next_action: 'Start task T-285-record-explicitly-delegated-agent-card-review: Record explicitly delegated agent card review'
-last_verification_result: pass for T-294-disclose-meaning-on-the-answer-side at 2026-12-24T19:21:02Z
+next_action: Select the next eligible task
+last_verification_result: pass for T-294-disclose-meaning-on-the-answer-side at 2026-12-24T19:51:17Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -35,11 +35,11 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-294-disclose-meaning-on-the-answer-side at 2026-12-24T19:21:02Z
+- pass for T-294-disclose-meaning-on-the-answer-side at 2026-12-24T19:51:17Z
 
 ## Next Action
 
-- Start task T-285-record-explicitly-delegated-agent-card-review: Record explicitly delegated agent card review
+- Select the next eligible task
 
 ## Relevant Artifacts
 
