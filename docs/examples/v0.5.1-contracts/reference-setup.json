@@ -1,0 +1,153 @@
+{
+ "example_note": "The example lists one of ten templates; the command prints all ten.",
+ "example": {
+  "format": "latinitas-reference-setup",
+  "version": 1,
+  "layout": "3",
+  "back_variant": "disclosure-de-1",
+  "css_version": "4",
+  "css": "/* Latinitas reference styling v4; morphology markup v1. Manual setup only. */\n.card {\n  font-family: Georgia, \"Times New Roman\", serif;\n  font-size: 22px;\n  text-align: center;\n  color: #1a1a1a;\n  background-color: #ffffff;\n}\n\n.latinitas-answer {\n  font-size: 30px;\n  font-weight: bold;\n}\n\n.latinitas-context {\n  margin-top: 0.6em;\n  font-size: 18px;\n  color: #444444;\n}\n\n.latinitas-personal-notes {\n  margin-top: 1em;\n  padding-top: 0.5em;\n  border-top: 1px solid #cccccc;\n  font-size: 16px;\n  font-style: italic;\n  color: #666666;\n  text-align: left;\n}\n\n/* Surrounding text follows the client, independently of fixed panel appearance. */\n.nightMode .latinitas-context {\n  color: #dddddd;\n}\n.nightMode .latinitas-personal-notes {\n  color: #bbbbbb;\n}\n\n.morphology-v1 {\n  --stem: #356357;\n  --marker: #785523;\n  --ending: #5d5079;\n  margin: 0.8em auto 0;\n  padding: 1em;\n  max-width: 42em;\n  font-size: 18px;\n  line-height: 1.5;\n  font-weight: normal;\n  text-align: left;\n  color: #222222;\n  background: #f7f7f4;\n  border: 1px solid #bdbdb7;\n  border-radius: 0.3em;\n  overflow-wrap: anywhere;\n}\n/* Both Desktop and AnkiMobile use .nightMode; fixed modes do not follow it.\n   :where keeps specificity equal to monochrome's later variable override. */\n.morphology-v1.morphology-dark,\n.nightMode .morphology-v1:where(:not(.morphology-light):not(.morphology-dark)) {\n  --stem: #9bc9b9;\n  --marker: #e1bf85;\n  --ending: #c4b5e1;\n  color: #eeeeee;\n  background: #222526;\n  border-color: #666666;\n}\n.morphology-v1.morphology-monochrome {\n  --stem: currentColor;\n  --marker: currentColor;\n  --ending: currentColor;\n}\n.morphology-lemma { font-style: italic; }\n.morphology-stem { color: var(--stem); font-weight: bold; }\n.morphology-marker { color: var(--marker); border-bottom: 1px dotted; }\n.morphology-ending { color: var(--ending); text-decoration: underline; }\n.tested-form-explanation, .related-stems { margin-top: 0.5em; }\n.morphology-v1 summary, .morphology-static h3 {\n  margin: 0.8em 0 0.3em;\n  font-size: 1em;\n  font-weight: bold;\n}\n.morphology-v1 summary { cursor: pointer; }\n.morphology-role { margin: 0.4em 0; }\n",
+  "css_sha256": "18cd5b7d2e5b50f90ac017db225d49f7ff11fa57a35058487300e4b56457945e",
+  "registry_digest": "card-registry-sha256:b1e7709e3db8ac17645c0254d9cecfa2d558a105b9b40e87bfcc329ef0adb96d",
+  "fields": [
+   "LatinitasID",
+   "Lemma",
+   "Principal Parts",
+   "Meaning",
+   "Source ID",
+   "Source Scope",
+   "Source Kind",
+   "Source Location",
+   "Source Path",
+   "Note Schema",
+   "Generator",
+   "Profile",
+   "CompletionPresentEnabled",
+   "CompletionPresentPrompt",
+   "CompletionPresentAnswer",
+   "CompletionInfinitiveEnabled",
+   "CompletionInfinitivePrompt",
+   "CompletionInfinitiveAnswer",
+   "CompletionPerfectEnabled",
+   "CompletionPerfectPrompt",
+   "CompletionPerfectAnswer",
+   "CompletionPPPEnabled",
+   "CompletionPPPPrompt",
+   "CompletionPPPAnswer",
+   "CompletionSupineEnabled",
+   "CompletionSupinePrompt",
+   "CompletionSupineAnswer",
+   "RecognitionPresentEnabled",
+   "RecognitionPresentPrompt",
+   "RecognitionPresentAnswer",
+   "RecognitionInfinitiveEnabled",
+   "RecognitionInfinitivePrompt",
+   "RecognitionInfinitiveAnswer",
+   "RecognitionPerfectEnabled",
+   "RecognitionPerfectPrompt",
+   "RecognitionPerfectAnswer",
+   "RecognitionPPPEnabled",
+   "RecognitionPPPPrompt",
+   "RecognitionPPPAnswer",
+   "RecognitionSupineEnabled",
+   "RecognitionSupinePrompt",
+   "RecognitionSupineAnswer",
+   "Personal Notes"
+  ],
+  "templates": [
+   {
+    "name": "Completion Present",
+    "ordinal": 0,
+    "semantic_key": "principal_part_completion:present_1s",
+    "front": "{{#CompletionPresentEnabled}}{{CompletionPresentPrompt}}{{/CompletionPresentEnabled}}",
+    "back": "{{#CompletionPresentEnabled}}\n<div class=\"latinitas-answer\">{{CompletionPresentAnswer}}</div>\n<div class=\"latinitas-context\">{{Lemma}} &#183; {{Principal Parts}}</div>\n{{#Meaning}}<details class=\"latinitas-context\" lang=\"de\"><summary contenteditable=\"true\" spellcheck=\"false\" onbeforeinput=\"return false\" onpaste=\"return false\" ondrop=\"return false\" onkeydown=\"if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}\">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}\n{{#Personal Notes}}<div class=\"latinitas-personal-notes\">{{Personal Notes}}</div>{{/Personal Notes}}\n{{/CompletionPresentEnabled}}"
+   }
+  ]
+ },
+ "back_variants": {
+  "inline-1": "8196b5569f8e689d133cda35ac4fac6d0bc3de16cf4e9f129b7ecb7ad42ba641",
+  "disclosure-de-1": "98d902457da49f24223fc7aebaeecbae8c333fa8f59a618aa48e78cb27a607a3",
+  "disclosure-en-1": "d52bb0809c595d359d1ee555296b181b0452a8d1624d7991cdbf86174d7882f6"
+ },
+ "css_versions": [
+  {
+   "version": "1",
+   "published": "v0.1.0 to v0.1.1",
+   "sha256": "33537b058efb761197355cfa32fc66745eaf2c5bdb0ddb65eab0a4166f265bad"
+  },
+  {
+   "version": "2",
+   "published": "v0.2.0",
+   "sha256": "a038b778ed678d932d44ec27714d387e9d5b786675a1c5d4d1e2f1d10649d752"
+  },
+  {
+   "version": "3",
+   "published": "commit 3937d89, never released",
+   "sha256": "a8c7933902ec92d57d52579c9bb188b597241e8daf1ac82b9e8badee385033a8"
+  },
+  {
+   "version": "4",
+   "published": "v0.2.1 to v0.5.0",
+   "sha256": "18cd5b7d2e5b50f90ac017db225d49f7ff11fa57a35058487300e4b56457945e"
+  }
+ ],
+ "comparison_cases": [
+  {
+   "name": "current",
+   "fields_match": true,
+   "back_variant": "inline-1",
+   "css_sha256": "18cd5b7d2e5b50f90ac017db225d49f7ff11fa57a35058487300e4b56457945e",
+   "expect": "current"
+  },
+  {
+   "name": "older published CSS",
+   "fields_match": true,
+   "back_variant": "inline-1",
+   "css_sha256": "a8c7933902ec92d57d52579c9bb188b597241e8daf1ac82b9e8badee385033a8",
+   "expect": "recognized_old"
+  },
+  {
+   "name": "customised CSS",
+   "fields_match": true,
+   "back_variant": "disclosure-de-1",
+   "css_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+   "expect": "custom_or_unknown"
+  },
+  {
+   "name": "customised back",
+   "fields_match": true,
+   "back_variant": null,
+   "css_sha256": "a8c7933902ec92d57d52579c9bb188b597241e8daf1ac82b9e8badee385033a8",
+   "expect": "templates_differ"
+  },
+  {
+   "name": "other fields",
+   "fields_match": false,
+   "back_variant": "inline-1",
+   "css_sha256": "18cd5b7d2e5b50f90ac017db225d49f7ff11fa57a35058487300e4b56457945e",
+   "expect": "templates_differ"
+  },
+  {
+   "name": "only the learner's own note type",
+   "reference_note_type": false,
+   "fields_match": false,
+   "back_variant": null,
+   "css_sha256": null,
+   "expect": "not_present"
+  },
+  {
+   "name": "templates cannot be read",
+   "fields_match": null,
+   "back_variant": null,
+   "css_sha256": null,
+   "expect": "unavailable"
+  },
+  {
+   "name": "CSV source",
+   "fields_match": null,
+   "back_variant": null,
+   "css_sha256": null,
+   "expect": "unavailable"
+  }
+ ]
+}

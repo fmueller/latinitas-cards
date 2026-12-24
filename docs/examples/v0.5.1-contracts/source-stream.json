@@ -1,0 +1,1456 @@
+{
+ "stream": {
+  "format": "latinitas-source-stream",
+  "version": 1,
+  "stream_id": "stream-2f0c",
+  "name": "Schule Latein",
+  "source_scope": "global",
+  "identity_config_sha256": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+  "confirmed_by": "Synthetic Learner",
+  "sources": [
+   {
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "name": "collection-A.colpkg",
+    "confirmed_at": "2026-12-23T12:00:00Z"
+   },
+   {
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "name": "collection-B.colpkg",
+    "confirmed_at": "2026-12-30T12:00:00Z"
+   }
+  ],
+  "migrated_from": [
+   {
+    "name": "collection-A.colpkg.latinitas-cards.json",
+    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "kind": "checkpoint",
+    "disposition": "adopted"
+   }
+  ],
+  "holds": [
+   "checkpoint"
+  ]
+ },
+ "checkpoint": {
+  "checkpoint_version": 1,
+  "note_family": "latinitas-note-family-v1",
+  "source_scope": "global",
+  "note_schema": "3",
+  "template_registry_digest": "card-registry-sha256:b1e7709e3db8ac17645c0254d9cecfa2d558a105b9b40e87bfcc329ef0adb96d",
+  "template_registry_version": 1,
+  "export_fingerprint": "export-sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "objects": [
+   {
+    "latinitas_id": "synthetic-note",
+    "card_keys": [
+     "principal_part_completion:present_1s"
+    ]
+   }
+  ],
+  "source_stream": "stream-2f0c"
+ },
+ "pending": {
+  "stream_id": "stream-2f0c",
+  "name": "Schule Latein",
+  "files": [
+   {
+    "path": "/synthetic/output.csv",
+    "old_sha256": null,
+    "new_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "backup": null,
+    "staged": "/synthetic/.output.csv.staged"
+   },
+   {
+    "path": "checkpoint.json",
+    "old_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "new_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+    "backup": "backup/1.old",
+    "staged": ".checkpoint.json.staged"
+   }
+  ]
+ },
+ "state_cases": [
+  {
+   "name": "first adoption",
+   "option": "adopt",
+   "files": {
+    "checkpoint": {
+     "adjacent": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "stream": null
+    },
+    "claims": {
+     "adjacent": "7777777777777777777777777777777777777777777777777777777777777777",
+     "stream": null
+    }
+   },
+   "migrated": [],
+   "effect": {
+    "checkpoint": "adopted",
+    "claims": "adopted"
+   }
+  },
+  {
+   "name": "only the decisions changed next to the input",
+   "option": "replace",
+   "files": {
+    "checkpoint": {
+     "adjacent": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "stream": "9999999999999999999999999999999999999999999999999999999999999999"
+    },
+    "claims": {
+     "adjacent": "9999999999999999999999999999999999999999999999999999999999999999",
+     "stream": "7777777777777777777777777777777777777777777777777777777777777777"
+    }
+   },
+   "migrated": [
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "7777777777777777777777777777777777777777777777777777777777777777"
+   ],
+   "effect": {
+    "checkpoint": "unchanged",
+    "claims": "replaced"
+   }
+  },
+  {
+   "name": "the same, ignored",
+   "option": "ignore",
+   "files": {
+    "checkpoint": {
+     "adjacent": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "stream": "9999999999999999999999999999999999999999999999999999999999999999"
+    },
+    "claims": {
+     "adjacent": "9999999999999999999999999999999999999999999999999999999999999999",
+     "stream": "7777777777777777777777777777777777777777777777777777777777777777"
+    }
+   },
+   "migrated": [
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "7777777777777777777777777777777777777777777777777777777777777777"
+   ],
+   "effect": {
+    "checkpoint": "unchanged",
+    "claims": "ignored"
+   }
+  },
+  {
+   "name": "the same, adopting",
+   "option": "adopt",
+   "files": {
+    "checkpoint": {
+     "adjacent": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "stream": "9999999999999999999999999999999999999999999999999999999999999999"
+    },
+    "claims": {
+     "adjacent": "9999999999999999999999999999999999999999999999999999999999999999",
+     "stream": "7777777777777777777777777777777777777777777777777777777777777777"
+    }
+   },
+   "migrated": [
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "7777777777777777777777777777777777777777777777777777777777777777"
+   ],
+   "breaks": "stream_state_differs"
+  },
+  {
+   "name": "no option although files exist",
+   "option": null,
+   "files": {
+    "checkpoint": {
+     "adjacent": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "stream": null
+    }
+   },
+   "migrated": [],
+   "breaks": "state_choice_required"
+  },
+  {
+   "name": "the adopted original restores a damaged stream file",
+   "option": null,
+   "named": {
+    "checkpoint": "replace"
+   },
+   "files": {
+    "checkpoint": {
+     "adjacent": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "stream": "9999999999999999999999999999999999999999999999999999999999999999"
+    },
+    "claims": {
+     "adjacent": "7777777777777777777777777777777777777777777777777777777777777777",
+     "stream": "9999999999999999999999999999999999999999999999999999999999999999"
+    }
+   },
+   "migrated": [
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "7777777777777777777777777777777777777777777777777777777777777777"
+   ],
+   "effect": {
+    "checkpoint": "replaced",
+    "claims": "unchanged"
+   }
+  },
+  {
+   "name": "an ignored file is adopted later",
+   "option": null,
+   "named": {
+    "checkpoint": "adopt"
+   },
+   "files": {
+    "checkpoint": {
+     "adjacent": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "stream": null
+    }
+   },
+   "migrated": [
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+   ],
+   "effect": {
+    "checkpoint": "adopted"
+   }
+  },
+  {
+   "name": "two files, two choices",
+   "option": null,
+   "named": {
+    "checkpoint": "replace",
+    "claims": "ignore"
+   },
+   "files": {
+    "checkpoint": {
+     "adjacent": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "stream": "9999999999999999999999999999999999999999999999999999999999999999"
+    },
+    "claims": {
+     "adjacent": "9999999999999999999999999999999999999999999999999999999999999999",
+     "stream": "7777777777777777777777777777777777777777777777777777777777777777"
+    }
+   },
+   "migrated": [],
+   "effect": {
+    "checkpoint": "replaced",
+    "claims": "ignored"
+   }
+  },
+  {
+   "name": "one file named, the other without a choice",
+   "option": null,
+   "named": {
+    "checkpoint": "replace"
+   },
+   "files": {
+    "checkpoint": {
+     "adjacent": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "stream": "9999999999999999999999999999999999999999999999999999999999999999"
+    },
+    "claims": {
+     "adjacent": "9999999999999999999999999999999999999999999999999999999999999999",
+     "stream": "7777777777777777777777777777777777777777777777777777777777777777"
+    }
+   },
+   "migrated": [],
+   "breaks": "state_choice_required"
+  },
+  {
+   "name": "no option needed",
+   "option": null,
+   "files": {
+    "checkpoint": {
+     "adjacent": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "stream": "9999999999999999999999999999999999999999999999999999999999999999"
+    }
+   },
+   "migrated": [
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+   ],
+   "effect": {
+    "checkpoint": "unchanged"
+   }
+  }
+ ],
+ "new_stream_cases": [
+  {
+   "name": "file already in a stream",
+   "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ],
+   "breaks": "source_stream_conflict"
+  },
+  {
+   "name": "scope already in a stream",
+   "input": "csv-scope",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "csv-scope",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ],
+   "breaks": "source_stream_conflict"
+  },
+  {
+   "name": "another package",
+   "input": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "same file after the identity settings changed",
+   "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "input of a stream whose profile was renamed",
+   "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "separate": true,
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "profile_exists": false
+    }
+   ],
+   "breaks": "stream_profile_missing"
+  },
+  {
+   "name": "new package beside a renamed profile",
+   "input": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "profile_exists": false
+    }
+   ],
+   "breaks": "stream_profile_missing"
+  },
+  {
+   "name": "the same, confirmed as a separate collection",
+   "input": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "separate": true,
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "profile_exists": false
+    }
+   ]
+  },
+  {
+   "name": "the same, but its stream.json cannot be read",
+   "input": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "separate": true,
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "profile_exists": false,
+     "unreadable": true
+    }
+   ],
+   "breaks": "stream_profile_missing"
+  }
+ ],
+ "cases": [
+  {
+   "name": "later export B, confirmed",
+   "expect": "stable",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "explicit file of the same stream",
+   "expect": "explicit",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ],
+   "checkpoint_option": "p",
+   "option_stream": "stream-2f0c"
+  },
+  {
+   "name": "legacy file already migrated and unchanged",
+   "expect": "stable",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ],
+   "legacy_checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  {
+   "name": "no stream set up: today's behaviour",
+   "expect": "legacy",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [],
+   "legacy_checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  {
+   "name": "no stream and no file",
+   "expect": "missing",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": []
+  },
+  {
+   "name": "stream without a checkpoint yet",
+   "expect": "missing",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": null,
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "other collection with overlapping GUIDs",
+   "expect": "source_stream_unconfirmed",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "same profile path, identity settings changed",
+   "expect": "source_stream_unconfirmed",
+   "profile": "profile.json",
+   "identity_config": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two streams claim one file",
+   "expect": "source_stream_conflict",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    },
+    {
+     "stream_id": "stream-9",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "different legacy and stable files",
+   "expect": "checkpoint_conflict",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ],
+   "legacy_checkpoint": "9999999999999999999999999999999999999999999999999999999999999999"
+  },
+  {
+   "name": "stream confirmed without adopting the old file",
+   "expect": "checkpoint_conflict",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": null,
+     "migrated": []
+    }
+   ],
+   "legacy_checkpoint": "9999999999999999999999999999999999999999999999999999999999999999"
+  },
+  {
+   "name": "the same with a fresh-import approval",
+   "expect": "checkpoint_conflict",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": null,
+     "migrated": []
+    }
+   ],
+   "legacy_checkpoint": "9999999999999999999999999999999999999999999999999999999999999999",
+   "approve_fresh_import": true
+  },
+  {
+   "name": "explicit file beside a different old file",
+   "expect": "checkpoint_conflict",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ],
+   "legacy_checkpoint": "9999999999999999999999999999999999999999999999999999999999999999",
+   "checkpoint_option": "p",
+   "option_stream": "stream-2f0c"
+  },
+  {
+   "name": "old file ignored by an explicit choice",
+   "expect": "stable",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "9999999999999999999999999999999999999999999999999999999999999999"
+     ]
+    }
+   ],
+   "legacy_checkpoint": "9999999999999999999999999999999999999999999999999999999999999999"
+  },
+  {
+   "name": "missing file with a fresh-import approval",
+   "expect": "fresh",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": null,
+     "migrated": []
+    }
+   ],
+   "approve_fresh_import": true
+  },
+  {
+   "name": "explicit file from another stream",
+   "expect": "checkpoint_stream_mismatch",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ],
+   "checkpoint_option": "p",
+   "option_stream": "stream-9"
+  },
+  {
+   "name": "explicit file without a stream",
+   "expect": "checkpoint_stream_mismatch",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ],
+   "checkpoint_option": "p"
+  },
+  {
+   "name": "edited CSV with the same committed scope",
+   "expect": "stable",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "csv-scope",
+   "input_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "csv-scope",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "CSV with another scope",
+   "expect": "source_stream_unconfirmed",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "csv-other",
+   "input_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "csv-scope",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "CSV, explicit file, no stream",
+   "expect": "explicit",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "csv-scope",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [],
+   "checkpoint_option": "p",
+   "option_scope": "csv-scope"
+  },
+  {
+   "name": "CSV, explicit file of another scope",
+   "expect": "checkpoint_scope_mismatch",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "csv-scope",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [],
+   "checkpoint_option": "p",
+   "option_scope": "csv-other"
+  },
+  {
+   "name": "package, explicit file, no stream",
+   "expect": "source_stream_unconfirmed",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [],
+   "checkpoint_option": "p"
+  },
+  {
+   "name": "streams of another profile in the same folder",
+   "expect": "legacy",
+   "profile": "other.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ],
+   "legacy_checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  {
+   "name": "new CSV without a confirmed scope",
+   "expect": "scope_approval",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": null,
+   "input_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "nominal checkpoint next to the input was not adopted",
+   "expect": "checkpoint_conflict",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": null,
+     "migrated": []
+    }
+   ],
+   "family": "nominal",
+   "legacy_checkpoint": "7777777777777777777777777777777777777777777777777777777777777777",
+   "approve_fresh_import": true
+  },
+  {
+   "name": "first nominal export in a stream",
+   "expect": "fresh",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": null,
+     "migrated": []
+    }
+   ],
+   "family": "nominal",
+   "approve_fresh_import": true
+  },
+  {
+   "name": "write was interrupted",
+   "expect": "stream_incomplete",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ],
+   "pending": true,
+   "approve_fresh_import": true
+  },
+  {
+   "name": "CSV, explicit path that does not exist yet",
+   "expect": "missing",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "csv-scope",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [],
+   "checkpoint_option": "p",
+   "option_absent": true
+  },
+  {
+   "name": "decisions next to the input were not adopted",
+   "expect": "review_state_conflict",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ],
+   "adjacent_claims": "9999999999999999999999999999999999999999999999999999999999999999"
+  },
+  {
+   "name": "readable stable file of another scope",
+   "expect": "checkpoint_incompatible",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "incompatible",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ],
+   "approve_fresh_import": true
+  },
+  {
+   "name": "checkpoint gone from the stream, later export",
+   "expect": "checkpoint_lost",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": null,
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "holds": [
+      "checkpoint"
+     ]
+    }
+   ],
+   "approve_fresh_import": true
+  },
+  {
+   "name": "the same after --without-state checkpoint",
+   "expect": "fresh",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": null,
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "holds": []
+    }
+   ],
+   "legacy_checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "approve_fresh_import": true
+  },
+  {
+   "name": "decisions gone, later export with an explicit checkpoint",
+   "expect": "review_state_lost",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "holds": [
+      "checkpoint",
+      "claims"
+     ]
+    }
+   ],
+   "checkpoint_option": "p",
+   "option_stream": "stream-2f0c"
+  },
+  {
+   "name": "later export of a separate collection beside a renamed profile",
+   "expect": "source_stream_unconfirmed",
+   "profile": "new.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "profile_exists": false
+    },
+    {
+     "stream_id": "stream-9",
+     "profile": "new.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "6666666666666666666666666666666666666666666666666666666666666666"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stream.json is damaged",
+   "expect": "stream_corrupt",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ],
+   "stream_record": "corrupt",
+   "approve_fresh_import": true
+  },
+  {
+   "name": "profile renamed and stream.json damaged",
+   "expect": "stream_profile_missing",
+   "profile": "renamed.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "csv-scope",
+   "input_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "profile_exists": false,
+     "unreadable": true
+    }
+   ],
+   "legacy_checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  {
+   "name": "profile renamed, new export of the same kind",
+   "expect": "stream_profile_missing",
+   "profile": "renamed.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "profile_exists": false
+    }
+   ],
+   "approve_fresh_import": true
+  },
+  {
+   "name": "unrelated CSV beside a renamed profile",
+   "expect": "missing",
+   "profile": "renamed.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "csv-other",
+   "input_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "profile_exists": false
+    }
+   ]
+  },
+  {
+   "name": "damaged decisions in the stream",
+   "expect": "review_state_corrupt",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "claims": "corrupt"
+    }
+   ]
+  },
+  {
+   "name": "adopted decisions gone from the stream",
+   "expect": "review_state_lost",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "holds": [
+      "claims"
+     ]
+    }
+   ],
+   "adjacent_claims": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  {
+   "name": "profile file renamed",
+   "expect": "stream_profile_missing",
+   "profile": "renamed.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "profile_exists": false
+    }
+   ],
+   "legacy_checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  {
+   "name": "profile renamed, CSV",
+   "expect": "stream_profile_missing",
+   "profile": "renamed.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "csv-scope",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "csv-scope",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [],
+     "checkpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ],
+     "profile_exists": false
+    }
+   ],
+   "approve_fresh_import": true
+  },
+  {
+   "name": "unreadable stable file",
+   "expect": "checkpoint_corrupt",
+   "profile": "profile.json",
+   "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+   "input_scope": "global",
+   "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "streams": [
+    {
+     "stream_id": "stream-2f0c",
+     "profile": "profile.json",
+     "source_scope": "global",
+     "identity_config": "3151ab58ac7678aeefbebe378d6d05a0f58fb86e6fb89745b3dc41695a943204",
+     "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     ],
+     "checkpoint": "corrupt",
+     "migrated": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     ]
+    }
+   ]
+  }
+ ]
+}

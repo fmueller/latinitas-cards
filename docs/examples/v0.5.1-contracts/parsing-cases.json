@@ -1,0 +1,1341 @@
+{
+ "note": "The eight required rows are reconstructed, not the learner's originals.",
+ "roles": [
+  "present_infinitive",
+  "present_1s",
+  "perfect_1s",
+  "perfect_passive_participle"
+ ],
+ "separator": ",",
+ "rules": [
+  "usage-notes/1",
+  "compound_pipes",
+  "deponent_layouts"
+ ],
+ "required": [
+  {
+   "name": "ab|sūmere",
+   "lexical": "ab|sūmere",
+   "principal_parts": "ab|sūmere, ab|sūmō, ab|sūmpsī, ab|sūmptum",
+   "expect": {
+    "lemma": "ab|sūmere",
+    "comparison": "absumere",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "ab|sūmere"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "ab|sūmō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "ab|sūmpsī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": [
+       "ab|sūmptum"
+      ]
+     }
+    ],
+    "fragments": []
+   }
+  },
+  {
+   "name": "re|ferre",
+   "lexical": "re|ferre",
+   "principal_parts": "re|ferre, re|ferō, rettulī, relātum",
+   "expect": {
+    "lemma": "re|ferre",
+    "comparison": "referre",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "re|ferre"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "re|ferō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "rettulī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": [
+       "relātum"
+      ]
+     }
+    ],
+    "fragments": []
+   }
+  },
+  {
+   "name": "ad|esse",
+   "lexical": "ad|esse",
+   "principal_parts": "ad|esse, ad|sum, af|fuī, -",
+   "expect": {
+    "lemma": "ad|esse",
+    "comparison": "adesse",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "ad|esse"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "ad|sum"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "af|fuī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": []
+     }
+    ],
+    "fragments": []
+   }
+  },
+  {
+   "name": "esse",
+   "lexical": "esse (est - sunt)",
+   "principal_parts": "esse, sum, fuī, -",
+   "expect": {
+    "lemma": "esse",
+    "comparison": "esse",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "esse"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "sum"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "fuī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": []
+     }
+    ],
+    "fragments": [
+     {
+      "position": 0,
+      "rule": "finite-hint",
+      "text": "(est - sunt)"
+     }
+    ]
+   }
+  },
+  {
+   "name": "timēre",
+   "lexical": "timēre",
+   "principal_parts": "timēre, timeō, timuī, -<br>timeō, nē + Konj. = ich fürchte, dass",
+   "expect": {
+    "lemma": "timēre",
+    "comparison": "timere",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "timēre"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "timeō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "timuī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": []
+     }
+    ],
+    "fragments": [
+     {
+      "position": 4,
+      "rule": "equation",
+      "text": "timeō, nē + Konj. = ich fürchte, dass"
+     }
+    ]
+   }
+  },
+  {
+   "name": "placēre",
+   "lexical": "placēre",
+   "principal_parts": "placēre, placeō, placuī / placitus sum, placitum<br>placet + Dat. = es gefällt jemandem",
+   "expect": {
+    "lemma": "placēre",
+    "comparison": "placere",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "placēre"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "placeō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "placuī",
+       "placitus sum"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": [
+       "placitum"
+      ]
+     }
+    ],
+    "fragments": [
+     {
+      "position": 4,
+      "rule": "equation",
+      "text": "placet + Dat. = es gefällt jemandem"
+     }
+    ]
+   }
+  },
+  {
+   "name": "dīcere",
+   "lexical": "dīcere",
+   "principal_parts": "dīcere, dīcō, dīxī, dictum<br>+ Dat.",
+   "expect": {
+    "lemma": "dīcere",
+    "comparison": "dicere",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "dīcere"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "dīcō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "dīxī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": [
+       "dictum"
+      ]
+     }
+    ],
+    "fragments": [
+     {
+      "position": 4,
+      "rule": "marker",
+      "text": "+ Dat."
+     }
+    ]
+   }
+  },
+  {
+   "name": "iubēre",
+   "lexical": "iubēre",
+   "principal_parts": "iubēre<br>+ AcI, iubeō, iussī, iussum",
+   "expect": {
+    "lemma": "iubēre",
+    "comparison": "iubere",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "iubēre"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "iubeō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "iussī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": [
+       "iussum"
+      ]
+     }
+    ],
+    "fragments": [
+     {
+      "position": 1,
+      "rule": "marker",
+      "text": "+ AcI"
+     }
+    ]
+   }
+  }
+ ],
+ "inline": [
+  {
+   "name": "timēre inline",
+   "lexical": "timēre",
+   "principal_parts": "timēre, timeō, timuī, - timeō, nē + Konj. = ich fürchte, dass",
+   "expect": {
+    "lemma": "timēre",
+    "comparison": "timere",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "timēre"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "timeō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "timuī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": []
+     }
+    ],
+    "fragments": [
+     {
+      "position": 4,
+      "rule": "equation",
+      "text": "timeō, nē + Konj. = ich fürchte, dass"
+     }
+    ]
+   }
+  },
+  {
+   "name": "placēre inline",
+   "lexical": "placēre",
+   "principal_parts": "placēre, placeō, placuī / placitus sum, placitum placet + Dat. = es gefällt jemandem",
+   "expect": {
+    "lemma": "placēre",
+    "comparison": "placere",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "placēre"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "placeō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "placuī",
+       "placitus sum"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": [
+       "placitum"
+      ]
+     }
+    ],
+    "fragments": [
+     {
+      "position": 4,
+      "rule": "equation",
+      "text": "placet + Dat. = es gefällt jemandem"
+     }
+    ]
+   }
+  }
+ ],
+ "deponents": [
+  {
+   "name": "loquī",
+   "lexical": "loquī",
+   "principal_parts": "loquī, loquor, locūtus sum",
+   "expect": {
+    "lemma": "loquī",
+    "comparison": "loqui",
+    "verb_class": "deponent",
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "loquī"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "loquor"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "locūtus sum"
+      ]
+     }
+    ],
+    "fragments": []
+   }
+  },
+  {
+   "name": "audēre",
+   "lexical": "audēre",
+   "principal_parts": "audēre, audeō, ausus sum",
+   "expect": {
+    "lemma": "audēre",
+    "comparison": "audere",
+    "verb_class": "semi_deponent",
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "audēre"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "audeō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "ausus sum"
+      ]
+     }
+    ],
+    "fragments": []
+   }
+  },
+  {
+   "name": "gaudēre",
+   "lexical": "gaudēre",
+   "principal_parts": "gaudēre, gaudeō, gāvīsus sum (+ Abl.)",
+   "expect": {
+    "lemma": "gaudēre",
+    "comparison": "gaudere",
+    "verb_class": "semi_deponent",
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "gaudēre"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "gaudeō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "gāvīsus sum"
+      ]
+     }
+    ],
+    "fragments": [
+     {
+      "position": 3,
+      "rule": "marker",
+      "text": "(+ Abl.)"
+     }
+    ]
+   }
+  },
+  {
+   "name": "no macrons",
+   "lexical": "loqui",
+   "principal_parts": "loqui, loquor, locutus sum",
+   "expect": {
+    "lemma": "loqui",
+    "comparison": "loqui",
+    "verb_class": "deponent",
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "loqui"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "loquor"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "locutus sum"
+      ]
+     }
+    ],
+    "fragments": []
+   }
+  },
+  {
+   "name": "two perfects",
+   "lexical": "vehī",
+   "principal_parts": "vehī, vehor, vectus sum / vehitus sum",
+   "expect": {
+    "lemma": "vehī",
+    "comparison": "vehi",
+    "verb_class": "deponent",
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "vehī"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "vehor"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "vectus sum",
+       "vehitus sum"
+      ]
+     }
+    ],
+    "fragments": []
+   }
+  },
+  {
+   "name": "equation after three parts",
+   "lexical": "ūtī",
+   "principal_parts": "ūtī, ūtor, ūsus sum<br>ūtor + Abl. = ich benutze",
+   "expect": {
+    "lemma": "ūtī",
+    "comparison": "uti",
+    "verb_class": "deponent",
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "ūtī"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "ūtor"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "ūsus sum"
+      ]
+     }
+    ],
+    "fragments": [
+     {
+      "position": 3,
+      "rule": "equation",
+      "text": "ūtor + Abl. = ich benutze"
+     }
+    ]
+   }
+  }
+ ],
+ "controls": [
+  {
+   "name": "meaningful parenthesis",
+   "lexical": "in|cipere",
+   "principal_parts": "in|cipere, in|cipiō, coepī, coeptum (in|ceptum)",
+   "expect": {
+    "lemma": "in|cipere",
+    "comparison": "incipere",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "in|cipere"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "in|cipiō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "coepī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": [
+       "coeptum"
+      ],
+      "alternatives": [
+       "in|ceptum"
+      ]
+     }
+    ],
+    "fragments": []
+   }
+  },
+  {
+   "name": "one-word alternative of the perfect",
+   "lexical": "īre",
+   "principal_parts": "īre, eō, iī (īvī), itum",
+   "expect": {
+    "lemma": "īre",
+    "comparison": "ire",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "īre"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "eō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "iī"
+      ],
+      "alternatives": [
+       "īvī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": [
+       "itum"
+      ]
+     }
+    ],
+    "fragments": []
+   }
+  },
+  {
+   "name": "equation in the lexical field",
+   "lexical": "placēre<br>placet + Dat. = es gefällt",
+   "principal_parts": "placēre, placeō, placuī, placitum",
+   "expect": {
+    "lemma": "placēre",
+    "comparison": "placere",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "placēre"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "placeō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "placuī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": [
+       "placitum"
+      ]
+     }
+    ],
+    "fragments": [
+     {
+      "position": 0,
+      "rule": "equation",
+      "text": "placet + Dat. = es gefällt"
+     }
+    ]
+   }
+  },
+  {
+   "name": "two markers",
+   "lexical": "dare",
+   "principal_parts": "dare, dō, dedī, datum + Dat. + Akk.",
+   "expect": {
+    "lemma": "dare",
+    "comparison": "dare",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "dare"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "dō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "dedī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": [
+       "datum"
+      ]
+     }
+    ],
+    "fragments": [
+     {
+      "position": 4,
+      "rule": "marker",
+      "text": "+ Dat."
+     },
+     {
+      "position": 4,
+      "rule": "marker",
+      "text": "+ Akk."
+     }
+    ]
+   }
+  },
+  {
+   "name": "decomposed macrons",
+   "lexical": "prō|mittere",
+   "principal_parts": "prō|mittere, prō|mittō, prō|mīsī, prō|missum",
+   "expect": {
+    "lemma": "prō|mittere",
+    "comparison": "promittere",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "prō|mittere"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "prō|mittō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "prō|mīsī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": [
+       "prō|missum"
+      ]
+     }
+    ],
+    "fragments": []
+   }
+  },
+  {
+   "name": "same lexeme without pipes",
+   "lexical": "absūmere",
+   "principal_parts": "absūmere, absūmō, absūmpsī, absūmptum",
+   "expect": {
+    "lemma": "absūmere",
+    "comparison": "absumere",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "absūmere"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "absūmō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "absūmpsī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": [
+       "absūmptum"
+      ]
+     }
+    ],
+    "fragments": []
+   }
+  },
+  {
+   "name": "last part is only a marker",
+   "lexical": "studēre",
+   "principal_parts": "studēre, studeō, studuī, + Dat.",
+   "expect": {
+    "lemma": "studēre",
+    "comparison": "studere",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "studēre"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "studeō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "studuī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": []
+     }
+    ],
+    "fragments": [
+     {
+      "position": 4,
+      "rule": "marker",
+      "text": "+ Dat."
+     }
+    ]
+   }
+  },
+  {
+   "name": "empty last part",
+   "lexical": "dare",
+   "principal_parts": "dare, dō, dedī, ",
+   "expect": {
+    "lemma": "dare",
+    "comparison": "dare",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "dare"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "dō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "dedī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": []
+     }
+    ],
+    "fragments": []
+   }
+  },
+  {
+   "name": "equation line that starts with a form of esse",
+   "lexical": "esse",
+   "principal_parts": "esse, sum, fuī, -<br>est = er ist",
+   "expect": {
+    "lemma": "esse",
+    "comparison": "esse",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "esse"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "sum"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "fuī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": []
+     }
+    ],
+    "fragments": [
+     {
+      "position": 4,
+      "rule": "equation",
+      "text": "est = er ist"
+     }
+    ]
+   }
+  },
+  {
+   "name": "decomposed abbreviation",
+   "lexical": "ferre",
+   "principal_parts": "ferre, ferō (Präs.), tulī, lātum",
+   "expect": {
+    "lemma": "ferre",
+    "comparison": "ferre",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "ferre"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "ferō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "tulī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": [
+       "lātum"
+      ]
+     }
+    ],
+    "fragments": []
+   }
+  },
+  {
+   "name": "NBSP",
+   "lexical": "dare",
+   "principal_parts": "dare&nbsp;, dō, dedī, datum",
+   "expect": {
+    "lemma": "dare",
+    "comparison": "dare",
+    "verb_class": null,
+    "parts": [
+     {
+      "role": "present_infinitive",
+      "forms": [
+       "dare"
+      ]
+     },
+     {
+      "role": "present_1s",
+      "forms": [
+       "dō"
+      ]
+     },
+     {
+      "role": "perfect_1s",
+      "forms": [
+       "dedī"
+      ]
+     },
+     {
+      "role": "perfect_passive_participle",
+      "forms": [
+       "datum"
+      ]
+     }
+    ],
+    "fragments": []
+   }
+  }
+ ],
+ "refused": [
+  {
+   "name": "two words before the marker",
+   "lexical": "placēre",
+   "principal_parts": "placēre, placeō, placuī, placitum est placet + Dat. = es gefällt",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "placitum est placet + Dat. = es gefällt",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "unknown remark",
+   "lexical": "legere",
+   "principal_parts": "legere, legō, lēgī, lēctum (vielleicht so)",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "(vielleicht so)",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "unmarked second line",
+   "lexical": "dīcere",
+   "principal_parts": "dīcere, dīcō, dīxī, dictum<br>sagen und meinen",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "sagen und meinen",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "pipe between spaces",
+   "lexical": "ab | sūmere",
+   "principal_parts": "ab | sūmere, absūmō, absūmpsī, absūmptum",
+   "expect": {
+    "parser_code": "ambiguous_pipe",
+    "fragment": "ab | sūmere",
+    "note_code": "ambiguous_pipe",
+    "field": "lexical"
+   }
+  },
+  {
+   "name": "extra form",
+   "lexical": "legere",
+   "principal_parts": "legere, legō, lēgī, lēctum, foo",
+   "expect": {
+    "parser_code": "extra_separator",
+    "fragment": "lēctum, foo",
+    "note_code": "extra_separator",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "passive present with active perfect",
+   "lexical": "revertī",
+   "principal_parts": "revertī, revertor, revertī",
+   "expect": {
+    "parser_code": "unmarked_omission",
+    "fragment": "revertī, revertor, revertī",
+    "note_code": "unmarked_omission",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "decet",
+   "lexical": "decet (decēre)",
+   "principal_parts": "decet (decēre), decuit",
+   "expect": {
+    "parser_code": "too_few_parts",
+    "fragment": "decet (decēre), decuit",
+    "note_code": "not_a_verb_entry",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "oportet",
+   "lexical": "oportet",
+   "principal_parts": "oportet, oportuit",
+   "expect": {
+    "parser_code": "too_few_parts",
+    "fragment": "oportet, oportuit",
+    "note_code": "not_a_verb_entry",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "āiō",
+   "lexical": "āiō",
+   "principal_parts": "āiō",
+   "expect": {
+    "parser_code": "too_few_parts",
+    "fragment": "āiō",
+    "note_code": "too_few_parts",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "ōdisse",
+   "lexical": "ōdisse",
+   "principal_parts": "ōdisse, ōdī (Perf.)",
+   "expect": {
+    "parser_code": "too_few_parts",
+    "fragment": "ōdisse, ōdī (Perf.)",
+    "note_code": "not_a_verb_entry",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "certiōrem facere",
+   "lexical": "certiōrem facere",
+   "principal_parts": "",
+   "expect": {
+    "parser_code": "missing_principal_parts",
+    "fragment": "",
+    "note_code": "missing_principal_parts",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "necesse (est)",
+   "lexical": "necesse (est)",
+   "principal_parts": "",
+   "expect": {
+    "parser_code": "missing_principal_parts",
+    "fragment": "",
+    "note_code": "missing_principal_parts",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "dīligentia",
+   "lexical": "dīligentia",
+   "principal_parts": "dīligentia, dīligentiae f.",
+   "expect": {
+    "parser_code": "too_few_parts",
+    "fragment": "dīligentia, dīligentiae f.",
+    "note_code": "not_a_verb_entry",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "prae|ceptum",
+   "lexical": "prae|ceptum",
+   "principal_parts": "prae|ceptum, prae|ceptī n.",
+   "expect": {
+    "parser_code": "too_few_parts",
+    "fragment": "prae|ceptum, prae|ceptī n.",
+    "note_code": "not_a_verb_entry",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "marker before the form",
+   "lexical": "dare",
+   "principal_parts": "+ Dat. dare, dō, dedī, datum",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "+ Dat. dare",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "unknown usage words",
+   "lexical": "dare",
+   "principal_parts": "mit jdm. dare, dō, dedī, datum",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "mit jdm. dare",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "another dash",
+   "lexical": "dare",
+   "principal_parts": "dare, dō, dedī, –",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "–",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "nested parentheses",
+   "lexical": "dare",
+   "principal_parts": "dare, dō, dedī, datum (in (x))",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "datum (in (x))",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "parenthesis directly after a word",
+   "lexical": "dare",
+   "principal_parts": "dare, dō, dedī, datum(+ Dat.)",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "datum(+ Dat.)",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "inline equation that starts with a form of esse",
+   "lexical": "audēre",
+   "principal_parts": "audēre, audeō, ausus sum = ich habe gewagt",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "ausus sum = ich habe gewagt",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "equation line after a trailing separator",
+   "lexical": "dare",
+   "principal_parts": "dare, dō, dedī,<br>datum = gegeben",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "datum = gegeben",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "equation in a lexical field without a word",
+   "lexical": "+ Dat.<br>dō = ich gebe",
+   "principal_parts": "dare, dō, dedī, datum",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "dō = ich gebe",
+    "note_code": "ambiguous_annotation",
+    "field": "lexical"
+   }
+  },
+  {
+   "name": "equation line after a marker without a form",
+   "lexical": "dare",
+   "principal_parts": "dare, dō, dedī, + Dat.<br>datum = gegeben",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "datum = gegeben",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "equation inside an earlier part",
+   "lexical": "dare",
+   "principal_parts": "dare, dō, dedī = ich gab, datum",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "dedī = ich gab",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "parenthesis inside a word",
+   "lexical": "īre",
+   "principal_parts": "īre, eō, i(v)ī, itum",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "i(v)ī",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  }
+ ]
+}

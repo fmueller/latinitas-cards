@@ -1,0 +1,1005 @@
+{
+ "format": "latinitas-skip-report",
+ "version": 1,
+ "profile_digest": "profile-sha256:0000000000000000000000000000000000000000000000000000000000000000",
+ "scope": {
+  "include_source_tag": "Verb",
+  "nominal": true,
+  "meaning": "filter chosen in the profile, not proof of word class"
+ },
+ "compared_with": {
+  "kind": "same_profile_without_new_parsing",
+  "released_v0_4_0_baseline": "not_evaluable"
+ },
+ "rematched_decisions": [
+  {
+   "entry_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+   "source_note": "n1",
+   "role": "perfect_passive_participle",
+   "kind": "label",
+   "status": "accepted"
+  }
+ ],
+ "totals": {
+  "notes_read": 44,
+  "in_scope": 43,
+  "productive": 10,
+  "fully_skipped": 33,
+  "out_of_scope": 1,
+  "by_primary_code": {
+   "ambiguous_annotation": 14,
+   "ambiguous_pipe": 1,
+   "extra_separator": 1,
+   "identity_review_required": 1,
+   "linguistic_review_required": 6,
+   "missing_principal_parts": 2,
+   "not_a_verb_entry": 5,
+   "too_few_parts": 1,
+   "unmarked_omission": 1,
+   "word_class_missing": 1
+  },
+  "comparison": {
+   "recovered": 4,
+   "residual": 21,
+   "newly_skipped": 11,
+   "unchanged_productive": 6,
+   "not_compared": 1
+  }
+ },
+ "notes": [
+  {
+   "source_note": "n1",
+   "location": "row 2",
+   "lemma": "ab|sūmere",
+   "outcome": "productive",
+   "primary_code": null,
+   "related": [
+    {
+     "code": "linguistic_review_required",
+     "roles": [
+      "perfect_passive_participle"
+     ]
+    }
+   ],
+   "fragments": [],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 6,
+   "comparison": "recovered"
+  },
+  {
+   "source_note": "n2",
+   "location": "row 3",
+   "lemma": "re|ferre",
+   "outcome": "productive",
+   "primary_code": null,
+   "related": [
+    {
+     "code": "linguistic_review_required",
+     "roles": [
+      "perfect_passive_participle"
+     ]
+    }
+   ],
+   "fragments": [],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 6,
+   "comparison": "recovered"
+  },
+  {
+   "source_note": "n3",
+   "location": "row 4",
+   "lemma": "ad|esse",
+   "outcome": "productive",
+   "primary_code": null,
+   "related": [
+    {
+     "code": "omitted_principal_part",
+     "roles": [
+      "perfect_passive_participle"
+     ]
+    }
+   ],
+   "fragments": [],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 6,
+   "comparison": "recovered"
+  },
+  {
+   "source_note": "n4",
+   "location": "row 5",
+   "lemma": "esse",
+   "outcome": "productive",
+   "primary_code": null,
+   "related": [
+    {
+     "code": "omitted_principal_part",
+     "roles": [
+      "perfect_passive_participle"
+     ]
+    }
+   ],
+   "fragments": [
+    {
+     "field": "Latein",
+     "position": 0,
+     "text": "(est - sunt)",
+     "rule": "usage-notes/1:finite-hint"
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 6,
+   "comparison": "unchanged_productive"
+  },
+  {
+   "source_note": "n5",
+   "location": "row 6",
+   "lemma": "timēre",
+   "outcome": "productive",
+   "primary_code": null,
+   "related": [
+    {
+     "code": "omitted_principal_part",
+     "roles": [
+      "perfect_passive_participle"
+     ]
+    }
+   ],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": 4,
+     "text": "timeō, nē + Konj. = ich fürchte, dass",
+     "rule": "usage-notes/1:equation"
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 6,
+   "comparison": "recovered"
+  },
+  {
+   "source_note": "n6",
+   "location": "row 7",
+   "lemma": "placēre",
+   "outcome": "productive",
+   "primary_code": null,
+   "related": [
+    {
+     "code": "linguistic_review_required",
+     "roles": [
+      "perfect_passive_participle"
+     ]
+    }
+   ],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": 4,
+     "text": "placet + Dat. = es gefällt jemandem",
+     "rule": "usage-notes/1:equation"
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 6,
+   "comparison": "unchanged_productive"
+  },
+  {
+   "source_note": "n7",
+   "location": "row 8",
+   "lemma": "dīcere",
+   "outcome": "productive",
+   "primary_code": null,
+   "related": [
+    {
+     "code": "linguistic_review_required",
+     "roles": [
+      "perfect_passive_participle"
+     ]
+    }
+   ],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": 4,
+     "text": "+ Dat.",
+     "rule": "usage-notes/1:marker"
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 6,
+   "comparison": "unchanged_productive"
+  },
+  {
+   "source_note": "n8",
+   "location": "row 9",
+   "lemma": "iubēre",
+   "outcome": "productive",
+   "primary_code": null,
+   "related": [
+    {
+     "code": "linguistic_review_required",
+     "roles": [
+      "perfect_passive_participle"
+     ]
+    }
+   ],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": 1,
+     "text": "+ AcI",
+     "rule": "usage-notes/1:marker"
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 6,
+   "comparison": "unchanged_productive"
+  },
+  {
+   "source_note": "n9",
+   "location": "row 10",
+   "lemma": "loquī",
+   "outcome": "fully_skipped",
+   "primary_code": "linguistic_review_required",
+   "related": [],
+   "fragments": [],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n10",
+   "location": "row 11",
+   "lemma": "audēre",
+   "outcome": "fully_skipped",
+   "primary_code": "linguistic_review_required",
+   "related": [],
+   "fragments": [],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n11",
+   "location": "row 12",
+   "lemma": "gaudēre",
+   "outcome": "fully_skipped",
+   "primary_code": "linguistic_review_required",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": 3,
+     "text": "(+ Abl.)",
+     "rule": "usage-notes/1:marker"
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n12",
+   "location": "row 13",
+   "lemma": "loqui",
+   "outcome": "fully_skipped",
+   "primary_code": "linguistic_review_required",
+   "related": [],
+   "fragments": [],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n13",
+   "location": "row 14",
+   "lemma": "vehī",
+   "outcome": "fully_skipped",
+   "primary_code": "linguistic_review_required",
+   "related": [],
+   "fragments": [],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n14",
+   "location": "row 15",
+   "lemma": "ūtī",
+   "outcome": "fully_skipped",
+   "primary_code": "linguistic_review_required",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": 3,
+     "text": "ūtor + Abl. = ich benutze",
+     "rule": "usage-notes/1:equation"
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n15",
+   "location": "row 16",
+   "lemma": "placēre",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "placitum est placet + Dat. = es gefällt",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "newly_skipped"
+  },
+  {
+   "source_note": "n16",
+   "location": "row 17",
+   "lemma": "legere",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "(vielleicht so)",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "newly_skipped"
+  },
+  {
+   "source_note": "n17",
+   "location": "row 18",
+   "lemma": "dīcere",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "sagen und meinen",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "newly_skipped"
+  },
+  {
+   "source_note": "n18",
+   "location": "row 19",
+   "lemma": "ab | sūmere",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_pipe",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Latein",
+     "position": null,
+     "text": "ab | sūmere",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n19",
+   "location": "row 20",
+   "lemma": "legere",
+   "outcome": "fully_skipped",
+   "primary_code": "extra_separator",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "lēctum, foo",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n20",
+   "location": "row 21",
+   "lemma": "revertī",
+   "outcome": "fully_skipped",
+   "primary_code": "unmarked_omission",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "revertī, revertor, revertī",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n21",
+   "location": "row 22",
+   "lemma": "decet (decēre)",
+   "outcome": "fully_skipped",
+   "primary_code": "not_a_verb_entry",
+   "related": [
+    {
+     "code": "too_few_parts"
+    }
+   ],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "decet (decēre), decuit",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n22",
+   "location": "row 23",
+   "lemma": "oportet",
+   "outcome": "fully_skipped",
+   "primary_code": "not_a_verb_entry",
+   "related": [
+    {
+     "code": "too_few_parts"
+    }
+   ],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "oportet, oportuit",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n23",
+   "location": "row 24",
+   "lemma": "āiō",
+   "outcome": "fully_skipped",
+   "primary_code": "too_few_parts",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "āiō",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n24",
+   "location": "row 25",
+   "lemma": "ōdisse",
+   "outcome": "fully_skipped",
+   "primary_code": "not_a_verb_entry",
+   "related": [
+    {
+     "code": "too_few_parts"
+    }
+   ],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "ōdisse, ōdī (Perf.)",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n25",
+   "location": "row 26",
+   "lemma": "certiōrem facere",
+   "outcome": "fully_skipped",
+   "primary_code": "missing_principal_parts",
+   "related": [],
+   "fragments": [],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n26",
+   "location": "row 27",
+   "lemma": "necesse (est)",
+   "outcome": "fully_skipped",
+   "primary_code": "missing_principal_parts",
+   "related": [],
+   "fragments": [],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n27",
+   "location": "row 28",
+   "lemma": "dīligentia",
+   "outcome": "fully_skipped",
+   "primary_code": "not_a_verb_entry",
+   "related": [
+    {
+     "code": "too_few_parts"
+    }
+   ],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "dīligentia, dīligentiae f.",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n28",
+   "location": "row 29",
+   "lemma": "prae|ceptum",
+   "outcome": "fully_skipped",
+   "primary_code": "not_a_verb_entry",
+   "related": [
+    {
+     "code": "too_few_parts"
+    }
+   ],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "prae|ceptum, prae|ceptī n.",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n29",
+   "location": "row 30",
+   "lemma": "dare",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "+ Dat. dare",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "newly_skipped"
+  },
+  {
+   "source_note": "n30",
+   "location": "row 31",
+   "lemma": "dare",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "mit jdm. dare",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "newly_skipped"
+  },
+  {
+   "source_note": "n31",
+   "location": "row 32",
+   "lemma": "dare",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "–",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "newly_skipped"
+  },
+  {
+   "source_note": "n32",
+   "location": "row 33",
+   "lemma": "dare",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "datum (in (x))",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "newly_skipped"
+  },
+  {
+   "source_note": "n33",
+   "location": "row 34",
+   "lemma": "dare",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "datum(+ Dat.)",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "newly_skipped"
+  },
+  {
+   "source_note": "n34",
+   "location": "row 35",
+   "lemma": "audēre",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "ausus sum = ich habe gewagt",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n35",
+   "location": "row 36",
+   "lemma": "dare",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "datum = gegeben",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "newly_skipped"
+  },
+  {
+   "source_note": "n36",
+   "location": "row 37",
+   "lemma": "+ Dat.<br>dō = ich gebe",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Latein",
+     "position": null,
+     "text": "dō = ich gebe",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n37",
+   "location": "row 38",
+   "lemma": "dare",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "datum = gegeben",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "newly_skipped"
+  },
+  {
+   "source_note": "n38",
+   "location": "row 39",
+   "lemma": "dare",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "dedī = ich gab",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n39",
+   "location": "row 40",
+   "lemma": "īre",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "i(v)ī",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "newly_skipped"
+  },
+  {
+   "source_note": "n97",
+   "location": "row 98",
+   "lemma": "īnsula",
+   "outcome": "productive",
+   "primary_code": null,
+   "related": [],
+   "fragments": [],
+   "word_class": {
+    "value": "noun",
+    "basis": "source tag Substantiv"
+   },
+   "cards": 5,
+   "comparison": "unchanged_productive"
+  },
+  {
+   "source_note": "n95",
+   "location": "row 96",
+   "lemma": "nāvis",
+   "outcome": "productive",
+   "primary_code": null,
+   "related": [
+    {
+     "code": "identical_forms",
+     "roles": [
+      "nominative_singular",
+      "genitive_singular"
+     ]
+    }
+   ],
+   "fragments": [],
+   "word_class": {
+    "value": "noun",
+    "basis": "source tag Substantiv"
+   },
+   "cards": 3,
+   "comparison": "unchanged_productive"
+  },
+  {
+   "source_note": "row 97",
+   "location": "row 97",
+   "lemma": "rosa",
+   "outcome": "fully_skipped",
+   "primary_code": "identity_review_required",
+   "related": [],
+   "fragments": [],
+   "word_class": {
+    "value": null,
+    "basis": null
+   },
+   "cards": 0,
+   "comparison": null
+  },
+  {
+   "source_note": "n98",
+   "location": "row 99",
+   "lemma": "et",
+   "outcome": "fully_skipped",
+   "primary_code": "word_class_missing",
+   "related": [],
+   "fragments": [],
+   "word_class": {
+    "value": null,
+    "basis": "no configured class tag"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n99",
+   "location": "row 100",
+   "lemma": "Ablativ",
+   "outcome": "out_of_scope",
+   "primary_code": null,
+   "related": [],
+   "fragments": [],
+   "word_class": {
+    "value": null,
+    "basis": "another note type"
+   },
+   "cards": 0,
+   "comparison": null
+  }
+ ]
+}

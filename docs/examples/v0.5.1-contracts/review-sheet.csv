@@ -1,0 +1,25 @@
+﻿schema,location,lemma,form,role,kind,proposed_value,evidence,acceptable,status,fingerprint,decision,reviewer,reason
+latinitas-claim-review/1,row 2,legere,legere,present_infinitive,label,present_infinitive,"legere, legō, lēgī, lēctum",yes,open,sha256:d4441fb6321013bbee64b7d7a3bd1c8c78fd3462fc6134658ac5659ab1804ce3,accept,Synthetic Reviewer,
+latinitas-claim-review/1,row 2,legere,legō,present_1s,label,present_1s,"legere, legō, lēgī, lēctum",yes,open,sha256:8fd80240e62763c18378d093fe1d586ff82c3774b5cc6943238e754b65abc051,accept,Synthetic Reviewer,
+latinitas-claim-review/1,row 2,legere,lēgī,perfect_1s,label,perfect_1s,"legere, legō, lēgī, lēctum",yes,open,sha256:6a9b53c02ceb02c1e3c3e885a8eeabecdc69607d8daa91e05dd68667aac4e15e,accept,Synthetic Reviewer,
+latinitas-claim-review/1,row 2,legere,lēctum,perfect_passive_participle,label,perfect_passive_participle,"legere, legō, lēgī, lēctum",yes,open,sha256:72ae74dff4e0b3c74d44686570b497e54e6985ea81fd8613c88bc40df3060bc4,accept,Synthetic Reviewer,
+latinitas-claim-review/1,row 3,dare,dare,present_infinitive,label,present_infinitive,"dare, dō, dedī, datum",yes,open,sha256:2f93c1e4b248545c6f3f69234239c1457a2943c9d30aef541e38765ac1094f97,accept,Synthetic Reviewer,
+latinitas-claim-review/1,row 3,dare,dō,present_1s,label,present_1s,"dare, dō, dedī, datum",yes,open,sha256:9901462a462665d67dc0bf5bfe454b1d19fe94441960c8a9cd3731329aa54d49,accept,Synthetic Reviewer,
+latinitas-claim-review/1,row 3,dare,dedī,perfect_1s,label,perfect_1s,"dare, dō, dedī, datum",yes,open,sha256:ca783a3ba2a2772f2709ba9df236dc4adf51834c4030f887cb778f594816b440,accept,Synthetic Reviewer,
+latinitas-claim-review/1,row 3,dare,datum,perfect_passive_participle,label,perfect_passive_participle,"dare, dō, dedī, datum",yes,open,sha256:0e9729e6c4c6bfd4e09349e3350bd802cff9feb376da410c483788bec4cda96a,accept,Synthetic Reviewer,
+latinitas-claim-review/1,row 4,vidēre,vidēre,present_infinitive,label,present_infinitive,"vidēre, videō, vīdī, vīsum",yes,open,sha256:dcb50305e67756593ed89864f92044d7ca8bc2e07cb83c61914d7efbad02198e,accept,Synthetic Reviewer,
+latinitas-claim-review/1,row 4,vidēre,videō,present_1s,label,present_1s,"vidēre, videō, vīdī, vīsum",yes,open,sha256:81c17f47d6b4c0760cce4467c1e0b1957054b54b603985b5dc7e1f509a658afe,accept,Synthetic Reviewer,
+latinitas-claim-review/1,row 4,vidēre,vīdī,perfect_1s,label,perfect_1s,"vidēre, videō, vīdī, vīsum",yes,open,sha256:99b46a48e9da7798d32383630f2d8c90b0239048e1e116e3c51ceb4150538624,,,
+latinitas-claim-review/1,row 4,vidēre,vīsum,perfect_passive_participle,label,perfect_passive_participle,"vidēre, videō, vīdī, vīsum",yes,open,sha256:9846b9e9600b2e9c123953fe661e326d823168651f2b1b3e3cd0c1da5f5a7c4b,,,
+latinitas-claim-review/1,row 5,esse,esse,present_infinitive,label,present_infinitive,"esse, sum, fuī, futūrus",yes,open,sha256:1a74d09078013bf975dfcc3039615abe2d929cf2aa6bbc6553d722218ca8fb23,,,
+latinitas-claim-review/1,row 5,esse,sum,present_1s,label,present_1s,"esse, sum, fuī, futūrus",yes,open,sha256:692eaaf011b230c59cde603a21b4dd09407929bc991c41d7db45aa342b3b0dc9,,,
+latinitas-claim-review/1,row 5,esse,fuī,perfect_1s,label,perfect_1s,"esse, sum, fuī, futūrus",yes,open,sha256:4b9908d0df1aafacdb651643b2797fe9a8eae1043f6ff67913e03425bc8d9415,reject,Synthetic Reviewer,
+latinitas-claim-review/1,row 5,esse,futūrus,perfect_passive_participle,label,perfect_passive_participle,"esse, sum, fuī, futūrus",yes,open,sha256:8f7d04ff586eb00a8d971a7667caa40175b585eb8b5c228316eeace331fdc79f,reject,Synthetic Reviewer,'=not a PPP
+latinitas-claim-review/1,row 6,timēre,timēre,present_infinitive,label,present_infinitive,"timēre, timeō, timuī, -",yes,open,sha256:5e8bcc26a9969fc9e7bd3b173ae29fa87d13b9dead07969e6accfc10fba34281,,,
+latinitas-claim-review/1,row 6,timēre,timeō,present_1s,label,present_1s,"timēre, timeō, timuī, -",yes,open,sha256:c3393631c96c673b966e8f819d837c8aee8380fd7e0a23d1bcca9047cae12d98,,,
+latinitas-claim-review/1,row 6,timēre,timuī,perfect_1s,label,perfect_1s,"timēre, timeō, timuī, -",yes,open,sha256:8a4c5b61077c39ff3d11362b7b748f662c9fea1812a6fe62f3703b5e176191b0,,,
+latinitas-claim-review/1,row 6,timēre,'-,perfect_passive_participle,label,,"timēre, timeō, timuī, -",no,open,sha256:ced6ea09988bb64e0b1c134914c6cbac690c1ea5ab998dbfb566f4272e73cbc9,,,
+latinitas-claim-review/1,row 5,esse,esse,present_infinitive,translation,,"confirmed-source: esse, sum, fuī, futūrus
+source-meaning: =sein (Formel-Test)",no,open,sha256:bd52b4c0c00e1e52812af466f77b34e68852dcfe1b5829e03e60be8638c3f453,,,
+latinitas-claim-review/1,row 5,esse,sum,present_1s,translation,,"confirmed-source: esse, sum, fuī, futūrus
+source-meaning: =sein (Formel-Test)",no,open,sha256:b824eefb551a52638273e5fd7c3b1fc33a9f4c04002055ba84ac09919d4a0f2e,,,

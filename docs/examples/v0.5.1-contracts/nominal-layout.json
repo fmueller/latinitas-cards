@@ -1,0 +1,749 @@
+{
+ "layout": "nominal-v1",
+ "note_type": "Latinitas Nominal Forms",
+ "object_key": "nominal-lexeme-1",
+ "registry_version": 1,
+ "registry_digest": "nominal-registry-sha256:e061721d582bf6521c2fd42ad50e12feaddc3f799ea5dce8b9c83cb763841991",
+ "fields": [
+  "LatinitasID",
+  "Lemma",
+  "Dictionary Form",
+  "Word Class",
+  "Meaning",
+  "Source ID",
+  "Source Scope",
+  "Source Kind",
+  "Source Location",
+  "Source Path",
+  "Note Schema",
+  "Generator",
+  "Profile",
+  "NominalCompletionNomSgEnabled",
+  "NominalCompletionNomSgPrompt",
+  "NominalCompletionNomSgAnswer",
+  "NominalCompletionGenSgEnabled",
+  "NominalCompletionGenSgPrompt",
+  "NominalCompletionGenSgAnswer",
+  "NominalCompletionGenderEnabled",
+  "NominalCompletionGenderPrompt",
+  "NominalCompletionGenderAnswer",
+  "NominalCompletionNomPlEnabled",
+  "NominalCompletionNomPlPrompt",
+  "NominalCompletionNomPlAnswer",
+  "NominalCompletionGenPlEnabled",
+  "NominalCompletionGenPlPrompt",
+  "NominalCompletionGenPlAnswer",
+  "NominalCompletionMascEnabled",
+  "NominalCompletionMascPrompt",
+  "NominalCompletionMascAnswer",
+  "NominalCompletionFemEnabled",
+  "NominalCompletionFemPrompt",
+  "NominalCompletionFemAnswer",
+  "NominalCompletionNeutEnabled",
+  "NominalCompletionNeutPrompt",
+  "NominalCompletionNeutAnswer",
+  "NominalCompletionMascFemEnabled",
+  "NominalCompletionMascFemPrompt",
+  "NominalCompletionMascFemAnswer",
+  "NominalCompletionAllGendersEnabled",
+  "NominalCompletionAllGendersPrompt",
+  "NominalCompletionAllGendersAnswer",
+  "NominalRecognitionNomSgEnabled",
+  "NominalRecognitionNomSgPrompt",
+  "NominalRecognitionNomSgAnswer",
+  "NominalRecognitionGenSgEnabled",
+  "NominalRecognitionGenSgPrompt",
+  "NominalRecognitionGenSgAnswer",
+  "NominalRecognitionNomPlEnabled",
+  "NominalRecognitionNomPlPrompt",
+  "NominalRecognitionNomPlAnswer",
+  "NominalRecognitionGenPlEnabled",
+  "NominalRecognitionGenPlPrompt",
+  "NominalRecognitionGenPlAnswer",
+  "NominalRecognitionMascEnabled",
+  "NominalRecognitionMascPrompt",
+  "NominalRecognitionMascAnswer",
+  "NominalRecognitionFemEnabled",
+  "NominalRecognitionFemPrompt",
+  "NominalRecognitionFemAnswer",
+  "NominalRecognitionNeutEnabled",
+  "NominalRecognitionNeutPrompt",
+  "NominalRecognitionNeutAnswer",
+  "NominalRecognitionMascFemEnabled",
+  "NominalRecognitionMascFemPrompt",
+  "NominalRecognitionMascFemAnswer",
+  "NominalRecognitionAllGendersEnabled",
+  "NominalRecognitionAllGendersPrompt",
+  "NominalRecognitionAllGendersAnswer",
+  "Personal Notes"
+ ],
+ "content_fields": [
+  "Dictionary Form",
+  "Generator",
+  "Lemma",
+  "Meaning",
+  "Profile",
+  "Word Class"
+ ],
+ "slots": [
+  {
+   "semantic_key": "nominal_completion:nominative_singular",
+   "recipe": "nominal_completion",
+   "role": "nominative_singular",
+   "template_name": "Nominal Completion NomSg",
+   "ordinal": 0,
+   "enabled_field": "NominalCompletionNomSgEnabled",
+   "prompt_field": "NominalCompletionNomSgPrompt",
+   "answer_field": "NominalCompletionNomSgAnswer"
+  },
+  {
+   "semantic_key": "nominal_completion:genitive_singular",
+   "recipe": "nominal_completion",
+   "role": "genitive_singular",
+   "template_name": "Nominal Completion GenSg",
+   "ordinal": 1,
+   "enabled_field": "NominalCompletionGenSgEnabled",
+   "prompt_field": "NominalCompletionGenSgPrompt",
+   "answer_field": "NominalCompletionGenSgAnswer"
+  },
+  {
+   "semantic_key": "nominal_completion:gender",
+   "recipe": "nominal_completion",
+   "role": "gender",
+   "template_name": "Nominal Completion Gender",
+   "ordinal": 2,
+   "enabled_field": "NominalCompletionGenderEnabled",
+   "prompt_field": "NominalCompletionGenderPrompt",
+   "answer_field": "NominalCompletionGenderAnswer"
+  },
+  {
+   "semantic_key": "nominal_completion:nominative_plural",
+   "recipe": "nominal_completion",
+   "role": "nominative_plural",
+   "template_name": "Nominal Completion NomPl",
+   "ordinal": 3,
+   "enabled_field": "NominalCompletionNomPlEnabled",
+   "prompt_field": "NominalCompletionNomPlPrompt",
+   "answer_field": "NominalCompletionNomPlAnswer"
+  },
+  {
+   "semantic_key": "nominal_completion:genitive_plural",
+   "recipe": "nominal_completion",
+   "role": "genitive_plural",
+   "template_name": "Nominal Completion GenPl",
+   "ordinal": 4,
+   "enabled_field": "NominalCompletionGenPlEnabled",
+   "prompt_field": "NominalCompletionGenPlPrompt",
+   "answer_field": "NominalCompletionGenPlAnswer"
+  },
+  {
+   "semantic_key": "nominal_completion:masculine",
+   "recipe": "nominal_completion",
+   "role": "masculine",
+   "template_name": "Nominal Completion Masc",
+   "ordinal": 5,
+   "enabled_field": "NominalCompletionMascEnabled",
+   "prompt_field": "NominalCompletionMascPrompt",
+   "answer_field": "NominalCompletionMascAnswer"
+  },
+  {
+   "semantic_key": "nominal_completion:feminine",
+   "recipe": "nominal_completion",
+   "role": "feminine",
+   "template_name": "Nominal Completion Fem",
+   "ordinal": 6,
+   "enabled_field": "NominalCompletionFemEnabled",
+   "prompt_field": "NominalCompletionFemPrompt",
+   "answer_field": "NominalCompletionFemAnswer"
+  },
+  {
+   "semantic_key": "nominal_completion:neuter",
+   "recipe": "nominal_completion",
+   "role": "neuter",
+   "template_name": "Nominal Completion Neut",
+   "ordinal": 7,
+   "enabled_field": "NominalCompletionNeutEnabled",
+   "prompt_field": "NominalCompletionNeutPrompt",
+   "answer_field": "NominalCompletionNeutAnswer"
+  },
+  {
+   "semantic_key": "nominal_completion:masculine_feminine",
+   "recipe": "nominal_completion",
+   "role": "masculine_feminine",
+   "template_name": "Nominal Completion MascFem",
+   "ordinal": 8,
+   "enabled_field": "NominalCompletionMascFemEnabled",
+   "prompt_field": "NominalCompletionMascFemPrompt",
+   "answer_field": "NominalCompletionMascFemAnswer"
+  },
+  {
+   "semantic_key": "nominal_completion:all_genders",
+   "recipe": "nominal_completion",
+   "role": "all_genders",
+   "template_name": "Nominal Completion AllGenders",
+   "ordinal": 9,
+   "enabled_field": "NominalCompletionAllGendersEnabled",
+   "prompt_field": "NominalCompletionAllGendersPrompt",
+   "answer_field": "NominalCompletionAllGendersAnswer"
+  },
+  {
+   "semantic_key": "nominal_recognition:nominative_singular",
+   "recipe": "nominal_recognition",
+   "role": "nominative_singular",
+   "template_name": "Nominal Recognition NomSg",
+   "ordinal": 10,
+   "enabled_field": "NominalRecognitionNomSgEnabled",
+   "prompt_field": "NominalRecognitionNomSgPrompt",
+   "answer_field": "NominalRecognitionNomSgAnswer"
+  },
+  {
+   "semantic_key": "nominal_recognition:genitive_singular",
+   "recipe": "nominal_recognition",
+   "role": "genitive_singular",
+   "template_name": "Nominal Recognition GenSg",
+   "ordinal": 11,
+   "enabled_field": "NominalRecognitionGenSgEnabled",
+   "prompt_field": "NominalRecognitionGenSgPrompt",
+   "answer_field": "NominalRecognitionGenSgAnswer"
+  },
+  {
+   "semantic_key": "nominal_recognition:nominative_plural",
+   "recipe": "nominal_recognition",
+   "role": "nominative_plural",
+   "template_name": "Nominal Recognition NomPl",
+   "ordinal": 12,
+   "enabled_field": "NominalRecognitionNomPlEnabled",
+   "prompt_field": "NominalRecognitionNomPlPrompt",
+   "answer_field": "NominalRecognitionNomPlAnswer"
+  },
+  {
+   "semantic_key": "nominal_recognition:genitive_plural",
+   "recipe": "nominal_recognition",
+   "role": "genitive_plural",
+   "template_name": "Nominal Recognition GenPl",
+   "ordinal": 13,
+   "enabled_field": "NominalRecognitionGenPlEnabled",
+   "prompt_field": "NominalRecognitionGenPlPrompt",
+   "answer_field": "NominalRecognitionGenPlAnswer"
+  },
+  {
+   "semantic_key": "nominal_recognition:masculine",
+   "recipe": "nominal_recognition",
+   "role": "masculine",
+   "template_name": "Nominal Recognition Masc",
+   "ordinal": 14,
+   "enabled_field": "NominalRecognitionMascEnabled",
+   "prompt_field": "NominalRecognitionMascPrompt",
+   "answer_field": "NominalRecognitionMascAnswer"
+  },
+  {
+   "semantic_key": "nominal_recognition:feminine",
+   "recipe": "nominal_recognition",
+   "role": "feminine",
+   "template_name": "Nominal Recognition Fem",
+   "ordinal": 15,
+   "enabled_field": "NominalRecognitionFemEnabled",
+   "prompt_field": "NominalRecognitionFemPrompt",
+   "answer_field": "NominalRecognitionFemAnswer"
+  },
+  {
+   "semantic_key": "nominal_recognition:neuter",
+   "recipe": "nominal_recognition",
+   "role": "neuter",
+   "template_name": "Nominal Recognition Neut",
+   "ordinal": 16,
+   "enabled_field": "NominalRecognitionNeutEnabled",
+   "prompt_field": "NominalRecognitionNeutPrompt",
+   "answer_field": "NominalRecognitionNeutAnswer"
+  },
+  {
+   "semantic_key": "nominal_recognition:masculine_feminine",
+   "recipe": "nominal_recognition",
+   "role": "masculine_feminine",
+   "template_name": "Nominal Recognition MascFem",
+   "ordinal": 17,
+   "enabled_field": "NominalRecognitionMascFemEnabled",
+   "prompt_field": "NominalRecognitionMascFemPrompt",
+   "answer_field": "NominalRecognitionMascFemAnswer"
+  },
+  {
+   "semantic_key": "nominal_recognition:all_genders",
+   "recipe": "nominal_recognition",
+   "role": "all_genders",
+   "template_name": "Nominal Recognition AllGenders",
+   "ordinal": 18,
+   "enabled_field": "NominalRecognitionAllGendersEnabled",
+   "prompt_field": "NominalRecognitionAllGendersPrompt",
+   "answer_field": "NominalRecognitionAllGendersAnswer"
+  }
+ ],
+ "templates": {
+  "front": "{{#ENABLED}}{{PROMPT}}{{/ENABLED}}",
+  "back": "{{#ENABLED}}\n<div class=\"latinitas-answer\">{{ANSWER}}</div>\n<div class=\"latinitas-context\">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>\n{{#Personal Notes}}<div class=\"latinitas-personal-notes\">{{Personal Notes}}</div>{{/Personal Notes}}\n{{/ENABLED}}"
+ },
+ "class_source": {
+  "kind": "tags",
+  "noun": [
+   "Substantiv"
+  ],
+  "adjective": [
+   "Adjektiv"
+  ],
+  "verb": [
+   "Verb"
+  ]
+ },
+ "valid": [
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "īnsula, īnsulae f.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "īnsula",
+    "genitive_singular": "īnsulae",
+    "gender": "f."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "pars, partis f. (Gen. Pl. partium)",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "pars",
+    "genitive_singular": "partis",
+    "gender": "f.",
+    "genitive_plural": "partium"
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "castra, castrōrum n. (Pl.)",
+   "class": "noun",
+   "roles": {
+    "nominative_plural": "castra",
+    "genitive_plural": "castrōrum",
+    "gender": "n."
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "aliēnus, aliēna, aliēnum",
+   "class": "adjective",
+   "roles": {
+    "masculine": "aliēnus",
+    "feminine": "aliēna",
+    "neuter": "aliēnum"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "ācer, ācris, ācre",
+   "class": "adjective",
+   "roles": {
+    "masculine": "ācer",
+    "feminine": "ācris",
+    "neuter": "ācre"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "fortis, forte",
+   "class": "adjective",
+   "roles": {
+    "masculine_feminine": "fortis",
+    "neuter": "forte"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "fēlīx, fēlīcis",
+   "class": "adjective",
+   "roles": {
+    "all_genders": "fēlīx",
+    "genitive_singular": "fēlīcis"
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "pars, partis f. (Gen. Pl. partium) (+ Gen.)",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "pars",
+    "genitive_singular": "partis",
+    "gender": "f.",
+    "genitive_plural": "partium"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "cupidus, cupida, cupidum<br>+ Gen.",
+   "class": "adjective",
+   "roles": {
+    "masculine": "cupidus",
+    "feminine": "cupida",
+    "neuter": "cupidum"
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "nāvis, nāvis f.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "nāvis",
+    "genitive_singular": "nāvis",
+    "gender": "f."
+   },
+   "recognition": []
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "deus, deī m.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "deus",
+    "genitive_singular": "deī",
+    "gender": "m."
+   },
+   "recognition": [
+    "nominative_singular",
+    "genitive_singular"
+   ]
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "memor, memoris",
+   "class": "adjective",
+   "roles": {
+    "all_genders": "memor",
+    "genitive_singular": "memoris"
+   }
+  }
+ ],
+ "note_scope": [
+  {
+   "name": "noun next to a verb filter",
+   "nominal": true,
+   "include_source_tag": "Verb",
+   "tags": [
+    "Substantiv"
+   ],
+   "expect": "noun"
+  },
+  {
+   "name": "verb inside the filter",
+   "nominal": true,
+   "include_source_tag": "Verb",
+   "tags": [
+    "Verb"
+   ],
+   "expect": "verb"
+  },
+  {
+   "name": "no class evidence",
+   "nominal": true,
+   "include_source_tag": "Verb",
+   "tags": [],
+   "expect": "word_class_missing"
+  },
+  {
+   "name": "conflicting evidence",
+   "nominal": true,
+   "include_source_tag": "Verb",
+   "tags": [
+    "Substantiv",
+    "Verb"
+   ],
+   "expect": "word_class_conflict"
+  },
+  {
+   "name": "nominal cards off, inside the filter",
+   "nominal": false,
+   "include_source_tag": "Verb",
+   "tags": [
+    "Verb"
+   ],
+   "expect": "verb"
+  },
+  {
+   "name": "nominal cards off, outside the filter",
+   "nominal": false,
+   "include_source_tag": "Verb",
+   "tags": [
+    "Substantiv"
+   ],
+   "expect": "out_of_scope"
+  },
+  {
+   "name": "nominal cards off, no filter",
+   "nominal": false,
+   "include_source_tag": null,
+   "tags": [],
+   "expect": "verb"
+  }
+ ],
+ "withheld": [
+  {
+   "name": "untagged look-alike",
+   "breaks": "word_class_missing",
+   "tags": [],
+   "text": "īnsula, īnsulae f."
+  },
+  {
+   "name": "conflicting tags",
+   "breaks": "word_class_conflict",
+   "tags": [
+    "Substantiv",
+    "Verb"
+   ],
+   "text": "īnsula, īnsulae f."
+  },
+  {
+   "name": "abbreviated endings",
+   "breaks": "abbreviated_form",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "bonus, -a, -um"
+  },
+  {
+   "name": "unclear termination",
+   "breaks": "ambiguous_termination",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "vetus, veterum"
+  },
+  {
+   "name": "unknown remark on a noun",
+   "breaks": "ambiguous_annotation",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "īnsula, īnsulae f. (vielleicht so)"
+  },
+  {
+   "name": "bare ending of a noun",
+   "breaks": "abbreviated_form",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "īnsula, ae f."
+  },
+  {
+   "name": "bare endings of an adjective",
+   "breaks": "abbreviated_form",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "bonus, a, um"
+  },
+  {
+   "name": "bare ending of a two-form adjective",
+   "breaks": "abbreviated_form",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "fortis, e"
+  },
+  {
+   "name": "bare ending that starts like the word",
+   "breaks": "abbreviated_form",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "ūsus, ūs m."
+  },
+  {
+   "name": "bare ending that starts like the word, 3rd declension",
+   "breaks": "abbreviated_form",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "ōrātor, ōris m."
+  },
+  {
+   "name": "bare ending that starts like the word, 1st declension",
+   "breaks": "abbreviated_form",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "aerumna, ae f."
+  },
+  {
+   "name": "bare ending of a plural-only noun",
+   "breaks": "abbreviated_form",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "orgia, ōrum n. (Pl.)"
+  },
+  {
+   "name": "bare ending of the genitive plural",
+   "breaks": "abbreviated_form",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "pars, partis f. (Gen. Pl. ium)"
+  },
+  {
+   "name": "comparative without its neuter",
+   "breaks": "ambiguous_termination",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "maior, maiōris"
+  },
+  {
+   "name": "plural-only noun without its mark",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "castra, castrōrum n."
+  },
+  {
+   "name": "plural mark on a singular genitive",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "pars, partis f. (Pl.)"
+  },
+  {
+   "name": "one form only",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "frūgī"
+  },
+  {
+   "name": "number note on a noun",
+   "breaks": "ambiguous_annotation",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "locus, locī m. (Sg.)"
+  },
+  {
+   "name": "one-word remark on a noun",
+   "breaks": "ambiguous_annotation",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "deus, deī m. (dīvus)"
+  },
+  {
+   "name": "irregular comparative",
+   "breaks": "ambiguous_termination",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "minor, minōris"
+  },
+  {
+   "name": "neuter-only comparative",
+   "breaks": "ambiguous_termination",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "plūs, plūris"
+  },
+  {
+   "name": "abbreviated and without gender",
+   "breaks": "abbreviated_form",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "īnsula, ae"
+  },
+  {
+   "name": "bare genitive plural and no gender",
+   "breaks": "abbreviated_form",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "pars, partis (Gen. Pl. ium)"
+  },
+  {
+   "name": "equation line where a form is missing",
+   "breaks": "ambiguous_annotation",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "bonus, bona,<br>bonum = gut"
+  },
+  {
+   "name": "neuter form missing",
+   "breaks": "ambiguous_termination",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "ācer, ācris"
+  },
+  {
+   "name": "feminine form missing",
+   "breaks": "ambiguous_termination",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "ācer, ācre"
+  },
+  {
+   "name": "adverb in third place",
+   "breaks": "ambiguous_termination",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "prūdēns, prūdentis, prūdenter"
+  },
+  {
+   "name": "plural adjective",
+   "breaks": "ambiguous_termination",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "paucī, paucae, pauca"
+  },
+  {
+   "name": "two words in one form",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "rēs pūblica, reī pūblicae f."
+  },
+  {
+   "name": "missing gender",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "īnsula, īnsulae"
+  }
+ ]
+}

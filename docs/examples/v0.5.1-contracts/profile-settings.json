@@ -1,0 +1,258 @@
+{
+ "base": {
+  "schema_version": 2,
+  "source_identity": {
+   "strategy": "source_id_field",
+   "field": "ID"
+  },
+  "note_type": "Vokabel",
+  "fields": {
+   "lexical_entry_field": "Latein",
+   "principal_parts_field": "Konstruktion_Hinweise",
+   "meaning_field": "Deutsch"
+  },
+  "principal_parts": {
+   "roles": [
+    "present_infinitive",
+    "present_1s",
+    "perfect_1s",
+    "perfect_passive_participle"
+   ],
+   "separators": [
+    ","
+   ],
+   "pipe_alternatives": false,
+   "trailing_poet_hint": false
+  },
+  "language_tag": "de",
+  "generated_note_type": "Latinitas Principal Parts",
+  "target_deck": "Latin::Latinitas",
+  "tags": [
+   "latinitas"
+  ],
+  "selected_recipes": [
+   "principal_part_completion",
+   "principal_part_recognition"
+  ],
+  "morphology": {
+   "version": 1,
+   "theme": "muted",
+   "appearance": "light",
+   "comparison": "static",
+   "terminology": {
+    "version": 1,
+    "language": "latin"
+   }
+  }
+ },
+ "all_new_settings": {
+  "schema_version": 2,
+  "source_identity": {
+   "strategy": "source_id_field",
+   "field": "ID"
+  },
+  "note_type": "Vokabel",
+  "fields": {
+   "lexical_entry_field": "Latein",
+   "principal_parts_field": "Konstruktion_Hinweise",
+   "meaning_field": "Deutsch"
+  },
+  "principal_parts": {
+   "roles": [
+    "present_infinitive",
+    "present_1s",
+    "perfect_1s",
+    "perfect_passive_participle"
+   ],
+   "separators": [
+    ","
+   ],
+   "pipe_alternatives": false,
+   "trailing_poet_hint": false,
+   "usage_notes": "usage-notes/1",
+   "compound_pipes": true,
+   "deponent_layouts": true
+  },
+  "language_tag": "de",
+  "generated_note_type": "Latinitas Principal Parts",
+  "target_deck": "Latin::Latinitas",
+  "tags": [
+   "latinitas"
+  ],
+  "selected_recipes": [
+   "principal_part_completion",
+   "principal_part_recognition"
+  ],
+  "morphology": {
+   "version": 1,
+   "theme": "muted",
+   "appearance": "light",
+   "comparison": "static",
+   "terminology": {
+    "version": 1,
+    "language": "latin"
+   }
+  },
+  "include_source_tag": "Verb",
+  "presentation": {
+   "version": 1,
+   "meaning_front": "hide",
+   "meaning_back": "disclosure",
+   "withheld_analysis": "hide"
+  },
+  "nominal": {
+   "version": 1,
+   "class_source": {
+    "kind": "tags",
+    "noun": [
+     "Substantiv"
+    ],
+    "adjective": [
+     "Adjektiv"
+    ],
+    "verb": [
+     "Verb"
+    ]
+   },
+   "generated_note_type": "Latinitas Nominal Forms",
+   "recipes": [
+    "nominal_completion",
+    "nominal_recognition"
+   ]
+  }
+ },
+ "explicit_defaults": {
+  "presentation": {
+   "version": 1,
+   "meaning_front": "show",
+   "meaning_back": "inline",
+   "withheld_analysis": "placeholders"
+  },
+  "principal_parts": {
+   "usage_notes": null,
+   "compound_pipes": false,
+   "deponent_layouts": false
+  },
+  "nominal": null
+ },
+ "invalid": [
+  {
+   "name": "integer version required",
+   "breaks": "presentation_version",
+   "path": [
+    "presentation",
+    "version"
+   ],
+   "value": "1"
+  },
+  {
+   "name": "unknown presentation key",
+   "breaks": "unknown_key",
+   "path": [
+    "presentation",
+    "meaning"
+   ],
+   "value": "hide"
+  },
+  {
+   "name": "unknown meaning mode",
+   "breaks": "presentation_value",
+   "path": [
+    "presentation",
+    "meaning_front"
+   ],
+   "value": "maybe"
+  },
+  {
+   "name": "unknown rule set",
+   "breaks": "usage_notes_version",
+   "path": [
+    "principal_parts",
+    "usage_notes"
+   ],
+   "value": "usage-notes/2"
+  },
+  {
+   "name": "one pipe cannot mean two things",
+   "breaks": "pipe_policy_conflict",
+   "path": [
+    "principal_parts",
+    "pipe_alternatives"
+   ],
+   "value": true
+  },
+  {
+   "name": "deponent reading needs the four-role layout",
+   "breaks": "deponent_layout_roles",
+   "path": [
+    "principal_parts",
+    "roles"
+   ],
+   "value": [
+    "present_infinitive",
+    "present_1s",
+    "perfect_1s"
+   ]
+  },
+  {
+   "name": "nominal cards need class evidence",
+   "breaks": "nominal_class_evidence",
+   "path": [
+    "nominal",
+    "class_source"
+   ],
+   "value": {
+    "kind": "tags",
+    "noun": [],
+    "adjective": [],
+    "verb": [
+     "Verb"
+    ]
+   }
+  },
+  {
+   "name": "verbs need class evidence too",
+   "breaks": "nominal_class_evidence",
+   "path": [
+    "nominal",
+    "class_source"
+   ],
+   "value": {
+    "kind": "tags",
+    "noun": [
+     "Substantiv"
+    ],
+    "adjective": []
+   }
+  },
+  {
+   "name": "one tag cannot name two classes",
+   "breaks": "nominal_class_overlap",
+   "path": [
+    "nominal",
+    "class_source",
+    "adjective"
+   ],
+   "value": [
+    "Substantiv"
+   ]
+  },
+  {
+   "name": "verb filter and verb evidence disagree",
+   "breaks": "nominal_verb_filter",
+   "path": [
+    "include_source_tag"
+   ],
+   "value": "Verben"
+  },
+  {
+   "name": "nominal notes need their own note type",
+   "breaks": "nominal_note_type",
+   "path": [
+    "nominal",
+    "generated_note_type"
+   ],
+   "value": "Latinitas Principal Parts"
+  }
+ ]
+}

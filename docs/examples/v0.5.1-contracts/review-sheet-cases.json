@@ -1,0 +1,1561 @@
+{
+ "claims": [
+  {
+   "identity": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68",
+   "feature": "present_infinitive",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68:present_infinitive",
+    "candidate_text": "legere",
+    "kind": "label",
+    "value": "present_infinitive",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 2",
+      "version": "1",
+      "text": "legere, legō, lēgī, lēctum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "legere"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "legere, legō, lēgī, lēctum",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "legere"
+      ],
+      [
+       "legō"
+      ],
+      [
+       "lēgī"
+      ],
+      [
+       "lēctum"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68",
+   "feature": "present_1s",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68:present_1s",
+    "candidate_text": "legō",
+    "kind": "label",
+    "value": "present_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 2",
+      "version": "1",
+      "text": "legere, legō, lēgī, lēctum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "legō"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "legere, legō, lēgī, lēctum",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "legere"
+      ],
+      [
+       "legō"
+      ],
+      [
+       "lēgī"
+      ],
+      [
+       "lēctum"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68",
+   "feature": "perfect_1s",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68:perfect_1s",
+    "candidate_text": "lēgī",
+    "kind": "label",
+    "value": "perfect_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 2",
+      "version": "1",
+      "text": "legere, legō, lēgī, lēctum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "lēgī"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "legere, legō, lēgī, lēctum",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "legere"
+      ],
+      [
+       "legō"
+      ],
+      [
+       "lēgī"
+      ],
+      [
+       "lēctum"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68",
+   "feature": "perfect_passive_participle",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68:perfect_passive_participle",
+    "candidate_text": "lēctum",
+    "kind": "label",
+    "value": "perfect_passive_participle",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 2",
+      "version": "1",
+      "text": "legere, legō, lēgī, lēctum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "lēctum"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "legere, legō, lēgī, lēctum",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "legere"
+      ],
+      [
+       "legō"
+      ],
+      [
+       "lēgī"
+      ],
+      [
+       "lēctum"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa",
+   "feature": "present_infinitive",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa:present_infinitive",
+    "candidate_text": "dare",
+    "kind": "label",
+    "value": "present_infinitive",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 3",
+      "version": "1",
+      "text": "dare, dō, dedī, datum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "dare"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "dare, dō, dedī, datum",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "dare"
+      ],
+      [
+       "dō"
+      ],
+      [
+       "dedī"
+      ],
+      [
+       "datum"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa",
+   "feature": "present_1s",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa:present_1s",
+    "candidate_text": "dō",
+    "kind": "label",
+    "value": "present_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 3",
+      "version": "1",
+      "text": "dare, dō, dedī, datum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "dō"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "dare, dō, dedī, datum",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "dare"
+      ],
+      [
+       "dō"
+      ],
+      [
+       "dedī"
+      ],
+      [
+       "datum"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa",
+   "feature": "perfect_1s",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa:perfect_1s",
+    "candidate_text": "dedī",
+    "kind": "label",
+    "value": "perfect_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 3",
+      "version": "1",
+      "text": "dare, dō, dedī, datum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "dedī"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "dare, dō, dedī, datum",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "dare"
+      ],
+      [
+       "dō"
+      ],
+      [
+       "dedī"
+      ],
+      [
+       "datum"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa",
+   "feature": "perfect_passive_participle",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa:perfect_passive_participle",
+    "candidate_text": "datum",
+    "kind": "label",
+    "value": "perfect_passive_participle",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 3",
+      "version": "1",
+      "text": "dare, dō, dedī, datum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "datum"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "dare, dō, dedī, datum",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "dare"
+      ],
+      [
+       "dō"
+      ],
+      [
+       "dedī"
+      ],
+      [
+       "datum"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1",
+   "feature": "present_infinitive",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1:present_infinitive",
+    "candidate_text": "vidēre",
+    "kind": "label",
+    "value": "present_infinitive",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 4",
+      "version": "1",
+      "text": "vidēre, videō, vīdī, vīsum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "vidēre"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "vidēre, videō, vīdī, vīsum",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "vidēre"
+      ],
+      [
+       "videō"
+      ],
+      [
+       "vīdī"
+      ],
+      [
+       "vīsum"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1",
+   "feature": "present_1s",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1:present_1s",
+    "candidate_text": "videō",
+    "kind": "label",
+    "value": "present_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 4",
+      "version": "1",
+      "text": "vidēre, videō, vīdī, vīsum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "videō"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "vidēre, videō, vīdī, vīsum",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "vidēre"
+      ],
+      [
+       "videō"
+      ],
+      [
+       "vīdī"
+      ],
+      [
+       "vīsum"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1",
+   "feature": "perfect_1s",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1:perfect_1s",
+    "candidate_text": "vīdī",
+    "kind": "label",
+    "value": "perfect_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 4",
+      "version": "1",
+      "text": "vidēre, videō, vīdī, vīsum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "vīdī"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "vidēre, videō, vīdī, vīsum",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "vidēre"
+      ],
+      [
+       "videō"
+      ],
+      [
+       "vīdī"
+      ],
+      [
+       "vīsum"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1",
+   "feature": "perfect_passive_participle",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1:perfect_passive_participle",
+    "candidate_text": "vīsum",
+    "kind": "label",
+    "value": "perfect_passive_participle",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 4",
+      "version": "1",
+      "text": "vidēre, videō, vīdī, vīsum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "vīsum"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "vidēre, videō, vīdī, vīsum",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "vidēre"
+      ],
+      [
+       "videō"
+      ],
+      [
+       "vīdī"
+      ],
+      [
+       "vīsum"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5",
+   "feature": "present_infinitive",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5:present_infinitive",
+    "candidate_text": "esse",
+    "kind": "label",
+    "value": "present_infinitive",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 5",
+      "version": "1",
+      "text": "esse, sum, fuī, futūrus"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "esse"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "esse, sum, fuī, futūrus",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "esse"
+      ],
+      [
+       "sum"
+      ],
+      [
+       "fuī"
+      ],
+      [
+       "futūrus"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5",
+   "feature": "present_1s",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5:present_1s",
+    "candidate_text": "sum",
+    "kind": "label",
+    "value": "present_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 5",
+      "version": "1",
+      "text": "esse, sum, fuī, futūrus"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "sum"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "esse, sum, fuī, futūrus",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "esse"
+      ],
+      [
+       "sum"
+      ],
+      [
+       "fuī"
+      ],
+      [
+       "futūrus"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5",
+   "feature": "perfect_1s",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5:perfect_1s",
+    "candidate_text": "fuī",
+    "kind": "label",
+    "value": "perfect_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 5",
+      "version": "1",
+      "text": "esse, sum, fuī, futūrus"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "fuī"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "esse, sum, fuī, futūrus",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "esse"
+      ],
+      [
+       "sum"
+      ],
+      [
+       "fuī"
+      ],
+      [
+       "futūrus"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5",
+   "feature": "perfect_passive_participle",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5:perfect_passive_participle",
+    "candidate_text": "futūrus",
+    "kind": "label",
+    "value": "perfect_passive_participle",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 5",
+      "version": "1",
+      "text": "esse, sum, fuī, futūrus"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "futūrus"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "esse, sum, fuī, futūrus",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "esse"
+      ],
+      [
+       "sum"
+      ],
+      [
+       "fuī"
+      ],
+      [
+       "futūrus"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7",
+   "feature": "present_infinitive",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7:present_infinitive",
+    "candidate_text": "timēre",
+    "kind": "label",
+    "value": "present_infinitive",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 6",
+      "version": "1",
+      "text": "timēre, timeō, timuī, -"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "timēre"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "timēre, timeō, timuī, -",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "timēre"
+      ],
+      [
+       "timeō"
+      ],
+      [
+       "timuī"
+      ],
+      [
+       "-"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7",
+   "feature": "present_1s",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7:present_1s",
+    "candidate_text": "timeō",
+    "kind": "label",
+    "value": "present_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 6",
+      "version": "1",
+      "text": "timēre, timeō, timuī, -"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "timeō"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "timēre, timeō, timuī, -",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "timēre"
+      ],
+      [
+       "timeō"
+      ],
+      [
+       "timuī"
+      ],
+      [
+       "-"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7",
+   "feature": "perfect_1s",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7:perfect_1s",
+    "candidate_text": "timuī",
+    "kind": "label",
+    "value": "perfect_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 6",
+      "version": "1",
+      "text": "timēre, timeō, timuī, -"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "timuī"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "timēre, timeō, timuī, -",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "timēre"
+      ],
+      [
+       "timeō"
+      ],
+      [
+       "timuī"
+      ],
+      [
+       "-"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7",
+   "feature": "perfect_passive_participle",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7:perfect_passive_participle",
+    "candidate_text": "-",
+    "kind": "label",
+    "value": "perfect_passive_participle",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 6",
+      "version": "1",
+      "text": "timēre, timeō, timuī, -"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "-"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "timēre, timeō, timuī, -",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "timēre"
+      ],
+      [
+       "timeō"
+      ],
+      [
+       "timuī"
+      ],
+      [
+       "-"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5",
+   "feature": "present_infinitive",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5:present_infinitive",
+    "candidate_text": "esse",
+    "kind": "translation",
+    "value": "No proposal; reviewer-authored evidence required",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 5",
+      "version": "1",
+      "text": "esse, sum, fuī, futūrus"
+     },
+     {
+      "source": "source-meaning",
+      "reference": "row 5",
+      "version": "1",
+      "text": "=sein (Formel-Test)"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "esse"
+    ],
+    "supported": false,
+    "extraction": {
+     "raw": "esse, sum, fuī, futūrus",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "esse"
+      ],
+      [
+       "sum"
+      ],
+      [
+       "fuī"
+      ],
+      [
+       "futūrus"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  },
+  {
+   "identity": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5",
+   "feature": "present_1s",
+   "authorable": true,
+   "claim": {
+    "candidate_id": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5:present_1s",
+    "candidate_text": "sum",
+    "kind": "translation",
+    "value": "No proposal; reviewer-authored evidence required",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 5",
+      "version": "1",
+      "text": "esse, sum, fuī, futūrus"
+     },
+     {
+      "source": "source-meaning",
+      "reference": "row 5",
+      "version": "1",
+      "text": "=sein (Formel-Test)"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "sum"
+    ],
+    "supported": false,
+    "extraction": {
+     "raw": "esse, sum, fuī, futūrus",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "esse"
+      ],
+      [
+       "sum"
+      ],
+      [
+       "fuī"
+      ],
+      [
+       "futūrus"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    },
+    "selected_sense": null
+   }
+  }
+ ],
+ "current": {
+  "d4441fb6321013bbee64b7d7a3bd1c8c78fd3462fc6134658ac5659ab1804ce3": {
+   "location": "row 2",
+   "lemma": "legere",
+   "form": "legere",
+   "role": "present_infinitive",
+   "kind": "label",
+   "proposed_value": "present_infinitive",
+   "evidence": "legere, legō, lēgī, lēctum",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "8fd80240e62763c18378d093fe1d586ff82c3774b5cc6943238e754b65abc051": {
+   "location": "row 2",
+   "lemma": "legere",
+   "form": "legō",
+   "role": "present_1s",
+   "kind": "label",
+   "proposed_value": "present_1s",
+   "evidence": "legere, legō, lēgī, lēctum",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "6a9b53c02ceb02c1e3c3e885a8eeabecdc69607d8daa91e05dd68667aac4e15e": {
+   "location": "row 2",
+   "lemma": "legere",
+   "form": "lēgī",
+   "role": "perfect_1s",
+   "kind": "label",
+   "proposed_value": "perfect_1s",
+   "evidence": "legere, legō, lēgī, lēctum",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "72ae74dff4e0b3c74d44686570b497e54e6985ea81fd8613c88bc40df3060bc4": {
+   "location": "row 2",
+   "lemma": "legere",
+   "form": "lēctum",
+   "role": "perfect_passive_participle",
+   "kind": "label",
+   "proposed_value": "perfect_passive_participle",
+   "evidence": "legere, legō, lēgī, lēctum",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "2f93c1e4b248545c6f3f69234239c1457a2943c9d30aef541e38765ac1094f97": {
+   "location": "row 3",
+   "lemma": "dare",
+   "form": "dare",
+   "role": "present_infinitive",
+   "kind": "label",
+   "proposed_value": "present_infinitive",
+   "evidence": "dare, dō, dedī, datum",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "9901462a462665d67dc0bf5bfe454b1d19fe94441960c8a9cd3731329aa54d49": {
+   "location": "row 3",
+   "lemma": "dare",
+   "form": "dō",
+   "role": "present_1s",
+   "kind": "label",
+   "proposed_value": "present_1s",
+   "evidence": "dare, dō, dedī, datum",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "ca783a3ba2a2772f2709ba9df236dc4adf51834c4030f887cb778f594816b440": {
+   "location": "row 3",
+   "lemma": "dare",
+   "form": "dedī",
+   "role": "perfect_1s",
+   "kind": "label",
+   "proposed_value": "perfect_1s",
+   "evidence": "dare, dō, dedī, datum",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "0e9729e6c4c6bfd4e09349e3350bd802cff9feb376da410c483788bec4cda96a": {
+   "location": "row 3",
+   "lemma": "dare",
+   "form": "datum",
+   "role": "perfect_passive_participle",
+   "kind": "label",
+   "proposed_value": "perfect_passive_participle",
+   "evidence": "dare, dō, dedī, datum",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "dcb50305e67756593ed89864f92044d7ca8bc2e07cb83c61914d7efbad02198e": {
+   "location": "row 4",
+   "lemma": "vidēre",
+   "form": "vidēre",
+   "role": "present_infinitive",
+   "kind": "label",
+   "proposed_value": "present_infinitive",
+   "evidence": "vidēre, videō, vīdī, vīsum",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "81c17f47d6b4c0760cce4467c1e0b1957054b54b603985b5dc7e1f509a658afe": {
+   "location": "row 4",
+   "lemma": "vidēre",
+   "form": "videō",
+   "role": "present_1s",
+   "kind": "label",
+   "proposed_value": "present_1s",
+   "evidence": "vidēre, videō, vīdī, vīsum",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "99b46a48e9da7798d32383630f2d8c90b0239048e1e116e3c51ceb4150538624": {
+   "location": "row 4",
+   "lemma": "vidēre",
+   "form": "vīdī",
+   "role": "perfect_1s",
+   "kind": "label",
+   "proposed_value": "perfect_1s",
+   "evidence": "vidēre, videō, vīdī, vīsum",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "9846b9e9600b2e9c123953fe661e326d823168651f2b1b3e3cd0c1da5f5a7c4b": {
+   "location": "row 4",
+   "lemma": "vidēre",
+   "form": "vīsum",
+   "role": "perfect_passive_participle",
+   "kind": "label",
+   "proposed_value": "perfect_passive_participle",
+   "evidence": "vidēre, videō, vīdī, vīsum",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "1a74d09078013bf975dfcc3039615abe2d929cf2aa6bbc6553d722218ca8fb23": {
+   "location": "row 5",
+   "lemma": "esse",
+   "form": "esse",
+   "role": "present_infinitive",
+   "kind": "label",
+   "proposed_value": "present_infinitive",
+   "evidence": "esse, sum, fuī, futūrus",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "692eaaf011b230c59cde603a21b4dd09407929bc991c41d7db45aa342b3b0dc9": {
+   "location": "row 5",
+   "lemma": "esse",
+   "form": "sum",
+   "role": "present_1s",
+   "kind": "label",
+   "proposed_value": "present_1s",
+   "evidence": "esse, sum, fuī, futūrus",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "4b9908d0df1aafacdb651643b2797fe9a8eae1043f6ff67913e03425bc8d9415": {
+   "location": "row 5",
+   "lemma": "esse",
+   "form": "fuī",
+   "role": "perfect_1s",
+   "kind": "label",
+   "proposed_value": "perfect_1s",
+   "evidence": "esse, sum, fuī, futūrus",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "8f7d04ff586eb00a8d971a7667caa40175b585eb8b5c228316eeace331fdc79f": {
+   "location": "row 5",
+   "lemma": "esse",
+   "form": "futūrus",
+   "role": "perfect_passive_participle",
+   "kind": "label",
+   "proposed_value": "perfect_passive_participle",
+   "evidence": "esse, sum, fuī, futūrus",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "5e8bcc26a9969fc9e7bd3b173ae29fa87d13b9dead07969e6accfc10fba34281": {
+   "location": "row 6",
+   "lemma": "timēre",
+   "form": "timēre",
+   "role": "present_infinitive",
+   "kind": "label",
+   "proposed_value": "present_infinitive",
+   "evidence": "timēre, timeō, timuī, -",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "c3393631c96c673b966e8f819d837c8aee8380fd7e0a23d1bcca9047cae12d98": {
+   "location": "row 6",
+   "lemma": "timēre",
+   "form": "timeō",
+   "role": "present_1s",
+   "kind": "label",
+   "proposed_value": "present_1s",
+   "evidence": "timēre, timeō, timuī, -",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "8a4c5b61077c39ff3d11362b7b748f662c9fea1812a6fe62f3703b5e176191b0": {
+   "location": "row 6",
+   "lemma": "timēre",
+   "form": "timuī",
+   "role": "perfect_1s",
+   "kind": "label",
+   "proposed_value": "perfect_1s",
+   "evidence": "timēre, timeō, timuī, -",
+   "acceptable": "yes",
+   "status": "open"
+  },
+  "ced6ea09988bb64e0b1c134914c6cbac690c1ea5ab998dbfb566f4272e73cbc9": {
+   "location": "row 6",
+   "lemma": "timēre",
+   "form": "-",
+   "role": "perfect_passive_participle",
+   "kind": "label",
+   "proposed_value": "",
+   "evidence": "timēre, timeō, timuī, -",
+   "acceptable": "no",
+   "status": "open"
+  },
+  "bd52b4c0c00e1e52812af466f77b34e68852dcfe1b5829e03e60be8638c3f453": {
+   "location": "row 5",
+   "lemma": "esse",
+   "form": "esse",
+   "role": "present_infinitive",
+   "kind": "translation",
+   "proposed_value": "",
+   "evidence": "confirmed-source: esse, sum, fuī, futūrus\nsource-meaning: =sein (Formel-Test)",
+   "acceptable": "no",
+   "status": "open"
+  },
+  "b824eefb551a52638273e5fd7c3b1fc33a9f4c04002055ba84ac09919d4a0f2e": {
+   "location": "row 5",
+   "lemma": "esse",
+   "form": "sum",
+   "role": "present_1s",
+   "kind": "translation",
+   "proposed_value": "",
+   "evidence": "confirmed-source: esse, sum, fuī, futūrus\nsource-meaning: =sein (Formel-Test)",
+   "acceptable": "no",
+   "status": "open"
+  }
+ },
+ "expected": {
+  "accepted": 10,
+  "withheld": 2,
+  "open": 10
+ },
+ "default_reasons": {
+  "accept": "claims import-review/1: accepted without a written reason",
+  "reject": "claims import-review/1: rejected without a written reason"
+ },
+ "invalid": [
+  {
+   "name": "fingerprint no longer current",
+   "breaks": "stale_or_unknown_fingerprint",
+   "row": 0,
+   "column": "fingerprint",
+   "value": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "evidence edited in the sheet",
+   "breaks": "bound_cell_changed",
+   "row": 0,
+   "column": "evidence",
+   "value": "legere, legō, lēgī, lēctūrus"
+  },
+  {
+   "name": "proposal edited in the sheet",
+   "breaks": "bound_cell_changed",
+   "row": 0,
+   "column": "proposed_value",
+   "value": "supine"
+  },
+  {
+   "name": "invalid verdict",
+   "breaks": "invalid_verdict",
+   "row": 0,
+   "column": "decision",
+   "value": "ok"
+  },
+  {
+   "name": "missing reviewer",
+   "breaks": "missing_reviewer",
+   "row": 0,
+   "column": "reviewer",
+   "value": " "
+  },
+  {
+   "name": "claim without a proposal",
+   "breaks": "not_acceptable",
+   "row": 20,
+   "column": "decision",
+   "value": "accept",
+   "also": {
+    "reviewer": "Synthetic Reviewer"
+   }
+  },
+  {
+   "name": "lone dash",
+   "breaks": "not_acceptable",
+   "row": 19,
+   "column": "decision",
+   "value": "accept",
+   "also": {
+    "reviewer": "Synthetic Reviewer"
+   }
+  },
+  {
+   "name": "two problems in one row",
+   "breaks": [
+    "bound_cell_changed",
+    "missing_reviewer"
+   ],
+   "row": 0,
+   "column": "form",
+   "value": "legendum",
+   "also": {
+    "reviewer": ""
+   }
+  },
+  {
+   "name": "wrong sheet version",
+   "breaks": "sheet_version",
+   "row": 0,
+   "column": "schema",
+   "value": "latinitas-claim-review/2"
+  },
+  {
+   "name": "duplicated row",
+   "breaks": "duplicate_row",
+   "duplicate": 0
+  }
+ ]
+}

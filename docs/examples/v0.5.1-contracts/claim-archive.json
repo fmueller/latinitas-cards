@@ -1,0 +1,39 @@
+{
+ "version": 3,
+ "decisions": [
+  {
+   "base_fingerprint": "d4441fb6321013bbee64b7d7a3bd1c8c78fd3462fc6134658ac5659ab1804ce3",
+   "decision": {
+    "claim_fingerprint": "d4441fb6321013bbee64b7d7a3bd1c8c78fd3462fc6134658ac5659ab1804ce3",
+    "status": "accepted",
+    "reviewer": "Synthetic Reviewer",
+    "reason": "Example"
+   },
+   "value": null,
+   "evidence": null,
+   "selected_sense": null
+  }
+ ],
+ "archived": [
+  {
+   "entry": {
+    "base_fingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+    "decision": {
+     "claim_fingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+     "status": "accepted",
+     "reviewer": "Synthetic Reviewer",
+     "reason": "Example"
+    },
+    "value": null,
+    "evidence": null,
+    "selected_sense": null
+   },
+   "archived_at": "2026-12-23T12:00:00Z",
+   "reason": "stale"
+  }
+ ],
+ "previous_file": {
+  "name": "deck.csv.claims.json.2222222222222222222222222222222222222222222222222222222222222222.json",
+  "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+ }
+}

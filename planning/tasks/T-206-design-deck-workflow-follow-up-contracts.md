@@ -1,12 +1,12 @@
 ---
 id: T-206-design-deck-workflow-follow-up-contracts
 title: Design deck workflow follow-up contracts
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.1.md#delivery-and-acceptance-plan
 dependencies:
     - T-186-approve-v0-5-0-contracts-and-evaluation-policy
-updated_at: "2026-12-22T23:45:00Z"
+updated_at: "2026-12-24T01:34:42Z"
 ---
 
 # T-206-design-deck-workflow-follow-up-contracts Design deck workflow follow-up contracts
@@ -104,3 +104,68 @@ permission boundaries. No private source access, network calls or publication.
 Recheck the proposal against T-287's managed-update changes if that task lands first.
 
 ## Implementation Notes
+
+The proposal lists 30 decisions, D1 to D30, for T-207. Each has a recommendation
+and an alternative with its cost. Section 17 shows where each acceptance bullet is
+answered. The proposal is not an approval, and T-207 and T-291 stay blocked.
+
+SHA-256 after the last edit:
+
+| File | SHA-256 |
+| --- | --- |
+| `docs/v0.5.1-contract-proposal.md` | `45810c6052c7f3de95198e969a139f7780c1498cce2db51cf9957dd8f2887eb5` |
+| `docs/examples/v0.5.1-contracts/authored-input.jsonl` | `cd993dfc0b03dacc39290f7631cb693e235ef52143a35da52f406977efca5a4a` |
+| `docs/examples/v0.5.1-contracts/claim-archive.json` | `af3315c76040adf6f012f3a43d2f3facce8a1fecb1da429dd3c0835dc4bb64cf` |
+| `docs/examples/v0.5.1-contracts/decision-survival.json` | `b2fc8e05adb9002eec44fc0cf88f9f8be1815fb20149cb5882e9ac281e10fd6f` |
+| `docs/examples/v0.5.1-contracts/delegated-review.json` | `bc64ccdded5c36bafe72c4fad0c4098b7096cb9064fdc611b85e91fa776b28aa` |
+| `docs/examples/v0.5.1-contracts/nominal-layout.json` | `c1819717b553faa0645b1355e5883044c168f5f1a901c2e4b92608d405f18850` |
+| `docs/examples/v0.5.1-contracts/parsing-cases.json` | `3238edc942f0ca6a4c714b204c4b38bb9d6309f7afd1bc665d3587a650fef6d5` |
+| `docs/examples/v0.5.1-contracts/presentation-cases.json` | `621a569a9841e54fdcbdc06188e76ab772a1acf6b3dc768ad8b85db02fa4f492` |
+| `docs/examples/v0.5.1-contracts/profile-settings.json` | `fc2ad5b5888b411ca1ea53c76c203bef2f45811c072393b0ef271fb58334c095` |
+| `docs/examples/v0.5.1-contracts/reference-setup.json` | `b0ec99dbe6b8608893f8c5dd34ea15d8ea5392a6958bf463a6909c1a3624c514` |
+| `docs/examples/v0.5.1-contracts/review-sheet-cases.json` | `8698ec13278fdc8db5c76506268d97a510dab2ac7a287df44ac59cda72a89395` |
+| `docs/examples/v0.5.1-contracts/review-sheet.csv` | `9145a31a6ab55898eccdae1be52a20d6c3017633787af640f530d450fafe110a` |
+| `docs/examples/v0.5.1-contracts/skip-report.csv` | `0bf281289524b6bfa70fdafc92ef7693609608216aa0624ed79a1caaaace030c` |
+| `docs/examples/v0.5.1-contracts/skip-report.json` | `de6469157e413b8ab4449371fa961bfae7874a10cc752cf8d336cc98eea43ddb` |
+| `docs/examples/v0.5.1-contracts/source-stream.json` | `f0deeb1b99ba4289712c908c8fb33f4938eb02b31d2a4c9a960c28dee6516e5a` |
+
+### Review
+
+Risk tier: high. `conventional-review` ran with a coordinator, five specialists
+(general, security, integrity, parsing, claims) and a separate outcome check.
+
+- The coordinator reviewed proposal
+  `203f31ec7f289337d68e22ede42336d59e75b597f760f945b358716f47da92c7` with the
+  payloads above and found no blocking defect. The last edit then applied its three
+  wording fixes in sections 4, 14 and 16. Nobody reviewed the text after that edit.
+- The security reviewer last checked
+  `71b6d5aa393e44ff130fc78e73c6241b72c1f67778b734eeb838afa10808f10b`, the claims
+  reviewer and the outcome check
+  `09594b861211f38096e3496c5e6d623859a3e12e4f91e813ef458f4a60f6f577`. None reported
+  a blocker that is still open.
+- The parsing reviewer rewrote the rules of sections 5 and 6 from the prose and last
+  compared them with
+  `8a408e025b639a2f9e03922dafef18bffa93da4f696a39d0f84690cb3d38e38a`. Since then
+  these sections gained only the deck and tags of nominal notes and a pointer to D30.
+- All blocking findings were fixed. The late ones: decisions of a profile with its
+  own deck name were lost when the tag filter was turned on; agents could not obtain
+  the digests they must submit; a late objection could attach to another wording.
+
+### Checks
+
+- A scratch checker outside the repository ran 855 checks. Every valid example
+  satisfied the proposed rules, and 159 invalid cases failed for the reason they name.
+  27 times, today's readers refused a new record as expected.
+- `git diff --check` reports only the CRLF line ends of the two CSV examples, which
+  the proposed formats require. With `core.whitespace=cr-at-eol` it is clean.
+- 133 affected contract tests passed. The Ruff, mypy and full pytest chain was not
+  run, because no code, test, dependency or configuration changed.
+- Design only: no proposed command, reader or parser exists in the product, and
+  nothing was imported into Anki. No private source or provider was used.
+
+### For the maintainer
+
+- D19 recommends adding T-292 as a dependency of T-209. Without it `taskrail next`
+  offers T-209 first, although both change `generation.py`. That task is unchanged.
+- D30 goes beyond the spec's rule on output changes and needs an explicit yes.
+- 2026-12-24T01:34:42Z: verification pass

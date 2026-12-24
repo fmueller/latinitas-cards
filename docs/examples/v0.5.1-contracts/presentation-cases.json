@@ -1,0 +1,333 @@
+{
+ "note": "Text lines without markup. The segmentation 'd | ō' is synthetic and repeated for every role.",
+ "withheld_analysis": [
+  {
+   "name": "the participle still needs its review",
+   "asked": "present_1s",
+   "roles": [
+    {
+     "role": "present_1s",
+     "status": "present",
+     "form": "dō",
+     "translation": null,
+     "segmentation": null,
+     "explanation": null,
+     "reason": "Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung."
+    },
+    {
+     "role": "present_infinitive",
+     "status": "present",
+     "form": "dare",
+     "translation": null,
+     "segmentation": null,
+     "explanation": null,
+     "reason": "Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung."
+    },
+    {
+     "role": "perfect_1s",
+     "status": "present",
+     "form": "dedī",
+     "translation": null,
+     "segmentation": null,
+     "explanation": null,
+     "reason": "Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung."
+    },
+    {
+     "role": "perfect_passive_participle",
+     "status": "withheld",
+     "form": "datum",
+     "translation": null,
+     "segmentation": null,
+     "explanation": null,
+     "reason": "Sprachliche Prüfung erforderlich; Zielform zurückgehalten. Einzelne Rollenbelege ausdrücklich prüfen."
+    }
+   ],
+   "panel": {
+    "placeholders": [
+     "Analyse zurückgehalten; einzelne Belege prüfen.",
+     "Weitere Stämme: Analyse zurückgehalten.",
+     "Praesens, persona prima singularis: dō · Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung.",
+     "Infinitivus praesentis: dare · Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung.",
+     "Perfectum, persona prima singularis: dedī · Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung.",
+     "Participium perfecti passivi (PPP): — (Zurückgehalten) · Sprachliche Prüfung erforderlich; Zielform zurückgehalten. Einzelne Rollenbelege ausdrücklich prüfen."
+    ],
+    "neutral": [
+     "Analyse zurückgehalten; einzelne Belege prüfen.",
+     "Praesens, persona prima singularis: dō",
+     "Infinitivus praesentis: dare",
+     "Perfectum, persona prima singularis: dedī"
+    ],
+    "hide": [
+     "Praesens, persona prima singularis: dō",
+     "Infinitivus praesentis: dare",
+     "Perfectum, persona prima singularis: dedī"
+    ]
+   },
+   "principal_parts_field": {
+    "placeholders": [
+     "present_1s",
+     "present_infinitive",
+     "perfect_1s",
+     "perfect_passive_participle"
+    ],
+    "neutral": [
+     "present_1s",
+     "present_infinitive",
+     "perfect_1s"
+    ],
+    "hide": [
+     "present_1s",
+     "present_infinitive",
+     "perfect_1s"
+    ]
+   }
+  },
+  {
+   "name": "absent fourth role, no analysis",
+   "asked": "present_1s",
+   "roles": [
+    {
+     "role": "present_1s",
+     "status": "present",
+     "form": "dō",
+     "translation": null,
+     "segmentation": null,
+     "explanation": null,
+     "reason": "Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung."
+    },
+    {
+     "role": "present_infinitive",
+     "status": "present",
+     "form": "dare",
+     "translation": null,
+     "segmentation": null,
+     "explanation": null,
+     "reason": "Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung."
+    },
+    {
+     "role": "perfect_1s",
+     "status": "present",
+     "form": "dedī",
+     "translation": null,
+     "segmentation": null,
+     "explanation": null,
+     "reason": "Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung."
+    },
+    {
+     "role": "perfect_passive_participle",
+     "status": "absent",
+     "form": null,
+     "translation": null,
+     "segmentation": null,
+     "explanation": null,
+     "reason": "Nicht vorhanden; Quelle oder Rollenprofil prüfen."
+    }
+   ],
+   "panel": {
+    "placeholders": [
+     "Analyse zurückgehalten; einzelne Belege prüfen.",
+     "Weitere Stämme: Analyse zurückgehalten.",
+     "Praesens, persona prima singularis: dō · Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung.",
+     "Infinitivus praesentis: dare · Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung.",
+     "Perfectum, persona prima singularis: dedī · Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung.",
+     "Participium perfecti passivi (PPP): — (Nicht vorhanden) · Nicht vorhanden; Quelle oder Rollenprofil prüfen."
+    ],
+    "neutral": [
+     "Analyse zurückgehalten; einzelne Belege prüfen.",
+     "Praesens, persona prima singularis: dō",
+     "Infinitivus praesentis: dare",
+     "Perfectum, persona prima singularis: dedī",
+     "Participium perfecti passivi (PPP): — (Nicht vorhanden) · Nicht vorhanden; Quelle oder Rollenprofil prüfen."
+    ],
+    "hide": [
+     "Praesens, persona prima singularis: dō",
+     "Infinitivus praesentis: dare",
+     "Perfectum, persona prima singularis: dedī",
+     "Participium perfecti passivi (PPP): — (Nicht vorhanden) · Nicht vorhanden; Quelle oder Rollenprofil prüfen."
+    ]
+   },
+   "principal_parts_field": {
+    "placeholders": [
+     "present_1s",
+     "present_infinitive",
+     "perfect_1s",
+     "perfect_passive_participle"
+    ],
+    "neutral": [
+     "present_1s",
+     "present_infinitive",
+     "perfect_1s",
+     "perfect_passive_participle"
+    ],
+    "hide": [
+     "present_1s",
+     "present_infinitive",
+     "perfect_1s",
+     "perfect_passive_participle"
+    ]
+   }
+  },
+  {
+   "name": "absent fourth role, everything else analysed",
+   "asked": "present_1s",
+   "roles": [
+    {
+     "role": "present_1s",
+     "status": "present",
+     "form": "dō",
+     "translation": null,
+     "segmentation": "d | ō",
+     "explanation": null,
+     "reason": "Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung."
+    },
+    {
+     "role": "present_infinitive",
+     "status": "present",
+     "form": "dare",
+     "translation": null,
+     "segmentation": "d | ō",
+     "explanation": null,
+     "reason": "Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung."
+    },
+    {
+     "role": "perfect_1s",
+     "status": "present",
+     "form": "dedī",
+     "translation": null,
+     "segmentation": "d | ō",
+     "explanation": null,
+     "reason": "Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung."
+    },
+    {
+     "role": "perfect_passive_participle",
+     "status": "absent",
+     "form": null,
+     "translation": null,
+     "segmentation": null,
+     "explanation": null,
+     "reason": "Nicht vorhanden; Quelle oder Rollenprofil prüfen."
+    }
+   ],
+   "panel": {
+    "placeholders": [
+     "d | ō",
+     "Verwandte Stämme: Infinitivus praesentis: d | ō · Perfectum, persona prima singularis: d | ō",
+     "Praesens, persona prima singularis: dō · d | ō",
+     "Infinitivus praesentis: dare · d | ō",
+     "Perfectum, persona prima singularis: dedī · d | ō",
+     "Participium perfecti passivi (PPP): — (Nicht vorhanden) · Nicht vorhanden; Quelle oder Rollenprofil prüfen."
+    ],
+    "neutral": [
+     "d | ō",
+     "Verwandte Stämme: Infinitivus praesentis: d | ō · Perfectum, persona prima singularis: d | ō",
+     "Praesens, persona prima singularis: dō · d | ō",
+     "Infinitivus praesentis: dare · d | ō",
+     "Perfectum, persona prima singularis: dedī · d | ō",
+     "Participium perfecti passivi (PPP): — (Nicht vorhanden) · Nicht vorhanden; Quelle oder Rollenprofil prüfen."
+    ],
+    "hide": [
+     "d | ō",
+     "Verwandte Stämme: Infinitivus praesentis: d | ō · Perfectum, persona prima singularis: d | ō",
+     "Praesens, persona prima singularis: dō · d | ō",
+     "Infinitivus praesentis: dare · d | ō",
+     "Perfectum, persona prima singularis: dedī · d | ō",
+     "Participium perfecti passivi (PPP): — (Nicht vorhanden) · Nicht vorhanden; Quelle oder Rollenprofil prüfen."
+    ]
+   },
+   "principal_parts_field": {
+    "placeholders": [
+     "present_1s",
+     "present_infinitive",
+     "perfect_1s",
+     "perfect_passive_participle"
+    ],
+    "neutral": [
+     "present_1s",
+     "present_infinitive",
+     "perfect_1s",
+     "perfect_passive_participle"
+    ],
+    "hide": [
+     "present_1s",
+     "present_infinitive",
+     "perfect_1s",
+     "perfect_passive_participle"
+    ]
+   }
+  }
+ ],
+ "meaning_front": {
+  "principal_parts": "dare, dō, dedī, datum",
+  "meaning": "geben",
+  "slot": "principal_part_completion:present_infinitive",
+  "show": [
+   "Infinitiv: ____",
+   "Präsens, 1. Person Singular: dō",
+   "Perfekt, 1. Person Singular: dedī",
+   "Partizip Perfekt Passiv (PPP): — (sprachliche Prüfung erforderlich)",
+   "geben"
+  ],
+  "hide": [
+   "Infinitiv: ____",
+   "Präsens, 1. Person Singular: dō",
+   "Perfekt, 1. Person Singular: dedī",
+   "Partizip Perfekt Passiv (PPP): — (sprachliche Prüfung erforderlich)"
+  ]
+ },
+ "nominal_fronts": [
+  {
+   "name": "genitive asked",
+   "roles": {
+    "nominative_singular": "pars",
+    "genitive_singular": "partis",
+    "gender": "f.",
+    "genitive_plural": "partium"
+   },
+   "asked": "genitive_singular",
+   "blocked": [],
+   "meaning": "Teil",
+   "front": [
+    "Nominativ Singular: pars",
+    "Genitiv Singular: ____",
+    "Genus: f.",
+    "Genitiv Plural: partium",
+    "Teil"
+   ]
+  },
+  {
+   "name": "genitive rejected, nominative asked, meaning hidden",
+   "roles": {
+    "nominative_singular": "pars",
+    "genitive_singular": "partis",
+    "gender": "f.",
+    "genitive_plural": "partium"
+   },
+   "asked": "nominative_singular",
+   "blocked": [
+    "genitive_singular"
+   ],
+   "meaning": "",
+   "front": [
+    "Nominativ Singular: ____",
+    "Genitiv Singular: — (sprachliche Prüfung erforderlich)",
+    "Genus: f.",
+    "Genitiv Plural: partium"
+   ]
+  },
+  {
+   "name": "a rejected role is not asked",
+   "roles": {
+    "nominative_singular": "pars",
+    "genitive_singular": "partis",
+    "gender": "f.",
+    "genitive_plural": "partium"
+   },
+   "asked": "genitive_singular",
+   "blocked": [
+    "genitive_singular"
+   ],
+   "meaning": "",
+   "breaks": "no_card"
+  }
+ ]
+}

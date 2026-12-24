@@ -1,0 +1,3407 @@
+{
+ "claim": {
+  "candidate_id": "synthetic-note:perfect_passive_participle",
+  "candidate_text": "lēctum",
+  "kind": "label",
+  "value": "perfect_passive_participle",
+  "analyzer": "confirmed-source/v1",
+  "evidence": [
+   {
+    "source": "confirmed-source",
+    "reference": "note 1",
+    "version": "1",
+    "text": "legere, legō, lēgī, lēctum"
+   }
+  ],
+  "profile_version": "principal-parts/v1",
+  "alternatives": [
+   "lēctum"
+  ],
+  "supported": true,
+  "extraction": null
+ },
+ "stored_by_v0_5_0": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+ "cases": [
+  {
+   "name": "profile unchanged",
+   "recorded_with": {},
+   "changes": {},
+   "stored": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "primary_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "exact_legacy_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "valid": true,
+   "listed": false
+  },
+  {
+   "name": "every new setting on",
+   "recorded_with": {},
+   "changes": {
+    "principal_parts": {
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "separators": [
+      ","
+     ],
+     "pipe_alternatives": false,
+     "trailing_poet_hint": false,
+     "usage_notes": "usage-notes/1",
+     "compound_pipes": true,
+     "deponent_layouts": true
+    },
+    "include_source_tag": "Verb",
+    "presentation": {
+     "version": 1,
+     "meaning_front": "hide",
+     "meaning_back": "disclosure",
+     "withheld_analysis": "hide"
+    },
+    "nominal": {
+     "version": 1,
+     "class_source": {
+      "kind": "tags",
+      "noun": [
+       "Substantiv"
+      ],
+      "adjective": [
+       "Adjektiv"
+      ],
+      "verb": [
+       "Verb"
+      ]
+     },
+     "generated_note_type": "Latinitas Nominal Forms",
+     "recipes": [
+      "nominal_completion",
+      "nominal_recognition"
+     ]
+    }
+   },
+   "stored": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "primary_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "exact_legacy_now": "d428416db58db2f939586d3740d7ac7e720fdd8ae0b3e05a9b0e6129702b7e11",
+   "valid": true,
+   "listed": true
+  },
+  {
+   "name": "source tag filter turned on",
+   "recorded_with": {},
+   "changes": {
+    "include_source_tag": "Verb"
+   },
+   "stored": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "primary_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "exact_legacy_now": "d428416db58db2f939586d3740d7ac7e720fdd8ae0b3e05a9b0e6129702b7e11",
+   "valid": true,
+   "listed": true
+  },
+  {
+   "name": "deck and tags changed",
+   "recorded_with": {},
+   "changes": {
+    "target_deck": "Latein::Neu",
+    "tags": [
+     "schule"
+    ]
+   },
+   "stored": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "primary_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "exact_legacy_now": "9e932b2ccd8e76326145b721ff26bb78099fa77256770f158ec562fa77b96f0d",
+   "valid": true,
+   "listed": true
+  },
+  {
+   "name": "pipe alternatives turned on",
+   "recorded_with": {},
+   "changes": {
+    "principal_parts": {
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "separators": [
+      ","
+     ],
+     "pipe_alternatives": true,
+     "trailing_poet_hint": false
+    }
+   },
+   "stored": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "primary_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "exact_legacy_now": "2c59228de4eebf2ea97335cad8a6ee21ab07271a4d9d0527a18ea15abcd41ebf",
+   "valid": true,
+   "listed": true
+  },
+  {
+   "name": "role order changed",
+   "recorded_with": {},
+   "changes": {
+    "principal_parts": {
+     "roles": [
+      "present_1s",
+      "present_infinitive",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "separators": [
+      ","
+     ],
+     "pipe_alternatives": false,
+     "trailing_poet_hint": false
+    }
+   },
+   "stored": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "primary_now": "63f93887cc397e7e62eaee2862b35eb6aaac35dd4f6db5237c08e1e3e0c8dc01",
+   "exact_legacy_now": "63f93887cc397e7e62eaee2862b35eb6aaac35dd4f6db5237c08e1e3e0c8dc01",
+   "valid": false,
+   "listed": false
+  },
+  {
+   "name": "own deck, unchanged",
+   "recorded_with": {
+    "target_deck": "Schule::Latein"
+   },
+   "changes": {
+    "target_deck": "Schule::Latein"
+   },
+   "stored": "04d66b10c6f38de557af49ff6385248a3ba3ae981b13068ac060df098c49e14b",
+   "primary_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "exact_legacy_now": "04d66b10c6f38de557af49ff6385248a3ba3ae981b13068ac060df098c49e14b",
+   "valid": true,
+   "listed": false
+  },
+  {
+   "name": "own deck, every new setting on",
+   "recorded_with": {
+    "target_deck": "Schule::Latein"
+   },
+   "changes": {
+    "principal_parts": {
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "separators": [
+      ","
+     ],
+     "pipe_alternatives": false,
+     "trailing_poet_hint": false,
+     "usage_notes": "usage-notes/1",
+     "compound_pipes": true,
+     "deponent_layouts": true
+    },
+    "target_deck": "Schule::Latein",
+    "include_source_tag": "Verb",
+    "presentation": {
+     "version": 1,
+     "meaning_front": "hide",
+     "meaning_back": "disclosure",
+     "withheld_analysis": "hide"
+    },
+    "nominal": {
+     "version": 1,
+     "class_source": {
+      "kind": "tags",
+      "noun": [
+       "Substantiv"
+      ],
+      "adjective": [
+       "Adjektiv"
+      ],
+      "verb": [
+       "Verb"
+      ]
+     },
+     "generated_note_type": "Latinitas Nominal Forms",
+     "recipes": [
+      "nominal_completion",
+      "nominal_recognition"
+     ]
+    }
+   },
+   "stored": "04d66b10c6f38de557af49ff6385248a3ba3ae981b13068ac060df098c49e14b",
+   "primary_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "exact_legacy_now": "4ddc8ea8ed182d80ccd0e19f33c980cfbea132c489de9052d698ddb61a91c3c1",
+   "valid": true,
+   "listed": true
+  },
+  {
+   "name": "own deck, source tag filter turned on",
+   "recorded_with": {
+    "target_deck": "Schule::Latein"
+   },
+   "changes": {
+    "target_deck": "Schule::Latein",
+    "include_source_tag": "Verb"
+   },
+   "stored": "04d66b10c6f38de557af49ff6385248a3ba3ae981b13068ac060df098c49e14b",
+   "primary_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "exact_legacy_now": "4ddc8ea8ed182d80ccd0e19f33c980cfbea132c489de9052d698ddb61a91c3c1",
+   "valid": true,
+   "listed": true
+  },
+  {
+   "name": "own deck, pipe alternatives turned on",
+   "recorded_with": {
+    "target_deck": "Schule::Latein"
+   },
+   "changes": {
+    "principal_parts": {
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "separators": [
+      ","
+     ],
+     "pipe_alternatives": true,
+     "trailing_poet_hint": false
+    },
+    "target_deck": "Schule::Latein"
+   },
+   "stored": "04d66b10c6f38de557af49ff6385248a3ba3ae981b13068ac060df098c49e14b",
+   "primary_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "exact_legacy_now": "2aad7758699e8296fc6d4a68e683ab96c24d88e981d0d5c611ab80a442d55ce0",
+   "valid": true,
+   "listed": true
+  },
+  {
+   "name": "own deck, second recipe turned on",
+   "recorded_with": {
+    "target_deck": "Schule::Latein",
+    "selected_recipes": [
+     "principal_part_completion"
+    ]
+   },
+   "changes": {
+    "target_deck": "Schule::Latein"
+   },
+   "stored": "cf98fc1086ee456c2c7eb50aebcf6bd38e56a91b18d69e8930d1f22ffe30f8b4",
+   "primary_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "exact_legacy_now": "04d66b10c6f38de557af49ff6385248a3ba3ae981b13068ac060df098c49e14b",
+   "valid": true,
+   "listed": true
+  },
+  {
+   "name": "own deck changed to another one",
+   "recorded_with": {
+    "target_deck": "Schule::Latein"
+   },
+   "changes": {
+    "target_deck": "Latein::Neu"
+   },
+   "stored": "04d66b10c6f38de557af49ff6385248a3ba3ae981b13068ac060df098c49e14b",
+   "primary_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "exact_legacy_now": "5313a5f22dec8b57c34ad64d9b25bf79408cd27004d98297514d381fca1e80cd",
+   "valid": false,
+   "listed": false
+  },
+  {
+   "name": "own deck changed back to the default",
+   "recorded_with": {
+    "target_deck": "Schule::Latein"
+   },
+   "changes": {},
+   "stored": "04d66b10c6f38de557af49ff6385248a3ba3ae981b13068ac060df098c49e14b",
+   "primary_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "exact_legacy_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "valid": false,
+   "listed": false
+  },
+  {
+   "name": "source tag filter replaced",
+   "recorded_with": {
+    "include_source_tag": "Verb"
+   },
+   "changes": {
+    "include_source_tag": "Verben"
+   },
+   "stored": "d428416db58db2f939586d3740d7ac7e720fdd8ae0b3e05a9b0e6129702b7e11",
+   "primary_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "exact_legacy_now": "7d656fa698fd9e5c05264a7e018ce44db025e07d4b4b40c8c43addf020f0d476",
+   "valid": false,
+   "listed": false
+  },
+  {
+   "name": "source tag filter removed",
+   "recorded_with": {
+    "include_source_tag": "Verb"
+   },
+   "changes": {},
+   "stored": "d428416db58db2f939586d3740d7ac7e720fdd8ae0b3e05a9b0e6129702b7e11",
+   "primary_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "exact_legacy_now": "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+   "valid": false,
+   "listed": false
+  }
+ ],
+ "separated_text": [
+  {
+   "principal_parts": "dīcere, dīcō, dīxī, dictum<br>+ Dat.",
+   "stored": [
+    [
+     "83c04fadc0791895f582b5ddc50632297c6007cabed68166cd8252fc5ea873bc",
+     "accepted"
+    ],
+    [
+     "a0505eb98b114d20d20d84ec8bea9e1e7bc1948e50c3deb432509d934deb7d77",
+     "withheld"
+    ]
+   ],
+   "claims": [
+    {
+     "role": "present_infinitive",
+     "today": {
+      "candidate_id": "synthetic-note:present_infinitive",
+      "candidate_text": "dīcere",
+      "kind": "label",
+      "value": "present_infinitive",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum<br>+ Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dīcere"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum<br>+ Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum\n+ Dat."
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "safe HTML text",
+        "trim"
+       ]
+      }
+     },
+     "today_fingerprint": "83c04fadc0791895f582b5ddc50632297c6007cabed68166cd8252fc5ea873bc",
+     "with_usage_notes": {
+      "candidate_id": "synthetic-note:present_infinitive",
+      "candidate_text": "dīcere",
+      "kind": "label",
+      "value": "present_infinitive",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum<br>+ Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dīcere"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum<br>+ Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 4,
+         "raw": "+ Dat.",
+         "text": "+ Dat."
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "usage-notes/1:marker"
+       ]
+      }
+     },
+     "state": "accepted"
+    },
+    {
+     "role": "present_1s",
+     "today": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "dīcō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum<br>+ Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dīcō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum<br>+ Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum\n+ Dat."
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "safe HTML text",
+        "trim"
+       ]
+      }
+     },
+     "today_fingerprint": "a0505eb98b114d20d20d84ec8bea9e1e7bc1948e50c3deb432509d934deb7d77",
+     "with_usage_notes": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "dīcō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum<br>+ Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dīcō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum<br>+ Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 4,
+         "raw": "+ Dat.",
+         "text": "+ Dat."
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "usage-notes/1:marker"
+       ]
+      }
+     },
+     "state": "withheld"
+    },
+    {
+     "role": "perfect_1s",
+     "today": {
+      "candidate_id": "synthetic-note:perfect_1s",
+      "candidate_text": "dīxī",
+      "kind": "label",
+      "value": "perfect_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum<br>+ Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dīxī"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum<br>+ Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum\n+ Dat."
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "safe HTML text",
+        "trim"
+       ]
+      }
+     },
+     "today_fingerprint": "66a9bf109f66fd58c4c893a26e02308911c41771059cb8ec8b9eb753004da27b",
+     "with_usage_notes": {
+      "candidate_id": "synthetic-note:perfect_1s",
+      "candidate_text": "dīxī",
+      "kind": "label",
+      "value": "perfect_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum<br>+ Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dīxī"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum<br>+ Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 4,
+         "raw": "+ Dat.",
+         "text": "+ Dat."
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "usage-notes/1:marker"
+       ]
+      }
+     },
+     "state": "open"
+    },
+    {
+     "role": "perfect_passive_participle",
+     "today": {
+      "candidate_id": "synthetic-note:perfect_passive_participle",
+      "candidate_text": "dictum\n+ Dat.",
+      "kind": "label",
+      "value": "perfect_passive_participle",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum<br>+ Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dictum\n+ Dat."
+      ],
+      "supported": false,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum<br>+ Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum\n+ Dat."
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "safe HTML text",
+        "trim"
+       ]
+      }
+     },
+     "today_fingerprint": "485ff4698af8e4872652ce8b5299b62860166d401a3c099b069e12867bdc4c1d",
+     "with_usage_notes": {
+      "candidate_id": "synthetic-note:perfect_passive_participle",
+      "candidate_text": "dictum",
+      "kind": "label",
+      "value": "perfect_passive_participle",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum<br>+ Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dictum"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum<br>+ Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 4,
+         "raw": "+ Dat.",
+         "text": "+ Dat."
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "usage-notes/1:marker"
+       ]
+      }
+     },
+     "state": "open"
+    }
+   ]
+  },
+  {
+   "principal_parts": "dīcere, dīcō, dīxī, dictum + Dat.",
+   "stored": [
+    [
+     "c3aeb508f0e5605c2d7ce998f40a0d5c7af2fae85d8c90fed3deedf5dd29f74e",
+     "accepted"
+    ]
+   ],
+   "claims": [
+    {
+     "role": "present_infinitive",
+     "today": {
+      "candidate_id": "synthetic-note:present_infinitive",
+      "candidate_text": "dīcere",
+      "kind": "label",
+      "value": "present_infinitive",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum + Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dīcere"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum + Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum + Dat."
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "trim"
+       ]
+      }
+     },
+     "today_fingerprint": "ce048f5fa2b71dbace91159e6df101dcc7dbb0c2c3e0b14720dd9ce9e39c6e9b",
+     "with_usage_notes": {
+      "candidate_id": "synthetic-note:present_infinitive",
+      "candidate_text": "dīcere",
+      "kind": "label",
+      "value": "present_infinitive",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum + Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dīcere"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum + Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 4,
+         "raw": "+ Dat.",
+         "text": "+ Dat."
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "usage-notes/1:marker"
+       ]
+      }
+     },
+     "state": "open"
+    },
+    {
+     "role": "present_1s",
+     "today": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "dīcō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum + Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dīcō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum + Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum + Dat."
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "trim"
+       ]
+      }
+     },
+     "today_fingerprint": "87fda285da3a44217140cc04d0ccb9293bf183ef8fd77c096bc79f9fc63721b2",
+     "with_usage_notes": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "dīcō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum + Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dīcō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum + Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 4,
+         "raw": "+ Dat.",
+         "text": "+ Dat."
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "usage-notes/1:marker"
+       ]
+      }
+     },
+     "state": "open"
+    },
+    {
+     "role": "perfect_1s",
+     "today": {
+      "candidate_id": "synthetic-note:perfect_1s",
+      "candidate_text": "dīxī",
+      "kind": "label",
+      "value": "perfect_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum + Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dīxī"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum + Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum + Dat."
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "trim"
+       ]
+      }
+     },
+     "today_fingerprint": "74284a01bdd1b1487634bc6538a22ab4faf432ee8cba2336bbd78e41c1d479b2",
+     "with_usage_notes": {
+      "candidate_id": "synthetic-note:perfect_1s",
+      "candidate_text": "dīxī",
+      "kind": "label",
+      "value": "perfect_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum + Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dīxī"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum + Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 4,
+         "raw": "+ Dat.",
+         "text": "+ Dat."
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "usage-notes/1:marker"
+       ]
+      }
+     },
+     "state": "open"
+    },
+    {
+     "role": "perfect_passive_participle",
+     "today": {
+      "candidate_id": "synthetic-note:perfect_passive_participle",
+      "candidate_text": "dictum + Dat.",
+      "kind": "label",
+      "value": "perfect_passive_participle",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum + Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dictum + Dat."
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum + Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum + Dat."
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "trim"
+       ]
+      }
+     },
+     "today_fingerprint": "c3aeb508f0e5605c2d7ce998f40a0d5c7af2fae85d8c90fed3deedf5dd29f74e",
+     "with_usage_notes": {
+      "candidate_id": "synthetic-note:perfect_passive_participle",
+      "candidate_text": "dictum",
+      "kind": "label",
+      "value": "perfect_passive_participle",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "dīcere, dīcō, dīxī, dictum + Dat."
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "dictum"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "dīcere, dīcō, dīxī, dictum + Dat.",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "dīcere"
+        ],
+        [
+         "dīcō"
+        ],
+        [
+         "dīxī"
+        ],
+        [
+         "dictum"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 4,
+         "raw": "+ Dat.",
+         "text": "+ Dat."
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "usage-notes/1:marker"
+       ]
+      }
+     },
+     "state": "open"
+    }
+   ]
+  },
+  {
+   "principal_parts": "iubēre<br>+ AcI, iubeō, iussī, iussum",
+   "stored": [
+    [
+     "b84d15e190b338e53bbaa554840c3e2e1b976de4b1f50e9af545b4433c433782",
+     "withheld"
+    ],
+    [
+     "51b50c6fca8331bad9eb799333463babbd237bcb2f5db4070fb20410a692f89f",
+     "accepted"
+    ]
+   ],
+   "claims": [
+    {
+     "role": "present_infinitive",
+     "today": {
+      "candidate_id": "synthetic-note:present_infinitive",
+      "candidate_text": "iubēre\n+ AcI",
+      "kind": "label",
+      "value": "present_infinitive",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "iubēre<br>+ AcI, iubeō, iussī, iussum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "iubēre\n+ AcI"
+      ],
+      "supported": false,
+      "extraction": {
+       "raw": "iubēre<br>+ AcI, iubeō, iussī, iussum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "iubēre\n+ AcI"
+        ],
+        [
+         "iubeō"
+        ],
+        [
+         "iussī"
+        ],
+        [
+         "iussum"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "safe HTML text",
+        "trim"
+       ]
+      }
+     },
+     "today_fingerprint": "b84d15e190b338e53bbaa554840c3e2e1b976de4b1f50e9af545b4433c433782",
+     "with_usage_notes": {
+      "candidate_id": "synthetic-note:present_infinitive",
+      "candidate_text": "iubēre",
+      "kind": "label",
+      "value": "present_infinitive",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "iubēre<br>+ AcI, iubeō, iussī, iussum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "iubēre"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "iubēre<br>+ AcI, iubeō, iussī, iussum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "iubēre"
+        ],
+        [
+         "iubeō"
+        ],
+        [
+         "iussī"
+        ],
+        [
+         "iussum"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 1,
+         "raw": "+ AcI",
+         "text": "+ AcI"
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "usage-notes/1:marker"
+       ]
+      }
+     },
+     "state": "rejected_before_separation"
+    },
+    {
+     "role": "present_1s",
+     "today": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "iubeō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "iubēre<br>+ AcI, iubeō, iussī, iussum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "iubeō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "iubēre<br>+ AcI, iubeō, iussī, iussum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "iubēre\n+ AcI"
+        ],
+        [
+         "iubeō"
+        ],
+        [
+         "iussī"
+        ],
+        [
+         "iussum"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "safe HTML text",
+        "trim"
+       ]
+      }
+     },
+     "today_fingerprint": "e00c084278f2c189dbefd11dc06f57ec2a02024823ce82fd86072a4c50557da6",
+     "with_usage_notes": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "iubeō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "iubēre<br>+ AcI, iubeō, iussī, iussum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "iubeō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "iubēre<br>+ AcI, iubeō, iussī, iussum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "iubēre"
+        ],
+        [
+         "iubeō"
+        ],
+        [
+         "iussī"
+        ],
+        [
+         "iussum"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 1,
+         "raw": "+ AcI",
+         "text": "+ AcI"
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "usage-notes/1:marker"
+       ]
+      }
+     },
+     "state": "open"
+    },
+    {
+     "role": "perfect_1s",
+     "today": {
+      "candidate_id": "synthetic-note:perfect_1s",
+      "candidate_text": "iussī",
+      "kind": "label",
+      "value": "perfect_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "iubēre<br>+ AcI, iubeō, iussī, iussum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "iussī"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "iubēre<br>+ AcI, iubeō, iussī, iussum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "iubēre\n+ AcI"
+        ],
+        [
+         "iubeō"
+        ],
+        [
+         "iussī"
+        ],
+        [
+         "iussum"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "safe HTML text",
+        "trim"
+       ]
+      }
+     },
+     "today_fingerprint": "baccae28ce135068a358474cca709819f7e944f2ffe74836124c2d5e568cb1ac",
+     "with_usage_notes": {
+      "candidate_id": "synthetic-note:perfect_1s",
+      "candidate_text": "iussī",
+      "kind": "label",
+      "value": "perfect_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "iubēre<br>+ AcI, iubeō, iussī, iussum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "iussī"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "iubēre<br>+ AcI, iubeō, iussī, iussum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "iubēre"
+        ],
+        [
+         "iubeō"
+        ],
+        [
+         "iussī"
+        ],
+        [
+         "iussum"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 1,
+         "raw": "+ AcI",
+         "text": "+ AcI"
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "usage-notes/1:marker"
+       ]
+      }
+     },
+     "state": "open"
+    },
+    {
+     "role": "perfect_passive_participle",
+     "today": {
+      "candidate_id": "synthetic-note:perfect_passive_participle",
+      "candidate_text": "iussum",
+      "kind": "label",
+      "value": "perfect_passive_participle",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "iubēre<br>+ AcI, iubeō, iussī, iussum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "iussum"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "iubēre<br>+ AcI, iubeō, iussī, iussum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "iubēre\n+ AcI"
+        ],
+        [
+         "iubeō"
+        ],
+        [
+         "iussī"
+        ],
+        [
+         "iussum"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "safe HTML text",
+        "trim"
+       ]
+      }
+     },
+     "today_fingerprint": "51b50c6fca8331bad9eb799333463babbd237bcb2f5db4070fb20410a692f89f",
+     "with_usage_notes": {
+      "candidate_id": "synthetic-note:perfect_passive_participle",
+      "candidate_text": "iussum",
+      "kind": "label",
+      "value": "perfect_passive_participle",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "iubēre<br>+ AcI, iubeō, iussī, iussum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "iussum"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "iubēre<br>+ AcI, iubeō, iussī, iussum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "iubēre"
+        ],
+        [
+         "iubeō"
+        ],
+        [
+         "iussī"
+        ],
+        [
+         "iussum"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 1,
+         "raw": "+ AcI",
+         "text": "+ AcI"
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "usage-notes/1:marker"
+       ]
+      }
+     },
+     "state": "accepted"
+    }
+   ]
+  }
+ ],
+ "other_settings": [
+  {
+   "name": "pipe alternatives turned on, other role rejected",
+   "role": "present_1s",
+   "claim": {
+    "candidate_id": "synthetic-note:present_1s",
+    "candidate_text": "legō",
+    "kind": "label",
+    "value": "present_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 2",
+      "version": "1",
+      "text": "legere, legō, lēgī, lēctum|lēctus"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "legō"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "legere, legō, lēgī, lēctum|lēctus",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "legere"
+      ],
+      [
+       "legō"
+      ],
+      [
+       "lēgī"
+      ],
+      [
+       "lēctum",
+       "lēctus"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "confirmed pipe alternatives within each slot",
+      "trim",
+      "preserve alternative order"
+     ]
+    }
+   },
+   "readings": [
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": false,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "legō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum|lēctus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "legō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "legere, legō, lēgī, lēctum|lēctus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "legere"
+        ],
+        [
+         "legō"
+        ],
+        [
+         "lēgī"
+        ],
+        [
+         "lēctum|lēctus"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "trim"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": true,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "legō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum|lēctus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "legō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "legere, legō, lēgī, lēctum|lēctus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "legere"
+        ],
+        [
+         "legō"
+        ],
+        [
+         "lēgī"
+        ],
+        [
+         "lēctum|lēctus"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "trim"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": false,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "legō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum|lēctus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "legō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "legere, legō, lēgī, lēctum|lēctus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "legere"
+        ],
+        [
+         "legō"
+        ],
+        [
+         "lēgī"
+        ],
+        [
+         "lēctum",
+         "lēctus"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "confirmed pipe alternatives within each slot",
+        "trim",
+        "preserve alternative order"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": true,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "legō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum|lēctus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "legō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "legere, legō, lēgī, lēctum|lēctus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "legere"
+        ],
+        [
+         "legō"
+        ],
+        [
+         "lēgī"
+        ],
+        [
+         "lēctum",
+         "lēctus"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "confirmed pipe alternatives within each slot",
+        "trim",
+        "preserve alternative order"
+       ]
+      }
+     }
+    }
+   ],
+   "settings": {
+    "pipe_alternatives": true
+   },
+   "stored": [
+    [
+     "bae3ab122243a66d9b3767ecf33b2ddd768fdc5a017b5a8ba42af59820f80dd2",
+     "withheld"
+    ]
+   ],
+   "state": "withheld"
+  },
+  {
+   "name": "poet. hint turned on, other role accepted",
+   "role": "present_1s",
+   "claim": {
+    "candidate_id": "synthetic-note:present_1s",
+    "candidate_text": "ferō",
+    "kind": "label",
+    "value": "present_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 2",
+      "version": "1",
+      "text": "ferre, ferō, tulī<br>poet., lātum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "ferō"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "ferre, ferō, tulī<br>poet., lātum",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "ferre"
+      ],
+      [
+       "ferō"
+      ],
+      [
+       "tulī"
+      ],
+      [
+       "lātum"
+      ]
+     ],
+     "hints": [
+      {
+       "position": 3,
+       "raw": "poet.",
+       "text": "poet."
+      }
+     ],
+     "rules": [
+      "literal comma",
+      "safe HTML line boundary",
+      "confirmed trailing poet. hint"
+     ]
+    }
+   },
+   "readings": [
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": false,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "ferō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "ferre, ferō, tulī<br>poet., lātum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "ferō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "ferre, ferō, tulī<br>poet., lātum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "ferre"
+        ],
+        [
+         "ferō"
+        ],
+        [
+         "tulī\npoet."
+        ],
+        [
+         "lātum"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "safe HTML text",
+        "trim"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": true,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "ferō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "ferre, ferō, tulī<br>poet., lātum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "ferō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "ferre, ferō, tulī<br>poet., lātum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "ferre"
+        ],
+        [
+         "ferō"
+        ],
+        [
+         "tulī"
+        ],
+        [
+         "lātum"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 3,
+         "raw": "poet.",
+         "text": "poet."
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "safe HTML line boundary",
+        "confirmed trailing poet. hint"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": false,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "ferō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "ferre, ferō, tulī<br>poet., lātum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "ferō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "ferre, ferō, tulī<br>poet., lātum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "ferre"
+        ],
+        [
+         "ferō"
+        ],
+        [
+         "tulī\npoet."
+        ],
+        [
+         "lātum"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "safe HTML text",
+        "trim"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": true,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "ferō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "ferre, ferō, tulī<br>poet., lātum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "ferō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "ferre, ferō, tulī<br>poet., lātum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "ferre"
+        ],
+        [
+         "ferō"
+        ],
+        [
+         "tulī"
+        ],
+        [
+         "lātum"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 3,
+         "raw": "poet.",
+         "text": "poet."
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "safe HTML line boundary",
+        "confirmed trailing poet. hint"
+       ]
+      }
+     }
+    }
+   ],
+   "settings": {
+    "trailing_poet_hint": true
+   },
+   "stored": [
+    [
+     "ad1bdf37229e69b56dedeb3ae8e765be47fd36d85f795217c9c71ddbce850394",
+     "accepted"
+    ]
+   ],
+   "state": "accepted"
+  },
+  {
+   "name": "own deck, pipe alternatives turned on, other role rejected",
+   "role": "present_1s",
+   "claim": {
+    "candidate_id": "synthetic-note:present_1s",
+    "candidate_text": "legō",
+    "kind": "label",
+    "value": "present_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 2",
+      "version": "1",
+      "text": "legere, legō, lēgī, lēctum|lēctus"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "legō"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "legere, legō, lēgī, lēctum|lēctus",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "legere"
+      ],
+      [
+       "legō"
+      ],
+      [
+       "lēgī"
+      ],
+      [
+       "lēctum",
+       "lēctus"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "confirmed pipe alternatives within each slot",
+      "trim",
+      "preserve alternative order"
+     ]
+    }
+   },
+   "readings": [
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": false,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "legō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum|lēctus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "legō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "legere, legō, lēgī, lēctum|lēctus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "legere"
+        ],
+        [
+         "legō"
+        ],
+        [
+         "lēgī"
+        ],
+        [
+         "lēctum|lēctus"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "trim"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": true,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "legō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum|lēctus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "legō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "legere, legō, lēgī, lēctum|lēctus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "legere"
+        ],
+        [
+         "legō"
+        ],
+        [
+         "lēgī"
+        ],
+        [
+         "lēctum|lēctus"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "trim"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": false,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "legō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum|lēctus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "legō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "legere, legō, lēgī, lēctum|lēctus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "legere"
+        ],
+        [
+         "legō"
+        ],
+        [
+         "lēgī"
+        ],
+        [
+         "lēctum",
+         "lēctus"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "confirmed pipe alternatives within each slot",
+        "trim",
+        "preserve alternative order"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": true,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "legō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum|lēctus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "legō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "legere, legō, lēgī, lēctum|lēctus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "legere"
+        ],
+        [
+         "legō"
+        ],
+        [
+         "lēgī"
+        ],
+        [
+         "lēctum",
+         "lēctus"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "confirmed pipe alternatives within each slot",
+        "trim",
+        "preserve alternative order"
+       ]
+      }
+     }
+    }
+   ],
+   "settings": {
+    "target_deck": "Schule::Latein",
+    "pipe_alternatives": true
+   },
+   "stored": [
+    [
+     "1fcf0784a32da783f6ae2f287d5c926964b4644c6f4f41fad49194693b029132",
+     "withheld"
+    ]
+   ],
+   "state": "withheld"
+  },
+  {
+   "name": "own deck, poet. hint already on, then pipes, tag filter and one recipe changed",
+   "role": "present_1s",
+   "claim": {
+    "candidate_id": "synthetic-note:present_1s",
+    "candidate_text": "ferō",
+    "kind": "label",
+    "value": "present_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 2",
+      "version": "1",
+      "text": "ferre, ferō, tulī<br>poet., lātum|lātus"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "ferō"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "ferre, ferō, tulī<br>poet., lātum|lātus",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "ferre"
+      ],
+      [
+       "ferō"
+      ],
+      [
+       "tulī"
+      ],
+      [
+       "lātum",
+       "lātus"
+      ]
+     ],
+     "hints": [
+      {
+       "position": 3,
+       "raw": "poet.",
+       "text": "poet."
+      }
+     ],
+     "rules": [
+      "literal comma",
+      "safe HTML line boundary",
+      "confirmed trailing poet. hint",
+      "confirmed pipe alternatives within each slot",
+      "trim",
+      "preserve alternative order"
+     ]
+    }
+   },
+   "readings": [
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": false,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "ferō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "ferre, ferō, tulī<br>poet., lātum|lātus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "ferō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "ferre, ferō, tulī<br>poet., lātum|lātus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "ferre"
+        ],
+        [
+         "ferō"
+        ],
+        [
+         "tulī\npoet."
+        ],
+        [
+         "lātum|lātus"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "safe HTML text",
+        "trim"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": true,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "ferō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "ferre, ferō, tulī<br>poet., lātum|lātus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "ferō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "ferre, ferō, tulī<br>poet., lātum|lātus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "ferre"
+        ],
+        [
+         "ferō"
+        ],
+        [
+         "tulī"
+        ],
+        [
+         "lātum|lātus"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 3,
+         "raw": "poet.",
+         "text": "poet."
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "safe HTML line boundary",
+        "confirmed trailing poet. hint"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": false,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "ferō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "ferre, ferō, tulī<br>poet., lātum|lātus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "ferō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "ferre, ferō, tulī<br>poet., lātum|lātus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "ferre"
+        ],
+        [
+         "ferō"
+        ],
+        [
+         "tulī\npoet."
+        ],
+        [
+         "lātum",
+         "lātus"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "safe HTML text",
+        "confirmed pipe alternatives within each slot",
+        "trim",
+        "preserve alternative order"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": true,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "ferō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "ferre, ferō, tulī<br>poet., lātum|lātus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "ferō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "ferre, ferō, tulī<br>poet., lātum|lātus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "ferre"
+        ],
+        [
+         "ferō"
+        ],
+        [
+         "tulī"
+        ],
+        [
+         "lātum",
+         "lātus"
+        ]
+       ],
+       "hints": [
+        {
+         "position": 3,
+         "raw": "poet.",
+         "text": "poet."
+        }
+       ],
+       "rules": [
+        "literal comma",
+        "safe HTML line boundary",
+        "confirmed trailing poet. hint",
+        "confirmed pipe alternatives within each slot",
+        "trim",
+        "preserve alternative order"
+       ]
+      }
+     }
+    }
+   ],
+   "settings": {
+    "target_deck": "Schule::Latein",
+    "pipe_alternatives": true,
+    "trailing_poet_hint": true,
+    "include_source_tag": "Verb",
+    "selected_recipes": [
+     "principal_part_completion"
+    ]
+   },
+   "stored": [
+    [
+     "482e7f7fc426f49202f5bed4dfef158da5c29609d45ea48aa561bbf862940ebb",
+     "accepted"
+    ]
+   ],
+   "state": "accepted"
+  },
+  {
+   "name": "pipe alternatives turned off again",
+   "role": "present_1s",
+   "claim": {
+    "candidate_id": "synthetic-note:present_1s",
+    "candidate_text": "legō",
+    "kind": "label",
+    "value": "present_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 2",
+      "version": "1",
+      "text": "legere, legō, lēgī, lēctum|lēctus"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "legō"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "legere, legō, lēgī, lēctum|lēctus",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "legere"
+      ],
+      [
+       "legō"
+      ],
+      [
+       "lēgī"
+      ],
+      [
+       "lēctum|lēctus"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    }
+   },
+   "readings": [
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": false,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "legō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum|lēctus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "legō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "legere, legō, lēgī, lēctum|lēctus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "legere"
+        ],
+        [
+         "legō"
+        ],
+        [
+         "lēgī"
+        ],
+        [
+         "lēctum|lēctus"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "trim"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": true,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "legō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum|lēctus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "legō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "legere, legō, lēgī, lēctum|lēctus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "legere"
+        ],
+        [
+         "legō"
+        ],
+        [
+         "lēgī"
+        ],
+        [
+         "lēctum|lēctus"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "trim"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": false,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "legō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum|lēctus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "legō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "legere, legō, lēgī, lēctum|lēctus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "legere"
+        ],
+        [
+         "legō"
+        ],
+        [
+         "lēgī"
+        ],
+        [
+         "lēctum",
+         "lēctus"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "confirmed pipe alternatives within each slot",
+        "trim",
+        "preserve alternative order"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": true,
+     "claim": {
+      "candidate_id": "synthetic-note:present_1s",
+      "candidate_text": "legō",
+      "kind": "label",
+      "value": "present_1s",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum|lēctus"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "legō"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "legere, legō, lēgī, lēctum|lēctus",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "legere"
+        ],
+        [
+         "legō"
+        ],
+        [
+         "lēgī"
+        ],
+        [
+         "lēctum",
+         "lēctus"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "confirmed pipe alternatives within each slot",
+        "trim",
+        "preserve alternative order"
+       ]
+      }
+     }
+    }
+   ],
+   "settings": {
+    "target_deck": "Schule::Latein"
+   },
+   "stored": [
+    [
+     "197a1d41f98a824285e408a7315c6ebd2e180a13c6affe53c9366fa4ec0dc137",
+     "withheld"
+    ]
+   ],
+   "state": "withheld"
+  },
+  {
+   "name": "usage notes turned on after deponents",
+   "role": "perfect_1s",
+   "claim": {
+    "candidate_id": "synthetic-note:perfect_1s",
+    "candidate_text": "gāvīsus sum",
+    "kind": "label",
+    "value": "perfect_1s",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 2",
+      "version": "1",
+      "text": "gaudēre, gaudeō, gāvīsus sum (+ Abl.)"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "gāvīsus sum"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "gaudēre, gaudeō, gāvīsus sum (+ Abl.)",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "gaudēre"
+      ],
+      [
+       "gaudeō"
+      ],
+      [
+       "gāvīsus sum"
+      ]
+     ],
+     "hints": [
+      {
+       "position": 3,
+       "raw": "(+ Abl.)",
+       "text": "(+ Abl.)"
+      }
+     ],
+     "rules": [
+      "literal comma",
+      "usage-notes/1:marker"
+     ]
+    }
+   },
+   "readings": [
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": false,
+     "claim": null
+    },
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": true,
+     "claim": null
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": false,
+     "claim": null
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": true,
+     "claim": null
+    }
+   ],
+   "settings": {},
+   "stored": [
+    [
+     "17fada5a83c725deb33c550626d6c73d210291a1d116cc972005e5ca6fd72fe2",
+     "withheld"
+    ]
+   ],
+   "state": "withheld"
+  },
+  {
+   "name": "one claim, two matching decisions: the rejection wins",
+   "role": "perfect_passive_participle",
+   "claim": {
+    "candidate_id": "synthetic-note:perfect_passive_participle",
+    "candidate_text": "lēctum",
+    "kind": "label",
+    "value": "perfect_passive_participle",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "note 1",
+      "version": "1",
+      "text": "legere, legō, lēgī, lēctum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "lēctum"
+    ],
+    "supported": true,
+    "extraction": null
+   },
+   "readings": [
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": false,
+     "claim": {
+      "candidate_id": "synthetic-note:perfect_passive_participle",
+      "candidate_text": "lēctum",
+      "kind": "label",
+      "value": "perfect_passive_participle",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "note 1",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "lēctum"
+      ],
+      "supported": true,
+      "extraction": null
+     }
+    },
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": true,
+     "claim": {
+      "candidate_id": "synthetic-note:perfect_passive_participle",
+      "candidate_text": "lēctum",
+      "kind": "label",
+      "value": "perfect_passive_participle",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "note 1",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "lēctum"
+      ],
+      "supported": true,
+      "extraction": null
+     }
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": false,
+     "claim": {
+      "candidate_id": "synthetic-note:perfect_passive_participle",
+      "candidate_text": "lēctum",
+      "kind": "label",
+      "value": "perfect_passive_participle",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "note 1",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "lēctum"
+      ],
+      "supported": true,
+      "extraction": null
+     }
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": true,
+     "claim": {
+      "candidate_id": "synthetic-note:perfect_passive_participle",
+      "candidate_text": "lēctum",
+      "kind": "label",
+      "value": "perfect_passive_participle",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "note 1",
+        "version": "1",
+        "text": "legere, legō, lēgī, lēctum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "lēctum"
+      ],
+      "supported": true,
+      "extraction": null
+     }
+    }
+   ],
+   "settings": {
+    "target_deck": "X"
+   },
+   "stored": [
+    [
+     "a3d62970375b82854a6a439d35278b09dd3f7d11cc1cee16c91ba7e07b5069c3",
+     "accepted"
+    ],
+    [
+     "e1a55ca9da454ac037c34be42b51c93597dc69c9fa3d8fc75021528a97323eba",
+     "withheld"
+    ]
+   ],
+   "state": "withheld"
+  }
+ ]
+}
