@@ -95,6 +95,7 @@ def list_claims(
             {
                 "claims": [claim_report(b) for b in state.claims],
                 "diagnostics": [asdict(d) for d in state.diagnostics],
+                "stale_rejections": state.stale_rejections,
             },
             machine,
         )
@@ -145,13 +146,20 @@ def record(
             if selected_sense is not None:
                 item["selected_sense"] = selected_sense
             items = [item]
+        report: dict[str, object] = {}
         if annotations is not None:
             diagnostics = record_corpus_batch(source, annotations, items)
         else:
             state = _state(source, profile, phrase_input, selections, recipes)
             diagnostics = record_batch(sidecar_path(recipes if recipes is not None else source), state.bases, items)
+            report["stale_rejections"] = state.stale_rejections
         _emit(
-            {"diagnostics": [asdict(d) for d in diagnostics], "recorded": len(items) if not diagnostics else 0}, machine
+            {
+                "diagnostics": [asdict(d) for d in diagnostics],
+                "recorded": len(items) if not diagnostics else 0,
+                **report,
+            },
+            machine,
         )
         if diagnostics:
             raise typer.Exit(1)

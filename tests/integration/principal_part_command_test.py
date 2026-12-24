@@ -107,13 +107,19 @@ def test_recipe_filter_preserves_reviews_and_unfiltered_bytes(tmp_path: Path, re
     assert profile.read_bytes() == original_profile
     assert sidecar.read_bytes() == original_sidecar
 
-    # Editing the saved recipe list must still invalidate the old whole-profile binding.
+    # A saved recipe list cannot change a claim, so the decisions stay; another language can.
     changed = json.loads(original_profile)
     changed["selected_recipes"] = [recipe]
     profile.write_text(json.dumps(changed))
-    stale = runner.invoke(
-        _command(), ["preview", "--input", str(source), "--profile", str(profile), "--recipe", recipe]
-    )
+    arguments = ["preview", "--input", str(source), "--profile", str(profile), "--recipe", recipe]
+    kept = runner.invoke(_command(), arguments)
+    assert kept.exit_code == 0, kept.output
+    assert "Stale or unmatched" not in kept.output
+    assert "Matching decisions that v0.5.0 would treat as stale: 16 " in kept.output
+    assert "Accepted reviewed claims: 4/16" in kept.output
+    changed["language_tag"] = "en"
+    profile.write_text(json.dumps(changed))
+    stale = runner.invoke(_command(), arguments)
     assert stale.exit_code == 0, stale.output
     assert "Stale or unmatched decision ignored" in stale.output
     assert "Accepted reviewed claims: 0/0" in stale.output

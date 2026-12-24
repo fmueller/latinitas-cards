@@ -311,12 +311,30 @@ Set the look of principal-part answers in the saved profile's `morphology` secti
 
 `theme` is `muted` or `monochrome`; `appearance` is `light` or `dark` (fixed, not
 following device night mode); `comparison` is `static` (default) or `disclosure`.
-`setup --reconfigure` preserves these saved settings while proposing source mappings
-again. An explicit `morphology` object must include `"version": 1` and versioned
+`setup --reconfigure` keeps every saved value that still fits the source, including
+these settings, the field mapping, roles, language, deck, tags and recipes. Where a new
+proposal differs, setup shows both and keeps the saved value unless you change it with an
+option or an answer. A field or note type that no longer exists is proposed again.
+With an existing profile and no `--reconfigure`, options apply to that run only. An explicit `morphology` object must include `"version": 1` and versioned
 terminology. Explicitly upgrading a legacy profile uses muted/light/static defaults
 when the whole section was absent.
 Paste the reference CSS into your note type by hand; see
 [reference note type](https://github.com/fmueller/latinitas-cards/blob/main/docs/reference-note-type.md#morphology-presentation-contract).
+
+### Source meaning on fronts
+
+Completion and recognition fronts show the source meaning by default. To leave it out,
+save the choice, or override it for one run:
+
+```sh
+latinitas-cards setup --input source.csv --profile profile.json --reconfigure --meaning-front hide
+latinitas-cards preview --input source.csv --profile profile.json --meaning-front show
+```
+
+Answers still show the meaning, and the `Meaning` field does not change. Claim decisions,
+note identities and the export checkpoint stay valid; changed prompts of imported notes
+need renewed payload approval. Saving `hide` invalidates earlier human and automatic
+decisions on `pipeline` cards that use this profile; a separate profile keeps them.
 
 ### Grammatical terminology
 
@@ -362,10 +380,22 @@ declares `"language": "de"` (the default) or `"en"`, and only a reference matchi
 language renders; another is withheld even when accepted. The tool trusts the declared
 language and does not detect it from the text.
 
-Claim fingerprints bind the whole deck profile except `morphology`, `language_tag`
-included. Switching a profile from `de` to `en` therefore makes every reviewed claim of that
-profile stale, not only translations. Archive the old sidecar and review each claim again,
-with English values, before cards become eligible. Applying the switch to imported notes
+Principal-part claim decisions stay valid when you change `morphology`, `presentation`,
+recipes, the source-tag filter, `pipe_alternatives` or `trailing_poet_hint`, unless the
+change alters the claimed form itself. Decisions on notes that the filter leaves out are
+reported as stale until those notes are included again. New decisions also survive another
+generated note type, deck or tags. A v0.5.0 decision survives those only if generated note
+type, deck, tags, recipes, filter, `pipe_alternatives` and `trailing_poet_hint` had their
+defaults when it was recorded, and it becomes stale if its filter is replaced or removed.
+Phrase and form-parsing decisions bind the whole profile except `morphology` and
+`presentation`.
+
+All of them bind `language_tag`. Switching a profile from `de` to `en` therefore makes every
+reviewed claim of that profile stale, not only translations. Review each claim again, with
+English values, before cards become eligible, and repeat your rejections too: a stale one
+does not count. Keep the old sidecar. Its decisions count again only if you put them back
+when you return to the old language or use another profile with it. Stale decisions block
+new ones, so take them out of the working file first. Applying the switch to imported notes
 is a managed retained-slot update with renewed approval.
 
 ## Experimental and planned capabilities

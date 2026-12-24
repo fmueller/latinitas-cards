@@ -11,8 +11,11 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from itertools import combinations
 from pathlib import Path
 from typing import Any, Literal
+
+from pydantic import BaseModel
 
 from .principal_parts import PrincipalPartParseSuccess, parse_principal_parts
 from .profile import (
@@ -122,6 +125,19 @@ class RepresentativeExample:
 
 
 @dataclass(frozen=True, slots=True)
+class SavedDifference:
+    """A saved setting that reconfiguration would propose differently or that an option changed."""
+
+    setting: str
+    saved: Any
+    proposed: Any
+    effective: Any
+
+    def to_machine_readable(self) -> dict[str, Any]:
+        return {"setting": self.setting, "saved": self.saved, "proposed": self.proposed, "effective": self.effective}
+
+
+@dataclass(frozen=True, slots=True)
 class ProfileSetupProposal:
     """A deterministic profile proposal plus evidence shown before confirmation."""
 
@@ -135,6 +151,7 @@ class ProfileSetupProposal:
     uncertainties: tuple[str, ...]
     recipe_suggestions: tuple[str, ...]
     field_choices_required: tuple[RequiredFieldChoice, ...] = ()
+    saved_differences: tuple[SavedDifference, ...] = ()
 
     # The proposal keeps records private to avoid making source rows part of the
     # serialized profile contract.  This attribute is attached by the factory.
@@ -302,6 +319,109 @@ def apply_profile_overrides(
     if meaning_field is not None and meaning_field in explicit_fields and not _meaning_field_explicitly_set(parsed):
         parsed = _with_meaning_field_cleared(parsed)
     return proposal.with_profile(resolve_profile(proposal.profile, parsed), explicit_fields=explicit_fields)
+
+
+def reconfigure_proposal(
+    inspection: SourceInspection,
+    source_path: str | Path,
+    saved: DeckProfile,
+    overrides: ProfileOverrides,
+) -> ProfileSetupProposal:
+    """Propose again, but keep every saved value that still fits the source and is not overridden."""
+
+    requested = overrides.note_type or (saved.note_type if saved.note_type in inspection.note_types else None)
+    proposal = propose_profile_from_inspection(inspection, source_path, note_type=requested)
+    proposed = proposal.profile
+    # Package records name their note type; CSV records do not, so any saved name fits them.
+    keeps_note_type = not inspection.note_types or saved.note_type in inspection.note_types
+    values = saved.to_machine_readable()
+    if not keeps_note_type:
+        values["note_type"] = proposed.note_type
+
+    note_type = overrides.note_type or values["note_type"]
+    records = [record for record in inspection.records if record.note_type in (None, note_type)]
+    available = {field for record in records for field in record.fields}
+    from_csv = any(record.source_kind == "csv" for record in records)
+    unsupported_strategy = "note_guid" if from_csv else "manifest"
+    identity = saved.source_identity
+    if identity.strategy == unsupported_strategy or (
+        identity.strategy == "source_id_field" and identity.field not in available
+    ):
+        values["source_identity"] = proposed.source_identity.model_dump()
+    # Options come first: a saved value may use a column that an option or a new proposal needs.
+    if overrides.source_identity is not None:
+        values["source_identity"].update(overrides.source_identity.model_dump(exclude_none=True))
+        if values["source_identity"]["strategy"] != "source_id_field":
+            values["source_identity"]["field"] = None
+        elif values["source_identity"]["field"] is None:
+            values["source_identity"]["field"] = proposed.source_identity.field
+    chosen = overrides.fields.model_dump(exclude_unset=True) if overrides.fields is not None else {}
+    chosen = {name: value for name, value in chosen.items() if value is not None or name == "meaning_field"}
+    fields = {**values["fields"], **chosen}
+    if "meaning_field" not in chosen and fields["meaning_field"] in chosen.values():
+        fields["meaning_field"] = None
+    values["fields"] = fields
+    for name in ("lexical_entry_field", "principal_parts_field"):
+        if name not in chosen and fields[name] not in available:
+            fields[name] = getattr(proposed.fields, name)
+    if (
+        "meaning_field" not in chosen
+        and fields["meaning_field"] is not None
+        and fields["meaning_field"] not in available
+    ):
+        taken = {fields["lexical_entry_field"], fields["principal_parts_field"], values["source_identity"]["field"]}
+        meaning = proposed.fields.meaning_field
+        fields["meaning_field"] = None if meaning in taken else meaning
+
+    _reject_shared_columns({**fields, "source_identity.field": values["source_identity"]["field"]})
+    kept = DeckProfile.from_mapping(values)
+    confirmed = _explicit_field_choices(overrides) | {
+        name for name in (saved.fields.lexical_entry_field, saved.fields.principal_parts_field) if name in available
+    }
+    result = proposal.with_profile(resolve_profile(kept, overrides), explicit_fields=confirmed)
+    return replace(result, saved_differences=_saved_differences(saved, proposed, result.profile))
+
+
+_FIELD_OPTIONS = {
+    "lexical_entry_field": "--lexical-entry-field",
+    "principal_parts_field": "--principal-parts-field",
+    "meaning_field": "--meaning-field",
+    "source_identity.field": "--source-id-field",
+}
+
+
+def _reject_shared_columns(columns: Mapping[str, str | None]) -> None:
+    for (first, column), (second, other) in combinations(columns.items(), 2):
+        if column is not None and column == other:
+            options = f"{_FIELD_OPTIONS[first]}, {_FIELD_OPTIONS[second]}"
+            if "meaning_field" in (first, second):
+                options += " or --without-meaning-field"
+            raise ProfileSetupError(
+                f"{first} and {second} would both use the column {safe_source_value(column, column)}. "
+                f"Change one of them with an option: {options}."
+            )
+
+
+def _saved_differences(
+    saved: DeckProfile, proposed: DeckProfile, effective: DeckProfile
+) -> tuple[SavedDifference, ...]:
+    before, fresh, now = (_flat_settings(profile) for profile in (saved, proposed, effective))
+    return tuple(
+        SavedDifference(name, before[name], fresh[name], now[name])
+        for name in before
+        if before[name] != fresh[name] or before[name] != now[name]
+    )
+
+
+def _flat_settings(model: BaseModel, prefix: str = "") -> dict[str, Any]:
+    flat: dict[str, Any] = {}
+    for name in type(model).model_fields:
+        value = getattr(model, name)
+        if isinstance(value, BaseModel):
+            flat.update(_flat_settings(value, f"{prefix}{name}."))
+        else:
+            flat[prefix + name] = list(value) if isinstance(value, tuple) else value
+    return flat
 
 
 def _explicit_field_choices(overrides: ProfileOverrides) -> frozenset[str]:

@@ -11,7 +11,7 @@ from typing import Annotated, Any
 import typer
 
 from . import interaction
-from .profile import ProfileOverrides, ProfileValidationError, load_profile, resolve_profile
+from .profile import DeckProfile, ProfileOverrides, ProfileValidationError, load_profile, resolve_profile
 from .profile_setup import (
     FieldChoiceRole,
     ProfileSetupError,
@@ -20,6 +20,7 @@ from .profile_setup import (
     build_representative_examples,
     profile_source_issues,
     propose_profile_from_inspection,
+    reconfigure_proposal,
     safe_source_value,
 )
 from .sources import CanonicalSourceError, SourceInspection, inspect_source
@@ -60,6 +61,10 @@ def setup(
         str | None,
         typer.Option(help="Only generate from notes carrying this exact source tag, e.g. Verb"),
     ] = None,
+    no_include_source_tag: Annotated[
+        bool,
+        typer.Option("--no-include-source-tag", help="Remove the saved source-tag filter"),
+    ] = False,
     meaning_field: Annotated[
         str | None,
         typer.Option(help="Explicit optional meaning or German-gloss field override"),
@@ -68,6 +73,10 @@ def setup(
         bool,
         typer.Option(help="Reject the optional meaning/gloss field proposal"),
     ] = False,
+    meaning_front: Annotated[
+        str | None,
+        typer.Option(help="Meaning on completion and recognition fronts: show or hide"),
+    ] = None,
     separator: Annotated[
         list[str] | None,
         typer.Option("--separator", help="Principal-part separator; repeat for position-specific separators"),
@@ -114,7 +123,7 @@ def setup(
     ] = False,
     reconfigure: Annotated[
         bool,
-        typer.Option(help="Inspect and confirm a new proposal even when a profile already exists"),
+        typer.Option(help="Change a saved profile; keeps every saved value that still fits the source"),
     ] = False,
     json_output: Annotated[
         bool,
@@ -137,8 +146,10 @@ def setup(
             lexical_entry_field=lexical_entry_field,
             principal_parts_field=principal_parts_field,
             include_source_tag=include_source_tag,
+            no_include_source_tag=no_include_source_tag,
             meaning_field=meaning_field,
             without_meaning_field=without_meaning_field,
+            meaning_front=meaning_front,
             separator=separator,
             role=role,
             generated_note_type=generated_note_type,
@@ -163,11 +174,12 @@ def setup(
         return
 
     try:
-        proposal = propose_profile_from_inspection(inspection, input, note_type=note_type)
-        if profile.exists():
-            saved_profile = load_profile(profile)
-            proposal = apply_profile_overrides(proposal, {"morphology": saved_profile.morphology.model_dump()})
-        proposal = apply_profile_overrides(proposal, explicit_overrides)
+        saved_profile = load_profile(profile) if profile.exists() else None
+        if saved_profile is not None:
+            proposal = reconfigure_proposal(inspection, input, saved_profile, explicit_overrides)
+        else:
+            proposal = propose_profile_from_inspection(inspection, input, note_type=note_type)
+            proposal = apply_profile_overrides(proposal, explicit_overrides)
         if not json_output:
             _print_proposal(proposal, status="proposal")
         if proposal.field_choices_required and not non_interactive and not confirm:
@@ -177,7 +189,7 @@ def setup(
         if proposal.field_choices_required and confirm:
             raise ProfileSetupError(_field_choice_error(proposal))
         if not non_interactive and not confirm:
-            proposal = _prompt_for_corrections(proposal)
+            proposal = _prompt_for_corrections(proposal, keep_meaning_field=saved_profile is not None)
             if not json_output:
                 _print_proposal(proposal, status="corrected")
         issues = profile_source_issues(proposal.profile, inspection)
@@ -199,6 +211,7 @@ def setup(
                 "status": "cancelled",
                 "profile_path": str(profile),
                 "field_choices_required": [choice.to_machine_readable() for choice in proposal.field_choices_required],
+                **_differences_payload(saved_profile, proposal),
             },
             json_output,
             "Profile setup cancelled; no profile was saved.",
@@ -211,7 +224,7 @@ def setup(
     except OSError as error:
         _error(f"Could not save profile: {error}", json_output)
         raise typer.Exit(code=2) from error
-    payload = _result_payload("saved", profile, proposal)
+    payload = _result_payload("saved", profile, proposal) | _differences_payload(saved_profile, proposal)
     _emit(payload, json_output, f"Saved confirmed profile to {profile}.")
 
 
@@ -250,6 +263,14 @@ def _reuse_profile(
                 "This confirmed profile was reused deterministically; setup prompts were not repeated.",
                 "Structural principal-part matches do not confirm verb eligibility or the semantic identity "
                 "of the PPP.",
+                *(
+                    (
+                        "The given options apply to this run only and were not saved; "
+                        "add --reconfigure to change the profile.",
+                    )
+                    if effective_profile != saved_profile
+                    else ()
+                ),
             ),
             recipe_suggestions=effective_profile.selected_recipes,
         )
@@ -272,8 +293,10 @@ def _build_overrides(
     lexical_entry_field: str | None,
     principal_parts_field: str | None,
     include_source_tag: str | None,
+    no_include_source_tag: bool,
     meaning_field: str | None,
     without_meaning_field: bool,
+    meaning_front: str | None,
     separator: list[str] | None,
     role: list[str] | None,
     generated_note_type: str | None,
@@ -324,6 +347,12 @@ def _build_overrides(
     ):
         if value is not None:
             values[name] = value
+    if no_include_source_tag:
+        if include_source_tag is not None:
+            raise ProfileSetupError("--include-source-tag and --no-include-source-tag cannot be combined.")
+        values["include_source_tag"] = None
+    if meaning_front is not None:
+        values["presentation"] = {"meaning_front": meaning_front}
     if tag:
         values["tags"] = tuple(tag)
     if recipe:
@@ -363,22 +392,37 @@ def _prompt_for_field_choices(proposal: ProfileSetupProposal) -> ProfileSetupPro
     return apply_profile_overrides(proposal, {"fields": fields})
 
 
-def _prompt_for_corrections(proposal: ProfileSetupProposal) -> ProfileSetupProposal:
+def _prompt_for_names(text: str, current: tuple[str, ...]) -> tuple[str, ...]:
+    if not interaction._is_interactive():
+        raise interaction.prompt_required("--confirm", "--non-interactive")
+    shown = ", ".join(current)
+    answer = typer.prompt(text, default=shown)
+    # A saved name can contain a comma, so an unchanged answer is not split.
+    return current if answer == shown else tuple(value.strip() for value in answer.split(","))
+
+
+def _prompt_for_corrections(
+    proposal: ProfileSetupProposal, *, keep_meaning_field: bool = False
+) -> ProfileSetupProposal:
     if not interaction._is_interactive():
         raise interaction.prompt_required("--confirm", "--non-interactive")
     current = proposal.profile
     note_type = typer.prompt("Source note type", default=current.note_type)
     lexical_field = typer.prompt("Lexical-entry field", default=current.fields.lexical_entry_field)
     principal_field = typer.prompt("Principal-parts field", default=current.fields.principal_parts_field)
-    meaning_field = typer.prompt(
-        "Optional German gloss/meaning field (blank for none)",
-        default="",
-        show_default=False,
-    )
-    roles_text = typer.prompt(
-        "Named principal-part roles, comma-separated",
-        default=", ".join(current.principal_parts.roles),
-    )
+    saved_meaning = current.fields.meaning_field if keep_meaning_field else None
+    if saved_meaning in (lexical_field, principal_field):
+        saved_meaning = None
+    if saved_meaning is None:
+        meaning_field = typer.prompt(
+            "Optional German gloss/meaning field (blank for none)",
+            default="",
+            show_default=False,
+        )
+    else:
+        meaning_field = typer.prompt("Optional German gloss/meaning field (- for none)", default=saved_meaning)
+        meaning_field = "" if meaning_field.strip() == "-" else meaning_field
+    roles = _prompt_for_names("Named principal-part roles, comma-separated", current.principal_parts.roles)
     separators_text = typer.prompt(
         "Principal-part separators as a JSON list",
         default=json.dumps(list(current.principal_parts.separators), ensure_ascii=False),
@@ -393,8 +437,15 @@ def _prompt_for_corrections(proposal: ProfileSetupProposal) -> ProfileSetupPropo
     generated_note_type = typer.prompt("Generated note type", default=current.generated_note_type)
     target_deck = typer.prompt("Target deck", default=current.target_deck)
     language_tag = typer.prompt("Generated-content language tag", default=current.language_tag)
-    tags_text = typer.prompt("Generated tags, comma-separated", default=", ".join(current.tags))
-    recipes_text = typer.prompt("Confirmed recipes, comma-separated", default=", ".join(current.selected_recipes))
+    tags = _prompt_for_names("Generated tags, comma-separated", current.tags)
+    recipes = _prompt_for_names("Confirmed recipes, comma-separated", current.selected_recipes)
+    meaning_front: str = current.presentation.meaning_front
+    while meaning_field:
+        answer = typer.prompt("Meaning on completion and recognition fronts (show or hide)", default=meaning_front)
+        if answer.strip() in ("show", "hide"):
+            meaning_front = answer.strip()
+            break
+        typer.echo("Answer show or hide.", err=True)
     overrides = {
         "note_type": note_type,
         "fields": {
@@ -403,14 +454,15 @@ def _prompt_for_corrections(proposal: ProfileSetupProposal) -> ProfileSetupPropo
             "meaning_field": meaning_field or None,
         },
         "principal_parts": {
-            "roles": tuple(value.strip() for value in roles_text.split(",")),
+            "roles": roles,
             "separators": tuple(separators),
         },
         "generated_note_type": generated_note_type,
         "target_deck": target_deck,
         "language_tag": language_tag,
-        "tags": tuple(value.strip() for value in tags_text.split(",")),
-        "selected_recipes": tuple(value.strip() for value in recipes_text.split(",")),
+        "tags": tags,
+        "selected_recipes": recipes,
+        "presentation": {"meaning_front": meaning_front},
     }
     return apply_profile_overrides(proposal, overrides)
 
@@ -440,6 +492,8 @@ def _print_proposal(proposal: ProfileSetupProposal, *, status: str) -> None:
         "Optional German gloss/meaning field: "
         + (safe_source_value(meaning, meaning) if meaning is not None else "(none)")
     )
+    if meaning is not None:
+        typer.echo(f"Meaning on completion/recognition fronts: {profile.presentation.meaning_front}")
     typer.echo(f"Separators: {list(profile.principal_parts.separators)!r}")
     typer.echo(f"Named role order: {', '.join(profile.principal_parts.roles)}")
     typer.echo(f"Generated note type: {safe_source_value(profile.generated_note_type, 'generated note type')}")
@@ -447,6 +501,15 @@ def _print_proposal(proposal: ProfileSetupProposal, *, status: str) -> None:
     typer.echo(f"Tags: {safe_source_value(', '.join(profile.tags), 'tags')}")
     typer.echo(f"Generated-content language tag: {safe_source_value(profile.language_tag, 'language tag')}")
     typer.echo(f"Compatible recipes: {safe_source_value(', '.join(proposal.recipe_suggestions), 'recipes')}")
+    if status == "proposal" and proposal.saved_differences:
+        typer.echo("Saved values that a new proposal or an option would change:")
+        for item in proposal.saved_differences:
+            saved, proposed, effective = (
+                safe_source_value(json.dumps(value, ensure_ascii=False), item.setting)
+                for value in (item.saved, item.proposed, item.effective)
+            )
+            outcome = "kept" if item.effective == item.saved else f"now {effective}"
+            typer.echo(f"  {item.setting}: saved {saved}; new proposal {proposed}; {outcome}")
     if proposal.field_candidates:
         typer.echo("Field-candidate evidence:")
         for candidate in proposal.field_candidates:
@@ -472,6 +535,12 @@ def _print_proposal(proposal: ProfileSetupProposal, *, status: str) -> None:
     typer.echo("Uncertainty:")
     for uncertainty in proposal.uncertainties:
         typer.echo(f"  - {uncertainty}")
+
+
+def _differences_payload(saved: DeckProfile | None, proposal: ProfileSetupProposal) -> dict[str, Any]:
+    if saved is None:
+        return {}
+    return {"saved_differences": [item.to_machine_readable() for item in proposal.saved_differences]}
 
 
 def _result_payload(status: str, profile_path: Path, proposal: ProfileSetupProposal) -> dict[str, Any]:

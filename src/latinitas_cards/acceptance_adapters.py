@@ -32,8 +32,16 @@ from .acceptance_records import (
     digest,
 )
 from .annotation_sidecar import Annotation
-from .claim_review import Claim, Evidence, assess_claim
-from .claim_sidecar import BoundClaim, CorpusBinding, Sidecar, SidecarV2, load_sidecar, resolve_claims
+from .claim_review import Claim, Evidence, assess_claim, claim_fingerprints
+from .claim_sidecar import (
+    BoundClaim,
+    CorpusBinding,
+    Sidecar,
+    SidecarV2,
+    load_sidecar,
+    resolve_claims,
+    resolve_decisions,
+)
 from .corpus_claims import corpus_claim_fingerprint, current_annotations, join_corpus_decisions, load_corpus_decisions
 from .corpus_facts import accepted_facts, parse_morphology
 
@@ -250,9 +258,16 @@ def adapt_deck(
 ) -> Acceptance:
     stored = load_sidecar(sidecar)
     source_bytes = sidecar.read_bytes()
-    resolved, _ = resolve_claims(claims, stored)
+    resolution = resolve_decisions(claims, stored)
+    resolved = resolution.claims
     assertions = tuple(claim_assertion(b.claim, f"claim-{b.claim.fingerprint}") for b in resolved)
-    entries = tuple(d for b in claims for d in stored.decisions if d.base_fingerprint == b.claim.fingerprint)
+    counting = (resolution.counting.get(b.claim.fingerprint) for b in claims)
+    entries = tuple(entry for entry in counting if entry is not None)
+    # An entry that names one of these claims but does not match it must not vanish behind another one.
+    named = {fingerprint for b in claims for _, fingerprint in claim_fingerprints(b.claim)}
+    matching = {index for positions in resolution.positions.values() for index in positions}
+    if any(d.base_fingerprint in named and index not in matching for index, d in enumerate(stored.decisions)):
+        raise ValueError("unrepresentable_claim: incomplete projection")
     proof = HumanProjection(
         adapter_version="human-claims/1",
         source_sidecar_sha256=hashlib.sha256(source_bytes).hexdigest(),

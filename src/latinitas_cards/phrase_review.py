@@ -177,7 +177,12 @@ def phrase_workspace(source: Path, selections: Path, recipes: Path) -> tuple[dic
         "approval. Initial CSV import is manual; retained-slot updates require separate managed-plan approval. "
         "Native Desktop/Mobile acceptance remains pending.",
     )
-    state = ReviewState(state.bases, state.claims, tuple(diagnostics))
+    state = ReviewState(
+        state.bases,
+        state.claims,
+        tuple(diagnostics),
+        stale_rejections=work.state.stale_rejections + state.stale_rejections,
+    )
     return report, ReviewWorkspace(
         state,
         tuple(fields),

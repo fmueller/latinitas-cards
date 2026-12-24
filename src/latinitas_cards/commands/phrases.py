@@ -87,6 +87,7 @@ def export_csv(source: Path, selections: Path, recipes: Path, output: Path, mach
                 "exported": len(rows),
                 "output": str(output),
                 "diagnostics": [asdict(d) for d in reviewed.state.diagnostics],
+                **reviewed.state.stale_report(),
                 "requires": f"reviewed phrase-v1/CSS v{REFERENCE_STYLE_VERSION} manual setup, "
                 "manual import and explicit baseline adoption; "
                 "not managed creation or withdrawal",
@@ -100,7 +101,8 @@ def export_csv(source: Path, selections: Path, recipes: Path, output: Path, mach
 @app.command(name="inspect")
 def inspect(source: Path, check: bool = False, machine: JsonOption = False) -> None:
     try:
-        report = inspect_inputs(load_inputs(source))
+        work = load_inputs(source)
+        report = inspect_inputs(work) | work.state.stale_report()
         _emit(report, machine)
         if check and report["diagnostics"]:
             raise typer.Exit(1)
@@ -118,7 +120,7 @@ def recipes(source: Path, selections: Path, request: Path, output: Path, machine
             work, load_saved_selections(selections), plan, load_profile(source.parent / work.data.profile)
         )
         if report["skipped"]:
-            _emit({"saved": False, "diagnostics": report["skipped"]}, machine)
+            _emit({"saved": False, "diagnostics": report["skipped"], **work.state.stale_report()}, machine)
             raise typer.Exit(1)
         save_selections(output, plan.model_dump(mode="json"), (*work.protected, selections, request))
         _emit({"saved": True, "plan": plan.model_dump(mode="json")}, machine)
@@ -130,7 +132,8 @@ def recipes(source: Path, selections: Path, request: Path, output: Path, machine
 def preview(source: Path, selections: Path, recipes: Path, machine: JsonOption = False) -> None:
     """Show complete proposed prompts/answers, alternatives and withholding reasons."""
     try:
-        _emit(phrase_workspace(source, selections, recipes)[0], machine)
+        report, reviewed = phrase_workspace(source, selections, recipes)
+        _emit(report | reviewed.state.stale_report(), machine)
     except (OSError, ValueError) as error:
         _error(error, machine)
 
@@ -143,7 +146,9 @@ def select(source: Path, request: Path, output: Path, machine: JsonOption = Fals
         choices = SelectionRequest.model_validate_json(request.read_text(encoding="utf-8"))
         payload, diagnostics = bind_selections(work, choices)
         if diagnostics:
-            _emit({"diagnostics": [asdict(d) for d in diagnostics], "saved": False}, machine)
+            _emit(
+                {"diagnostics": [asdict(d) for d in diagnostics], "saved": False, **work.state.stale_report()}, machine
+            )
             raise typer.Exit(1)
         save_selections(output, payload, (*work.protected, request))
         _emit({"diagnostics": [], "saved": True, "selection": payload}, machine)
@@ -157,6 +162,6 @@ def generate(source: Path, selections: Path, machine: JsonOption = False) -> Non
     try:
         saved = load_saved_selections(selections)
         work = load_inputs(source)
-        _emit(generate_proposals(work, saved), machine)
+        _emit(generate_proposals(work, saved) | work.state.stale_report(), machine)
     except (OSError, ValueError) as error:
         _error(error, machine)

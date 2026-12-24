@@ -32,6 +32,7 @@ DEFAULT_SELECTED_RECIPES = ("principal_part_completion", "principal_part_recogni
 
 ProfileSchemaVersion = Literal[1, 2]
 SourceIdentityStrategy = Literal["note_guid", "source_id_field", "manifest"]
+MeaningFront = Literal["show", "hide"]
 RecipeName = Literal["principal_part_completion", "principal_part_recognition"]
 
 _LANGUAGE_TAG_RE = re.compile(r"^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$")
@@ -332,6 +333,24 @@ class MorphologyOverrides(_ProfileModel):
         return value
 
 
+class PresentationSettings(_ProfileModel):
+    """What generated cards show; never part of a linguistic claim or identity."""
+
+    version: Literal[1] = 1
+    meaning_front: MeaningFront = Field(default="show", exclude_if=lambda value: value == "show")
+
+    @field_validator("version", mode="before")
+    @classmethod
+    def _integer_version(cls, value: object) -> object:
+        if type(value) is not int:
+            raise ValueError("presentation version must be an integer")
+        return value
+
+
+class PresentationOverrides(_ProfileModel):
+    meaning_front: MeaningFront | None = None
+
+
 class ProfileOverrides(_ProfileModel):
     """Explicit, optional values that replace profile values for one run."""
 
@@ -346,6 +365,7 @@ class ProfileOverrides(_ProfileModel):
     tags: tuple[str, ...] | None = Field(default=None, min_length=1)
     selected_recipes: tuple[str, ...] | None = Field(default=None, min_length=1)
     morphology: MorphologyOverrides | None = None
+    presentation: PresentationOverrides | None = None
 
     @field_validator("language_tag")
     @classmethod
@@ -390,6 +410,17 @@ class DeckProfile(_ProfileModel):
     tags: tuple[str, ...] = Field(default=DEFAULT_TAGS, min_length=1)
     selected_recipes: tuple[str, ...] = Field(default=DEFAULT_SELECTED_RECIPES, min_length=1)
     morphology: MorphologySettings = Field(default_factory=MorphologySettings)
+    # Left out at its default, so profiles that do not use it keep their bytes and every digest.
+    presentation: PresentationSettings = Field(
+        default_factory=PresentationSettings, exclude_if=lambda value: value == PresentationSettings()
+    )
+
+    @field_validator("presentation", mode="before")
+    @classmethod
+    def _explicit_presentation_version(cls, value: Any) -> Any:
+        if isinstance(value, Mapping) and "version" not in value:
+            raise ValueError("presentation.version is required; add version: 1")
+        return value
 
     @field_validator("morphology", mode="before")
     @classmethod
@@ -577,8 +608,9 @@ class DeckProfile(_ProfileModel):
 
         parsed = overrides if isinstance(overrides, ProfileOverrides) else ProfileOverrides.from_mapping(overrides)
         values = self.model_dump(mode="python")
+        values["presentation"] = {"version": self.presentation.version, **values.get("presentation", {})}
         changes = parsed.model_dump(exclude_none=True, mode="python")
-        for nested in ("source_identity", "fields", "principal_parts", "morphology"):
+        for nested in ("source_identity", "fields", "principal_parts", "morphology", "presentation"):
             nested_changes = changes.pop(nested, None)
             if nested_changes is not None:
                 nested_value = getattr(parsed, nested)
@@ -601,6 +633,8 @@ class DeckProfile(_ProfileModel):
                     values[nested]["terminology"].update(nested_changes.pop("terminology"))
                 values[nested].update(nested_changes)
         values.update(changes)
+        if "include_source_tag" in parsed.model_fields_set and parsed.include_source_tag is None:
+            values["include_source_tag"] = None
         return DeckProfile.from_mapping(cast(Mapping[str, Any], values))
 
 

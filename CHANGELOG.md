@@ -4,6 +4,35 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- `--meaning-front hide` in `setup`, `preview` and `generate` leaves the source meaning
+  out of completion and recognition fronts. Answers still show it.
+- `setup --reconfigure --no-include-source-tag` removes a saved source-tag filter.
+- Commands that report stale deck, phrase or form-parsing decisions now count stale
+  rejections separately; such rejections do not withhold cards. `preview` and `generate`
+  also count matching decisions that v0.5.0 would treat as stale.
+
+### Changed
+
+- `setup --reconfigure` keeps every saved value that still fits the source and shows
+  where a new proposal differs. It used to reset language, roles, deck, tags and recipes.
+- Principal-part decisions stay valid when you change recipes, the source-tag filter,
+  `pipe_alternatives` or `trailing_poet_hint` and the form stays the same. New decisions
+  also survive another generated note type, deck or tags. Decisions from v0.5.0 can still
+  become stale when you replace or remove a tag filter, or change deck, tags or note type.
+- **Decisions that v0.5.0 ignored can count again.** Accepted cards return and rejected
+  ones are withheld. If a returning rejection covers a card you already exported, its
+  whole note stops exporting, and `--approve-fresh-import` does not release it. To
+  release it, accept the claim with its current value as `--value` and your own
+  `--evidence`. Stale entries block this. Keep a copy of the decision file before you
+  remove any: a removed rejection never counts again, even if its setting returns.
+- If two decisions match one principal-part claim, a rejection now wins, and two
+  acceptances with different values both stop counting.
+- A new decision can store another claim fingerprint in the hidden review data. Cards,
+  visible text and identities do not change.
+- Human `pipeline review` decisions must be renewed after this upgrade.
+
 ### Fixed
 
 - `pipeline resume` reuses the matching reconciled export and its manual handoffs

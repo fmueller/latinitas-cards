@@ -439,7 +439,12 @@ def _render_note(
         + _render_parts(parsed.parts, withheld, profile.language_tag)
         + '<span hidden class="principal-part-review">'
         + _escape_text(
-            json.dumps(asdict(comparison), ensure_ascii=False, default=lambda value: value.model_dump(mode="json"))
+            json.dumps(
+                asdict(comparison),
+                ensure_ascii=False,
+                # Presentation is no part of a claim, so a display choice must not change this field.
+                default=lambda value: value.model_dump(mode="json", exclude={"presentation"}),
+            )
         )
         + "</span>",
         meaning=_escape_normalized_lines(meaning_text),
@@ -448,7 +453,7 @@ def _render_note(
     cards = render_cards(
         parsed,
         selected_recipes=profile.selected_recipes,
-        meaning=meaning_text,
+        meaning="" if profile.presentation.meaning_front == "hide" else meaning_text,
         comparison=comparison,
         morphology=profile.morphology,
         language_tag=profile.language_tag,

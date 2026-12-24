@@ -18,7 +18,9 @@ from latinitas_cards.acceptance import Acceptance, load_acceptance
 from latinitas_cards.acceptance_records import Assertion, Binding, digest
 from latinitas_cards.cli import app
 from latinitas_cards.grammar_layout import GRAMMAR_LAYOUT
+from latinitas_cards.phrase_inputs import PhraseInputV2
 from latinitas_cards.pipeline_consumers import Rendered, current_cards, load_run, review_path
+from latinitas_cards.profile import DeckProfile
 
 
 def packet(run: Path, card: dict[str, Any]) -> dict[str, Any]:
@@ -89,6 +91,14 @@ def test_reviewed_card_alone_exports_from_llm_off_run(tmp_path: Path) -> None:
     shown = packet(run, card)
     # The digest covers the complete current binding and assertion set, as Human records it.
     binding = Binding.read_json(json.dumps(shown["binding"]))
+    # Captured at 08d4cfa, before the profile got its `presentation` setting: an unchanged profile keeps it.
+    mapping = "d89fa2371cc8009f1bbaec4ad3dd43d6e51f0fb13bf21c1b99d0f8feef879789"
+    assert shown["binding"]["mapping_sha256"] == mapping
+    data = PhraseInputV2.model_validate_json(inputs["inputs.json"])
+    deck = DeckProfile.model_validate_json(inputs["deck-profile.json"])
+    for value, same in (("show", True), ("hide", False)):
+        changed = deck.apply_overrides({"presentation": {"meaning_front": value}})
+        assert (consumers.input_binding(data, changed, b"", "scope").mapping_sha256 == mapping) is same
     assertions = tuple(Assertion.read_json(json.dumps(a)) for a in shown["assertions"])
     assert [a["id"] for a in shown["assertions"]] == [a["id"] for a in card["assertions"]]
     assert shown["reviewed_sha256"] == digest({"binding": binding, "assertions": assertions})

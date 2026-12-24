@@ -117,7 +117,8 @@ Structured phrase claims cannot be replaced by free-text `claims record --value`
 the imported schema is authoritative. Missing evidence cannot be accepted. A
 changed entry, source fields, scope, profile or pattern invalidates its previous
 claim decisions. As with other claim adapters, archive and remove stale sidecar
-entries before recording renewed decisions; do not silently carry approval over.
+entries before recording renewed decisions; do not silently carry approval over. Keep
+the archived copy: a removed rejection does not count again when its input returns.
 
 ## File contract
 

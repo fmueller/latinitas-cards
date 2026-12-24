@@ -203,7 +203,11 @@ def inspect_workspace(work: ReviewWorkspace, artifact: Path | None) -> dict[str,
                 cards.append(card_report(fields, slot, claims, reasons))
         if set(expected) != seen:
             diagnostics.append(Diagnostic("identity", "Export identities differ from current eligible notes"))
-    return {"cards": cards, "diagnostics": [asdict(d) for d in diagnostics]}
+    return {
+        "cards": cards,
+        "diagnostics": [asdict(d) for d in diagnostics],
+        "stale_rejections": work.state.stale_rejections,
+    }
 
 
 def inspect_artifact(path: Path) -> dict[str, object]:

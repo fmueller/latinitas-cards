@@ -27,11 +27,11 @@ Code lives in `src/latinitas_cards/`.
 
 - `cli.py` contains shared/domain logic and the Typer app instance.
 - `commands/` contains one module per command. Older commands (`inspect`, `split`,
-  `annotate`, `cloze`, `preview`, `generate`, `validate`) are thin re-exports of a
-  `*_impl` callback in `cli.py`; newer command groups implement Typer sub-apps
-  (`authored.py`, `managed.py`, `form_parsing.py`) or re-export a domain module
-  (`setup.py`). `principal_parts.py` holds the `--profile` helpers used by
-  `preview`/`generate`, not a command of its own.
+  `annotate`, `cloze`, `validate`) are thin re-exports of a `*_impl` callback in
+  `cli.py`; `preview` and `generate` re-export theirs from `principal_parts.py`, which
+  also holds the `--profile` helpers and calls `cli.py` for USFX input; newer command
+  groups implement Typer sub-apps (`authored.py`, `managed.py`, `form_parsing.py`) or
+  re-export a domain module (`setup.py`).
 - Domain modules (`cards.py`, `profile.py`, `sources.py`, ...) sit beside `cli.py`.
 - `__main__.py` is the CLI entry module.
 

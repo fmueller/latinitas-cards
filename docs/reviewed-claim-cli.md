@@ -47,14 +47,28 @@ An agent may submit an explicit JSON array using `--batch decisions.json`:
 Every item is validated before a single atomic sidecar replacement. Invalid,
 stale or conflicting items reject the entire batch and leave the sidecar bytes
 unchanged. Opposed decisions on the same claim and conflicting accepted values
-for a feature are rejected. Repeating the same decision is idempotent. File locks
+for a feature are rejected. Repeating the same decision is idempotent. A decision with
+another reviewer or reason for the same value is a conflict. An accepted `value` with new
+evidence replaces the earlier decision, also after a rejection and also when the value
+itself stays the same. File locks
 serialize writers; inspection and listing acquire no locks and write nothing.
 
 Decisions live in `<source>.claims.json`, a version-1 human-readable sidecar.
 Principal-part preview/export and form-parsing preview/export load it automatically.
 Do not treat it as destination state or put it in a managed approval file.
 Stale/unmatched decisions are reported and ignored; resolve stale sidecar entries
-before recording further decisions. Retain old evidence separately if needed.
+before recording further decisions. An entry counts again when the earlier setting or
+note returns, for example after you remove a tag filter. A removed entry does not, so
+keep a copy of the file before you remove any, above all a rejection. Another profile of
+the same source may still need the entry.
+A stale rejection does not count, so its cards can return. Deck, phrase and form-parsing
+commands that report stale entries therefore count stale rejections separately
+(`stale_rejections` in JSON).
+
+Two entries can match one principal-part claim, for example after you merge decision
+files by hand. A rejection then wins over an acceptance, and two
+acceptances with different values both stop counting. Recording a new value replaces
+all of them.
 
 ## Corpus annotation review (version 2)
 
@@ -139,8 +153,12 @@ forms stay missing, and unresolved source alternatives require separate source
 correction; authoring an explanation cannot supply or select a source form.
 
 Fingerprints bind form, context, alternatives, evidence, extraction and the
-linguistic profile. The existing versioned morphology presentation settings are
-excluded. Note identities and frozen slot ordinals do not change with decisions.
+linguistic profile. The `morphology` and `presentation` settings are excluded.
+Principal-part decisions also survive changes of recipes, source-tag filter,
+`pipe_alternatives` and `trailing_poet_hint` that leave the claimed form unchanged, and
+new decisions survive another generated note type, deck or tags. The README lists the
+[limits for v0.5.0 decisions](../README.md#card-language). `claims record` accepts every
+fingerprint under which such a claim is current. Note identities and frozen slot ordinals do not change with decisions.
 Withheld/missing linguistic values never become asserted card content. Existing
 source-role and export/checkpoint gates remain in force.
 

@@ -231,3 +231,54 @@ def test_validate_profile_returns_issues_without_deck_specific_assumptions() -> 
 
     assert issues
     assert any(issue.path == "source_identity" for issue in issues)
+
+
+CONTRACT_PROFILES = json.loads(
+    (Path(__file__).parents[2] / "docs/examples/v0.5.1-contracts/profile-settings.json").read_text()
+)
+
+
+def test_presentation_is_saved_only_when_it_differs_from_the_default(tmp_path: Path) -> None:
+    base = CONTRACT_PROFILES["base"]
+    unchanged = DeckProfile.from_mapping(base)
+    path = tmp_path / "profile.json"
+    # Setting a default explicitly gives the same bytes as never setting it, also after turning it off again.
+    hidden = unchanged.apply_overrides({"presentation": {"meaning_front": "hide"}})
+    for same in (
+        unchanged,
+        DeckProfile.from_mapping({**base, "presentation": {"version": 1, "meaning_front": "show"}}),
+        hidden.apply_overrides({"presentation": {"meaning_front": "show"}}),
+    ):
+        same.save(path)
+        assert path.read_text() == json.dumps(base, ensure_ascii=False, indent=2) + "\n"
+    hidden.save(path)
+    assert json.loads(path.read_text()) == {**base, "presentation": {"version": 1, "meaning_front": "hide"}}
+    assert DeckProfile.from_json(path.read_text()) == hidden
+    assert hidden.apply_overrides({"target_deck": "Latin::New"}).presentation.meaning_front == "hide"
+
+
+def test_presentation_refuses_invalid_values_and_settings_of_later_tasks() -> None:
+    base, complete = CONTRACT_PROFILES["base"], CONTRACT_PROFILES["all_new_settings"]
+    valid = {"version": 1, "meaning_front": "hide"}
+    invalid = [
+        {**valid, case["path"][1]: case["value"]}
+        for case in CONTRACT_PROFILES["invalid"]
+        if case["path"][0] == "presentation"
+    ]
+    assert len(invalid) == 3
+    for presentation in (
+        *invalid,
+        {**valid, "version": True},
+        {"meaning_front": "hide"},
+        {**valid, "meaning_back": "inline"},
+        {**valid, "withheld_analysis": "placeholders"},
+        None,
+    ):
+        with pytest.raises(ProfileValidationError, match="presentation"):
+            DeckProfile.from_mapping({**base, "presentation": presentation})
+    for key in ("usage_notes", "compound_pipes", "deponent_layouts"):
+        parts = {**base["principal_parts"], key: complete["principal_parts"][key]}
+        with pytest.raises(ProfileValidationError, match=key):
+            DeckProfile.from_mapping({**base, "principal_parts": parts})
+    with pytest.raises(ProfileValidationError, match="nominal"):
+        DeckProfile.from_mapping({**base, "nominal": complete["nominal"]})

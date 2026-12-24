@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from .claim_review import ClaimAssessment, assess_claim
+from .claim_review import ClaimAssessment, assess_claim, is_current
 from .principal_parts import ParsedPrincipalParts
 from .profile import DeckProfile
 from .terminology import card_text
@@ -67,11 +67,12 @@ def compare_principal_parts(
             if identity is None or item.claim.candidate_id != f"{identity}:{role}":
                 continue
             current = assess_claim(item.claim, item.decision)
+            here = replace(item.claim, profile=profile, extraction=parsed.evidence)
             if (
                 item.claim.candidate_text != part.display
-                or item.claim.profile.model_dump(exclude={"morphology"}) != profile.model_dump(exclude={"morphology"})
                 or parsed.evidence is None
-                or item.claim.extraction != parsed.evidence
+                or item.claim.primary_fingerprint != here.primary_fingerprint
+                or (item.decision is not None and not is_current(here, item.decision))
             ):
                 current = replace(
                     current,

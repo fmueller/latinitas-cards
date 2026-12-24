@@ -1,4 +1,4 @@
-from ..cli import generate_impl
+from .principal_parts import generate_impl
 
 generate = generate_impl
 generate.__name__ = "generate"

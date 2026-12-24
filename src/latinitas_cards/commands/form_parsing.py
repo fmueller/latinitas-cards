@@ -17,6 +17,8 @@ def _load(source: Path, terminology: str | None = None) -> ParsingInput:
         data, state = parsing_review(source)
         for diagnostic in state.diagnostics:
             typer.echo(diagnostic.message, err=True)
+        if state.stale_rejections:
+            typer.echo(f"Stale rejections: {state.stale_rejections}", err=True)
         if terminology is not None:
             profile = data.profile.apply_overrides({"morphology": {"terminology": {"language": terminology}}})
             data = data.model_copy(update={"profile": profile})

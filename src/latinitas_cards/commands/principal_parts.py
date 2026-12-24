@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
+from typing import Annotated
 
 import typer
 
@@ -20,6 +21,84 @@ from ..reference_templates import REFERENCE_STYLE_VERSION
 from ..terminology import terminology_report
 
 _MAX_DIAGNOSTIC_ROWS = 50
+
+InputOption = Annotated[
+    Path,
+    typer.Option(
+        ...,
+        help="Path to Anki CSV export or .apkg file",
+        exists=True,
+        readable=True,
+    ),
+]
+UsfxOption = Annotated[
+    Path | None,
+    typer.Option(
+        help="Experimental Latin USFX XML corpus for clozes; not used with --profile",
+        exists=True,
+        readable=True,
+    ),
+]
+AnkiFrontOption = Annotated[
+    str,
+    typer.Option("--anki-front", help="Name of the 'Front' field to match notes for updates"),
+]
+MaxExamplesOption = Annotated[int, typer.Option("--max-examples", help="Max cloze examples per word")]
+JoinerOption = Annotated[str, typer.Option(help="HTML separator for multiple examples")]
+StopwordsOption = Annotated[
+    Path | None,
+    typer.Option(
+        help="Optional path to a stopwords file (one word per line)",
+    ),
+]
+WordFormsOption = Annotated[
+    Path | None,
+    typer.Option(help="Optional path to lemma→forms mapping file (CSV-like: lemma,form1,form2,...)"),
+]
+LemmasOption = Annotated[
+    Path | None,
+    typer.Option(
+        help="Optional path to lemma/form groups (comma or whitespace separated)",
+    ),
+]
+IgnorePatternOption = Annotated[
+    list[str] | None,
+    typer.Option(help="Regex pattern(s) for normalized front values to ignore; can be repeated"),
+]
+MultiClozePerVerseOption = Annotated[
+    bool,
+    typer.Option(
+        "--multi-cloze-per-verse",
+        help="Cloze every matching occurrence in a verse instead of just the first one",
+    ),
+]
+ManifestOption = Annotated[
+    Path | None,
+    typer.Option(help="CSV identity manifest path; defaults to <input>.latinitas.json for manifest profiles"),
+]
+TargetDeckOption = Annotated[str | None, typer.Option(help="Explicit target deck/subdeck override")]
+GeneratedNoteTypeOption = Annotated[str | None, typer.Option(help="Explicit generated note type override")]
+TagOption = Annotated[list[str] | None, typer.Option("--tag", help="Explicit generated tag override; repeatable")]
+TerminologyOption = Annotated[str | None, typer.Option(help="Profile terminology override: latin or user (German)")]
+RecipeOption = Annotated[
+    list[str] | None,
+    typer.Option("--recipe", help="Explicit confirmed recipe override; repeatable"),
+]
+ApproveReuseOption = Annotated[
+    list[str] | None,
+    typer.Option(help="Approve ID reuse as ROW=SOURCE_ID for an ID-less CSV; repeatable"),
+]
+ApproveAllocationOption = Annotated[
+    list[int] | None,
+    typer.Option(help="Approve new manifest identity allocation for a zero-based CSV row; repeatable"),
+]
+ApproveRemovalOption = Annotated[
+    list[str] | None,
+    typer.Option(help="Approve removal of a manifest source identity; repeatable"),
+]
+MeaningFrontOption = Annotated[
+    str | None, typer.Option(help="Meaning on completion and recognition fronts, for this run: show or hide")
+]
 
 
 def run_principal_part_preview(
@@ -37,6 +116,7 @@ def run_principal_part_preview(
     legacy_note_types: Sequence[str] = (),
     limit: int,
     terminology: str | None = None,
+    meaning_front: str | None = None,
 ) -> None:
     """Prepare and render a profile-driven preview without writing output."""
 
@@ -55,8 +135,11 @@ def run_principal_part_preview(
         approved_removals=approved_removals,
         legacy_note_types=legacy_note_types,
         terminology=terminology,
+        meaning_front=meaning_front,
     )
-    render_principal_part_preview(result, limit=limit, terminology_override=terminology)
+    render_principal_part_preview(
+        result, limit=limit, terminology_override=terminology, meaning_front_override=meaning_front
+    )
 
 
 def run_principal_part_export(
@@ -77,6 +160,7 @@ def run_principal_part_export(
     legacy_note_types: Sequence[str] = (),
     limit: int,
     terminology: str | None = None,
+    meaning_front: str | None = None,
 ) -> None:
     """Render a preview and then write the deterministic CSV output."""
 
@@ -97,23 +181,42 @@ def run_principal_part_export(
         approve_fresh_import=approve_fresh_import,
         legacy_note_types=legacy_note_types,
         terminology=terminology,
+        meaning_front=meaning_front,
     )
-    render_principal_part_preview(result, limit=limit, terminology_override=terminology)
+    render_principal_part_preview(
+        result, limit=limit, terminology_override=terminology, meaning_front_override=meaning_front
+    )
     write_principal_part_csv(result, output_path, profile_path=profile_path)
     typer.echo(f"Output: {safe_source_value(str(output_path), 'output path')}")
 
 
 def render_principal_part_preview(
-    result: PrincipalPartExportResult, *, limit: int, terminology_override: str | None = None
+    result: PrincipalPartExportResult,
+    *,
+    limit: int,
+    terminology_override: str | None = None,
+    meaning_front_override: str | None = None,
 ) -> None:
     """Render bounded, terminal-safe representative notes and structured reasons."""
 
     typer.echo("Principal-part preview")
     for diagnostic in result.claim_review_diagnostics:
         typer.echo(safe_source_value(diagnostic, "claim review"))
+    if result.stale_rejections:
+        typer.echo(
+            f"Stale rejections: {result.stale_rejections}; they do not count, so their cards can return. "
+            "Restoring the earlier setting or note makes them count again. Stale entries block new decisions; "
+            "keep a copy of the decision file before you remove any."
+        )
+    if result.rematched_decisions:
+        typer.echo(
+            f"Matching decisions that v0.5.0 would treat as stale: {len(result.rematched_decisions)} "
+            "(can include decisions recorded after the upgrade)"
+        )
     morphology = result.profile.morphology
     typer.echo(f"Morphology v{morphology.version}: {morphology.theme}/{morphology.appearance}/{morphology.comparison}")
     typer.echo(terminology_report(morphology.terminology, result.profile.language_tag, terminology_override))
+    typer.echo(_meaning_front_report(result.profile, meaning_front_override))
     typer.echo(
         "Presentation changes require renewed payload approval, not linguistic review; "
         "linguistic changes also require renewed claim review. Use individually approved retained-slot updates "
@@ -243,6 +346,7 @@ def _prepare(
     approve_fresh_import: bool = False,
     legacy_note_types: Sequence[str] = (),
     terminology: str | None = None,
+    meaning_front: str | None = None,
 ) -> PrincipalPartExportResult:
     profile = _effective_profile(
         profile_path,
@@ -250,6 +354,7 @@ def _prepare(
         generated_note_type=generated_note_type,
         tags=tags,
         terminology=terminology,
+        meaning_front=meaning_front,
     )
     return prepare_principal_part_export(
         source_path,
@@ -273,6 +378,7 @@ def _effective_profile(
     generated_note_type: str | None,
     tags: Sequence[str] | None,
     terminology: str | None = None,
+    meaning_front: str | None = None,
 ) -> DeckProfile:
     profile = load_profile(profile_path)
     overrides: dict[str, object] = {}
@@ -284,7 +390,21 @@ def _effective_profile(
         overrides["tags"] = tuple(tags)
     if terminology is not None:
         overrides["morphology"] = {"terminology": {"language": terminology}}
+    if meaning_front is not None:
+        overrides["presentation"] = {"meaning_front": meaning_front}
     return resolve_profile(profile, overrides or None)
+
+
+def _meaning_front_report(profile: DeckProfile, override: str | None) -> str:
+    value = profile.presentation.meaning_front
+    if override is not None:
+        source = "command option"
+    elif value == "show":
+        # A saved profile omits the default, so "show" without an option is reported as the default.
+        source = "default"
+    else:
+        source = "saved profile"
+    return f"Meaning on completion/recognition fronts: {value}; source: {source}"
 
 
 def _parse_reuse_approvals(values: Sequence[str]) -> Mapping[int, str]:
@@ -335,7 +455,278 @@ def _render_skip(skip: GenerationSkip, field_context: str) -> None:
         typer.echo("  Raw extraction evidence: " + safe_source_value(skip.evidence.raw, field_context, limit=512))
 
 
+def generate_impl(
+    input: InputOption,
+    output: Annotated[Path, typer.Option(..., help="Path for the updated CSV output")],
+    usfx: UsfxOption = None,
+    anki_front: AnkiFrontOption = "Front",
+    new_field: Annotated[
+        str,
+        typer.Option("--new-field", help="Name of the field to write cloze examples into"),
+    ] = "VulgataCloze",
+    max_examples: MaxExamplesOption = 2,
+    joiner: JoinerOption = "<br><br>",
+    stopwords: StopwordsOption = None,
+    word_forms: WordFormsOption = None,
+    lemmas: LemmasOption = None,
+    ignore_pattern: IgnorePatternOption = None,
+    multi_cloze_per_verse: MultiClozePerVerseOption = False,
+    append: Annotated[bool, typer.Option(help="Append to existing values instead of overwriting")] = False,
+    profile: Annotated[
+        Path | None,
+        typer.Option(
+            help="Confirmed profile for principal-part preview/export; omit for the experimental USFX path",
+            exists=True,
+            readable=True,
+        ),
+    ] = None,
+    manifest: ManifestOption = None,
+    target_deck: TargetDeckOption = None,
+    generated_note_type: GeneratedNoteTypeOption = None,
+    tag: TagOption = None,
+    terminology: TerminologyOption = None,
+    meaning_front: MeaningFrontOption = None,
+    recipe: RecipeOption = None,
+    approve_reuse: ApproveReuseOption = None,
+    approve_allocation: ApproveAllocationOption = None,
+    approve_removal: ApproveRemovalOption = None,
+    approve_scope: Annotated[
+        bool,
+        typer.Option(
+            "--approve-scope",
+            help=(
+                "Approve allocating and committing a unique CSV source scope with this export "
+                "(first export, fresh start after lost state, or legacy unscoped manifest migration)"
+            ),
+        ),
+    ] = False,
+    approve_fresh_import: Annotated[
+        bool,
+        typer.Option(
+            "--approve-fresh-import",
+            help=(
+                "Explicitly confirm a fresh import when the prior-export card-evidence checkpoint is "
+                "missing, corrupt, or incompatible; replaces retained card-evidence state. "
+                "New scheduling, not a scheduling migration; without it the checkpoint stays review-only"
+            ),
+        ),
+    ] = False,
+    legacy_note_type: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--legacy-note-type",
+            help=(
+                "Declare a legacy note type from your destination inventory; repeatable. The export is "
+                "rejected when the profile's generated note type matches one"
+            ),
+        ),
+    ] = None,
+    preview_limit: Annotated[int, typer.Option(help="Max representative principal-part notes to print")] = 5,
+) -> None:
+    """Export principal-part CSV with --profile, or generate experimental USFX clozes."""
+    if profile is not None:
+        if legacy_note_type is not None and any(not name.strip() for name in legacy_note_type):
+            raise typer.BadParameter("--legacy-note-type requires a non-empty note type name.")
+        if usfx is not None:
+            raise typer.BadParameter("--usfx cannot be combined with --profile.")
+        try:
+            run_principal_part_export(
+                source_path=input,
+                profile_path=profile,
+                output_path=output,
+                manifest_path=manifest,
+                target_deck=target_deck,
+                generated_note_type=generated_note_type,
+                tags=tag,
+                recipes=recipe,
+                approved_reuse=approve_reuse or (),
+                approved_allocations=approve_allocation or (),
+                approved_removals=approve_removal or (),
+                approve_new_scope=approve_scope,
+                approve_fresh_import=approve_fresh_import,
+                legacy_note_types=legacy_note_type or (),
+                limit=preview_limit,
+                terminology=terminology,
+                meaning_front=meaning_front,
+            )
+        except (OSError, ValueError) as error:
+            typer.echo(f"Error: {safe_source_value(str(error), 'error')}", err=True)
+            raise typer.Exit(code=2) from error
+        return
+
+    if any(
+        value
+        for value in (
+            manifest,
+            target_deck,
+            generated_note_type,
+            tag,
+            recipe,
+            terminology,
+            meaning_front,
+            approve_reuse,
+            approve_allocation,
+            approve_removal,
+            approve_scope,
+            approve_fresh_import,
+            legacy_note_type,
+        )
+    ):
+        raise typer.BadParameter("Profile-only options require --profile.")
+    if usfx is None:
+        raise typer.BadParameter("--usfx is required unless --profile is provided.")
+    from ..cli import update_csv_with_cloze
+
+    update_csv_with_cloze(
+        csv_input=input,
+        csv_output=output,
+        usfx_path=usfx,
+        front_col=anki_front,
+        new_field=new_field,
+        max_examples=max_examples,
+        joiner=joiner,
+        stopwords_path=stopwords,
+        word_forms_path=word_forms,
+        lemmas_path=lemmas,
+        ignore_patterns=ignore_pattern or [],
+        multi_cloze_per_verse=multi_cloze_per_verse,
+        overwrite=not append,
+    )
+
+
+def preview_impl(
+    input: InputOption,
+    usfx: UsfxOption = None,
+    anki_front: AnkiFrontOption = "Front",
+    max_examples: MaxExamplesOption = 2,
+    joiner: JoinerOption = "<br><br>",
+    stopwords: StopwordsOption = None,
+    word_forms: WordFormsOption = None,
+    lemmas: LemmasOption = None,
+    ignore_pattern: IgnorePatternOption = None,
+    multi_cloze_per_verse: MultiClozePerVerseOption = False,
+    limit: Annotated[int, typer.Option("--limit", help="Max number of preview rows to print")] = 5,
+    profile: Annotated[
+        Path | None,
+        typer.Option(
+            help="Confirmed profile for principal-part preview; omit for the experimental USFX path",
+            exists=True,
+            readable=True,
+        ),
+    ] = None,
+    manifest: ManifestOption = None,
+    target_deck: TargetDeckOption = None,
+    generated_note_type: GeneratedNoteTypeOption = None,
+    tag: TagOption = None,
+    terminology: TerminologyOption = None,
+    meaning_front: MeaningFrontOption = None,
+    recipe: RecipeOption = None,
+    approve_reuse: ApproveReuseOption = None,
+    approve_allocation: ApproveAllocationOption = None,
+    approve_removal: ApproveRemovalOption = None,
+    approve_scope: Annotated[
+        bool,
+        typer.Option(
+            "--approve-scope",
+            help="Rejected for read-only preview: scope approval commits state with generate only",
+        ),
+    ] = False,
+    approve_fresh_import: Annotated[
+        bool,
+        typer.Option(
+            "--approve-fresh-import",
+            help="Rejected for read-only preview: fresh-import approval commits state with generate only",
+        ),
+    ] = False,
+    legacy_note_type: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--legacy-note-type",
+            help=(
+                "Declare a legacy note type from your destination inventory; repeatable. The preview is "
+                "rejected when the profile's generated note type matches one"
+            ),
+        ),
+    ] = None,
+) -> None:
+    """Preview principal-part cards with --profile, or experimental USFX clozes, without writing output."""
+    if profile is not None:
+        if legacy_note_type is not None and any(not name.strip() for name in legacy_note_type):
+            raise typer.BadParameter("--legacy-note-type requires a non-empty note type name.")
+        if usfx is not None:
+            raise typer.BadParameter("--usfx cannot be combined with --profile.")
+        if approve_scope:
+            raise typer.BadParameter(
+                "--approve-scope commits identity state; it is available on generate, not on a read-only preview."
+            )
+        if approve_fresh_import:
+            raise typer.BadParameter(
+                "--approve-fresh-import replaces retained card-evidence state; it is available on "
+                "generate, not on a read-only preview."
+            )
+        try:
+            run_principal_part_preview(
+                source_path=input,
+                profile_path=profile,
+                manifest_path=manifest,
+                target_deck=target_deck,
+                generated_note_type=generated_note_type,
+                tags=tag,
+                recipes=recipe,
+                approved_reuse=approve_reuse or (),
+                approved_allocations=approve_allocation or (),
+                approved_removals=approve_removal or (),
+                legacy_note_types=legacy_note_type or (),
+                limit=limit,
+                terminology=terminology,
+                meaning_front=meaning_front,
+            )
+        except (OSError, ValueError) as error:
+            typer.echo(f"Error: {safe_source_value(str(error), 'error')}", err=True)
+            raise typer.Exit(code=2) from error
+        return
+
+    if any(
+        value
+        for value in (
+            manifest,
+            target_deck,
+            generated_note_type,
+            tag,
+            recipe,
+            terminology,
+            meaning_front,
+            approve_reuse,
+            approve_allocation,
+            approve_removal,
+            approve_scope,
+            approve_fresh_import,
+            legacy_note_type,
+        )
+    ):
+        raise typer.BadParameter("Profile-only options require --profile.")
+    if usfx is None:
+        raise typer.BadParameter("--usfx is required unless --profile is provided.")
+    from ..cli import preview_usfx_clozes
+
+    preview_usfx_clozes(
+        input,
+        usfx,
+        anki_front=anki_front,
+        max_examples=max_examples,
+        joiner=joiner,
+        stopwords=stopwords,
+        word_forms=word_forms,
+        lemmas=lemmas,
+        ignore_pattern=ignore_pattern,
+        multi_cloze_per_verse=multi_cloze_per_verse,
+        limit=limit,
+    )
+
+
 __all__ = [
+    "generate_impl",
+    "preview_impl",
     "render_principal_part_preview",
     "run_principal_part_export",
     "run_principal_part_preview",

@@ -2,15 +2,17 @@
 
 from dataclasses import replace
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
 from latinitas_cards.acceptance import AcceptanceReader, assess, digest, load_acceptance, save_acceptance
 from latinitas_cards.acceptance_adapters import adapt_corpus, adapt_deck, verify_projection
 from latinitas_cards.acceptance_policy import BOOTSTRAP
-from latinitas_cards.acceptance_records import Binding, Versions
-from latinitas_cards.claim_review import Claim, Evidence, review_claim
+from latinitas_cards.acceptance_records import Acceptance, Binding, Versions
+from latinitas_cards.claim_review import Claim, Evidence, ReviewDecision, review_claim
 from latinitas_cards.claim_sidecar import BoundClaim, Sidecar, StoredDecision
+from latinitas_cards.principal_parts import parse_principal_part_value
 from latinitas_cards.profile import DeckProfile
 
 
@@ -36,6 +38,56 @@ def context() -> tuple[Binding, Versions]:
         proposal_model=None,
         counter_model=None,
     )
+
+
+def test_deck_projection_uses_the_one_decision_that_counts(tmp_path: Path) -> None:
+    binding, versions = context()
+    deck = DeckProfile.default(
+        note_type="Latin", lexical_entry_field="Lemma", principal_parts_field="Forms", separators=(",",)
+    ).apply_overrides({"target_deck": "School", "principal_parts": {"pipe_alternatives": True}})
+    raw = "amō, amāre, amāvī, amātum|amātus"
+    claim = Claim(
+        candidate_id="note:present_1s",
+        candidate_text="amō",
+        kind="label",
+        value="present_1s",
+        analyzer="confirmed-source/v1",
+        evidence=(Evidence("confirmed-source", "row 2", "1", raw),),
+        profile=deck,
+        profile_version="principal-parts/v1",
+        alternatives=("amō",),
+        extraction=parse_principal_part_value(raw, deck.principal_parts, lexical_entry="amō").evidence,
+    )
+    assert claim.fingerprint != claim.primary_fingerprint
+
+    def project(
+        *decisions: tuple[str, Literal["accepted", "withheld"], str], extra: tuple[StoredDecision, ...] = ()
+    ) -> Acceptance:
+        entries = tuple(
+            StoredDecision(base_fingerprint=f, decision=ReviewDecision(f, status, reviewer, "Checked"))
+            for f, status, reviewer in decisions
+        )
+        sidecar = tmp_path / "claims.json"
+        sidecar.write_text(Sidecar(decisions=(*entries, *extra)).model_dump_json())
+        return adapt_deck(
+            tmp_path / "store",
+            sidecar=sidecar,
+            claims=(BoundClaim("note", "present_1s", claim),),
+            binding=binding,
+            versions=versions,
+        )
+
+    accepted = project((claim.primary_fingerprint, "accepted", "First"), (claim.fingerprint, "accepted", "Last"))
+    assert accepted.human is not None and accepted.human.reviewer == "Last"
+    verify_projection(tmp_path / "store", accepted, accepted.assertions)
+    with pytest.raises(ValueError, match="unreviewed content"):
+        project((claim.fingerprint, "withheld", "First"), (claim.primary_fingerprint, "accepted", "Last"))
+    # A rejection with a damaged binding cannot count, but it must not vanish behind an acceptance either.
+    damaged = StoredDecision(
+        base_fingerprint=claim.fingerprint, decision=ReviewDecision("0" * 64, "withheld", "First", "Checked")
+    )
+    with pytest.raises(ValueError, match="incomplete projection"):
+        project((claim.primary_fingerprint, "accepted", "Last"), extra=(damaged,))
 
 
 def test_deck_authored_projection_roundtrip_and_added_clause(tmp_path: Path) -> None:

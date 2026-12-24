@@ -1,12 +1,12 @@
 ---
 id: T-284-separate-prompt-meaning-from-answer-disclosure
 title: Separate prompt meaning from answer disclosure
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.1.md#independent-meaning-presentation
 dependencies:
     - T-207-approve-deck-workflow-contract-and-calibration
-updated_at: "2026-12-22T23:45:00Z"
+updated_at: "2026-12-24T12:37:09Z"
 ---
 
 # T-284-separate-prompt-meaning-from-answer-disclosure Separate prompt meaning from answer disclosure
@@ -45,3 +45,106 @@ Run the mandatory ruff → mypy → pytest chain. Follow the spec's compatibilit
 evidence and permission requirements.
 
 ## Implementation Notes
+
+Implemented as `docs/v0.5.1-contract-proposal.md` prescribes. The contract, its examples
+and the spec are unchanged. No statement in the contract had to be bent or dropped.
+
+### Choices the contract left open
+
+- The hidden review data in `Principal Parts` leaves out `presentation`. With it, turning
+  on `hide` would have changed that field in every note with a decision.
+- A new entry takes the place of the first entry it replaces. T-206 noted that "the later
+  entry" is then not always the newest one. This cannot matter here, because recording
+  replaces every entry that matches the claim and the approved D24 uses file
+  order only to choose the details among entries with the same outcome.
+- `adapt_deck` refuses a decision file in which an entry names a projected claim by its
+  `base_fingerprint` but does not match it. A stale rejection, or one whose
+  `base_fingerprint` is damaged, can still stand beside an acceptance unnoticed, as in
+  v0.5.0. No command calls this function.
+- A projection stored by v0.5.0 is refused if its archived decision file holds a second
+  acceptance that now matches again. Neither version's `claims record` was seen to leave
+  such a file.
+- `preview` names where the meaning setting comes from: default, profile or option.
+- During `setup --reconfigure`, choosing the saved meaning column as the lexical or
+  principal-parts field clears the meaning. A newly proposed meaning column that is
+  already in use is left out. Any other collision between an option, a proposal and a kept
+  setting stops setup, which names both settings, the column and the options that change
+  them. A collision in the interactive answers gives the general validation error.
+
+### Modules edited outside section 15
+
+Section 15 does not list T-284 for `review_adapters.py` and `preview_export.py`. Both had
+to pass the counts of rematched decisions and stale rejections on. The same reason applies
+to `review_inspection.py`, `phrase_review.py` and the claim, phrase and form-parsing
+commands. `profile_setup.py` holds the proposal that `setup_flow.py` shows.
+
+### Left to later owners
+
+- T-208: baseline readings for the three new parsing keys, `verb-class/v1`, D22, and the
+  vectors in `decision-survival.json` that need them. `claim_review.py` already contains
+  the per-role extraction (step 3 of section 4) for `pipe_alternatives` and
+  `trailing_poet_hint`; a test pins one digest computed from the contract text.
+- T-292: the `rematched_decisions` list in `preview --json`. The resolution already names
+  the decisions.
+- T-210: `archive-stale` and version 3 of the decision file. Until then stale entries
+  still block recording, and the only remedy is to edit the file. The printed text says
+  to restore the setting first and to keep a copy.
+- T-294: `meaning_back`. A profile that contains it is refused until then.
+
+### Evidence
+
+- Rendered fronts of completion and recognition were inspected in German and English,
+  light and dark, with the meaning shown and hidden. The accessibility snapshot of the
+  English fronts contains no meaning when it is hidden, and no front has `aria-*`,
+  `title`, `alt` or `hidden` markup.
+- An approval of a managed update made with `show` is refused after the setting, the
+  rendered fields or both change to `hide`. A renewed approval is accepted.
+- With a v0.5.0 checkpoint, a rejection that counts again withholds the exported note,
+  also with `--approve-fresh-import`. A plain accept is a `conflict`. Accepting the same
+  value with new evidence releases it.
+- Ten goldens of printed text changed: the new option in the help of `preview` and
+  `generate`, and the line that names the meaning setting. No golden of an exported or
+  stored file changed.
+- One stale entry makes `preview` two to three times slower, because section 4 requires
+  every formula to be tried.
+
+### Review
+
+Risk tier high: a coordinator, six specialists and separate challenges of the disputed
+findings and of the whole outcome. The findings that this change caused were fixed,
+except for two that were accepted: the cost of a stale entry and the refused old
+projection described above.
+
+### Follow-ups for the maintainer
+
+These exist in v0.5.0 too, unless stated otherwise, and were not changed:
+
+- A plain accept overrides a rejection embedded in a form-parsing input. Two rejections in
+  the decision file cancel each other and let an embedded acceptance count. Once the file
+  has an entry for a claim, a stale rejection embedded for it is no longer counted.
+  Section 4 keeps today's rules for these claims, so a change needs a decision.
+- A parsing input that lists the same proposal twice, once accepted and once rejected,
+  counts as accepted without a message.
+- `phrases plan` reports no stale entries.
+- Decision files are found by source name. A renamed source loses its rejections without
+  a message until source streams (T-213) exist.
+- Moving CSV rows makes rejections stale, because the evidence contains the row number.
+  This is reported.
+- `setup` prints control characters from column names in its prompts. Because it now
+  offers saved values, it prints those of a saved profile too.
+- `setup` saves `--source-identity-strategy manifest` for a package, although `preview`
+  cannot use it. A valid profile cannot be reconfigured if a new proposal for its source
+  would be invalid.
+- Larger caches for the readings of a note would save about 0.9 s of a 6 s preview of 500
+  notes with a stale entry. This cost is new.
+- Commands for corpus annotations (`--annotations`) do not count stale rejections
+  separately. Section 4 does not name them.
+
+### Checks
+
+Ruff, mypy and the whole pytest suite passed on the final code on Python 3.14: 4530
+passed, 29 skipped, 1 h 30 min. Python 3.13 runs in CI. 53 tests were added and none
+removed. The `uncomment` tool for the comment check is not installed, so that check was
+skipped. Nothing was imported into Anki.
+- 2026-12-24T12:37:09Z: verification pass
+- 2026-12-24T12:37:09Z: Implemented the T-284 parts of the approved contract. Parsing baselines, the rematched list and archive-stale stay with T-208, T-292 and T-210.

@@ -5,8 +5,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from .claim_review import Claim, ClaimAssessment, ClaimKind, Evidence
-from .claim_sidecar import BoundClaim, Diagnostic, assessments, load_sidecar, resolve_claims, sidecar_path
+from .claim_review import Claim, ClaimAssessment, ClaimKind, Evidence, is_current
+from .claim_sidecar import (
+    BoundClaim,
+    Diagnostic,
+    RematchedDecision,
+    assessments,
+    load_sidecar,
+    resolve_decisions,
+    sidecar_path,
+)
 from .form_parsing import ParsingCase, ParsingInput, ParsingProposal
 from .preview_export import PrincipalPartExportResult
 from .principal_parts import PrincipalPartParseFailure, parse_principal_parts
@@ -18,16 +26,26 @@ class ReviewState:
     bases: tuple[BoundClaim, ...]
     claims: tuple[BoundClaim, ...]
     diagnostics: tuple[Diagnostic, ...]
+    rematched: tuple[RematchedDecision, ...] = ()
+    stale_rejections: int = 0
+
+    def stale_report(self) -> dict[str, int]:
+        """The count that accompanies stale entries in a report."""
+        return {"stale_rejections": self.stale_rejections} if self.stale_rejections else {}
 
 
 def review_state(bases: tuple[BoundClaim, ...], source: Path) -> ReviewState:
-    claims, diagnostics = resolve_claims(bases, load_sidecar(sidecar_path(source)))
+    resolution = resolve_decisions(bases, load_sidecar(sidecar_path(source)))
     inline_stale = tuple(
-        Diagnostic("stale", "Stale embedded decision ignored")
-        for b in claims
-        if b.decision is not None and b.decision.claim_fingerprint != b.claim.fingerprint
+        b.decision for b in resolution.claims if b.decision is not None and not is_current(b.claim, b.decision)
     )
-    return ReviewState(bases, claims, (*diagnostics, *inline_stale))
+    return ReviewState(
+        bases,
+        resolution.claims,
+        (*resolution.diagnostics, *(Diagnostic("stale", "Stale embedded decision ignored") for _ in inline_stale)),
+        resolution.rematched,
+        resolution.stale_rejections + sum(decision.status == "withheld" for decision in inline_stale),
+    )
 
 
 def parsing_review(source: Path) -> tuple[ParsingInput, ReviewState]:

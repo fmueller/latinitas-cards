@@ -31,6 +31,7 @@ from .checkpoint import (
     export_fingerprint,
 )
 from .claim_review import ClaimAssessment
+from .claim_sidecar import RematchedDecision, sidecar_path
 from .generation import LearningObjectGenerationResult, generate_learning_object_notes
 from .legacy_transition import plan_legacy_transition
 from .manifest import (
@@ -59,6 +60,8 @@ class PrincipalPartExportResult:
     profile: DeckProfile
     generation: LearningObjectGenerationResult
     claim_review_diagnostics: tuple[str, ...] = ()
+    rematched_decisions: tuple[RematchedDecision, ...] = ()
+    stale_rejections: int = 0
     profile_path: Path | None = None
     manifest_path: Path | None = None
     manifest_reviews: tuple[ManifestReviewItem, ...] = ()
@@ -153,7 +156,6 @@ def prepare_principal_part_export(
     """Read immutable input and build a typed generation result without writing files."""
 
     if read_review_sidecar:
-        from .claim_sidecar import sidecar_path
         from .review_adapters import principal_assessments, principal_review
 
         if sidecar_path(Path(source_path)).exists():
@@ -180,6 +182,8 @@ def prepare_principal_part_export(
             return replace(
                 prepare((*claim_assessments, *principal_assessments(state))),
                 claim_review_diagnostics=tuple(d.message for d in state.diagnostics),
+                rematched_decisions=state.rematched,
+                stale_rejections=state.stale_rejections,
             )
 
     plan_legacy_transition(profile, (), legacy_note_types=legacy_note_types)

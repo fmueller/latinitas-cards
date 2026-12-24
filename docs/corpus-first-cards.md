@@ -315,9 +315,10 @@ and Latin in `latin` mode. Reference translations must match the target primary
 subtag. The tool trusts the declared language; it cannot detect mistranslated text.
 See [deck language behavior](../README.md#card-language) for deck-first profiles.
 
-A **deck profile language switch stales claims**, because claim fingerprints bind
-the whole profile except morphology. Re-review all claims, not just translations;
-recipe overrides do not exempt claims from that fingerprint contract.
+A **deck profile language switch stales claims**, because every deck claim fingerprint
+binds the language. Re-review all claims, not just translations. The
+[card language](../README.md#card-language) section lists the settings that decisions
+survive.
 
 Corpus annotation claims bind annotation content, anchor and provenance, not the
 corpus profile. Switching a corpus target language requires matching translation facts

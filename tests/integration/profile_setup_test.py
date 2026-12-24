@@ -9,7 +9,7 @@ from click.testing import CliRunner, Result
 from typer.main import get_command as _typer_get_command
 
 from latinitas_cards.cli import app
-from latinitas_cards.profile import DeckProfile
+from latinitas_cards.profile import DeckProfile, load_profile
 from latinitas_cards.profile_setup import apply_profile_overrides, propose_profile, propose_profile_from_inspection
 from latinitas_cards.sources import CanonicalSourceRecord, SourceInspection, SourceProvenance
 
@@ -924,4 +924,182 @@ def test_setup_rejects_versionless_morphology_without_overwriting_profile(tmp_pa
     assert result.exit_code == 2, result.output
     assert "morphology" in result.output and "version" in result.output
     assert "required" in result.output
+    assert profile_path.read_bytes() == before
+
+
+def _reconfigure(source: Path, profile_path: Path, *options: str, answers: str | None = None) -> Result:
+    arguments = ["--input", str(source), "--profile", str(profile_path), "--reconfigure", *options]
+    if answers is None:
+        arguments += ["--non-interactive", "--confirm"]
+    return CliRunner().invoke(cast(click.Command, _typer_get_command(app)), ["setup", *arguments], input=answers)
+
+
+def _customised(source: Path) -> DeckProfile:
+    """Every setting differs from what a new proposal for this source gives."""
+
+    return propose_profile(source).profile.apply_overrides(
+        {
+            "note_type": "Meine Vokabeln",
+            "include_source_tag": "Verb",
+            "source_identity": {"strategy": "source_id_field", "field": "Reference"},
+            "fields": {"meaning_field": "German gloss"},
+            "principal_parts": {
+                "roles": ("present_infinitive", "present_1s", "perfect_1s", "supine"),
+                "pipe_alternatives": True,
+                "trailing_poet_hint": True,
+                "separators": (",", ",", ","),
+            },
+            "language_tag": "en",
+            "generated_note_type": "Meine Karten",
+            "target_deck": "Schule::Latein",
+            "tags": ("schule",),
+            "selected_recipes": ("principal_part_recognition",),
+            "morphology": {"theme": "monochrome", "terminology": {"language": "user"}},
+        }
+    )
+
+
+def test_reconfigure_keeps_every_saved_value_and_shows_other_proposals(tmp_path: Path) -> None:
+    source, profile_path = tmp_path / "source.csv", tmp_path / "profile.json"
+    _write_csv(source)
+    saved = _customised(source)
+    saved.save(profile_path)
+    before = profile_path.read_bytes()
+
+    result = _reconfigure(source, profile_path)
+    assert result.exit_code == 0, result.output
+    assert profile_path.read_bytes() == before
+    assert 'language_tag: saved "en"; new proposal "de"; kept' in result.output
+    assert 'target_deck: saved "Schule::Latein"; new proposal "Latin::Latinitas"; kept' in result.output
+
+    changed = _reconfigure(
+        source, profile_path, "--meaning-front", "hide", "--language-tag", "de", "--no-include-source-tag", "--json"
+    )
+    assert changed.exit_code == 0, changed.output
+    expected = saved.apply_overrides(
+        {"presentation": {"meaning_front": "hide"}, "language_tag": "de", "include_source_tag": None}
+    )
+    assert load_profile(profile_path) == expected
+    assert "include_source_tag" not in json.loads(profile_path.read_text())
+    differences = {item["setting"]: item for item in json.loads(changed.stdout)["saved_differences"]}
+    assert differences["language_tag"] == {
+        "setting": "language_tag",
+        "saved": "en",
+        "proposed": "de",
+        "effective": "de",
+    }
+    # Turning only the new setting off again restores the rest, byte for byte.
+    assert (
+        _reconfigure(
+            source, profile_path, "--meaning-front", "show", "--language-tag", "en", "--include-source-tag", "Verb"
+        ).exit_code
+        == 0
+    )
+    assert profile_path.read_bytes() == before
+
+
+def test_reconfigure_proposes_missing_fields_again_and_stops_on_a_setting_that_no_longer_fits(tmp_path: Path) -> None:
+    source, profile_path = tmp_path / "source.csv", tmp_path / "profile.json"
+    _write_csv(source)
+    saved = _customised(source)
+    saved.save(profile_path)
+    source.write_text(source.read_text().replace("Lemma", "Latein").replace("German gloss", "Bedeutung"))
+    assert _reconfigure(source, profile_path).exit_code == 0
+    assert load_profile(profile_path) == saved.apply_overrides(
+        {"fields": {"lexical_entry_field": "Latein", "meaning_field": "Bedeutung"}}
+    )
+
+    # A saved value can use the column that is proposed for a missing one; options settle it.
+    clash = saved.apply_overrides({"fields": {"lexical_entry_field": "Gone", "meaning_field": "Latein"}})
+    clash.save(profile_path)
+    before = profile_path.read_bytes()
+    stopped = _reconfigure(source, profile_path)
+    assert stopped.exit_code == 2
+    message = " ".join(stopped.output.split())
+    assert "lexical_entry_field and meaning_field would both use the column Latein" in message
+    assert "--lexical-entry-field, --meaning-field or --without-meaning-field" in message
+    assert profile_path.read_bytes() == before
+    settled = _reconfigure(source, profile_path, "--lexical-entry-field", "Latein", "--meaning-field", "Bedeutung")
+    assert settled.exit_code == 0, settled.output
+    # Options are judged together, not against the saved values that they replace.
+    moved = _reconfigure(source, profile_path, "--meaning-field", "Reference", "--source-identity-strategy", "manifest")
+    assert moved.exit_code == 0, moved.output
+    assert _reconfigure(source, profile_path, "--lexical-entry-field", "Reference").exit_code == 0
+    assert load_profile(profile_path).fields.meaning_field is None
+
+    # Duplicate IDs must not switch the identity strategy, which would renumber every note.
+    saved.apply_overrides({"fields": {"lexical_entry_field": "Latein", "meaning_field": "Bedeutung"}}).save(
+        profile_path
+    )
+    before = profile_path.read_bytes()
+    source.write_text(source.read_text().replace("synthetic-2", "synthetic-1"))
+    duplicate = _reconfigure(source, profile_path)
+    assert duplicate.exit_code == 2 and "source-ID field must contain unique values" in duplicate.output
+    # A meaning field that the learner rejected stays rejected.
+    _write_csv(source)
+    without = saved.apply_overrides({"fields": {"meaning_field": None}})
+    without.save(profile_path)
+    assert _reconfigure(source, profile_path).exit_code == 0
+    assert load_profile(profile_path) == without != DeckProfile.from_json(before.decode())
+
+
+def test_reconfigure_replaces_an_identity_or_note_type_that_the_source_does_not_have(tmp_path: Path) -> None:
+    source, profile_path = tmp_path / "source.csv", tmp_path / "profile.json"
+    _write_csv(source)
+    saved = _customised(source)
+    for identity in ({"strategy": "note_guid"}, {"strategy": "source_id_field", "field": "Gone"}):
+        saved.apply_overrides({"source_identity": identity}).save(profile_path)
+        assert _reconfigure(source, profile_path).exit_code == 0
+        assert load_profile(profile_path) == saved.apply_overrides({"source_identity": {"field": "Stable ID"}})
+    # Without a saved column, the strategy option alone takes the proposed one.
+    saved.apply_overrides({"source_identity": {"strategy": "manifest"}}).save(profile_path)
+    assert _reconfigure(source, profile_path, "--source-identity-strategy", "source_id_field").exit_code == 0
+    assert load_profile(profile_path) == saved.apply_overrides({"source_identity": {"field": "Stable ID"}})
+    before = profile_path.read_bytes()
+    both = _reconfigure(source, profile_path, "--include-source-tag", "Verb", "--no-include-source-tag")
+    assert both.exit_code == 2 and profile_path.read_bytes() == before
+
+    proposed = propose_profile(FIXTURE).profile
+    gone = {"source_identity": {"strategy": "manifest"}, "note_type": "Gone", "target_deck": "Own"}
+    proposed.apply_overrides(gone).save(profile_path)
+    assert _reconfigure(FIXTURE, profile_path).exit_code == 0
+    assert load_profile(profile_path) == proposed.apply_overrides({"target_deck": "Own"})
+
+
+def test_interactive_reconfigure_defaults_to_saved_values(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("latinitas_cards.interaction._is_interactive", lambda: True)
+    source, profile_path = tmp_path / "source.csv", tmp_path / "profile.json"
+    _write_csv(source)
+    # The prompt separates tags by commas, but Enter keeps a tag that contains one.
+    saved = _customised(source).apply_overrides({"presentation": {"meaning_front": "hide"}, "tags": ("a,b", "c")})
+    saved.save(profile_path)
+    before = profile_path.read_bytes()
+    # Eleven settings and the meaning on the front: Enter keeps each of them.
+    kept = _reconfigure(source, profile_path, answers="\n" * 12 + "y\n")
+    assert kept.exit_code == 0, kept.output
+    assert profile_path.read_bytes() == before
+    shown = _reconfigure(source, profile_path, answers="\n" * 11 + "maybe\nshow\ny\n")
+    assert shown.exit_code == 0, shown.output
+    assert load_profile(profile_path) == saved.apply_overrides({"presentation": {"meaning_front": "show"}})
+    # A column answered for another field is no longer offered as the meaning.
+    moved = _reconfigure(source, profile_path, answers="\nGerman gloss\n" + "\n" * 9 + "y\n")
+    assert moved.exit_code == 0, moved.output
+    fields = load_profile(profile_path).fields
+    assert (fields.lexical_entry_field, fields.meaning_field) == ("German gloss", None)
+    saved.save(profile_path)
+    # Without a meaning field there is nothing to hide, so setup does not ask.
+    cleared = _reconfigure(source, profile_path, answers="\n" * 3 + "-\n" + "\n" * 7 + "y\n")
+    assert cleared.exit_code == 0, cleared.output
+    assert load_profile(profile_path).fields.meaning_field is None
+
+
+def test_setup_says_that_options_without_reconfigure_are_not_saved(tmp_path: Path) -> None:
+    source, profile_path = tmp_path / "source.csv", tmp_path / "profile.json"
+    _write_csv(source)
+    arguments = ["--input", str(source), "--profile", str(profile_path), "--non-interactive"]
+    assert _command(CliRunner(), [*arguments, "--confirm"]).exit_code == 0
+    before = profile_path.read_bytes()
+    assert "were not saved" not in _command(CliRunner(), arguments).output
+    result = _command(CliRunner(), [*arguments, "--meaning-front", "hide"])
+    assert result.exit_code == 0 and "were not saved; add --reconfigure" in result.output
     assert profile_path.read_bytes() == before
