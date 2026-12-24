@@ -241,6 +241,22 @@ presentations. After every pending plan is observed or reconciled, capture a fre
 closed backup and adopt it into a **new** journal file with the same ownership review.
 Changing a front, field, template name or ordinal is not a presentation change.
 
+`managed capture` prints the name of the captured backs on stderr for the principal-part
+note type: `inline-1`, `disclosure-de-1`, `disclosure-en-1`, or `custom` if the ten backs
+are not exactly one published set. Content updates work with all of them. If the backs are
+not the set that `presentation.meaning_back` in the plan's `effective_profile` asks for, the
+plan contains a `card_backs` entry with the captured and the wanted set, and `managed plan`
+says so on stderr. Custom backs always count as a difference, because their content cannot
+be compared. This is a report, not a refusal; without a difference the entry is absent.
+
+Replacing the backs makes earlier snapshots, plans, approvals and the old journal stale.
+The commands can notice this only from a new capture, so never emit or import a plan made
+before the switch. With a new capture they refuse the old evidence, and the error names the
+old and new set if the name changed. Follow
+[switching to other card backs](reference-note-type.md#switching-to-other-card-backs) for
+the manual steps, the closed-collection backup and the way back. If you replaced the backs
+while a plan was pending, paste the earlier backs again and finish that plan first.
+
 Enabling a disabled slot, such as filling an empty `CompletionPPPEnabled`, would make
 Anki create a card. Plans report it as an unsupported `add` card effect, approval
 refuses it, and the journal rejects it; there is no tag or field workaround. Only

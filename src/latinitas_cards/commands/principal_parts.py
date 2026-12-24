@@ -17,7 +17,7 @@ from ..preview_export import (
 )
 from ..profile import DeckProfile, load_profile, resolve_profile
 from ..profile_setup import safe_source_value
-from ..reference_templates import REFERENCE_STYLE_VERSION
+from ..reference_templates import REFERENCE_STYLE_VERSION, manual_back_step
 from ..terminology import terminology_report
 
 _MAX_DIAGNOSTIC_ROWS = 50
@@ -99,6 +99,10 @@ ApproveRemovalOption = Annotated[
 MeaningFrontOption = Annotated[
     str | None, typer.Option(help="Meaning on completion and recognition fronts, for this run: show or hide")
 ]
+MeaningBackOption = Annotated[
+    str | None,
+    typer.Option(help="Meaning on card backs, for this run: inline or disclosure; the CSV does not install the backs"),
+]
 
 
 def run_principal_part_preview(
@@ -117,6 +121,7 @@ def run_principal_part_preview(
     limit: int,
     terminology: str | None = None,
     meaning_front: str | None = None,
+    meaning_back: str | None = None,
 ) -> None:
     """Prepare and render a profile-driven preview without writing output."""
 
@@ -136,9 +141,14 @@ def run_principal_part_preview(
         legacy_note_types=legacy_note_types,
         terminology=terminology,
         meaning_front=meaning_front,
+        meaning_back=meaning_back,
     )
     render_principal_part_preview(
-        result, limit=limit, terminology_override=terminology, meaning_front_override=meaning_front
+        result,
+        limit=limit,
+        terminology_override=terminology,
+        meaning_front_override=meaning_front,
+        meaning_back_override=meaning_back,
     )
 
 
@@ -161,6 +171,7 @@ def run_principal_part_export(
     limit: int,
     terminology: str | None = None,
     meaning_front: str | None = None,
+    meaning_back: str | None = None,
 ) -> None:
     """Render a preview and then write the deterministic CSV output."""
 
@@ -182,9 +193,14 @@ def run_principal_part_export(
         legacy_note_types=legacy_note_types,
         terminology=terminology,
         meaning_front=meaning_front,
+        meaning_back=meaning_back,
     )
     render_principal_part_preview(
-        result, limit=limit, terminology_override=terminology, meaning_front_override=meaning_front
+        result,
+        limit=limit,
+        terminology_override=terminology,
+        meaning_front_override=meaning_front,
+        meaning_back_override=meaning_back,
     )
     write_principal_part_csv(result, output_path, profile_path=profile_path)
     typer.echo(f"Output: {safe_source_value(str(output_path), 'output path')}")
@@ -196,6 +212,7 @@ def render_principal_part_preview(
     limit: int,
     terminology_override: str | None = None,
     meaning_front_override: str | None = None,
+    meaning_back_override: str | None = None,
 ) -> None:
     """Render bounded, terminal-safe representative notes and structured reasons."""
 
@@ -216,7 +233,14 @@ def render_principal_part_preview(
     morphology = result.profile.morphology
     typer.echo(f"Morphology v{morphology.version}: {morphology.theme}/{morphology.appearance}/{morphology.comparison}")
     typer.echo(terminology_report(morphology.terminology, result.profile.language_tag, terminology_override))
-    typer.echo(_meaning_front_report(result.profile, meaning_front_override))
+    presentation = result.profile.presentation
+    front_source = _presentation_source(result.profile, "meaning_front", meaning_front_override)
+    typer.echo(f"Meaning on completion/recognition fronts: {presentation.meaning_front}; source: {front_source}")
+    back_source = _presentation_source(result.profile, "meaning_back", meaning_back_override)
+    manual_step = ""
+    if result.profile.fields.meaning_field is not None:
+        manual_step = manual_back_step(presentation.meaning_back, result.profile.language_tag)
+    typer.echo(f"Meaning on card backs: {presentation.meaning_back}; source: {back_source}{manual_step}")
     typer.echo(
         "Presentation changes require renewed payload approval, not linguistic review; "
         "linguistic changes also require renewed claim review. Use individually approved retained-slot updates "
@@ -347,6 +371,7 @@ def _prepare(
     legacy_note_types: Sequence[str] = (),
     terminology: str | None = None,
     meaning_front: str | None = None,
+    meaning_back: str | None = None,
 ) -> PrincipalPartExportResult:
     profile = _effective_profile(
         profile_path,
@@ -355,6 +380,7 @@ def _prepare(
         tags=tags,
         terminology=terminology,
         meaning_front=meaning_front,
+        meaning_back=meaning_back,
     )
     return prepare_principal_part_export(
         source_path,
@@ -379,6 +405,7 @@ def _effective_profile(
     tags: Sequence[str] | None,
     terminology: str | None = None,
     meaning_front: str | None = None,
+    meaning_back: str | None = None,
 ) -> DeckProfile:
     profile = load_profile(profile_path)
     overrides: dict[str, object] = {}
@@ -390,21 +417,16 @@ def _effective_profile(
         overrides["tags"] = tuple(tags)
     if terminology is not None:
         overrides["morphology"] = {"terminology": {"language": terminology}}
-    if meaning_front is not None:
-        overrides["presentation"] = {"meaning_front": meaning_front}
+    if meaning_front is not None or meaning_back is not None:
+        overrides["presentation"] = {"meaning_front": meaning_front, "meaning_back": meaning_back}
     return resolve_profile(profile, overrides or None)
 
 
-def _meaning_front_report(profile: DeckProfile, override: str | None) -> str:
-    value = profile.presentation.meaning_front
+def _presentation_source(profile: DeckProfile, setting: str, override: str | None) -> str:
     if override is not None:
-        source = "command option"
-    elif value == "show":
-        # A saved profile omits the default, so "show" without an option is reported as the default.
-        source = "default"
-    else:
-        source = "saved profile"
-    return f"Meaning on completion/recognition fronts: {value}; source: {source}"
+        return "command option"
+    # A dump, like a saved profile, leaves out a setting at its default.
+    return "saved profile" if setting in profile.presentation.model_dump() else "default"
 
 
 def _parse_reuse_approvals(values: Sequence[str]) -> Mapping[int, str]:
@@ -486,6 +508,7 @@ def generate_impl(
     tag: TagOption = None,
     terminology: TerminologyOption = None,
     meaning_front: MeaningFrontOption = None,
+    meaning_back: MeaningBackOption = None,
     recipe: RecipeOption = None,
     approve_reuse: ApproveReuseOption = None,
     approve_allocation: ApproveAllocationOption = None,
@@ -548,6 +571,7 @@ def generate_impl(
                 limit=preview_limit,
                 terminology=terminology,
                 meaning_front=meaning_front,
+                meaning_back=meaning_back,
             )
         except (OSError, ValueError) as error:
             typer.echo(f"Error: {safe_source_value(str(error), 'error')}", err=True)
@@ -564,6 +588,7 @@ def generate_impl(
             recipe,
             terminology,
             meaning_front,
+            meaning_back,
             approve_reuse,
             approve_allocation,
             approve_removal,
@@ -620,6 +645,7 @@ def preview_impl(
     tag: TagOption = None,
     terminology: TerminologyOption = None,
     meaning_front: MeaningFrontOption = None,
+    meaning_back: MeaningBackOption = None,
     recipe: RecipeOption = None,
     approve_reuse: ApproveReuseOption = None,
     approve_allocation: ApproveAllocationOption = None,
@@ -680,6 +706,7 @@ def preview_impl(
                 limit=limit,
                 terminology=terminology,
                 meaning_front=meaning_front,
+                meaning_back=meaning_back,
             )
         except (OSError, ValueError) as error:
             typer.echo(f"Error: {safe_source_value(str(error), 'error')}", err=True)
@@ -696,6 +723,7 @@ def preview_impl(
             recipe,
             terminology,
             meaning_front,
+            meaning_back,
             approve_reuse,
             approve_allocation,
             approve_removal,

@@ -18,6 +18,7 @@ from .claim_sidecar import Diagnostic
 from .form_parsing import PARSING_BACK, PARSING_FIELDS, PARSING_FRONT, PARSING_NOTE_TYPE, PARSING_SLOT
 from .phrase_recipes import PHRASE_LAYOUT, PHRASE_LAYOUT_FIELDS
 from .reference_templates import (
+    REFERENCE_BACK_VARIANTS,
     REFERENCE_CARD_CSS,
     REFERENCE_CARD_TEMPLATES,
     REFERENCE_NOTE_TYPE_FIELDS,
@@ -91,19 +92,24 @@ def read_review_package(path: Path) -> PackageInspection:
                     note_types.add(model.name)
                     names = tuple(f.name for f in model.flds)
                     slots: tuple[CardSlot, ...]
-                    templates: tuple[tuple[int, str, str, str], ...]
+                    # One entry for each published set of backs.
+                    templates: tuple[tuple[tuple[int, str, str, str], ...], ...]
                     if names == PARSING_FIELDS and model.name == PARSING_NOTE_TYPE:
                         slots = (PARSING_SLOT,)
-                        templates = ((0, PARSING_SLOT.template_name, PARSING_FRONT, PARSING_BACK),)
+                        templates = (((0, PARSING_SLOT.template_name, PARSING_FRONT, PARSING_BACK),),)
                     elif names == REFERENCE_NOTE_TYPE_FIELDS:
                         slots = TEMPLATE_REGISTRY
                         templates = tuple(
-                            (t.slot.ordinal, t.slot.template_name, t.front, t.back) for t in REFERENCE_CARD_TEMPLATES
+                            tuple(
+                                (t.slot.ordinal, t.slot.template_name, t.front, back)
+                                for t, back in zip(REFERENCE_CARD_TEMPLATES, backs, strict=True)
+                            )
+                            for backs in REFERENCE_BACK_VARIANTS.values()
                         )
                     elif names == PHRASE_LAYOUT_FIELDS:
                         slots = tuple(t.slot for t in PHRASE_LAYOUT)
-                        templates = tuple(
-                            (t.slot.ordinal, t.slot.template_name, t.front, t.back) for t in PHRASE_LAYOUT
+                        templates = (
+                            tuple((t.slot.ordinal, t.slot.template_name, t.front, t.back) for t in PHRASE_LAYOUT),
                         )
                         if model.css != REFERENCE_CARD_CSS:
                             diagnostics.append(
@@ -115,7 +121,7 @@ def read_review_package(path: Path) -> PackageInspection:
                         diagnostics.append(Diagnostic("unsupported", "Unsupported package fields/layout"))
                         continue
                     actual_templates = tuple((t.ord, t.name, t.qfmt, t.afmt) for t in model.tmpls)
-                    if actual_templates != templates:
+                    if actual_templates not in templates:
                         diagnostics.append(
                             Diagnostic(
                                 "unsupported",

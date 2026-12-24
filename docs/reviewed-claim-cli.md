@@ -242,7 +242,8 @@ Offline `.apkg`/`.colpkg` inspection supports legacy JSON `col.models` metadata 
 SQLite `.anki2`/`.anki21` collections (and zstd `.anki21b` members), with exact:
 
 - principal-part note schema 3, frozen template registry 1 and the documented
-  `REFERENCE_CARD_TEMPLATES`/reference field order; or
+  `REFERENCE_CARD_TEMPLATES`/reference field order, with any complete published set of
+  backs (`inline-1`, `disclosure-de-1` or `disclosure-en-1`); or
 - `Latinitas Contextual Form Parsing v1` fields and its contextual template pair.
 
 The known guard fields and prompt/answer fields determine eligibility and text.

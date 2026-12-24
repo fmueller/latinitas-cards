@@ -10,10 +10,13 @@ docs, not automated note-type provisioning (that is v0.6.0 roadmap work).
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 
 from .cards import TEMPLATE_REGISTRY, TEMPLATE_REGISTRY_DIGEST, TEMPLATE_REGISTRY_VERSION, CardSlot
 from .notes import AUTHORITATIVE_NOTE_FIELDS, NOTE_SCHEMA_VERSION
+from .terminology import CardLanguage, card_language
 
 #: The note type covers every authoritative field except transport metadata:
 #: `Tags` stays the special CSV tags column, never a regular note field.
@@ -49,6 +52,55 @@ def _back(slot: CardSlot) -> str:
 REFERENCE_CARD_TEMPLATES: tuple[ReferenceCardTemplate, ...] = tuple(
     ReferenceCardTemplate(slot=slot, front=_front(slot), back=_back(slot)) for slot in TEMPLATE_REGISTRY
 )
+
+# Qt handles reviewer shortcuts before DOM keydown unless focus is in an input context.
+# Keep that context non-editable via beforeinput/paste/drop.
+DISCLOSURE_SUMMARY_ATTRIBUTES = (
+    'contenteditable="true" spellcheck="false" '
+    'onbeforeinput="return false" onpaste="return false" ondrop="return false" '
+    'onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) '
+    "return; "
+    "if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); "
+    'if (!event.repeat) this.parentElement.open = !this.parentElement.open;}"'
+)
+
+
+def _disclosure_back(slot: CardSlot, language: CardLanguage) -> str:
+    label = "Meaning" if language == "en" else "Bedeutung"
+    return (
+        f"{{{{#{slot.enabled_field}}}}}\n"
+        f'<div class="latinitas-answer">{{{{{slot.answer_field}}}}}</div>\n'
+        '<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>\n'
+        f'{{{{#Meaning}}}}<details class="latinitas-context" lang="{language}">'
+        f"<summary {DISCLOSURE_SUMMARY_ATTRIBUTES}>{label}</summary>"
+        "<div>{{Meaning}}</div></details>{{/Meaning}}\n"
+        '{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}\n'
+        f"{{{{/{slot.enabled_field}}}}}"
+    )
+
+
+#: Published backs of layout 3 in registry order. A published set never changes; a new wording needs a new name.
+REFERENCE_BACK_VARIANTS: Mapping[str, tuple[str, ...]] = MappingProxyType(
+    {
+        "inline-1": tuple(template.back for template in REFERENCE_CARD_TEMPLATES),
+        "disclosure-de-1": tuple(_disclosure_back(slot, "de") for slot in TEMPLATE_REGISTRY),
+        "disclosure-en-1": tuple(_disclosure_back(slot, "en") for slot in TEMPLATE_REGISTRY),
+    }
+)
+
+
+def reference_back_variant(meaning_back: str, language_tag: str) -> str:
+    """Name the published backs that show the meaning as the profile asks."""
+    return f"disclosure-{card_language(language_tag)}-1" if meaning_back == "disclosure" else "inline-1"
+
+
+def manual_back_step(meaning_back: str, language_tag: str) -> str:
+    """The step in Anki that a profile setting cannot do, to append to a printed value."""
+    if meaning_back == "inline":
+        return ""
+    variant = reference_back_variant(meaning_back, language_tag)
+    return f"; replace the ten card backs in Anki by hand with {variant} (docs/reference-note-type.md)"
+
 
 REFERENCE_STYLE_VERSION = 4
 
@@ -150,8 +202,8 @@ def reference_setup_markdown() -> str:
         f"Reference styling `v{REFERENCE_STYLE_VERSION}` supports morphology markup `v1`.",
         "CSV carries managed markup, never installs CSS or provisions/rebinds templates.",
         "Existing destinations keep their own CSS and backs; a different field, template name,",
-        "ordinal or front is blocked for separately reviewed manual setup; do not rewrite",
-        "scheduled templates.",
+        "ordinal or front is blocked for separately reviewed manual setup. Replace backs only by",
+        "hand and as a complete set of ten; never rewrite the front of a scheduled template.",
         "",
         f"### Reference fields ({len(REFERENCE_NOTE_TYPE_FIELDS)}, exact order)",
         "",
@@ -201,15 +253,29 @@ def reference_setup_markdown() -> str:
             "```css",
             REFERENCE_CARD_CSS.rstrip("\n"),
             "```",
+            "",
+            "### Back variants",
+            "",
+            "The backs above are the set `inline-1`. The sets below put `Meaning` into a closed",
+            "disclosure and change nothing else; an empty `Meaning` shows no control. Names, fronts,",
+            "fields and styling stay as above.",
         ]
     )
+    for variant, label in (("disclosure-de-1", "German label"), ("disclosure-en-1", "English label")):
+        lines.extend(["", f"#### `{variant}` &#8212; {label}"])
+        for template, back in zip(REFERENCE_CARD_TEMPLATES, REFERENCE_BACK_VARIANTS[variant], strict=True):
+            lines.extend(["", f"`{template.slot.template_name}`, back:", "", "```html", back, "```"])
     return "\n".join(lines)
 
 
 __all__ = [
+    "DISCLOSURE_SUMMARY_ATTRIBUTES",
+    "REFERENCE_BACK_VARIANTS",
     "REFERENCE_CARD_CSS",
     "REFERENCE_CARD_TEMPLATES",
     "REFERENCE_NOTE_TYPE_FIELDS",
     "ReferenceCardTemplate",
+    "manual_back_step",
+    "reference_back_variant",
     "reference_setup_markdown",
 ]

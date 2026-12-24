@@ -308,7 +308,7 @@ def test_rejection_survives_settings_and_a_lost_one_is_counted(tmp_path: Path) -
         {"target_deck": "Schule::Latein"},
         {"target_deck": "Latein::Neu", "tags": ["neu"], "generated_note_type": "Neu"},
         {"selected_recipes": ["principal_part_recognition"], "principal_parts": PARTS},
-        {"presentation": {"version": 1, "meaning_front": "hide"}},
+        {"presentation": {"version": 1, "meaning_front": "hide", "meaning_back": "disclosure"}},
     ):
         text = preview(**changes)
         assert "RecognitionInfinitiveAnswer" not in text

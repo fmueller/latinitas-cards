@@ -19,6 +19,7 @@ from ..destination_state import (
     save_state,
 )
 from ..managed_application import emit_updates, observe_updates
+from ..managed_layouts import captured_backs
 from ..managed_plans import approve_plan, compose_plan
 from ..profile_setup import encode_unsafe_controls
 
@@ -59,6 +60,9 @@ def capture(
             backup, _load(selection), closed_backup=closed_backup, interval_confirmed=interval_confirmed
         )
         typer.echo(json.dumps(snapshot.payload, ensure_ascii=False))
+        backs = captured_backs(snapshot.payload["schema"])
+        if backs is not None:
+            typer.echo(f"Card backs: {backs}", err=True)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, sqlite3.Error) as exc:
         _error(exc)
 
@@ -93,6 +97,15 @@ def review_plan(request: InputPath) -> None:
         snapshot = read_snapshot(data["snapshot"], BoundDestination(**binding))
         result = compose_plan(snapshot, data.get("baseline"), data["proposals"], data["effective_profile"])
         typer.echo(json.dumps(result))
+        if "card_backs" in result:
+            captured, wanted = result["card_backs"]["captured"], result["card_backs"]["profile"]
+            unknown = ", which cannot be compared" if captured == "custom" else ""
+            typer.echo(
+                f"Card backs: {captured}{unknown}; the profile asks for {wanted}. Content updates still work. "
+                "To change the backs, finish this plan first, then replace all ten in Anki by hand "
+                "(docs/reference-note-type.md).",
+                err=True,
+            )
     except (OSError, ValueError, KeyError, TypeError) as exc:
         _error(exc)
 

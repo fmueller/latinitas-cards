@@ -14,7 +14,12 @@ from typer.testing import CliRunner
 
 from latinitas_cards.cli import app
 from latinitas_cards.destination_state import load_state, schema_contract
-from latinitas_cards.reference_templates import REFERENCE_CARD_CSS, REFERENCE_CARD_TEMPLATES, REFERENCE_NOTE_TYPE_FIELDS
+from latinitas_cards.reference_templates import (
+    REFERENCE_BACK_VARIANTS,
+    REFERENCE_CARD_CSS,
+    REFERENCE_CARD_TEMPLATES,
+    REFERENCE_NOTE_TYPE_FIELDS,
+)
 
 EMPTY_FILTERED_DECK = (
     "INSERT INTO decks(id,name,common,kind) VALUES (2,'Custom Study','{}','{\"kind\":\"filtered\",\"config_id\":0}');"
@@ -147,10 +152,36 @@ def test_capture_known_appended_and_parsing_layouts(backup: tuple[Path, Path, st
             db.execute("DELETE FROM cards WHERE id != (SELECT MIN(id) FROM cards)")
     result = capture(backup, "--closed-backup", "--interval-confirmed")
     assert result.exit_code == 0, result.output
-    data = json.loads(result.output)
+    # These layouts have one published set of backs, so there is no name to report.
+    assert result.stderr == ""
+    data = json.loads(result.stdout)
     assert data["schema"] == schema_contract("10", version)
     assert data["notes"][0]["guid"] == "native-guid"
     assert set(data["notes"][0]["fields"]) == set(layout.managed_fields)
+
+
+def test_capture_names_the_published_backs(backup: tuple[Path, Path, str]) -> None:
+    german, english = REFERENCE_BACK_VARIANTS["disclosure-de-1"], REFERENCE_BACK_VARIANTS["disclosure-en-1"]
+    before = json.loads(capture(backup, "--closed-backup", "--interval-confirmed").stdout)
+    for backs, name in (
+        (REFERENCE_BACK_VARIANTS["inline-1"], "inline-1"),
+        (german, "disclosure-de-1"),
+        (english, "disclosure-en-1"),
+        # One back that was missed by hand is no published set.
+        ((*german[:9], REFERENCE_BACK_VARIANTS["inline-1"][9]), "custom"),
+    ):
+        with sqlite3.connect(backup[0]) as db:
+            for template, back in zip(REFERENCE_CARD_TEMPLATES, backs, strict=True):
+                config = json.dumps({"q_format": template.front, "a_format": back}).encode()
+                db.execute("UPDATE templates SET config=? WHERE ord=?", (config, template.slot.ordinal))
+        result = capture(backup, "--closed-backup", "--interval-confirmed")
+        assert result.exit_code == 0, result.output
+        assert result.stderr == f"Card backs: {name}\n"
+        data = json.loads(result.stdout)
+        assert [t["back_digest"] for t in data["schema"]["templates"]] == [
+            hashlib.sha256(back.encode()).hexdigest() for back in backs
+        ]
+        assert data["notes"] == before["notes"]
 
 
 def test_capture_requires_closed_fresh_attestations(backup: tuple[Path, Path, str]) -> None:
@@ -167,7 +198,7 @@ def test_capture_and_adopt_actual_rows(backup: tuple[Path, Path, str], tmp_path:
     before = path.read_bytes()
     result = capture(backup, "--closed-backup", "--interval-confirmed")
     assert result.exit_code == 0, result.output
-    data = json.loads(result.output)
+    data = json.loads(result.stdout)
     assert data["schema"] == schema_contract("10")
     assert data["artifact_sha256"] == hashlib.sha256(before).hexdigest()
     note = data["notes"][0]
@@ -209,7 +240,7 @@ def test_capture_and_adopt_actual_rows(backup: tuple[Path, Path, str], tmp_path:
         "deck_config",
     }
     snapshot = tmp_path / "snapshot.json"
-    snapshot.write_text(result.output)
+    snapshot.write_text(result.stdout)
     ownership = tmp_path / "ownership.json"
     ownership.write_text(
         json.dumps(
@@ -274,7 +305,7 @@ def test_capture_rejects_unsafe_backup(backup: tuple[Path, Path, str], sql: str,
 
 
 def test_capture_reads_native_collation_and_ordinary_collection_leftovers(backup: tuple[Path, Path, str]) -> None:
-    expected = json.loads(capture(backup, "--closed-backup", "--interval-confirmed").output)
+    expected = json.loads(capture(backup, "--closed-backup", "--interval-confirmed").stdout)
     with sqlite3.connect(backup[0]) as db:
         # Anki's own definitions; newer SQLite cannot even scan them without the collation.
         db.create_collation(
@@ -291,7 +322,7 @@ def test_capture_reads_native_collation_and_ordinary_collection_leftovers(backup
         )
     result = capture(backup, "--closed-backup", "--interval-confirmed")
     assert result.exit_code == 0, result.output
-    data = json.loads(result.output)
+    data = json.loads(result.stdout)
     assert data["notes"] == expected["notes"]
     assert data["export_options"]["tables"]["fields"] == expected["export_options"]["tables"]["fields"]
     assert [row["cid"] for row in data["export_options"]["tables"]["revlog"]] == [30, 999]
@@ -304,8 +335,8 @@ def test_capture_absence_and_unknown_identity(backup: tuple[Path, Path, str]) ->
         db.execute("DELETE FROM notes")
     result = capture(backup, "--closed-backup", "--interval-confirmed")
     assert result.exit_code == 0, result.output
-    assert json.loads(result.output)["notes"] == []
-    assert len(json.loads(result.output)["managed_set"]["members"]) == 1
+    assert json.loads(result.stdout)["notes"] == []
+    assert len(json.loads(result.stdout)["managed_set"]["members"]) == 1
 
 
 @pytest.mark.parametrize("review, ownership", [("", "valid"), ("reviewed", "missing"), ("reviewed", "conflict")])
@@ -315,7 +346,7 @@ def test_adoption_rejects_unreviewed_ownership(
     result = capture(backup, "--closed-backup", "--interval-confirmed")
     assert result.exit_code == 0, result.output
     path = tmp_path / "snapshot.json"
-    path.write_text(result.output)
+    path.write_text(result.stdout)
     claims = tmp_path / "ownership.json"
     claims.write_text(
         json.dumps(
@@ -356,7 +387,7 @@ def test_first_journal_write_failure_does_not_publish_partial_state(
     from latinitas_cards.destination_state import DestinationSnapshot, adopt
 
     result = capture(backup, "--closed-backup", "--interval-confirmed")
-    snapshot = DestinationSnapshot(result.output)
+    snapshot = DestinationSnapshot(result.stdout)
     state = adopt(
         snapshot,
         {backup[2]: {"source_tags": ["source"], "configured_tags": [], "keep_tags": ["manual"], "keep_fields": []}},

@@ -146,8 +146,8 @@ published copy drifts from it. Do not hand-edit inside the markers.
 Reference styling `v4` supports morphology markup `v1`.
 CSV carries managed markup, never installs CSS or provisions/rebinds templates.
 Existing destinations keep their own CSS and backs; a different field, template name,
-ordinal or front is blocked for separately reviewed manual setup; do not rewrite
-scheduled templates.
+ordinal or front is blocked for separately reviewed manual setup. Replace backs only by
+hand and as a complete set of ten; never rewrite the front of a scheduled template.
 
 ### Reference fields (43, exact order)
 
@@ -478,6 +478,236 @@ Back:
 .morphology-v1 summary { cursor: pointer; }
 .morphology-role { margin: 0.4em 0; }
 ```
+
+### Back variants
+
+The backs above are the set `inline-1`. The sets below put `Meaning` into a closed
+disclosure and change nothing else; an empty `Meaning` shows no control. Names, fronts,
+fields and styling stay as above.
+
+#### `disclosure-de-1` &#8212; German label
+
+`Completion Present`, back:
+
+```html
+{{#CompletionPresentEnabled}}
+<div class="latinitas-answer">{{CompletionPresentAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/CompletionPresentEnabled}}
+```
+
+`Completion Infinitive`, back:
+
+```html
+{{#CompletionInfinitiveEnabled}}
+<div class="latinitas-answer">{{CompletionInfinitiveAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/CompletionInfinitiveEnabled}}
+```
+
+`Completion Perfect`, back:
+
+```html
+{{#CompletionPerfectEnabled}}
+<div class="latinitas-answer">{{CompletionPerfectAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/CompletionPerfectEnabled}}
+```
+
+`Completion PPP`, back:
+
+```html
+{{#CompletionPPPEnabled}}
+<div class="latinitas-answer">{{CompletionPPPAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/CompletionPPPEnabled}}
+```
+
+`Completion Supine`, back:
+
+```html
+{{#CompletionSupineEnabled}}
+<div class="latinitas-answer">{{CompletionSupineAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/CompletionSupineEnabled}}
+```
+
+`Recognition Present`, back:
+
+```html
+{{#RecognitionPresentEnabled}}
+<div class="latinitas-answer">{{RecognitionPresentAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/RecognitionPresentEnabled}}
+```
+
+`Recognition Infinitive`, back:
+
+```html
+{{#RecognitionInfinitiveEnabled}}
+<div class="latinitas-answer">{{RecognitionInfinitiveAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/RecognitionInfinitiveEnabled}}
+```
+
+`Recognition Perfect`, back:
+
+```html
+{{#RecognitionPerfectEnabled}}
+<div class="latinitas-answer">{{RecognitionPerfectAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/RecognitionPerfectEnabled}}
+```
+
+`Recognition PPP`, back:
+
+```html
+{{#RecognitionPPPEnabled}}
+<div class="latinitas-answer">{{RecognitionPPPAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/RecognitionPPPEnabled}}
+```
+
+`Recognition Supine`, back:
+
+```html
+{{#RecognitionSupineEnabled}}
+<div class="latinitas-answer">{{RecognitionSupineAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/RecognitionSupineEnabled}}
+```
+
+#### `disclosure-en-1` &#8212; English label
+
+`Completion Present`, back:
+
+```html
+{{#CompletionPresentEnabled}}
+<div class="latinitas-answer">{{CompletionPresentAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/CompletionPresentEnabled}}
+```
+
+`Completion Infinitive`, back:
+
+```html
+{{#CompletionInfinitiveEnabled}}
+<div class="latinitas-answer">{{CompletionInfinitiveAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/CompletionInfinitiveEnabled}}
+```
+
+`Completion Perfect`, back:
+
+```html
+{{#CompletionPerfectEnabled}}
+<div class="latinitas-answer">{{CompletionPerfectAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/CompletionPerfectEnabled}}
+```
+
+`Completion PPP`, back:
+
+```html
+{{#CompletionPPPEnabled}}
+<div class="latinitas-answer">{{CompletionPPPAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/CompletionPPPEnabled}}
+```
+
+`Completion Supine`, back:
+
+```html
+{{#CompletionSupineEnabled}}
+<div class="latinitas-answer">{{CompletionSupineAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/CompletionSupineEnabled}}
+```
+
+`Recognition Present`, back:
+
+```html
+{{#RecognitionPresentEnabled}}
+<div class="latinitas-answer">{{RecognitionPresentAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/RecognitionPresentEnabled}}
+```
+
+`Recognition Infinitive`, back:
+
+```html
+{{#RecognitionInfinitiveEnabled}}
+<div class="latinitas-answer">{{RecognitionInfinitiveAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/RecognitionInfinitiveEnabled}}
+```
+
+`Recognition Perfect`, back:
+
+```html
+{{#RecognitionPerfectEnabled}}
+<div class="latinitas-answer">{{RecognitionPerfectAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/RecognitionPerfectEnabled}}
+```
+
+`Recognition PPP`, back:
+
+```html
+{{#RecognitionPPPEnabled}}
+<div class="latinitas-answer">{{RecognitionPPPAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/RecognitionPPPEnabled}}
+```
+
+`Recognition Supine`, back:
+
+```html
+{{#RecognitionSupineEnabled}}
+<div class="latinitas-answer">{{RecognitionSupineAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/RecognitionSupineEnabled}}
+```
 <!-- latinitas-reference-setup end -->
 
 Both recipes follow the same shape: the **completion** front shows the
@@ -595,6 +825,63 @@ note not to surface together, enable the deck options' bury-siblings controls
 deck. All cards of a note remain independent cards with separate review
 histories and scheduling states; enabling or disabling a recipe changes only
 which cards are eligible, never note identity, slot order, or ordinals.
+
+## Switching to other card backs
+
+`setup --reconfigure --meaning-back disclosure` saves that you want `Meaning` behind a
+closed control on the answer side; `preview` and `generate` accept `--meaning-back` for
+one run. The setting changes no exported card text; only the hidden `Profile` digest differs.
+Nothing in this tool installs or replaces a template. Until you replace the backs yourself,
+Anki shows the meaning as before.
+
+| Setting | Card language | Set of backs |
+| --- | --- | --- |
+| `inline` (default) | any | `inline-1` |
+| `disclosure` | German, and any language other than English | `disclosure-de-1` |
+| `disclosure` | English (`en`, `en-GB`, …) | `disclosure-en-1` |
+
+The sets are listed in the [reference setup](#the-reference-setup). `--meaning-front` is a
+separate setting and works with every set.
+
+1. Finish every pending managed plan with `managed observe` or `managed reconcile`. After
+   the backs change, you can finish a pending plan only by pasting the earlier backs again.
+2. Sync every device, then turn off automatic syncing in Anki's preferences and stop
+   reviewing, editing and syncing on all of them. Close Anki, copy the complete collection
+   as a backup, and check that you can restore it.
+3. Open Anki. Under **Tools → Manage Note Types**, select the generated note type and
+   open **Cards**. For each of the ten card types, first save the current **Back Template**
+   to a text file, then replace the whole back with the text listed for that name. Do not
+   change a front, a field, a name, the order or the styling, and do not add or delete a
+   card type.
+4. Look at one card with a meaning and one without. The second must show no control.
+5. If you use managed updates, close Anki, make a new backup copy and
+   [capture and adopt it into a new journal](managed-capture-and-adoption.md#customized-presentation-after-adoption).
+   `managed capture` prints `Card backs: disclosure-de-1` (or `disclosure-en-1`) if all ten
+   match exactly, and `custom` otherwise. An extra space or line break at the end of a back
+   is enough for `custom`.
+6. Turn automatic syncing on again, then review and sync as usual.
+
+Fields, fronts, names and order stay the same, so this step should not add, remove or
+reschedule cards. That has not been checked in Anki yet, nor has the control's keyboard
+behaviour in Anki's reviewer, so try it on a copy first.
+
+### Going back
+
+Repeat steps 1 and 2 first. Then choose one way:
+
+- **Keep your reviews:** paste the backs you saved in step 3, or the ten `inline-1` backs.
+- **Restore the backup from before the switch:** this discards everything you did in Anki
+  since then, including reviews. If you use AnkiWeb, a normal sync can bring the newer
+  state back without asking, so keep automatic syncing off.
+
+Set `--meaning-back inline` in both cases. If you use managed updates, capture again and
+adopt into a new journal before you review or sync.
+
+After a restore, make the first sync a one-way sync: before you start it, turn on the option
+in Anki's preferences that forces changes in one direction. Choose **Upload to AnkiWeb** on
+this computer, then **Download from AnkiWeb** on every other device.
+
+Last, in both cases, turn automatic syncing on again.
 
 ## Ownership and drift boundaries
 

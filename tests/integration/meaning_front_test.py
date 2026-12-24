@@ -1,4 +1,4 @@
-"""Hiding the source meaning on completion and recognition fronts, through preview and generate."""
+"""Where cards show the source meaning, through preview and generate."""
 
 import csv
 import json
@@ -13,6 +13,11 @@ from latinitas_cards.cards import TEMPLATE_REGISTRY
 from latinitas_cards.cli import app
 from latinitas_cards.html_text import generated_html_to_text
 from latinitas_cards.profile import DeckProfile
+from latinitas_cards.reference_templates import (
+    REFERENCE_BACK_VARIANTS,
+    REFERENCE_CARD_TEMPLATES,
+    reference_back_variant,
+)
 
 CONTRACT = Path(__file__).parents[2] / "docs/examples/v0.5.1-contracts"
 runner = CliRunner()
@@ -34,14 +39,14 @@ def generate(directory: Path, *options: str) -> dict[str, dict[str, str]]:
     return {row["Lemma"]: row for row in rows}
 
 
-def write(directory: Path, language: str = "de", meaning_front: str = "show") -> None:
+def write(directory: Path, language: str = "de", meaning_front: str = "show", meaning_back: str = "inline") -> None:
     (directory / "source.csv").write_text(
         "ID,Latein,Konstruktion_Hinweise,Deutsch\n"
         'n1,dare,"dare, dō, dedī, datum","geben & <b>schenken</b>"\n'
         'n2,legere,"legere, legō, lēgī, lēctum",\n'
     )
     base = json.loads((CONTRACT / "profile-settings.json").read_text())["base"]
-    presentation = {"version": 1, "meaning_front": meaning_front}
+    presentation = {"version": 1, "meaning_front": meaning_front, "meaning_back": meaning_back}
     DeckProfile.from_mapping({**base, "language_tag": language, "presentation": presentation}).save(
         directory / "profile.json"
     )
@@ -93,6 +98,47 @@ def test_front_lines_match_the_contract(tmp_path: Path) -> None:
         assert generated_html_to_text(prompt).split("\n") == case[value]
 
 
+def render(template: str, fields: dict[str, str]) -> str:
+    """Anki's conditional sections and field replacements, as far as the reference templates use them."""
+    section = re.compile(r"\{\{#([^}]+)\}\}(.*?)\{\{/\1\}\}", re.DOTALL)
+    while section.search(template):
+        template = section.sub(lambda match: match[2] if fields.get(match[1], "").strip() else "", template)
+    return re.sub(r"\{\{([^}]+)\}\}", lambda match: fields.get(match[1], ""), template)
+
+
+@pytest.mark.parametrize(("language", "label"), [("de", "Bedeutung"), ("en", "Meaning"), ("fr", "Bedeutung")])
+def test_front_and_back_settings_are_independent(tmp_path: Path, language: str, label: str) -> None:
+    write(tmp_path, language)
+    generate(tmp_path, "--approve-scope")
+    exported = {}
+    for front in ("show", "hide"):
+        for back in ("inline", "disclosure"):
+            write(tmp_path, language, front, back)
+            notes = exported[front, back] = generate(tmp_path)
+            variant = reference_back_variant(back, language)
+            for template, answer in zip(REFERENCE_CARD_TEMPLATES, REFERENCE_BACK_VARIANTS[variant], strict=True):
+                for lemma, meaning in (("dare", "geben &amp; schenken"), ("legere", "")):
+                    fields = notes[lemma]
+                    if not fields[template.slot.enabled_field]:
+                        continue
+                    question, revealed = render(template.front, fields), render(answer, fields)
+                    assert ("schenken" in question) is (lemma == "dare" and front == "show")
+                    assert "<details" not in question and label not in question
+                    # An empty meaning creates no control and no separator.
+                    disclosed = back == "disclosure" and bool(meaning)
+                    assert revealed.count("<details") == revealed.count(f">{label}</summary>") == int(disclosed)
+                    assert revealed.count(meaning or "schenken") == int(bool(meaning))
+                    if disclosed:
+                        assert f"</summary><div>{meaning}</div></details>" in revealed
+                        assert "<details open" not in revealed
+    # The back setting changes no exported field, apart from the digest of the profile.
+    for front in ("show", "hide"):
+        inline, disclosure = exported[front, "inline"], exported[front, "disclosure"]
+        for note in inline:
+            assert inline[note].pop("Profile") != disclosure[note].pop("Profile")
+        assert inline == disclosure
+
+
 def test_command_option_wins_over_the_saved_profile_and_preview_names_the_source(tmp_path: Path) -> None:
     write(tmp_path)
     generate(tmp_path, "--approve-scope")
@@ -116,13 +162,44 @@ def test_command_option_wins_over_the_saved_profile_and_preview_names_the_source
         assert "Meaning: geben &amp; schenken" in preview
 
 
+def test_back_option_wins_over_the_saved_profile_and_preview_names_the_manual_step(tmp_path: Path) -> None:
+    write(tmp_path)
+    generate(tmp_path, "--approve-scope")
+    manual = "; replace the ten card backs in Anki by hand with "
+    for saved, language, options, line in (
+        ("inline", "de", (), "inline; source: default"),
+        ("disclosure", "de", (), f"disclosure; source: saved profile{manual}disclosure-de-1"),
+        (
+            "inline",
+            "en",
+            ("--meaning-back", "disclosure"),
+            f"disclosure; source: command option{manual}disclosure-en-1",
+        ),
+        ("disclosure", "de", ("--meaning-back", "inline"), "inline; source: command option"),
+    ):
+        write(tmp_path, language, meaning_front="hide", meaning_back=saved)
+        profile = (tmp_path / "profile.json").read_bytes()
+        preview = command("preview", tmp_path, *options)
+        assert "Meaning on completion/recognition fronts: hide; source: saved profile\n" in preview
+        assert f"Meaning on card backs: {line}" in preview
+        assert command("generate", tmp_path, "--output", str(tmp_path / "again.csv"), *options).startswith(preview)
+        assert (tmp_path / "profile.json").read_bytes() == profile
+    # Without a meaning there is nothing to disclose, so there is no manual step.
+    unmapped = json.loads((tmp_path / "profile.json").read_text())
+    unmapped["fields"]["meaning_field"] = None
+    (tmp_path / "profile.json").write_text(json.dumps(unmapped))
+    preview = command("preview", tmp_path)
+    assert "Meaning on card backs: disclosure; source: saved profile\n" in preview
+
+
+@pytest.mark.parametrize("setting", ["meaning-front", "meaning-back"])
 @pytest.mark.parametrize("name", ["preview", "generate"])
-def test_meaning_front_rejects_unknown_values_and_needs_a_profile(tmp_path: Path, name: str) -> None:
+def test_meaning_options_reject_unknown_values_and_need_a_profile(tmp_path: Path, name: str, setting: str) -> None:
     write(tmp_path)
     output = ("--output", str(tmp_path / "out.csv")) if name == "generate" else ()
     source, deck = str(tmp_path / "source.csv"), str(tmp_path / "profile.json")
-    unknown = runner.invoke(app, [name, "--input", source, "--profile", deck, "--meaning-front", "maybe", *output])
-    assert unknown.exit_code == 2 and "meaning_front" in unknown.output
-    alone = runner.invoke(app, [name, "--input", source, "--meaning-front", "hide", *output])
+    unknown = runner.invoke(app, [name, "--input", source, "--profile", deck, f"--{setting}", "maybe", *output])
+    assert unknown.exit_code == 2 and setting.replace("-", "_") in unknown.output
+    alone = runner.invoke(app, [name, "--input", source, f"--{setting}", "hide", *output])
     assert alone.exit_code == 2 and "require --profile" in click.unstyle(alone.output)
     assert not (tmp_path / "out.csv").exists()

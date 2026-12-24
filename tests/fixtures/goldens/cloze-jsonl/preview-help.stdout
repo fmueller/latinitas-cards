@@ -25,6 +25,8 @@
 │    --tag                            <str>   Explicit generated tag override; repeatable                              │
 │    --terminology                    <str>   Profile terminology override: latin or user (German)                     │
 │    --meaning-front                  <str>   Meaning on completion and recognition fronts, for this run: show or hide │
+│    --meaning-back                   <str>   Meaning on card backs, for this run: inline or disclosure; the CSV does  │
+│                                             not install the backs                                                    │
 │    --recipe                         <str>   Explicit confirmed recipe override; repeatable                           │
 │    --approve-reuse                  <str>   Approve ID reuse as ROW=SOURCE_ID for an ID-less CSV; repeatable         │
 │    --approve-allocation             <int>   Approve new manifest identity allocation for a zero-based CSV row;       │

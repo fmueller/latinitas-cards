@@ -23,6 +23,7 @@ from .profile_setup import (
     reconfigure_proposal,
     safe_source_value,
 )
+from .reference_templates import manual_back_step
 from .sources import CanonicalSourceError, SourceInspection, inspect_source
 
 _FIELD_CHOICE_PROMPTS: dict[FieldChoiceRole, tuple[str, str]] = {
@@ -76,6 +77,12 @@ def setup(
     meaning_front: Annotated[
         str | None,
         typer.Option(help="Meaning on completion and recognition fronts: show or hide"),
+    ] = None,
+    meaning_back: Annotated[
+        str | None,
+        typer.Option(
+            help="Meaning on card backs: inline or disclosure; disclosure needs other backs, replaced in Anki by hand"
+        ),
     ] = None,
     separator: Annotated[
         list[str] | None,
@@ -150,6 +157,7 @@ def setup(
             meaning_field=meaning_field,
             without_meaning_field=without_meaning_field,
             meaning_front=meaning_front,
+            meaning_back=meaning_back,
             separator=separator,
             role=role,
             generated_note_type=generated_note_type,
@@ -298,6 +306,7 @@ def _build_overrides(
     meaning_field: str | None,
     without_meaning_field: bool,
     meaning_front: str | None,
+    meaning_back: str | None,
     separator: list[str] | None,
     role: list[str] | None,
     generated_note_type: str | None,
@@ -352,8 +361,8 @@ def _build_overrides(
         if include_source_tag is not None:
             raise ProfileSetupError("--include-source-tag and --no-include-source-tag cannot be combined.")
         values["include_source_tag"] = None
-    if meaning_front is not None:
-        values["presentation"] = {"meaning_front": meaning_front}
+    if meaning_front is not None or meaning_back is not None:
+        values["presentation"] = {"meaning_front": meaning_front, "meaning_back": meaning_back}
     if tag:
         values["tags"] = tuple(tag)
     if recipe:
@@ -402,6 +411,16 @@ def _prompt_for_names(text: str, current: tuple[str, ...]) -> tuple[str, ...]:
     return current if answer == shown else tuple(value.strip() for value in answer.split(","))
 
 
+def _prompt_for_choice(text: str, choices: tuple[str, str], current: str) -> str:
+    if not interaction._is_interactive():
+        raise interaction.prompt_required("--confirm", "--non-interactive")
+    while True:
+        answer: str = typer.prompt(text, default=current).strip()
+        if answer in choices:
+            return answer
+        typer.echo(f"Answer {choices[0]} or {choices[1]}.", err=True)
+
+
 def _prompt_for_corrections(
     proposal: ProfileSetupProposal, *, saved_meaning: str | None = None
 ) -> ProfileSetupProposal:
@@ -442,12 +461,16 @@ def _prompt_for_corrections(
     tags = _prompt_for_names("Generated tags, comma-separated", current.tags)
     recipes = _prompt_for_names("Confirmed recipes, comma-separated", current.selected_recipes)
     meaning_front: str = current.presentation.meaning_front
-    while meaning_field:
-        answer = typer.prompt("Meaning on completion and recognition fronts (show or hide)", default=meaning_front)
-        if answer.strip() in ("show", "hide"):
-            meaning_front = answer.strip()
-            break
-        typer.echo("Answer show or hide.", err=True)
+    meaning_back: str = current.presentation.meaning_back
+    if meaning_field:
+        meaning_front = _prompt_for_choice(
+            "Meaning on completion and recognition fronts (show or hide)", ("show", "hide"), meaning_front
+        )
+        meaning_back = _prompt_for_choice(
+            "Meaning on card backs (inline or disclosure; for disclosure, replace the ten card backs in Anki by hand)",
+            ("inline", "disclosure"),
+            meaning_back,
+        )
     overrides = {
         "note_type": note_type,
         "fields": {
@@ -464,7 +487,7 @@ def _prompt_for_corrections(
         "language_tag": language_tag,
         "tags": tags,
         "selected_recipes": recipes,
-        "presentation": {"meaning_front": meaning_front},
+        "presentation": {"meaning_front": meaning_front, "meaning_back": meaning_back},
     }
     return apply_profile_overrides(proposal, overrides)
 
@@ -496,6 +519,8 @@ def _print_proposal(proposal: ProfileSetupProposal, *, status: str) -> None:
     )
     if meaning is not None:
         typer.echo(f"Meaning on completion/recognition fronts: {profile.presentation.meaning_front}")
+        back = profile.presentation.meaning_back
+        typer.echo(f"Meaning on card backs: {back}{manual_back_step(back, profile.language_tag)}")
     typer.echo(f"Separators: {list(profile.principal_parts.separators)!r}")
     typer.echo(f"Named role order: {', '.join(profile.principal_parts.roles)}")
     typer.echo(f"Generated note type: {safe_source_value(profile.generated_note_type, 'generated note type')}")

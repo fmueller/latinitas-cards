@@ -8,6 +8,10 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 - `--meaning-front hide` in `setup`, `preview` and `generate` leaves the source meaning
   out of completion and recognition fronts. Answers still show it.
+- `--meaning-back disclosure` in the same commands asks for card backs that hide the meaning
+  behind a control. Replace the ten backs in Anki by hand; see `docs/reference-note-type.md`.
+- `managed capture` names the card backs it found on stderr, and `managed plan` reports
+  backs that differ from the profile. Content updates work with any backs.
 - `setup --reconfigure --no-include-source-tag` removes a saved source-tag filter.
 - Commands that report stale deck, phrase or form-parsing decisions now count stale
   rejections separately; such rejections do not withhold cards. `preview` and `generate`
@@ -32,6 +36,7 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - A new decision can store another claim fingerprint in the hidden review data. Cards,
   visible text and identities do not change.
 - Human `pipeline review` decisions must be renewed after this upgrade.
+- `claims inspect` accepts packages with any published set of card backs.
 
 ### Fixed
 
@@ -43,6 +48,10 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - `managed capture` reads Anki 26.x collections with newer SQLite, empty custom-study
   decks and review logs of deleted cards, and binds notes from `.apkg`/`.colpkg`
   sources with an empty source scope.
+
+### Limitations
+
+- Opening the hidden meaning with Enter or Space is not yet checked in Anki itself.
 
 ## [0.5.0] - 2026-12-05
 

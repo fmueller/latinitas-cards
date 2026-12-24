@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 from .acceptance_records import canonical, decode_json, digest
-from .reference_templates import REFERENCE_CARD_CSS
+from .reference_templates import DISCLOSURE_SUMMARY_ATTRIBUTES, REFERENCE_CARD_CSS
 
 ACCEPTANCE_FIELDS = ("Acceptance Data", "Evidence Summary", "Acceptance Receipt")
 ACCEPTANCE_CSS = """
@@ -120,17 +120,7 @@ class Presentation:
             ("Grenzen" if de else "Limitations", self.limitations),
         )
         body = "".join(f"<p><strong>{label}:</strong> {escape('; '.join(values))}</p>" for label, values in parts)
-        # Qt handles reviewer shortcuts before DOM keydown unless focus is in an
-        # input context. Keep that context non-editable via beforeinput/paste/drop.
-        summary = (
-            '<summary contenteditable="true" spellcheck="false" '
-            'onbeforeinput="return false" onpaste="return false" ondrop="return false" '
-            'onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) '
-            "return; "
-            "if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); "
-            'if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">'
-            f"{title}</summary>"
-        )
+        summary = f"<summary {DISCLOSURE_SUMMARY_ATTRIBUTES}>{title}</summary>"
         return (
             f'<section class="acceptance-panel" lang="{escape(language, quote=True)}">'
             f'<small class="acceptance-status">{labels[self.acceptance]}</small>'

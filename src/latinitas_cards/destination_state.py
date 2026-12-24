@@ -21,7 +21,7 @@ from typing import Any, Literal
 
 from .identity import derive_latinitas_id
 from .legacy_transition import INCOMPATIBLE_LAYOUT_CHOICES, incompatible_managed_identity
-from .managed_layouts import known_layouts, layout_fields, layout_version
+from .managed_layouts import captured_backs, known_layouts, layout_fields, layout_version
 from .notes import AUTHORITATIVE_NOTE_FIELDS, NOTE_SCHEMA_VERSION
 
 MANAGED_FIELDS = tuple(field.name for field in AUTHORITATIVE_NOTE_FIELDS if field.ownership == "managed")
@@ -184,6 +184,24 @@ def _binding(data: dict[str, Any]) -> dict[str, Any]:
     ).payload()
 
 
+def presentation_change(before: object, after: dict[str, Any]) -> str:
+    """Explain a binding mismatch that replaced backs or CSS alone cause; empty for any other mismatch.
+
+    ``before`` can come from an unchecked plan, so a malformed binding is another mismatch.
+    """
+    if not isinstance(before, dict) or not isinstance(before.get("schema"), dict):
+        return ""
+    old, new = before["schema"], after["schema"]
+    if old == new or {**after, "schema": old} != before or _structure(old) != _structure(new):
+        return ""
+    old_backs, new_backs = captured_backs(old), captured_backs(new)
+    changed = f"card backs ({old_backs} -> {new_backs})" if old_backs != new_backs else "card backs or CSS"
+    return (
+        f"; the {changed} changed. Use a fresh capture; if no journal has these backs yet, "
+        "adopt it into a new journal. To finish a pending plan first, put the earlier backs and CSS back"
+    )
+
+
 def validate_managed_controls(fields: Mapping[str, str]) -> None:
     """Reject transport-unsafe C0/C1/DEL without changing valid field text."""
     for name, text in fields.items():
@@ -341,8 +359,10 @@ class DestinationSnapshot:
 def _snapshot_payload(payload: object, expected: BoundDestination | None) -> dict[str, Any]:
     data = _object(json.loads(_encoded(payload)))
     binding = _binding(data)
-    if expected is not None and binding != expected.payload():
-        raise ReconciliationRequired("wrong destination/schema/managed-set binding")
+    if expected is not None and binding != (wanted := expected.payload()):
+        raise ReconciliationRequired(
+            "wrong destination/schema/managed-set binding" + presentation_change(wanted, binding)
+        )
     if data.get("version") != 1 or data.get("complete") is not True or data.get("fresh") is not True:
         raise ReconciliationRequired("incomplete, stale, or unknown snapshot")
     if data.get("level") not in ("note-only", "collection"):
@@ -650,8 +670,10 @@ def observe(
     notes: dict[str, Any] = {}
     observed_data = after.payload if after is not None else None
     if observed_data is not None:
-        if _binding(observed_data) != result["binding"]:
-            raise ReconciliationRequired("wrong observed destination")
+        if (observed := _binding(observed_data)) != result["binding"]:
+            raise ReconciliationRequired(
+                "wrong observed destination" + presentation_change(result["binding"], observed)
+            )
         notes = {note["identity"]: note for note in observed_data["notes"]}
     advanced = False
     for identity, operation in plan["operations"].items():
@@ -718,8 +740,10 @@ def review_reconciliation(
     reviewed again; a later plan needs a new approval.
     """
     previous = _state(state)
-    if previous["binding"] != _binding(snapshot.payload):
-        raise ReconciliationRequired("wrong reconciliation destination")
+    if previous["binding"] != (current := _binding(snapshot.payload)):
+        raise ReconciliationRequired(
+            "wrong reconciliation destination" + presentation_change(previous["binding"], current)
+        )
     result = adopt(snapshot, ownership, approval)
     result["version"] = previous["version"] + 1
     result["plans"] = previous["plans"]

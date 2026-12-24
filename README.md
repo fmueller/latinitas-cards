@@ -321,7 +321,7 @@ when the whole section was absent.
 Paste the reference CSS into your note type by hand; see
 [reference note type](https://github.com/fmueller/latinitas-cards/blob/main/docs/reference-note-type.md#morphology-presentation-contract).
 
-### Source meaning on fronts
+### Source meaning on fronts and backs
 
 Completion and recognition fronts show the source meaning by default. To leave it out,
 save the choice, or override it for one run:
@@ -335,6 +335,13 @@ Answers still show the meaning, and the `Meaning` field does not change. Claim d
 note identities and the export checkpoint stay valid; changed prompts of imported notes
 need renewed payload approval. Saving `hide` invalidates earlier human and automatic
 decisions on `pipeline` cards that use this profile; a separate profile keeps them.
+
+Card backs show the meaning in line by default. `--meaning-back disclosure`, in `setup`,
+`preview` and `generate`, asks for backs that hide it behind a control you open by click,
+Enter or Space. Keyboard use was checked in a browser, not yet in Anki. The two settings do
+not depend on each other. A CSV cannot change card backs:
+[replace the ten backs in Anki by hand](https://github.com/fmueller/latinitas-cards/blob/main/docs/reference-note-type.md#switching-to-other-card-backs).
+Saving `disclosure` affects `pipeline` decisions as described above.
 
 ### Grammatical terminology
 

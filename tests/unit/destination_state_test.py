@@ -75,8 +75,11 @@ def test_user_presentation_is_bound_and_must_survive_a_content_update(evidence: 
         note["fields"], note["tags"] = target["fields"], target["tags"]
     replaced = deepcopy(after)
     replaced["schema"] = schema_contract("model-1")
-    with pytest.raises(ReconciliationRequired, match="wrong observed destination"):
+    remedy = r"card backs \(custom -> inline-1\).*new journal"
+    with pytest.raises(ReconciliationRequired, match=f"wrong observed destination.*{remedy}"):
         observe(pending, "plan-1", read_snapshot(replaced, bound(replaced)), "report", interval_confirmed=True)
+    with pytest.raises(ReconciliationRequired, match=f"wrong reconciliation destination.*{remedy}"):
+        review_reconciliation(pending, read_snapshot(replaced, bound(replaced)), ownership(), "restored")
     result = observe(pending, "plan-1", read_snapshot(after, bound(after)), "report", interval_confirmed=True)
     assert result["plans"]["plan-1"]["status"] == "complete"
     assert result["binding"]["schema"] == evidence["schema"]

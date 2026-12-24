@@ -14,8 +14,17 @@ from corpus_notes_test import LINES, rendered
 from typer.testing import CliRunner
 
 from latinitas_cards.cli import app
-from latinitas_cards.destination_state import DestinationSnapshot, ReconciliationRequired, _digest, _encoded, adopt
+from latinitas_cards.destination_state import (
+    BoundDestination,
+    DestinationSnapshot,
+    ReconciliationRequired,
+    _digest,
+    _encoded,
+    adopt,
+    read_snapshot,
+)
 from latinitas_cards.managed_plans import approve_plan, compose_plan, verify_approval
+from latinitas_cards.reference_templates import REFERENCE_BACK_VARIANTS
 
 
 @pytest.mark.parametrize(
@@ -286,6 +295,72 @@ def test_cli_rejects_unsafe_snapshot(tmp_path: Path, mutation: str) -> None:
     assert "error" in result.output.lower()
 
 
+def with_backs(snapshot: DestinationSnapshot, backs: tuple[str, ...]) -> DestinationSnapshot:
+    data = snapshot.payload
+    for template, back in zip(data["schema"]["templates"], backs, strict=True):
+        template["back_digest"] = hashlib.sha256(back.encode()).hexdigest()
+    changed: DestinationSnapshot = capture(data)
+    return changed
+
+
+def test_plan_reports_backs_that_differ_from_the_profile_and_still_updates_content() -> None:
+    original, _ = fixture(generated())
+    inline, german = REFERENCE_BACK_VARIANTS["inline-1"], REFERENCE_BACK_VARIANTS["disclosure-de-1"]
+    english = REFERENCE_BACK_VARIANTS["disclosure-en-1"]
+    disclosure = {"presentation": {"version": 1, "meaning_back": "disclosure"}}
+    ownership: dict[str, list[str]] = {
+        key: [] for key in ("source_tags", "configured_tags", "keep_tags", "keep_fields")
+    }
+    for backs, captured, settings, wanted in (
+        (inline, "inline-1", {}, None),
+        (inline, "inline-1", disclosure, "disclosure-de-1"),
+        (german, "disclosure-de-1", disclosure, None),
+        (german, "disclosure-de-1", {**disclosure, "language_tag": "en-GB"}, "disclosure-en-1"),
+        (english, "disclosure-en-1", {**disclosure, "language_tag": "en"}, None),
+        (german, "disclosure-de-1", {}, "inline-1"),
+        (("<b>own</b>", *german[1:]), "custom", disclosure, "disclosure-de-1"),
+    ):
+        snapshot = with_backs(original, backs)
+        proposal = request(snapshot)
+        state = adopt(snapshot, {proposal["identity"]: ownership}, "reviewed")
+        plan = compose_plan(snapshot, state, [proposal], settings)
+        if wanted is None:
+            assert "card_backs" not in plan
+        else:
+            assert plan["card_backs"] == {"captured": captured, "profile": wanted}
+        operations = [op["id"] for op in plan["notes"][0]["operations"] if op.get("field") == "Meaning"]
+        approval = approve_plan(plan, operations, "reviewed")
+        verify_approval(plan, approval, snapshot, state)
+        assert approval["targets"][proposal["identity"]]["fields"]["Meaning"] == "new"
+
+
+def test_replaced_backs_make_earlier_evidence_stale_and_say_what_to_do() -> None:
+    before, state = fixture(generated())
+    after = with_backs(before, REFERENCE_BACK_VARIANTS["disclosure-de-1"])
+    proposal = request(before)
+    plan = compose_plan(before, state, [proposal], {})
+    operations = [op["id"] for op in plan["notes"][0]["operations"] if op.get("field") == "Meaning"]
+    approval = approve_plan(plan, operations, "reviewed")
+    remedy = "card backs.*inline-1 -> disclosure-de-1.*if no journal has these backs yet.*new journal"
+    with pytest.raises(ReconciliationRequired, match=f"stale snapshot.*{remedy}"):
+        verify_approval(plan, approval, after, state)
+    with pytest.raises(ReconciliationRequired, match=f"wrong destination.*{remedy}"):
+        compose_plan(after, state, [proposal], {})
+    with pytest.raises(ReconciliationRequired, match=f"wrong destination.*{remedy}"):
+        read_snapshot(after.payload, BoundDestination(**state["binding"]))
+    # A malformed plan is refused like any other mismatch.
+    malformed: tuple[object, ...] = (None, {}, plan["binding"] | {"schema": {}}, plan["binding"] | {"schema": None})
+    for binding in malformed:
+        broken = {key: value for key, value in plan.items() if key != "plan_id"} | {"binding": binding}
+        broken["plan_id"] = _digest(broken)
+        with pytest.raises(ReconciliationRequired, match="replan and renew approval$"):
+            verify_approval(broken, approval, after, state)
+    # Another collection is not explained as a changed back.
+    elsewhere = after.payload | {"destination": "other"}
+    with pytest.raises(ReconciliationRequired, match="wrong destination or changed deck options$"):
+        compose_plan(DestinationSnapshot(json.dumps(elsewhere)), state, [proposal], {})
+
+
 def test_cli_review_and_explicit_approval(tmp_path: Path) -> None:
     snapshot, state = fixture(generated())
     payload = {
@@ -296,8 +371,25 @@ def test_cli_review_and_explicit_approval(tmp_path: Path) -> None:
         "effective_profile": {"presentation_version": 1},
     }
     source = tmp_path / "request.json"
-    source.write_text(json.dumps(payload))
     runner = CliRunner()
+    wanted = {"presentation": {"version": 1, "meaning_back": "disclosure"}}
+    source.write_text(json.dumps(payload | {"effective_profile": wanted}))
+    result = runner.invoke(app, ["managed", "plan", str(source)])
+    assert result.exit_code == 0 and "card_backs" in json.loads(result.stdout)
+    assert "Card backs: inline-1; the profile asks for disclosure-de-1" in result.stderr
+    assert "finish this plan first" in result.stderr
+    custom = with_backs(snapshot, ("<b>own</b>",) * 10).payload
+    changed = payload | {
+        "snapshot": custom,
+        "binding": {**payload["binding"], "schema": custom["schema"]},
+        "baseline": None,
+        "effective_profile": [],
+    }
+    source.write_text(json.dumps(changed))
+    result = runner.invoke(app, ["managed", "plan", str(source)])
+    assert result.exit_code == 0, result.output
+    assert "Card backs: custom, which cannot be compared; the profile asks for inline-1" in result.stderr
+    source.write_text(json.dumps(payload))
     result = runner.invoke(app, ["managed", "plan", str(source)])
     assert result.exit_code == 0, result.output
     plan = json.loads(result.output)

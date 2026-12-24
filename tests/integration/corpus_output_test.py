@@ -521,8 +521,8 @@ def test_no_translation_string_grading_in_source() -> None:
         ("tei_adapter.py", "build_tei", "value != override"),
         # Default display settings, which stay out of the saved profile; never learner text.
         ("profile.py", "PresentationSettings", "value == 'show'"),
+        ("profile.py", "PresentationSettings", "value == 'inline'"),
         ("profile.py", "DeckProfile", "value == PresentationSettings()"),
-        ("commands/principal_parts.py", "_meaning_front_report", "value == 'show'"),
         # An unchanged answer to a setup question keeps the saved names; never learner text.
         ("setup_flow.py", "_prompt_for_names", "answer == shown"),
     ]

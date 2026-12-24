@@ -33,6 +33,7 @@ DEFAULT_SELECTED_RECIPES = ("principal_part_completion", "principal_part_recogni
 ProfileSchemaVersion = Literal[1, 2]
 SourceIdentityStrategy = Literal["note_guid", "source_id_field", "manifest"]
 MeaningFront = Literal["show", "hide"]
+MeaningBack = Literal["inline", "disclosure"]
 RecipeName = Literal["principal_part_completion", "principal_part_recognition"]
 
 _LANGUAGE_TAG_RE = re.compile(r"^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$")
@@ -338,6 +339,7 @@ class PresentationSettings(_ProfileModel):
 
     version: Literal[1] = 1
     meaning_front: MeaningFront = Field(default="show", exclude_if=lambda value: value == "show")
+    meaning_back: MeaningBack = Field(default="inline", exclude_if=lambda value: value == "inline")
 
     @field_validator("version", mode="before")
     @classmethod
@@ -349,6 +351,7 @@ class PresentationSettings(_ProfileModel):
 
 class PresentationOverrides(_ProfileModel):
     meaning_front: MeaningFront | None = None
+    meaning_back: MeaningBack | None = None
 
 
 class ProfileOverrides(_ProfileModel):

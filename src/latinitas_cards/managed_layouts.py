@@ -1,6 +1,9 @@
 """Known offline layouts; recognizing fields never authorizes a schema migration."""
 
+import hashlib
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from .cards import TEMPLATE_REGISTRY, TEMPLATE_REGISTRY_DIGEST, TEMPLATE_REGISTRY_VERSION, CardSlot
 from .corpus_notes import (
@@ -15,7 +18,12 @@ from .corpus_notes import (
 from .form_parsing import PARSING_BACK, PARSING_FIELDS, PARSING_FRONT, PARSING_SLOT
 from .notes import CSV_EXPORT_FIELD_NAMES, NOTE_SCHEMA_VERSION
 from .phrase_recipes import PHRASE_LAYOUT, PHRASE_LAYOUT_FIELDS, PHRASE_SCHEMA_VERSION
-from .reference_templates import REFERENCE_CARD_CSS, REFERENCE_CARD_TEMPLATES, REFERENCE_NOTE_TYPE_FIELDS
+from .reference_templates import (
+    REFERENCE_BACK_VARIANTS,
+    REFERENCE_CARD_CSS,
+    REFERENCE_CARD_TEMPLATES,
+    REFERENCE_NOTE_TYPE_FIELDS,
+)
 
 
 @dataclass(frozen=True)
@@ -101,3 +109,14 @@ def layout_fields(fields: object) -> ManagedLayout:
         if isinstance(fields, dict) and set(fields) == set(layout.managed_fields):
             return layout
     raise ValueError("incomplete managed fields or user-owned field")
+
+
+def captured_backs(schema: Mapping[str, Any]) -> str | None:
+    """Name the published backs a captured layout has, or "custom"; only layout 3 has variants."""
+    if schema["version"] != NOTE_SCHEMA_VERSION:
+        return None
+    captured = [template["back_digest"] for template in schema["templates"]]
+    for name, backs in REFERENCE_BACK_VARIANTS.items():
+        if captured == [hashlib.sha256(back.encode()).hexdigest() for back in backs]:
+            return name
+    return "custom"

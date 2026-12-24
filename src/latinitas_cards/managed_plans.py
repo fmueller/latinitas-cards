@@ -22,10 +22,27 @@ from .destination_state import (
     _state,
     _strings,
     _text,
+    presentation_change,
     require_content_only_card_set,
 )
-from .managed_layouts import layout_fields, layout_version
-from .profile import tag_character_violation
+from .managed_layouts import captured_backs, layout_fields, layout_version
+from .profile import DEFAULT_LANGUAGE_TAG, tag_character_violation
+from .reference_templates import reference_back_variant
+
+
+def _back_difference(schema: Mapping[str, Any], profile: Mapping[str, Any]) -> dict[str, str] | None:
+    """Report backs that do not show the meaning as the profile asks; this never refuses a plan."""
+    captured = captured_backs(schema)
+    presentation = profile.get("presentation")
+    meaning_back = presentation.get("meaning_back") if isinstance(presentation, Mapping) else None
+    language = profile.get("language_tag")
+    wanted = reference_back_variant(
+        "disclosure" if meaning_back == "disclosure" else "inline",
+        language if isinstance(language, str) else DEFAULT_LANGUAGE_TAG,
+    )
+    if captured is None or captured == wanted:
+        return None
+    return {"captured": captured, "profile": wanted}
 
 
 def compose_plan(
@@ -48,7 +65,9 @@ def compose_plan(
     if baseline is not None and (
         baseline["binding"] != _binding(data) or baseline["deck_options"] != data["deck_options"]
     ):
-        raise ReconciliationRequired("wrong destination or changed deck options")
+        raise ReconciliationRequired(
+            "wrong destination or changed deck options" + presentation_change(baseline["binding"], _binding(data))
+        )
     notes = {note["identity"]: note for note in data["notes"]}
     members = {member[0]: member for member in data["managed_set"]["members"]}
     tag_sets = [note["tags"] for note in notes.values()]
@@ -267,6 +286,8 @@ def compose_plan(
         },
         "notes": sorted(entries, key=lambda entry: entry["identity"]),
     }
+    if (difference := _back_difference(data["schema"], plan["effective_profile"])) is not None:
+        plan["card_backs"] = difference
     plan["plan_id"] = _digest(plan)
     return _object(json.loads(_encoded(plan)))
 
@@ -335,12 +356,15 @@ def verify_approval(plan: object, approval: object, snapshot: DestinationSnapsho
     data = _checked_plan(plan)
     receipt = _object(approval)
     baseline = _state(state) if state is not None else None
+    current = _binding(snapshot.payload)
     if (
         data["snapshot"] != snapshot.reference
-        or data["binding"] != _binding(snapshot.payload)
+        or data["binding"] != current
         or data["baseline_digest"] != _digest(baseline)
     ):
-        raise ReconciliationRequired("stale snapshot/baseline; replan and renew approval")
+        raise ReconciliationRequired(
+            "stale snapshot/baseline; replan and renew approval" + presentation_change(data["binding"], current)
+        )
     if data != compose_plan(snapshot, baseline, data["requests"], data["effective_profile"]):
         raise ReconciliationRequired("plan differs from recomputed derived operations; replan")
     expected = approve_plan(data, receipt.get("selected_operations", []), receipt.get("review", ""))

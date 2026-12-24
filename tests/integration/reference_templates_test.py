@@ -16,10 +16,12 @@ from pathlib import Path
 import pytest
 
 from latinitas_cards.cards import TEMPLATE_REGISTRY, TEMPLATE_REGISTRY_DIGEST
+from latinitas_cards.destination_state import _digest
 from latinitas_cards.generation import generate_learning_object_notes
 from latinitas_cards.notes import AUTHORITATIVE_NOTE_FIELDS, CSV_EXPORT_FIELD_NAMES
 from latinitas_cards.profile import DeckProfile, SourceIdentityConfig
 from latinitas_cards.reference_templates import (
+    REFERENCE_BACK_VARIANTS,
     REFERENCE_CARD_CSS,
     REFERENCE_CARD_TEMPLATES,
     REFERENCE_NOTE_TYPE_FIELDS,
@@ -187,6 +189,15 @@ def test_one_wholly_guarded_template_per_frozen_registry_slot() -> None:
         assert "{{#Meaning}}" in template.back and "{{/Meaning}}" in template.back
         assert "{{#Personal Notes}}" in template.back and "{{/Personal Notes}}" in template.back
         assert template.slot.prompt_field not in template.back
+
+
+def test_published_back_variants_are_the_approved_ones() -> None:
+    contract = Path(__file__).parents[2] / "docs/examples/v0.5.1-contracts/reference-setup.json"
+    approved = json.loads(contract.read_text())
+    assert {name: _digest(list(backs)) for name, backs in REFERENCE_BACK_VARIANTS.items()} == approved["back_variants"]
+    assert REFERENCE_BACK_VARIANTS["inline-1"] == tuple(template.back for template in REFERENCE_CARD_TEMPLATES)
+    example = approved["example"]
+    assert REFERENCE_BACK_VARIANTS[example["back_variant"]][0] == example["templates"][0]["back"]
 
 
 def test_back_css_classes_exist_in_the_shared_styling() -> None:

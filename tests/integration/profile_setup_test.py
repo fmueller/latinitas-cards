@@ -973,11 +973,18 @@ def test_reconfigure_keeps_every_saved_value_and_shows_other_proposals(tmp_path:
     assert 'target_deck: saved "Schule::Latein"; new proposal "Latin::Latinitas"; kept' in result.output
 
     changed = _reconfigure(
-        source, profile_path, "--meaning-front", "hide", "--language-tag", "de", "--no-include-source-tag", "--json"
+        source,
+        profile_path,
+        *("--meaning-front", "hide", "--meaning-back", "disclosure"),
+        *("--language-tag", "de", "--no-include-source-tag", "--json"),
     )
     assert changed.exit_code == 0, changed.output
     expected = saved.apply_overrides(
-        {"presentation": {"meaning_front": "hide"}, "language_tag": "de", "include_source_tag": None}
+        {
+            "presentation": {"meaning_front": "hide", "meaning_back": "disclosure"},
+            "language_tag": "de",
+            "include_source_tag": None,
+        }
     )
     assert load_profile(profile_path) == expected
     assert "include_source_tag" not in json.loads(profile_path.read_text())
@@ -988,13 +995,16 @@ def test_reconfigure_keeps_every_saved_value_and_shows_other_proposals(tmp_path:
         "proposed": "de",
         "effective": "de",
     }
-    # Turning only the new setting off again restores the rest, byte for byte.
-    assert (
-        _reconfigure(
-            source, profile_path, "--meaning-front", "show", "--language-tag", "en", "--include-source-tag", "Verb"
-        ).exit_code
-        == 0
+    # One meaning setting changes without the other.
+    front = _reconfigure(source, profile_path, "--meaning-front", "show")
+    assert front.exit_code == 0, front.output
+    assert "Meaning on card backs: disclosure" in front.output and "by hand with disclosure-de-1" in front.output
+    assert load_profile(profile_path) == expected.apply_overrides({"presentation": {"meaning_front": "show"}})
+    # Turning only the new settings off again restores the rest, byte for byte.
+    restored = _reconfigure(
+        source, profile_path, "--meaning-back", "inline", "--language-tag", "en", "--include-source-tag", "Verb"
     )
+    assert restored.exit_code == 0, restored.output
     assert profile_path.read_bytes() == before
 
 
@@ -1090,13 +1100,18 @@ def test_interactive_reconfigure_defaults_to_saved_values(tmp_path: Path, monkey
     saved = _customised(source).apply_overrides({"presentation": {"meaning_front": "hide"}, "tags": ("a,b", "c")})
     saved.save(profile_path)
     before = profile_path.read_bytes()
-    # Eleven settings and the meaning on the front: Enter keeps each of them.
-    kept = _reconfigure(source, profile_path, answers="\n" * 12 + "y\n")
+    # Eleven settings and the meaning on front and back: Enter keeps each of them.
+    kept = _reconfigure(source, profile_path, answers="\n" * 13 + "y\n")
     assert kept.exit_code == 0, kept.output
     assert profile_path.read_bytes() == before
-    shown = _reconfigure(source, profile_path, answers="\n" * 11 + "maybe\nshow\ny\n")
+    shown = _reconfigure(source, profile_path, answers="\n" * 11 + "maybe\nshow\nshow\ndisclosure\ny\n")
     assert shown.exit_code == 0, shown.output
-    assert load_profile(profile_path) == saved.apply_overrides({"presentation": {"meaning_front": "show"}})
+    assert "by hand" in next(line for line in shown.output.splitlines() if "(inline or disclosure" in line)
+    disclosed = saved.apply_overrides({"presentation": {"meaning_front": "show", "meaning_back": "disclosure"}})
+    assert load_profile(profile_path) == disclosed
+    # Enter also keeps a saved disclosure.
+    assert _reconfigure(source, profile_path, answers="\n" * 13 + "y\n").exit_code == 0
+    assert load_profile(profile_path) == disclosed
     # A column answered for another field is no longer offered as the meaning, and setup says why.
     moved = _reconfigure(source, profile_path, answers="\nGerman gloss\n" + "\n" * 9 + "y\n")
     assert moved.exit_code == 0, moved.output
