@@ -7,6 +7,7 @@ spec_ref: specs/v0.5.1.md#verb-parsing-and-skip-reports
 dependencies:
     - T-207-approve-deck-workflow-contract-and-calibration
     - T-285-record-explicitly-delegated-agent-card-review
+    - T-300-accept-notes-whose-meaning-is-only-spaces
 updated_at: "2026-12-22T23:45:00Z"
 ---
 
