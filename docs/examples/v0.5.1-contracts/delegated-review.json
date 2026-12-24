@@ -8731,6 +8731,347 @@
    "created_at": "2026-12-23T12:30:00Z"
   }
  },
+ "human_only_receipt": {
+  "format": "latinitas-export-receipt",
+  "version": 1,
+  "receipt_id": "ea216e7da6ca168fdf81311f16126f03260c2fd97dc65ef689dfdc2491f6c0f7",
+  "run_id": "435ccaa21ce73fec1112bb30bc459761961a479d57ae814b67506c85d4859e0e",
+  "previous_receipt_id": null,
+  "selection_sha256": "db85dec2e719de42ffb8970c57ff6b3f3e456f58da81b5036a3ec5da77b6e3c2",
+  "layout_sha256": "fd1e81e0a6408b4d5b208a01c2b744c8031c0b5188b924ae39961d0a682be8ce",
+  "files": [
+   {
+    "path": "cards.csv",
+    "sha256": "82cacb7d3298441d7e03e0d916f2417fcfa531ded0616fc624888e295c938f15"
+   }
+  ],
+  "cards": [
+   {
+    "note_id": "synthetic-note-1",
+    "card_key": "noun_declension:standalone",
+    "decision_ids": [
+     "1072cdd0dd883fc87bd51043e1adbd57de8890aebbcd6acbb5bcd2a90bf9254b"
+    ],
+    "assertion_ids": [
+     "source",
+     "target",
+     "rendered"
+    ],
+    "rendered_sha256": "5a5aa70d4baa600b48ab0696b21fcdc0cc3fc780a40582790bb598d9347d6b20",
+    "acceptance": "human",
+    "owned_fields": [
+     "Meaning"
+    ],
+    "owned_tags": []
+   }
+  ],
+  "ineligible": [],
+  "batch_cursor": null,
+  "created_at": "2026-12-23T12:40:00Z"
+ },
+ "export_cases": [
+  {
+   "name": "everything intact",
+   "receipts": [
+    "pipeline"
+   ],
+   "stored": [
+    "pipeline"
+   ],
+   "mandates": [
+    "mandate"
+   ],
+   "expect": "allowed"
+  },
+  {
+   "name": "damaged revocation after an export",
+   "receipts": [
+    "pipeline"
+   ],
+   "stored": [
+    "pipeline"
+   ],
+   "mandates": [
+    "mandate"
+   ],
+   "damaged_file": "revocation",
+   "expect": "delegation_store_damaged"
+  },
+  {
+   "name": "damaged mandate, nothing exported yet",
+   "receipts": [],
+   "stored": [
+    "pipeline"
+   ],
+   "mandates": [
+    "mandate"
+   ],
+   "damaged_file": "mandate",
+   "expect": "delegation_store_damaged"
+  },
+  {
+   "name": "damaged mandate, run without delegated review",
+   "receipts": [],
+   "stored": [],
+   "mandates": [
+    "mandate"
+   ],
+   "damaged_file": "mandate",
+   "expect": "allowed"
+  },
+  {
+   "name": "damaged second decision file of an exported note",
+   "receipts": [
+    "pipeline"
+   ],
+   "stored": [
+    "pipeline"
+   ],
+   "mandates": [
+    "mandate"
+   ],
+   "damaged_decisions": [
+    {
+     "note_id": "synthetic-note-1",
+     "file": "agent-delegated",
+     "accepted_by": null
+    }
+   ],
+   "expect": "digest_mismatch"
+  },
+  {
+   "name": "the same damage, but a person accepted the card",
+   "receipts": [
+    "human_only"
+   ],
+   "stored": [
+    "pipeline"
+   ],
+   "mandates": [
+    "mandate"
+   ],
+   "damaged_decisions": [
+    {
+     "note_id": "synthetic-note-1",
+     "file": "agent-delegated",
+     "accepted_by": "human"
+    }
+   ],
+   "expect": "allowed"
+  },
+  {
+   "name": "the record that the receipt names is damaged, but a person accepted the card",
+   "receipts": [
+    "pipeline"
+   ],
+   "stored": [],
+   "mandates": [
+    "mandate"
+   ],
+   "damaged_decisions": [
+    {
+     "note_id": "synthetic-note-1",
+     "file": "agent-delegated",
+     "decision_id": "637bf572d68749af2b0f62a8b17686800c8943b5e6f7eb5c21a2bcddc6208a13",
+     "accepted_by": "human"
+    }
+   ],
+   "expect": "allowed"
+  },
+  {
+   "name": "damaged automatic decision, a delegated one would take over",
+   "receipts": [
+    "human_only"
+   ],
+   "stored": [
+    "pipeline"
+   ],
+   "mandates": [
+    "mandate"
+   ],
+   "damaged_decisions": [
+    {
+     "note_id": "synthetic-note-1",
+     "file": "automatic",
+     "accepted_by": "agent-delegated"
+    }
+   ],
+   "expect": "digest_mismatch"
+  },
+  {
+   "name": "damaged human decision, an automatic one would take over",
+   "receipts": [
+    "human_only"
+   ],
+   "stored": [
+    "pipeline"
+   ],
+   "mandates": [
+    "mandate"
+   ],
+   "damaged_decisions": [
+    {
+     "note_id": "synthetic-note-1",
+     "file": "human",
+     "accepted_by": "automatic"
+    }
+   ],
+   "expect": "digest_mismatch"
+  },
+  {
+   "name": "damaged older human decision, the current human one accepts",
+   "receipts": [
+    "human_only"
+   ],
+   "stored": [
+    "pipeline"
+   ],
+   "mandates": [
+    "mandate"
+   ],
+   "damaged_decisions": [
+    {
+     "note_id": "synthetic-note-1",
+     "file": "human",
+     "accepted_by": "human"
+    }
+   ],
+   "expect": "allowed"
+  },
+  {
+   "name": "damaged human review of an exported note, run with a delegated record",
+   "receipts": [
+    "human_only"
+   ],
+   "stored": [
+    "pipeline"
+   ],
+   "mandates": [
+    "mandate"
+   ],
+   "damaged_decisions": [
+    {
+     "note_id": "synthetic-note-1",
+     "file": "human",
+     "accepted_by": null
+    }
+   ],
+   "expect": "digest_mismatch"
+  },
+  {
+   "name": "damaged human review, run without delegated review",
+   "receipts": [
+    "human_only"
+   ],
+   "stored": [],
+   "mandates": [],
+   "damaged_decisions": [
+    {
+     "note_id": "synthetic-note-1",
+     "file": "human",
+     "accepted_by": null
+    }
+   ],
+   "expect": "allowed"
+  },
+  {
+   "name": "record of an exported delegated card is missing",
+   "receipts": [
+    "pipeline"
+   ],
+   "stored": [],
+   "mandates": [
+    "mandate"
+   ],
+   "expect": "digest_mismatch"
+  },
+  {
+   "name": "damaged decision file of a note that was never exported",
+   "receipts": [],
+   "stored": [],
+   "mandates": [
+    "mandate"
+   ],
+   "damaged_decisions": [
+    {
+     "note_id": "synthetic-note-1",
+     "file": "agent-delegated",
+     "accepted_by": null
+    }
+   ],
+   "kept_out": [
+    "synthetic-note-1"
+   ],
+   "expect": "allowed"
+  },
+  {
+   "name": "wrong delegation directory after an export",
+   "receipts": [
+    "pipeline"
+   ],
+   "stored": [
+    "pipeline"
+   ],
+   "mandates": [
+    "mandate_new"
+   ],
+   "expect": "mandate_missing"
+  },
+  {
+   "name": "wrong delegation directory, nothing exported yet",
+   "receipts": [],
+   "stored": [
+    "pipeline"
+   ],
+   "mandates": [],
+   "expect": "mandate_missing"
+  },
+  {
+   "name": "extension without the mandate it extends",
+   "receipts": [],
+   "stored": [
+    "bound_to_extension"
+   ],
+   "mandates": [
+    "mandate_extension"
+   ],
+   "expect": "mandate_missing"
+  },
+  {
+   "name": "refused record that names an unknown mandate",
+   "receipts": [],
+   "stored": [
+    "objection_open"
+   ],
+   "mandates": [],
+   "expect": "allowed"
+  },
+  {
+   "name": "real revocation keeps the permanent handoff",
+   "receipts": [
+    "pipeline"
+   ],
+   "stored": [
+    "pipeline"
+   ],
+   "mandates": [
+    "mandate"
+   ],
+   "revoked": true,
+   "expect": "allowed"
+  },
+  {
+   "name": "authored export with the wrong directory",
+   "receipts": [
+    "authored"
+   ],
+   "stored": [
+    "authored"
+   ],
+   "mandates": [],
+   "expect": "mandate_missing"
+  }
+ ],
  "human_records": {
   "refused": {
    "format": "latinitas-acceptance",

@@ -113,70 +113,86 @@ SHA-256 after the last edit:
 
 | File | SHA-256 |
 | --- | --- |
-| `docs/v0.5.1-contract-proposal.md` | `9db1ba57354256ac55a713070811d37e77401ceddeb60218efe212db7f29bd4c` |
+| `docs/v0.5.1-contract-proposal.md` | `cd27f17f6128e188891cee4d5ef541e4fee5d67e330c26a66a2b71f8a0123c6b` |
 | `docs/examples/v0.5.1-contracts/authored-input.jsonl` | `cd993dfc0b03dacc39290f7631cb693e235ef52143a35da52f406977efca5a4a` |
-| `docs/examples/v0.5.1-contracts/claim-archive.json` | `8822913c88c497b74f2f0ac612701f067aaa2ffbbabaf8aaae15e986e6e6eb9e` |
+| `docs/examples/v0.5.1-contracts/claim-archive.json` | `8e6435e5532e18f350292ea8e36710e9b624cb7378949c6a51fcfd6716deff30` |
 | `docs/examples/v0.5.1-contracts/decision-survival.json` | `2348a51093a641e9bf4ae7e44021246dcd953ea7bd9835a34c7cfea12f406735` |
-| `docs/examples/v0.5.1-contracts/delegated-review.json` | `c95c4e4ff65e8bb6116e7f66f992b46a96e8205674d382e7371b4b9f4e62cbd0` |
+| `docs/examples/v0.5.1-contracts/delegated-review.json` | `0d59ed27962a4475ae6562e620b5b4a632f2e1e6c9b6db74ec0d77f10dd81eee` |
 | `docs/examples/v0.5.1-contracts/nominal-layout.json` | `b31be16bd7e9ed5335455e38cfe0ee684f366a9e0b221b4038dee9d827bcabc8` |
-| `docs/examples/v0.5.1-contracts/parsing-cases.json` | `210cf356968807ffbd81a77f94b4d6994484391938b14359c4c7072f4142f95c` |
+| `docs/examples/v0.5.1-contracts/parsing-cases.json` | `41a2c91e7c5d59563c9c50b647720eb5334fe043704b920765c9d66e3cc5cb65` |
 | `docs/examples/v0.5.1-contracts/presentation-cases.json` | `23af75dffc88db4e5584efda68dfcfbe163c16f6890197a79fe5f1e64e1c71dd` |
 | `docs/examples/v0.5.1-contracts/profile-settings.json` | `fc2ad5b5888b411ca1ea53c76c203bef2f45811c072393b0ef271fb58334c095` |
 | `docs/examples/v0.5.1-contracts/reference-setup.json` | `b0ec99dbe6b8608893f8c5dd34ea15d8ea5392a6958bf463a6909c1a3624c514` |
-| `docs/examples/v0.5.1-contracts/review-sheet-cases.json` | `53a52af97cfefe6807de4996bce6bf9ffc9a5f252024560640d868bca8d5bec9` |
-| `docs/examples/v0.5.1-contracts/review-sheet.csv` | `21672863bfef8a6097ac0e349fb778898ab5099b19f9b3aebc3f2e182141d852` |
-| `docs/examples/v0.5.1-contracts/skip-report.csv` | `d9b078b1f9ec6eeb1f11a5b2499ef9de18cbeb34970d4556916b818ce5095c53` |
-| `docs/examples/v0.5.1-contracts/skip-report.json` | `db176ce3363f1455b20da70c9874be05d5dba224df72a5c5f686af50b9e8781c` |
+| `docs/examples/v0.5.1-contracts/review-sheet-cases.json` | `b009c1e24dce134d5c856235f85e5987ec2eeef38354bac6ad06bdabb1a6d76f` |
+| `docs/examples/v0.5.1-contracts/review-sheet.csv` | `f649a661891316b3818bbb33d9c1b376974a3748355714a99249caca604cfa7d` |
+| `docs/examples/v0.5.1-contracts/skip-report.csv` | `46eb01a9004bb979138573530ede02614d9e1ba945f706b11755f1c667b93b3c` |
+| `docs/examples/v0.5.1-contracts/skip-report.json` | `507a55d6776a9a90285e73c7b2120b2e03956e8726fcab31123ffd93d2ec4569` |
 | `docs/examples/v0.5.1-contracts/source-stream.json` | `f0deeb1b99ba4289712c908c8fb33f4938eb02b31d2a4c9a960c28dee6516e5a` |
 
 ### Review
 
 Risk tier: high. The first delivery (`4fb7dd8`) went through `conventional-review` with
 a coordinator, five specialists (general, security, integrity, parsing, claims) and a
-separate outcome check. A later independent acceptance check found two blocking points,
-D6 (one-word parentheses) and D16 (withdrawal of an objection), and several smaller
-ones. This revision answers them and had its own scoped review:
+separate outcome check. Two independent acceptance checks followed. The first led to
+`5ec7267` (D6, D16 and smaller points). The second found one blocking point in D33:
+damage to a review file could become a permanent handoff. It also listed corrections
+to sections 4, 6 and 14 and to D14. This revision answers them and had its own scoped
+review:
 
 - The coordinator and the security reviewer checked the exact proposal above,
-  `9db1ba57354256ac55a713070811d37e77401ceddeb60218efe212db7f29bd4c`, with the payloads
+  `cd27f17f6128e188891cee4d5ef541e4fee5d67e330c26a66a2b71f8a0123c6b`, with the payloads
   above, after the last edit. Both said that nothing must change.
-- The parsing and claims reviewers last checked
-  `538304c2bca26b4ad78bc3b28251a41062e19911fee3961d9af44e690212eb9c` with the same
-  payloads. Neither found anything that must change. Two sentences changed after that:
-  a cross-reference in section 6 and one sentence on reports in section 14.
-- The parsing reviewer wrote the rules of sections 5 and 6 again from the prose and
-  found no difference in any example row.
+- The parsing reviewer checked
+  `df39e85c879a4ceace7b44d709e6cf68bbcaa3583c3ce5ae316e7ad61be99e59`, and the claims
+  reviewer `3ec35f55b77ce46018ba9a8afa757a6e1ba51f1d7b70feeaa406b16562b504ae`. Neither
+  found anything that must change. After the parsing check, D6 changed in one sentence,
+  in the parsing reviewer's own words. Section 4 did not change after the claims check.
 - The integrity and general reviewers and the outcome check did not see this revision.
-- Blocking findings of this round, all fixed: the proposed spec amendment did not allow
-  every output change that section 4 prescribes; a rejection can also be lost when a
-  parsing setting is turned on; the order of refusal codes could hide a human refusal.
+- Findings of this round that had to change, all fixed: `run`, `resume` and
+  `stage export` could bypass the refusal; a damaged file of a card that was never
+  exported could still lock its note out; a lower-ranked decision could take over from
+  a damaged one; a note that was kept out could stay out after the repair because the
+  old receipt was replayed; preview could hide a damaged file.
 
 Left for the implementing tasks, no contract change needed:
 
 - T-208: the lexical field `- (dō)`, and which text the report names for
   `dare, dō, dedī, (dātum)<br>dō = ich gebe`.
+- T-284: `record_batch` leaves a replaced entry in its old place, so with the
+  alternative in D24 "the later entry" is not always the newest one.
 - T-285: a second `delegation reauthorize` run under the same mandate; which code is
   reported when the newest record belongs to an earlier wording; whether preview still
   names a refusal that a later acceptance lifted.
+- T-285, damaged files: `pipeline_reporting.py` and `human_review.py` also call
+  `installed_handoff` and need the `undetermined` list; when `resume` checks; a missing
+  delegation directory counts as empty; mandates that were extended separately and then
+  copied together give `mandate_conflict`; a replayed export returns a stored report,
+  so the names of files damaged later belong in the output; naming decision files
+  `delegated-<decision_id>.json` lets a damaged file be matched to a receipt.
+- T-295: an `authored-file` mandate copied to another directory holds a relative path
+  and can give `mandate_scope`; an authored export has no selection digest, so a note
+  that was kept out is simply included next time.
 
 ### Checks
 
-- A scratch checker outside the repository ran 972 checks. Every valid example
-  satisfied the proposed rules, and 181 invalid cases failed for the reason they name.
+- A scratch checker outside the repository ran 1003 checks. Every valid example
+  satisfied the proposed rules, and 193 invalid cases failed for the reason they name.
   29 times, today's readers refused a new record as expected.
-- 133 affected contract tests passed. The Ruff, mypy and full pytest chain was not
-  run, because no code, test, dependency or configuration changed.
+- 133 affected contract tests passed on the final text. The Ruff, mypy and full pytest
+  chain was not run, because no code, test, dependency or configuration changed.
 - `git diff --check` with `core.whitespace=cr-at-eol` is clean. The two CSV examples
   need CRLF line ends.
 - Design only: no proposed command, reader or parser exists in the product, and
-  nothing was imported into Anki. No private source or provider was used.
+  nothing was imported into Anki. The export refusal ran only as a scratch rule and in
+  the security reviewer's simulations. No private source or provider was used.
 
 ### For the maintainer
 
 - D19 recommends three new dependencies: T-292 for T-209, T-213 for T-211 and T-295 for
   T-293. Those tasks are unchanged.
-- D24 and D30 need the spec amendment proposed in section 4, and one acceptance line of
-  T-284 then needs the same exception. The spec and T-284 are unchanged.
-- D31 to D33 are new: separated text on cards, the state of a source stream after a
-  rename or loss, and damaged mandate files.
+- D2, D8, D24 and D30 need the spec amendment proposed in section 4, also with some of
+  their alternatives, and one acceptance line of T-284 then needs the same exception.
+  The spec and T-284 are unchanged.
+- D33 now recommends that every export of a run with delegated review waits until a
+  damaged or missing file is restored. The cost is that the whole run waits.
 - 2026-12-24T01:34:42Z: verification pass

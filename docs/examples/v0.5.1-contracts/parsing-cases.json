@@ -1129,6 +1129,17 @@
    }
   },
   {
+   "name": "two alternatives in one parenthesis",
+   "lexical": "īre",
+   "principal_parts": "īre, eō, iī (īvī, iī), itum",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "(īvī, iī)",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
    "name": "one-word remark in the lexical field",
    "lexical": "legere (selten)",
    "principal_parts": "legere, legō, lēgī, lēctum",

@@ -21,13 +21,13 @@
   }
  ],
  "totals": {
-  "notes_read": 55,
-  "in_scope": 54,
+  "notes_read": 56,
+  "in_scope": 55,
   "productive": 10,
-  "fully_skipped": 44,
+  "fully_skipped": 45,
   "out_of_scope": 1,
   "by_primary_code": {
-   "ambiguous_annotation": 22,
+   "ambiguous_annotation": 23,
    "ambiguous_pipe": 2,
    "extra_separator": 1,
    "identity_review_required": 1,
@@ -42,7 +42,7 @@
   "comparison": {
    "recovered": 4,
    "residual": 25,
-   "newly_skipped": 18,
+   "newly_skipped": 19,
    "unchanged_productive": 6,
    "not_compared": 1
   }
@@ -498,6 +498,28 @@
   {
    "source_note": "n21",
    "location": "row 22",
+   "lemma": "īre",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "(īvī, iī)",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "newly_skipped"
+  },
+  {
+   "source_note": "n22",
+   "location": "row 23",
    "lemma": "legere (selten)",
    "outcome": "fully_skipped",
    "primary_code": "ambiguous_annotation",
@@ -518,8 +540,8 @@
    "comparison": "newly_skipped"
   },
   {
-   "source_note": "n22",
-   "location": "row 23",
+   "source_note": "n23",
+   "location": "row 24",
    "lemma": "(īvī)",
    "outcome": "fully_skipped",
    "primary_code": "missing_lexical_entry",
@@ -540,8 +562,8 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n23",
-   "location": "row 24",
+   "source_note": "n24",
+   "location": "row 25",
    "lemma": "esse",
    "outcome": "fully_skipped",
    "primary_code": "ambiguous_annotation",
@@ -562,8 +584,8 @@
    "comparison": "newly_skipped"
   },
   {
-   "source_note": "n24",
-   "location": "row 25",
+   "source_note": "n25",
+   "location": "row 26",
    "lemma": "dare",
    "outcome": "fully_skipped",
    "primary_code": "ambiguous_annotation",
@@ -584,8 +606,8 @@
    "comparison": "newly_skipped"
   },
   {
-   "source_note": "n25",
-   "location": "row 26",
+   "source_note": "n26",
+   "location": "row 27",
    "lemma": "loquī",
    "outcome": "fully_skipped",
    "primary_code": "ambiguous_annotation",
@@ -606,8 +628,8 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n26",
-   "location": "row 27",
+   "source_note": "n27",
+   "location": "row 28",
    "lemma": "āiō",
    "outcome": "fully_skipped",
    "primary_code": "too_few_parts",
@@ -628,8 +650,8 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n27",
-   "location": "row 28",
+   "source_note": "n28",
+   "location": "row 29",
    "lemma": "prae | ceptum",
    "outcome": "fully_skipped",
    "primary_code": "ambiguous_pipe",
@@ -650,8 +672,8 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n28",
-   "location": "row 29",
+   "source_note": "n29",
+   "location": "row 30",
    "lemma": "dīcere",
    "outcome": "fully_skipped",
    "primary_code": "ambiguous_annotation",
@@ -672,8 +694,8 @@
    "comparison": "newly_skipped"
   },
   {
-   "source_note": "n29",
-   "location": "row 30",
+   "source_note": "n30",
+   "location": "row 31",
    "lemma": "ab | sūmere",
    "outcome": "fully_skipped",
    "primary_code": "ambiguous_pipe",
@@ -694,8 +716,8 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n30",
-   "location": "row 31",
+   "source_note": "n31",
+   "location": "row 32",
    "lemma": "legere",
    "outcome": "fully_skipped",
    "primary_code": "extra_separator",
@@ -716,8 +738,8 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n31",
-   "location": "row 32",
+   "source_note": "n32",
+   "location": "row 33",
    "lemma": "revertī",
    "outcome": "fully_skipped",
    "primary_code": "unmarked_omission",
@@ -738,8 +760,8 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n32",
-   "location": "row 33",
+   "source_note": "n33",
+   "location": "row 34",
    "lemma": "decet (decēre)",
    "outcome": "fully_skipped",
    "primary_code": "not_a_verb_entry",
@@ -764,8 +786,8 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n33",
-   "location": "row 34",
+   "source_note": "n34",
+   "location": "row 35",
    "lemma": "oportet",
    "outcome": "fully_skipped",
    "primary_code": "not_a_verb_entry",
@@ -790,8 +812,8 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n34",
-   "location": "row 35",
+   "source_note": "n35",
+   "location": "row 36",
    "lemma": "āiō",
    "outcome": "fully_skipped",
    "primary_code": "too_few_parts",
@@ -812,8 +834,8 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n35",
-   "location": "row 36",
+   "source_note": "n36",
+   "location": "row 37",
    "lemma": "ōdisse",
    "outcome": "fully_skipped",
    "primary_code": "not_a_verb_entry",
@@ -838,24 +860,9 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n36",
-   "location": "row 37",
-   "lemma": "certiōrem facere",
-   "outcome": "fully_skipped",
-   "primary_code": "missing_principal_parts",
-   "related": [],
-   "fragments": [],
-   "word_class": {
-    "value": "verb",
-    "basis": "source tag Verb"
-   },
-   "cards": 0,
-   "comparison": "residual"
-  },
-  {
    "source_note": "n37",
    "location": "row 38",
-   "lemma": "necesse (est)",
+   "lemma": "certiōrem facere",
    "outcome": "fully_skipped",
    "primary_code": "missing_principal_parts",
    "related": [],
@@ -870,6 +877,21 @@
   {
    "source_note": "n38",
    "location": "row 39",
+   "lemma": "necesse (est)",
+   "outcome": "fully_skipped",
+   "primary_code": "missing_principal_parts",
+   "related": [],
+   "fragments": [],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "residual"
+  },
+  {
+   "source_note": "n39",
+   "location": "row 40",
    "lemma": "dīligentia",
    "outcome": "fully_skipped",
    "primary_code": "not_a_verb_entry",
@@ -894,8 +916,8 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n39",
-   "location": "row 40",
+   "source_note": "n40",
+   "location": "row 41",
    "lemma": "prae|ceptum",
    "outcome": "fully_skipped",
    "primary_code": "not_a_verb_entry",
@@ -920,28 +942,6 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n40",
-   "location": "row 41",
-   "lemma": "dare",
-   "outcome": "fully_skipped",
-   "primary_code": "ambiguous_annotation",
-   "related": [],
-   "fragments": [
-    {
-     "field": "Konstruktion_Hinweise",
-     "position": null,
-     "text": "+ Dat. dare",
-     "rule": null
-    }
-   ],
-   "word_class": {
-    "value": "verb",
-    "basis": "source tag Verb"
-   },
-   "cards": 0,
-   "comparison": "newly_skipped"
-  },
-  {
    "source_note": "n41",
    "location": "row 42",
    "lemma": "dare",
@@ -952,7 +952,7 @@
     {
      "field": "Konstruktion_Hinweise",
      "position": null,
-     "text": "mit jdm. dare",
+     "text": "+ Dat. dare",
      "rule": null
     }
    ],
@@ -974,7 +974,7 @@
     {
      "field": "Konstruktion_Hinweise",
      "position": null,
-     "text": "–",
+     "text": "mit jdm. dare",
      "rule": null
     }
    ],
@@ -996,7 +996,7 @@
     {
      "field": "Konstruktion_Hinweise",
      "position": null,
-     "text": "datum (in (x))",
+     "text": "–",
      "rule": null
     }
    ],
@@ -1018,7 +1018,7 @@
     {
      "field": "Konstruktion_Hinweise",
      "position": null,
-     "text": "datum(+ Dat.)",
+     "text": "datum (in (x))",
      "rule": null
     }
    ],
@@ -1032,6 +1032,28 @@
   {
    "source_note": "n45",
    "location": "row 46",
+   "lemma": "dare",
+   "outcome": "fully_skipped",
+   "primary_code": "ambiguous_annotation",
+   "related": [],
+   "fragments": [
+    {
+     "field": "Konstruktion_Hinweise",
+     "position": null,
+     "text": "datum(+ Dat.)",
+     "rule": null
+    }
+   ],
+   "word_class": {
+    "value": "verb",
+    "basis": "source tag Verb"
+   },
+   "cards": 0,
+   "comparison": "newly_skipped"
+  },
+  {
+   "source_note": "n46",
+   "location": "row 47",
    "lemma": "audēre",
    "outcome": "fully_skipped",
    "primary_code": "ambiguous_annotation",
@@ -1052,8 +1074,8 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n46",
-   "location": "row 47",
+   "source_note": "n47",
+   "location": "row 48",
    "lemma": "dare",
    "outcome": "fully_skipped",
    "primary_code": "ambiguous_annotation",
@@ -1074,8 +1096,8 @@
    "comparison": "newly_skipped"
   },
   {
-   "source_note": "n47",
-   "location": "row 48",
+   "source_note": "n48",
+   "location": "row 49",
    "lemma": "+ Dat.<br>dō = ich gebe",
    "outcome": "fully_skipped",
    "primary_code": "ambiguous_annotation",
@@ -1096,8 +1118,8 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n48",
-   "location": "row 49",
+   "source_note": "n49",
+   "location": "row 50",
    "lemma": "dare",
    "outcome": "fully_skipped",
    "primary_code": "ambiguous_annotation",
@@ -1118,8 +1140,8 @@
    "comparison": "newly_skipped"
   },
   {
-   "source_note": "n49",
-   "location": "row 50",
+   "source_note": "n50",
+   "location": "row 51",
    "lemma": "dare",
    "outcome": "fully_skipped",
    "primary_code": "ambiguous_annotation",
@@ -1140,8 +1162,8 @@
    "comparison": "residual"
   },
   {
-   "source_note": "n50",
-   "location": "row 51",
+   "source_note": "n51",
+   "location": "row 52",
    "lemma": "īre",
    "outcome": "fully_skipped",
    "primary_code": "ambiguous_annotation",

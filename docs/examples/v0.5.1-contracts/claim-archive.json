@@ -2,9 +2,9 @@
  "version": 3,
  "decisions": [
   {
-   "base_fingerprint": "3d564b937103d970430f6f5c6bc81e8a4c1666807ad7686ea49f4189259764f5",
+   "base_fingerprint": "c010a84b7acd2a058bed58924e0cf980c5b7aff4ac46a974ee0310afff8a1f91",
    "decision": {
-    "claim_fingerprint": "3d564b937103d970430f6f5c6bc81e8a4c1666807ad7686ea49f4189259764f5",
+    "claim_fingerprint": "c010a84b7acd2a058bed58924e0cf980c5b7aff4ac46a974ee0310afff8a1f91",
     "status": "accepted",
     "reviewer": "Synthetic Reviewer",
     "reason": "Example"
