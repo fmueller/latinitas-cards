@@ -81,10 +81,11 @@ Planning and task state live in the repo, managed by the `taskrail` CLI.
 - `planning/artifacts/` — verification artifacts, gitignored.
 
 The v0.5.1 loop follows the approved spec and its design/acceptance prerequisites.
-T-207 is the blocked maintainer-only gate for the shared contracts drafted in T-206.
+T-207 records the maintainer's approval of the exact shared contracts drafted in T-206
+(`docs/v0.5.1-contract-proposal.md`); changing them needs a new maintainer decision.
 T-291 is the separate blocked maintainer-only gate for calibration; only T-211, T-293
 and final acceptance wait for it. T-298 needs the maintainer's authorization of exact
-policy digests. Only the maintainer unblocks these. Activation does not authorize
+policy digests. Only the maintainer decides these. Activation does not authorize
 publication, and v0.5.1 has no publication task yet.
 Preserve v0.4.0's Fixed Contracts and exclusions for existing workflows;
 German deck-first output stays byte-identical to the T-154 characterization goldens.

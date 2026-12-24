@@ -31,6 +31,11 @@ approved source-stream authority and v0.5.0 adapters. Own export-state consumers
   overwriting. Cover missing/corrupt/stale state and explicit override.
 - Preserve identities/evidence. Checkpoints prove neither destination import nor
   scheduling continuity and grant no Anki lifecycle authority.
+- Follow-up from the contract review, approved with T-207: in a run with delegated
+  review, pipeline export refuses and writes no receipt when a `stream.json` of the
+  profile cannot be read, or when an input covered by a `stream` mandate matches no
+  stream. A temporary stream fault must not put exported notes on the permanent
+  manual-action list. Do this without editing the delegated rule module.
 
 ## Verification Notes
 

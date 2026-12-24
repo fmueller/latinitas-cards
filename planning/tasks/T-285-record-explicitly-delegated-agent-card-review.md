@@ -55,6 +55,17 @@ card passes review, export, refusal and revocation.
   remain compatible or explicitly refuse unsupported versions, never relabel them.
 - Reject unscoped kinds/versions, including authored input until T-295. No new
   dispatch/spending/import/destination-edit grant follows from review.
+- Follow-ups from the contract review, approved with T-207. They add to §14 of
+  `docs/v0.5.1-contract-proposal.md`:
+  - Export also refuses on `mandate_conflict` and writes no receipt, for example after
+    two delegation directories that extended the same mandate were merged.
+  - The run report (`build_report`) and `human_review.packet` use the same `undetermined`
+    list as `pipeline handoff`. Damage never produces a manual action there.
+  - If several records qualify, the decision named in the newest receipt keeps supplying
+    the decision ID while it still qualifies; otherwise the oldest one does.
+  - The refusal message and the documentation say that a person's acceptance of the card
+    lifts a refusal caused only by a damaged delegated decision file. If an earlier receipt
+    names that decision, the note then leaves the run for good.
 
 ## Verification Notes
 

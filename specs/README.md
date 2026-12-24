@@ -44,10 +44,10 @@ This repository uses versioned specs under `specs/`.
   lexical cards, cited morphology/calibration, individual review sheets, parsing/skip
   reports, stable checkpoint/review continuity and CLI/profile setup improvements.
   Later requests add meaning presentation, delegated review and approved card additions.
-  Tasks T-206–T-217, T-284, T-285, T-287 and T-290–T-298 deliver it, with separate blocked
-  maintainer gates for the shared contracts (T-207) and calibration (T-291). It may ship
-  with calibration recorded as not evaluable. Activation does not unblock either gate or
-  authorize publication.
+  Tasks T-206–T-217, T-284, T-285, T-287 and T-290–T-298 deliver it. The maintainer approved
+  the shared contracts in T-207 on 2026-12-24; calibration keeps its own blocked maintainer
+  gate (T-291). It may ship with calibration recorded as not evaluable. Neither activation
+  nor the contract approval authorizes publication.
 - `specs/v0.5.5.md` is planned and inactive, after v0.5.1 and before v0.6.0. It reuses
   that pipeline for corpus sentence functions and constructions, both deck-driven examples
   and reading-driven exercises, and optional syntax presentation. Its required morphology

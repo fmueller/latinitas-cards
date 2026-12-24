@@ -7,6 +7,7 @@ spec_ref: specs/v0.5.1.md#evidence-proposals-and-reviewed-calibration
 dependencies:
     - T-211-propose-cited-morphology-and-reuse-reviewed
     - T-195-track-export-receipts-and-installed-card
+    - T-295-bridge-authored-cards-into-delegated-review
 updated_at: "2026-12-22T00:40:00Z"
 ---
 

@@ -6,6 +6,7 @@ priority: high
 spec_ref: specs/v0.5.1.md#nominal-lexical-forms
 dependencies:
     - T-208-parse-confirmed-verb-variants-and-report
+    - T-292-report-exhaustive-note-level-skips
 updated_at: "2026-12-22T23:45:00Z"
 ---
 

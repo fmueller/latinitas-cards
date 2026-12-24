@@ -22,7 +22,8 @@ settings keep decisions valid.
 ## Acceptance
 
 - Persist front-meaning visibility under the approved profile contract, with an
-  explicit command override. Unchanged profiles keep their exact output.
+  explicit command override. Unchanged profiles keep their exact output, except for the
+  three output changes that the amended spec permits under "Verb Parsing And Skip Reports".
 - Choose the setting the way T-206's approved contract defines, through public `setup`.
   Reconfiguring keeps the saved value unless changed.
 - Completion and recognition fronts omit hidden Meaning entirely, including hidden

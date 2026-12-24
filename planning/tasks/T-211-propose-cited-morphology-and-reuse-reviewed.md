@@ -6,6 +6,7 @@ priority: high
 spec_ref: specs/v0.5.1.md#evidence-proposals-and-reviewed-calibration
 dependencies:
     - T-210-round-trip-individually-attested-claim-review
+    - T-213-retain-checkpoints-and-valid-reviews-across
     - T-291-approve-calibration-reference-and-evaluation
     - T-188-check-mapped-deck-evidence-with-latin-rules-and
     - T-190-gate-complete-card-assertions-on-accepted-evidence
