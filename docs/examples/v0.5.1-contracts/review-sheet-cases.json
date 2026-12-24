@@ -1,11 +1,11 @@
 {
  "claims": [
   {
-   "identity": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68",
+   "identity": "latinitas-v2-9aee35616d498a52a526036b7126277a3b958d5faded271b614f5adb1c51f3e1",
    "feature": "present_infinitive",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68:present_infinitive",
+    "candidate_id": "latinitas-v2-9aee35616d498a52a526036b7126277a3b958d5faded271b614f5adb1c51f3e1:present_infinitive",
     "candidate_text": "legere",
     "kind": "label",
     "value": "present_infinitive",
@@ -56,11 +56,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68",
+   "identity": "latinitas-v2-9aee35616d498a52a526036b7126277a3b958d5faded271b614f5adb1c51f3e1",
    "feature": "present_1s",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68:present_1s",
+    "candidate_id": "latinitas-v2-9aee35616d498a52a526036b7126277a3b958d5faded271b614f5adb1c51f3e1:present_1s",
     "candidate_text": "legō",
     "kind": "label",
     "value": "present_1s",
@@ -111,11 +111,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68",
+   "identity": "latinitas-v2-9aee35616d498a52a526036b7126277a3b958d5faded271b614f5adb1c51f3e1",
    "feature": "perfect_1s",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68:perfect_1s",
+    "candidate_id": "latinitas-v2-9aee35616d498a52a526036b7126277a3b958d5faded271b614f5adb1c51f3e1:perfect_1s",
     "candidate_text": "lēgī",
     "kind": "label",
     "value": "perfect_1s",
@@ -166,11 +166,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68",
+   "identity": "latinitas-v2-9aee35616d498a52a526036b7126277a3b958d5faded271b614f5adb1c51f3e1",
    "feature": "perfect_passive_participle",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-0d52e791352ec0886c249378a4357ec87435523480da590e7203547d6c3b4c68:perfect_passive_participle",
+    "candidate_id": "latinitas-v2-9aee35616d498a52a526036b7126277a3b958d5faded271b614f5adb1c51f3e1:perfect_passive_participle",
     "candidate_text": "lēctum",
     "kind": "label",
     "value": "perfect_passive_participle",
@@ -221,11 +221,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa",
+   "identity": "latinitas-v2-549dd2a1082aa19c132d997747f621a0655c013ee4ee3866620e426090f6fc49",
    "feature": "present_infinitive",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa:present_infinitive",
+    "candidate_id": "latinitas-v2-549dd2a1082aa19c132d997747f621a0655c013ee4ee3866620e426090f6fc49:present_infinitive",
     "candidate_text": "dare",
     "kind": "label",
     "value": "present_infinitive",
@@ -276,11 +276,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa",
+   "identity": "latinitas-v2-549dd2a1082aa19c132d997747f621a0655c013ee4ee3866620e426090f6fc49",
    "feature": "present_1s",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa:present_1s",
+    "candidate_id": "latinitas-v2-549dd2a1082aa19c132d997747f621a0655c013ee4ee3866620e426090f6fc49:present_1s",
     "candidate_text": "dō",
     "kind": "label",
     "value": "present_1s",
@@ -331,11 +331,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa",
+   "identity": "latinitas-v2-549dd2a1082aa19c132d997747f621a0655c013ee4ee3866620e426090f6fc49",
    "feature": "perfect_1s",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa:perfect_1s",
+    "candidate_id": "latinitas-v2-549dd2a1082aa19c132d997747f621a0655c013ee4ee3866620e426090f6fc49:perfect_1s",
     "candidate_text": "dedī",
     "kind": "label",
     "value": "perfect_1s",
@@ -386,11 +386,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa",
+   "identity": "latinitas-v2-549dd2a1082aa19c132d997747f621a0655c013ee4ee3866620e426090f6fc49",
    "feature": "perfect_passive_participle",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-63b6e304ef5a8b1ea9f00c6f654f293a456e26ece224c6818c25ade9563f52aa:perfect_passive_participle",
+    "candidate_id": "latinitas-v2-549dd2a1082aa19c132d997747f621a0655c013ee4ee3866620e426090f6fc49:perfect_passive_participle",
     "candidate_text": "datum",
     "kind": "label",
     "value": "perfect_passive_participle",
@@ -441,11 +441,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1",
+   "identity": "latinitas-v2-4f7e343dab3a505c87b6659f5f3b77bd7351beea3b0a27f06d11c272b3d79ad1",
    "feature": "present_infinitive",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1:present_infinitive",
+    "candidate_id": "latinitas-v2-4f7e343dab3a505c87b6659f5f3b77bd7351beea3b0a27f06d11c272b3d79ad1:present_infinitive",
     "candidate_text": "vidēre",
     "kind": "label",
     "value": "present_infinitive",
@@ -496,11 +496,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1",
+   "identity": "latinitas-v2-4f7e343dab3a505c87b6659f5f3b77bd7351beea3b0a27f06d11c272b3d79ad1",
    "feature": "present_1s",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1:present_1s",
+    "candidate_id": "latinitas-v2-4f7e343dab3a505c87b6659f5f3b77bd7351beea3b0a27f06d11c272b3d79ad1:present_1s",
     "candidate_text": "videō",
     "kind": "label",
     "value": "present_1s",
@@ -551,11 +551,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1",
+   "identity": "latinitas-v2-4f7e343dab3a505c87b6659f5f3b77bd7351beea3b0a27f06d11c272b3d79ad1",
    "feature": "perfect_1s",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1:perfect_1s",
+    "candidate_id": "latinitas-v2-4f7e343dab3a505c87b6659f5f3b77bd7351beea3b0a27f06d11c272b3d79ad1:perfect_1s",
     "candidate_text": "vīdī",
     "kind": "label",
     "value": "perfect_1s",
@@ -606,11 +606,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1",
+   "identity": "latinitas-v2-4f7e343dab3a505c87b6659f5f3b77bd7351beea3b0a27f06d11c272b3d79ad1",
    "feature": "perfect_passive_participle",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-3508e3bf509fb6760c5a2c96095d2638d62741c84f23e4d721767630c1c9cfe1:perfect_passive_participle",
+    "candidate_id": "latinitas-v2-4f7e343dab3a505c87b6659f5f3b77bd7351beea3b0a27f06d11c272b3d79ad1:perfect_passive_participle",
     "candidate_text": "vīsum",
     "kind": "label",
     "value": "perfect_passive_participle",
@@ -661,11 +661,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5",
+   "identity": "latinitas-v2-8ae71e4ffc41408051a22212cd8ec5526669857cfb2b97aa6628751923f79dd7",
    "feature": "present_infinitive",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5:present_infinitive",
+    "candidate_id": "latinitas-v2-8ae71e4ffc41408051a22212cd8ec5526669857cfb2b97aa6628751923f79dd7:present_infinitive",
     "candidate_text": "esse",
     "kind": "label",
     "value": "present_infinitive",
@@ -716,11 +716,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5",
+   "identity": "latinitas-v2-8ae71e4ffc41408051a22212cd8ec5526669857cfb2b97aa6628751923f79dd7",
    "feature": "present_1s",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5:present_1s",
+    "candidate_id": "latinitas-v2-8ae71e4ffc41408051a22212cd8ec5526669857cfb2b97aa6628751923f79dd7:present_1s",
     "candidate_text": "sum",
     "kind": "label",
     "value": "present_1s",
@@ -771,11 +771,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5",
+   "identity": "latinitas-v2-8ae71e4ffc41408051a22212cd8ec5526669857cfb2b97aa6628751923f79dd7",
    "feature": "perfect_1s",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5:perfect_1s",
+    "candidate_id": "latinitas-v2-8ae71e4ffc41408051a22212cd8ec5526669857cfb2b97aa6628751923f79dd7:perfect_1s",
     "candidate_text": "fuī",
     "kind": "label",
     "value": "perfect_1s",
@@ -826,11 +826,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5",
+   "identity": "latinitas-v2-8ae71e4ffc41408051a22212cd8ec5526669857cfb2b97aa6628751923f79dd7",
    "feature": "perfect_passive_participle",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5:perfect_passive_participle",
+    "candidate_id": "latinitas-v2-8ae71e4ffc41408051a22212cd8ec5526669857cfb2b97aa6628751923f79dd7:perfect_passive_participle",
     "candidate_text": "futūrus",
     "kind": "label",
     "value": "perfect_passive_participle",
@@ -881,11 +881,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7",
+   "identity": "latinitas-v2-9cfb8d2b438265238dcc85ac1933ac8dee33803b9dc96bfdbdce210cb168a8f2",
    "feature": "present_infinitive",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7:present_infinitive",
+    "candidate_id": "latinitas-v2-9cfb8d2b438265238dcc85ac1933ac8dee33803b9dc96bfdbdce210cb168a8f2:present_infinitive",
     "candidate_text": "timēre",
     "kind": "label",
     "value": "present_infinitive",
@@ -936,11 +936,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7",
+   "identity": "latinitas-v2-9cfb8d2b438265238dcc85ac1933ac8dee33803b9dc96bfdbdce210cb168a8f2",
    "feature": "present_1s",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7:present_1s",
+    "candidate_id": "latinitas-v2-9cfb8d2b438265238dcc85ac1933ac8dee33803b9dc96bfdbdce210cb168a8f2:present_1s",
     "candidate_text": "timeō",
     "kind": "label",
     "value": "present_1s",
@@ -991,11 +991,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7",
+   "identity": "latinitas-v2-9cfb8d2b438265238dcc85ac1933ac8dee33803b9dc96bfdbdce210cb168a8f2",
    "feature": "perfect_1s",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7:perfect_1s",
+    "candidate_id": "latinitas-v2-9cfb8d2b438265238dcc85ac1933ac8dee33803b9dc96bfdbdce210cb168a8f2:perfect_1s",
     "candidate_text": "timuī",
     "kind": "label",
     "value": "perfect_1s",
@@ -1046,11 +1046,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7",
+   "identity": "latinitas-v2-9cfb8d2b438265238dcc85ac1933ac8dee33803b9dc96bfdbdce210cb168a8f2",
    "feature": "perfect_passive_participle",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-b6e5b352b72bdfb2d7e8c09cd0e5f90aff7de1579cce09c6066de4fd6729cfd7:perfect_passive_participle",
+    "candidate_id": "latinitas-v2-9cfb8d2b438265238dcc85ac1933ac8dee33803b9dc96bfdbdce210cb168a8f2:perfect_passive_participle",
     "candidate_text": "-",
     "kind": "label",
     "value": "perfect_passive_participle",
@@ -1101,11 +1101,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5",
+   "identity": "latinitas-v2-8ae71e4ffc41408051a22212cd8ec5526669857cfb2b97aa6628751923f79dd7",
    "feature": "present_infinitive",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5:present_infinitive",
+    "candidate_id": "latinitas-v2-8ae71e4ffc41408051a22212cd8ec5526669857cfb2b97aa6628751923f79dd7:present_infinitive",
     "candidate_text": "esse",
     "kind": "translation",
     "value": "No proposal; reviewer-authored evidence required",
@@ -1162,11 +1162,11 @@
    }
   },
   {
-   "identity": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5",
+   "identity": "latinitas-v2-8ae71e4ffc41408051a22212cd8ec5526669857cfb2b97aa6628751923f79dd7",
    "feature": "present_1s",
    "authorable": true,
    "claim": {
-    "candidate_id": "latinitas-v2-7ecc6204b425dbb765b0daa6be24686fb49dd7c1d07458d1cc27c3048e1f09a5:present_1s",
+    "candidate_id": "latinitas-v2-8ae71e4ffc41408051a22212cd8ec5526669857cfb2b97aa6628751923f79dd7:present_1s",
     "candidate_text": "sum",
     "kind": "translation",
     "value": "No proposal; reviewer-authored evidence required",
@@ -1224,7 +1224,7 @@
   }
  ],
  "current": {
-  "d4441fb6321013bbee64b7d7a3bd1c8c78fd3462fc6134658ac5659ab1804ce3": {
+  "3d564b937103d970430f6f5c6bc81e8a4c1666807ad7686ea49f4189259764f5": {
    "location": "row 2",
    "lemma": "legere",
    "form": "legere",
@@ -1235,7 +1235,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "8fd80240e62763c18378d093fe1d586ff82c3774b5cc6943238e754b65abc051": {
+  "e2f0fe35317f20148b74d975b555e5c0b79c6acbfb2603ac4b6f1bac28c200d1": {
    "location": "row 2",
    "lemma": "legere",
    "form": "legō",
@@ -1246,7 +1246,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "6a9b53c02ceb02c1e3c3e885a8eeabecdc69607d8daa91e05dd68667aac4e15e": {
+  "6622014d7413a80bbcd7db2951373349b0dc7f48288e8cd27c62e58a5a4b1368": {
    "location": "row 2",
    "lemma": "legere",
    "form": "lēgī",
@@ -1257,7 +1257,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "72ae74dff4e0b3c74d44686570b497e54e6985ea81fd8613c88bc40df3060bc4": {
+  "dc7c422074d1cd535d1f6194d7c9bd36c30d0b6163fa2b8661031e9810e46870": {
    "location": "row 2",
    "lemma": "legere",
    "form": "lēctum",
@@ -1268,7 +1268,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "2f93c1e4b248545c6f3f69234239c1457a2943c9d30aef541e38765ac1094f97": {
+  "1438316bdd61876ce8880094c0284baf24ce2fa2bc93b42713421f2faadf4724": {
    "location": "row 3",
    "lemma": "dare",
    "form": "dare",
@@ -1279,7 +1279,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "9901462a462665d67dc0bf5bfe454b1d19fe94441960c8a9cd3731329aa54d49": {
+  "94002a37c9ffbdbe330c9294a86cf225c8a1a78448052e5c092b9e4fdfa0eed6": {
    "location": "row 3",
    "lemma": "dare",
    "form": "dō",
@@ -1290,7 +1290,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "ca783a3ba2a2772f2709ba9df236dc4adf51834c4030f887cb778f594816b440": {
+  "c1a0b406338c02734f8d2f1ffc2cbd3f62029547ba0ae9b71a992dcfd9c2e538": {
    "location": "row 3",
    "lemma": "dare",
    "form": "dedī",
@@ -1301,7 +1301,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "0e9729e6c4c6bfd4e09349e3350bd802cff9feb376da410c483788bec4cda96a": {
+  "9a24ab77a1f0715c4820b7560288e4009f4254e6598cb4a55b222577d62f1eb2": {
    "location": "row 3",
    "lemma": "dare",
    "form": "datum",
@@ -1312,7 +1312,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "dcb50305e67756593ed89864f92044d7ca8bc2e07cb83c61914d7efbad02198e": {
+  "527a0f0e6df87c10c213a00b145de47edf597431ed697297ea703e81fb2b7bbc": {
    "location": "row 4",
    "lemma": "vidēre",
    "form": "vidēre",
@@ -1323,7 +1323,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "81c17f47d6b4c0760cce4467c1e0b1957054b54b603985b5dc7e1f509a658afe": {
+  "caee7476a9cdc38ce41fe7013ef0187c3dcef63ecdfe4718e6dccc429d55a6f7": {
    "location": "row 4",
    "lemma": "vidēre",
    "form": "videō",
@@ -1334,7 +1334,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "99b46a48e9da7798d32383630f2d8c90b0239048e1e116e3c51ceb4150538624": {
+  "7dfc36b9c77ab65ac36de029172ad7408d6b5fa7d0a84009923bb6ce2f474a20": {
    "location": "row 4",
    "lemma": "vidēre",
    "form": "vīdī",
@@ -1345,7 +1345,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "9846b9e9600b2e9c123953fe661e326d823168651f2b1b3e3cd0c1da5f5a7c4b": {
+  "18518cd9c35f2294cf991fe26af815cd0f8010a2d0668a2e6044955d06461d50": {
    "location": "row 4",
    "lemma": "vidēre",
    "form": "vīsum",
@@ -1356,7 +1356,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "1a74d09078013bf975dfcc3039615abe2d929cf2aa6bbc6553d722218ca8fb23": {
+  "5be68eab5a0eb5bab51954d3ffe7a60343dbe35de9f21c06da442b2f5ddc5d39": {
    "location": "row 5",
    "lemma": "esse",
    "form": "esse",
@@ -1367,7 +1367,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "692eaaf011b230c59cde603a21b4dd09407929bc991c41d7db45aa342b3b0dc9": {
+  "a2866db58a4c1664c6dbfb29ca1b66c0e122edc8ab96127d98178648f0b514f3": {
    "location": "row 5",
    "lemma": "esse",
    "form": "sum",
@@ -1378,7 +1378,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "4b9908d0df1aafacdb651643b2797fe9a8eae1043f6ff67913e03425bc8d9415": {
+  "665a1c282d7f7fc3e104a690df2d0dd236d985ebc7b4468c2dc32e946ba2bfc4": {
    "location": "row 5",
    "lemma": "esse",
    "form": "fuī",
@@ -1389,7 +1389,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "8f7d04ff586eb00a8d971a7667caa40175b585eb8b5c228316eeace331fdc79f": {
+  "276814056554756d40216109236db317105d0dc9697eba4d26685470d2161c5b": {
    "location": "row 5",
    "lemma": "esse",
    "form": "futūrus",
@@ -1400,7 +1400,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "5e8bcc26a9969fc9e7bd3b173ae29fa87d13b9dead07969e6accfc10fba34281": {
+  "745fb3e8fe2e954490095050b20cb629c642d1b63d4defa9addd8ca2f22dd56c": {
    "location": "row 6",
    "lemma": "timēre",
    "form": "timēre",
@@ -1411,7 +1411,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "c3393631c96c673b966e8f819d837c8aee8380fd7e0a23d1bcca9047cae12d98": {
+  "b10477d6e777c6036bffe23482a235536a3f5cfe3c085efd436492ee34acd464": {
    "location": "row 6",
    "lemma": "timēre",
    "form": "timeō",
@@ -1422,7 +1422,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "8a4c5b61077c39ff3d11362b7b748f662c9fea1812a6fe62f3703b5e176191b0": {
+  "172604fdcd04cba6b9f885ddb2b895b16e366bbbc776ca445fe4708323a8f3af": {
    "location": "row 6",
    "lemma": "timēre",
    "form": "timuī",
@@ -1433,7 +1433,7 @@
    "acceptable": "yes",
    "status": "open"
   },
-  "ced6ea09988bb64e0b1c134914c6cbac690c1ea5ab998dbfb566f4272e73cbc9": {
+  "1b29487bee45f0069a6cd5431b6475e64c1ec4aa4f6e9a53defa6a8a2d46263c": {
    "location": "row 6",
    "lemma": "timēre",
    "form": "-",
@@ -1444,7 +1444,7 @@
    "acceptable": "no",
    "status": "open"
   },
-  "bd52b4c0c00e1e52812af466f77b34e68852dcfe1b5829e03e60be8638c3f453": {
+  "9274c9f7c211ecbfaa03889fab0a1b97a36fb34b647a55b5dc3f2ffdb007dc12": {
    "location": "row 5",
    "lemma": "esse",
    "form": "esse",
@@ -1455,7 +1455,7 @@
    "acceptable": "no",
    "status": "open"
   },
-  "b824eefb551a52638273e5fd7c3b1fc33a9f4c04002055ba84ac09919d4a0f2e": {
+  "583f374c6c7ef6e89d7fb60e8b128d675156b1d84dfc9fdc790ccc6f5d9342e6": {
    "location": "row 5",
    "lemma": "esse",
    "form": "sum",

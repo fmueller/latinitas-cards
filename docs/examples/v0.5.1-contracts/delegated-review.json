@@ -584,7 +584,11 @@
        }
       ],
       "confirmed_by_session": "session-3",
-      "objector_outcome": "withdrawn",
+      "withdrawal": {
+       "session_id": "session-2",
+       "withdrawn_at": "2026-12-23T12:15:00Z",
+       "reason": "I overlooked the form in the quoted row."
+      },
       "reason": "The source row shows the form."
      }
     ],
@@ -2374,6 +2378,526 @@
    "breaks": "submission_invalid"
   },
   {
+   "name": "withdrawal at hour 24",
+   "input_kind": "pipeline",
+   "items": [
+    {
+     "projection": {
+      "format": "latinitas-card-projection",
+      "version": 1,
+      "input_kind": "pipeline",
+      "note_id": "synthetic-note-1",
+      "card_key": "noun_declension:standalone",
+      "recipe": "noun_declension",
+      "material": "source-form/1",
+      "language": "de",
+      "source_scope": "synthetic-scope",
+      "source_identity": "r1",
+      "source_sha256": "69196f3085c228df521931bec26dbb02c9d64630d66b53d7dd3b352f3c382987",
+      "content_sha256": "5199fc0f770f0ef654bd5c00a8258d34c013d11c92038585bd4ce47e4a1cfa7f",
+      "task_sha256": "2793fe74ba8c02088e322b9d701df121fef714d7c52e2483cc10b8fc2c802740",
+      "note_mapping_sha256": "ec358f049ae89d398b32d4482f6bd97bbd3f215af2fc9e69e8615d0326ab1802",
+      "prompt": "īnsula: Genitiv Singular?",
+      "answer": "īnsulae",
+      "assertions": [
+       {
+        "id": "source",
+        "kind": "label",
+        "value": "īnsula, īnsulae f.",
+        "selected_sense": null,
+        "alternatives": [],
+        "evidence": [
+         {
+          "source": "Konstruktion_Hinweise",
+          "reference": "example row 1",
+          "version": "1",
+          "text": "īnsula, īnsulae f."
+         }
+        ]
+       },
+       {
+        "id": "target",
+        "kind": "label",
+        "value": "genitive singular: īnsulae",
+        "selected_sense": null,
+        "alternatives": [],
+        "evidence": [
+         {
+          "source": "Konstruktion_Hinweise",
+          "reference": "example row 1",
+          "version": "1",
+          "text": "īnsulae f."
+         }
+        ]
+       },
+       {
+        "id": "rendered",
+        "kind": "label",
+        "value": "{\"answer\":\"īnsulae\",\"prompt\":\"īnsula: Genitiv Singular?\"}",
+        "selected_sense": null,
+        "alternatives": [],
+        "evidence": [
+         {
+          "source": "Konstruktion_Hinweise",
+          "reference": "example row 1",
+          "version": "1",
+          "text": "īnsula, īnsulae f."
+         }
+        ]
+       }
+      ]
+     },
+     "excerpts": [],
+     "author": {
+      "agent": {
+       "name": "author",
+       "model": "synthetic-model/1",
+       "configuration_sha256": "48882ab48bfdf3bef2fe65e3304e91ccfd8f74e357c183367ad6fe903fe0e697",
+       "session_id": "session-1"
+      },
+      "judgments": [
+       {
+        "assertion_id": "source",
+        "verdict": "pass",
+        "reason": "Matches the cited source.",
+        "evidence": [
+         {
+          "source": "r1/Konstruktion_Hinweise",
+          "reference": "example row 1",
+          "version": "1",
+          "text": "īnsula, īnsulae f."
+         }
+        ]
+       },
+       {
+        "assertion_id": "target",
+        "verdict": "pass",
+        "reason": "Matches the cited source.",
+        "evidence": [
+         {
+          "source": "r1/Konstruktion_Hinweise",
+          "reference": "example row 1",
+          "version": "1",
+          "text": "īnsulae f."
+         }
+        ]
+       },
+       {
+        "assertion_id": "rendered",
+        "verdict": "pass",
+        "reason": "Matches the cited source.",
+        "evidence": [
+         {
+          "source": "r1/Konstruktion_Hinweise",
+          "reference": "example row 1",
+          "version": "1",
+          "text": "īnsula, īnsulae f."
+         }
+        ]
+       }
+      ],
+      "completed_at": "2026-12-23T12:01:00Z"
+     },
+     "reviews": [
+      {
+       "stage": "blind",
+       "agent": {
+        "name": "reviewer",
+        "model": "synthetic-model/1",
+        "configuration_sha256": "48882ab48bfdf3bef2fe65e3304e91ccfd8f74e357c183367ad6fe903fe0e697",
+        "session_id": "session-2"
+       },
+       "input_sha256": "9edd4421ec994788865a51441483bdda7b26c7dfbaf72525f3b7999ed84167cd",
+       "judgments": [
+        {
+         "assertion_id": "source",
+         "verdict": "object",
+         "reason": "The quoted row does not support this assertion.",
+         "evidence": [
+          {
+           "source": "r1/Konstruktion_Hinweise",
+           "reference": "example row 1",
+           "version": "1",
+           "text": "īnsula, īnsulae f."
+          }
+         ]
+        },
+        {
+         "assertion_id": "target",
+         "verdict": "pass",
+         "reason": "Matches the cited source.",
+         "evidence": [
+          {
+           "source": "r1/Konstruktion_Hinweise",
+           "reference": "example row 1",
+           "version": "1",
+           "text": "īnsulae f."
+          }
+         ]
+        },
+        {
+         "assertion_id": "rendered",
+         "verdict": "pass",
+         "reason": "Matches the cited source.",
+         "evidence": [
+          {
+           "source": "r1/Konstruktion_Hinweise",
+           "reference": "example row 1",
+           "version": "1",
+           "text": "īnsula, īnsulae f."
+          }
+         ]
+        }
+       ],
+       "completed_at": "2026-12-23T12:10:00Z"
+      },
+      {
+       "stage": "escalation",
+       "agent": {
+        "name": "second reviewer",
+        "model": "synthetic-model/1",
+        "configuration_sha256": "48882ab48bfdf3bef2fe65e3304e91ccfd8f74e357c183367ad6fe903fe0e697",
+        "session_id": "session-3"
+       },
+       "input_sha256": "5aee567cce176eff11bc999bdea1edf19927fcf0ac1310c85a85d6bc0f02888c",
+       "judgments": [
+        {
+         "assertion_id": "source",
+         "verdict": "pass",
+         "reason": "Matches the cited source.",
+         "evidence": [
+          {
+           "source": "r1/Konstruktion_Hinweise",
+           "reference": "example row 1",
+           "version": "1",
+           "text": "īnsula, īnsulae f."
+          }
+         ]
+        },
+        {
+         "assertion_id": "target",
+         "verdict": "pass",
+         "reason": "Matches the cited source.",
+         "evidence": [
+          {
+           "source": "r1/Konstruktion_Hinweise",
+           "reference": "example row 1",
+           "version": "1",
+           "text": "īnsulae f."
+          }
+         ]
+        },
+        {
+         "assertion_id": "rendered",
+         "verdict": "pass",
+         "reason": "Matches the cited source.",
+         "evidence": [
+          {
+           "source": "r1/Konstruktion_Hinweise",
+           "reference": "example row 1",
+           "version": "1",
+           "text": "īnsula, īnsulae f."
+          }
+         ]
+        }
+       ],
+       "completed_at": "2026-12-23T12:20:00Z"
+      }
+     ],
+     "resolutions": [
+      {
+       "objection_sha256": "c4e1988c21960a121162e3425b0d3665c30e722e23648ad6214da38f7e0527e1",
+       "disposition": "refuted",
+       "evidence": [
+        {
+         "source": "r1/Konstruktion_Hinweise",
+         "reference": "example row 1",
+         "version": "1",
+         "text": "īnsula"
+        }
+       ],
+       "confirmed_by_session": "session-3",
+       "withdrawal": {
+        "session_id": "session-2",
+        "withdrawn_at": "2026-12-23T24:00:00Z",
+        "reason": "I overlooked the form in the quoted row."
+       },
+       "reason": "The source row shows the form."
+      }
+     ],
+     "observations": [
+      {
+       "assertion_id": "source",
+       "tool": "cltk (not run; synthetic example)",
+       "agrees": false,
+       "text": "Recorded separately; never counts as support."
+      }
+     ]
+    }
+   ],
+   "breaks": "submission_invalid"
+  },
+  {
+   "name": "withdrawal later than the recording",
+   "input_kind": "pipeline",
+   "items": [
+    {
+     "projection": {
+      "format": "latinitas-card-projection",
+      "version": 1,
+      "input_kind": "pipeline",
+      "note_id": "synthetic-note-1",
+      "card_key": "noun_declension:standalone",
+      "recipe": "noun_declension",
+      "material": "source-form/1",
+      "language": "de",
+      "source_scope": "synthetic-scope",
+      "source_identity": "r1",
+      "source_sha256": "69196f3085c228df521931bec26dbb02c9d64630d66b53d7dd3b352f3c382987",
+      "content_sha256": "5199fc0f770f0ef654bd5c00a8258d34c013d11c92038585bd4ce47e4a1cfa7f",
+      "task_sha256": "2793fe74ba8c02088e322b9d701df121fef714d7c52e2483cc10b8fc2c802740",
+      "note_mapping_sha256": "ec358f049ae89d398b32d4482f6bd97bbd3f215af2fc9e69e8615d0326ab1802",
+      "prompt": "īnsula: Genitiv Singular?",
+      "answer": "īnsulae",
+      "assertions": [
+       {
+        "id": "source",
+        "kind": "label",
+        "value": "īnsula, īnsulae f.",
+        "selected_sense": null,
+        "alternatives": [],
+        "evidence": [
+         {
+          "source": "Konstruktion_Hinweise",
+          "reference": "example row 1",
+          "version": "1",
+          "text": "īnsula, īnsulae f."
+         }
+        ]
+       },
+       {
+        "id": "target",
+        "kind": "label",
+        "value": "genitive singular: īnsulae",
+        "selected_sense": null,
+        "alternatives": [],
+        "evidence": [
+         {
+          "source": "Konstruktion_Hinweise",
+          "reference": "example row 1",
+          "version": "1",
+          "text": "īnsulae f."
+         }
+        ]
+       },
+       {
+        "id": "rendered",
+        "kind": "label",
+        "value": "{\"answer\":\"īnsulae\",\"prompt\":\"īnsula: Genitiv Singular?\"}",
+        "selected_sense": null,
+        "alternatives": [],
+        "evidence": [
+         {
+          "source": "Konstruktion_Hinweise",
+          "reference": "example row 1",
+          "version": "1",
+          "text": "īnsula, īnsulae f."
+         }
+        ]
+       }
+      ]
+     },
+     "excerpts": [],
+     "author": {
+      "agent": {
+       "name": "author",
+       "model": "synthetic-model/1",
+       "configuration_sha256": "48882ab48bfdf3bef2fe65e3304e91ccfd8f74e357c183367ad6fe903fe0e697",
+       "session_id": "session-1"
+      },
+      "judgments": [
+       {
+        "assertion_id": "source",
+        "verdict": "pass",
+        "reason": "Matches the cited source.",
+        "evidence": [
+         {
+          "source": "r1/Konstruktion_Hinweise",
+          "reference": "example row 1",
+          "version": "1",
+          "text": "īnsula, īnsulae f."
+         }
+        ]
+       },
+       {
+        "assertion_id": "target",
+        "verdict": "pass",
+        "reason": "Matches the cited source.",
+        "evidence": [
+         {
+          "source": "r1/Konstruktion_Hinweise",
+          "reference": "example row 1",
+          "version": "1",
+          "text": "īnsulae f."
+         }
+        ]
+       },
+       {
+        "assertion_id": "rendered",
+        "verdict": "pass",
+        "reason": "Matches the cited source.",
+        "evidence": [
+         {
+          "source": "r1/Konstruktion_Hinweise",
+          "reference": "example row 1",
+          "version": "1",
+          "text": "īnsula, īnsulae f."
+         }
+        ]
+       }
+      ],
+      "completed_at": "2026-12-23T12:01:00Z"
+     },
+     "reviews": [
+      {
+       "stage": "blind",
+       "agent": {
+        "name": "reviewer",
+        "model": "synthetic-model/1",
+        "configuration_sha256": "48882ab48bfdf3bef2fe65e3304e91ccfd8f74e357c183367ad6fe903fe0e697",
+        "session_id": "session-2"
+       },
+       "input_sha256": "9edd4421ec994788865a51441483bdda7b26c7dfbaf72525f3b7999ed84167cd",
+       "judgments": [
+        {
+         "assertion_id": "source",
+         "verdict": "object",
+         "reason": "The quoted row does not support this assertion.",
+         "evidence": [
+          {
+           "source": "r1/Konstruktion_Hinweise",
+           "reference": "example row 1",
+           "version": "1",
+           "text": "īnsula, īnsulae f."
+          }
+         ]
+        },
+        {
+         "assertion_id": "target",
+         "verdict": "pass",
+         "reason": "Matches the cited source.",
+         "evidence": [
+          {
+           "source": "r1/Konstruktion_Hinweise",
+           "reference": "example row 1",
+           "version": "1",
+           "text": "īnsulae f."
+          }
+         ]
+        },
+        {
+         "assertion_id": "rendered",
+         "verdict": "pass",
+         "reason": "Matches the cited source.",
+         "evidence": [
+          {
+           "source": "r1/Konstruktion_Hinweise",
+           "reference": "example row 1",
+           "version": "1",
+           "text": "īnsula, īnsulae f."
+          }
+         ]
+        }
+       ],
+       "completed_at": "2026-12-23T12:10:00Z"
+      },
+      {
+       "stage": "escalation",
+       "agent": {
+        "name": "second reviewer",
+        "model": "synthetic-model/1",
+        "configuration_sha256": "48882ab48bfdf3bef2fe65e3304e91ccfd8f74e357c183367ad6fe903fe0e697",
+        "session_id": "session-3"
+       },
+       "input_sha256": "5aee567cce176eff11bc999bdea1edf19927fcf0ac1310c85a85d6bc0f02888c",
+       "judgments": [
+        {
+         "assertion_id": "source",
+         "verdict": "pass",
+         "reason": "Matches the cited source.",
+         "evidence": [
+          {
+           "source": "r1/Konstruktion_Hinweise",
+           "reference": "example row 1",
+           "version": "1",
+           "text": "īnsula, īnsulae f."
+          }
+         ]
+        },
+        {
+         "assertion_id": "target",
+         "verdict": "pass",
+         "reason": "Matches the cited source.",
+         "evidence": [
+          {
+           "source": "r1/Konstruktion_Hinweise",
+           "reference": "example row 1",
+           "version": "1",
+           "text": "īnsulae f."
+          }
+         ]
+        },
+        {
+         "assertion_id": "rendered",
+         "verdict": "pass",
+         "reason": "Matches the cited source.",
+         "evidence": [
+          {
+           "source": "r1/Konstruktion_Hinweise",
+           "reference": "example row 1",
+           "version": "1",
+           "text": "īnsula, īnsulae f."
+          }
+         ]
+        }
+       ],
+       "completed_at": "2026-12-23T12:20:00Z"
+      }
+     ],
+     "resolutions": [
+      {
+       "objection_sha256": "c4e1988c21960a121162e3425b0d3665c30e722e23648ad6214da38f7e0527e1",
+       "disposition": "refuted",
+       "evidence": [
+        {
+         "source": "r1/Konstruktion_Hinweise",
+         "reference": "example row 1",
+         "version": "1",
+         "text": "īnsula"
+        }
+       ],
+       "confirmed_by_session": "session-3",
+       "withdrawal": {
+        "session_id": "session-2",
+        "withdrawn_at": "2099-01-01T00:00:00Z",
+        "reason": "I overlooked the form in the quoted row."
+       },
+       "reason": "The source row shows the form."
+      }
+     ],
+     "observations": [
+      {
+       "assertion_id": "source",
+       "tool": "cltk (not run; synthetic example)",
+       "agrees": false,
+       "text": "Recorded separately; never counts as support."
+      }
+     ]
+    }
+   ],
+   "breaks": "submission_invalid"
+  },
+  {
    "name": "impossible time",
    "input_kind": "pipeline",
    "items": [
@@ -3264,7 +3788,7 @@
   "objection_resolved": {
    "format": "latinitas-acceptance",
    "version": 2,
-   "decision_id": "bd192e49fe9a91f003139b569e0ed0f959d9cfff6d9ddfc20a32b85dad6209f7",
+   "decision_id": "269d9f61cd4a4d53466f911e22b182bb2f7978e1421f35771f851232d1857a37",
    "origin": "agent-delegated",
    "run_id": "435ccaa21ce73fec1112bb30bc459761961a479d57ae814b67506c85d4859e0e",
    "state": "accepted",
@@ -3506,7 +4030,11 @@
       }
      ],
      "confirmed_by_session": "session-3",
-     "objector_outcome": "withdrawn",
+     "withdrawal": {
+      "session_id": "session-2",
+      "withdrawn_at": "2026-12-23T12:15:00Z",
+      "reason": "I overlooked the form in the quoted row."
+     },
      "reason": "The source row shows the form."
     }
    ],
@@ -4302,7 +4830,7 @@
   "second_reviewer_objects": {
    "format": "latinitas-acceptance",
    "version": 2,
-   "decision_id": "7459d182c7c77523fdc23b55da85e0837df0e193cd2c776728fd4236c1eb9e8c",
+   "decision_id": "d338c1ca131780abb1ab38590f1f8c3243121679caee21080774cc90d42115a3",
    "origin": "agent-delegated",
    "run_id": "435ccaa21ce73fec1112bb30bc459761961a479d57ae814b67506c85d4859e0e",
    "state": "withheld",
@@ -4544,7 +5072,11 @@
       }
      ],
      "confirmed_by_session": "session-3",
-     "objector_outcome": "withdrawn",
+     "withdrawal": {
+      "session_id": "session-2",
+      "withdrawn_at": "2026-12-23T12:15:00Z",
+      "reason": "I overlooked the form in the quoted row."
+     },
      "reason": "The source row shows the form."
     }
    ],
@@ -7050,6 +7582,430 @@
    "produced_by": "latinitas-cards 0.5.1.dev0",
    "created_at": "2026-12-23T12:30:00Z"
   },
+  "author_at_the_same_time_other_id_order": {
+   "format": "latinitas-acceptance",
+   "version": 2,
+   "decision_id": "d3ea22e087cc9499957b57c96e19005c34cea103cc017eb1aca1ccc7a9a79593",
+   "origin": "agent-delegated",
+   "run_id": "435ccaa21ce73fec1112bb30bc459761961a479d57ae814b67506c85d4859e0e",
+   "state": "withheld",
+   "reason": "independent_review_missing",
+   "projection": {
+    "format": "latinitas-card-projection",
+    "version": 1,
+    "input_kind": "pipeline",
+    "note_id": "synthetic-note-1",
+    "card_key": "noun_declension:standalone",
+    "recipe": "noun_declension",
+    "material": "source-form/1",
+    "language": "de",
+    "source_scope": "synthetic-scope",
+    "source_identity": "r1",
+    "source_sha256": "69196f3085c228df521931bec26dbb02c9d64630d66b53d7dd3b352f3c382987",
+    "content_sha256": "5199fc0f770f0ef654bd5c00a8258d34c013d11c92038585bd4ce47e4a1cfa7f",
+    "task_sha256": "2793fe74ba8c02088e322b9d701df121fef714d7c52e2483cc10b8fc2c802740",
+    "note_mapping_sha256": "ec358f049ae89d398b32d4482f6bd97bbd3f215af2fc9e69e8615d0326ab1802",
+    "prompt": "Genitiv Singular von īnsula?",
+    "answer": "īnsulae",
+    "assertions": [
+     {
+      "id": "source",
+      "kind": "label",
+      "value": "īnsula, īnsulae f.",
+      "selected_sense": null,
+      "alternatives": [],
+      "evidence": [
+       {
+        "source": "Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsula, īnsulae f."
+       }
+      ]
+     },
+     {
+      "id": "target",
+      "kind": "label",
+      "value": "genitive singular: īnsulae",
+      "selected_sense": null,
+      "alternatives": [],
+      "evidence": [
+       {
+        "source": "Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsulae f."
+       }
+      ]
+     },
+     {
+      "id": "rendered",
+      "kind": "label",
+      "value": "{\"answer\":\"īnsulae\",\"prompt\":\"īnsula: Genitiv Singular?\"}",
+      "selected_sense": null,
+      "alternatives": [],
+      "evidence": [
+       {
+        "source": "Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsula, īnsulae f."
+       }
+      ]
+     }
+    ]
+   },
+   "excerpts": [],
+   "policy_sha256": "77d7f7c0275a76fc46c891e753bc7c78d029ef5fc3211dc1643bf957ccda825f",
+   "mandate_id": "46852386bcabceedcb59b70c0e9e2802b245637e8375c9235ee8d7bac0a7663b",
+   "author": {
+    "agent": {
+     "name": "author",
+     "model": "synthetic-model/1",
+     "configuration_sha256": "48882ab48bfdf3bef2fe65e3304e91ccfd8f74e357c183367ad6fe903fe0e697",
+     "session_id": "session-2"
+    },
+    "judgments": [
+     {
+      "assertion_id": "source",
+      "verdict": "pass",
+      "reason": "Matches the cited source.",
+      "evidence": [
+       {
+        "source": "r1/Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsula, īnsulae f."
+       }
+      ]
+     },
+     {
+      "assertion_id": "target",
+      "verdict": "pass",
+      "reason": "Matches the cited source.",
+      "evidence": [
+       {
+        "source": "r1/Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsulae f."
+       }
+      ]
+     },
+     {
+      "assertion_id": "rendered",
+      "verdict": "pass",
+      "reason": "Matches the cited source.",
+      "evidence": [
+       {
+        "source": "r1/Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsula, īnsulae f."
+       }
+      ]
+     }
+    ],
+    "completed_at": "2026-12-23T12:01:00Z"
+   },
+   "reviews": [],
+   "resolutions": [],
+   "observations": [
+    {
+     "assertion_id": "source",
+     "tool": "cltk (not run; synthetic example)",
+     "agrees": false,
+     "text": "Recorded separately; never counts as support."
+    }
+   ],
+   "reauthorized_from": null,
+   "produced_by": "latinitas-cards 0.5.1.dev1",
+   "created_at": "2026-12-23T12:30:00Z"
+  },
+  "second_reviewer_closes_own_objection": {
+   "format": "latinitas-acceptance",
+   "version": 2,
+   "decision_id": "f2a4b9112c353bd87fa0b3535a57fedc8ef6647df5cca7194c951f84e5c6c0b4",
+   "origin": "agent-delegated",
+   "run_id": "435ccaa21ce73fec1112bb30bc459761961a479d57ae814b67506c85d4859e0e",
+   "state": "accepted",
+   "reason": "delegated-review/1-accepted",
+   "projection": {
+    "format": "latinitas-card-projection",
+    "version": 1,
+    "input_kind": "pipeline",
+    "note_id": "synthetic-note-1",
+    "card_key": "noun_declension:standalone",
+    "recipe": "noun_declension",
+    "material": "source-form/1",
+    "language": "de",
+    "source_scope": "synthetic-scope",
+    "source_identity": "r1",
+    "source_sha256": "69196f3085c228df521931bec26dbb02c9d64630d66b53d7dd3b352f3c382987",
+    "content_sha256": "5199fc0f770f0ef654bd5c00a8258d34c013d11c92038585bd4ce47e4a1cfa7f",
+    "task_sha256": "2793fe74ba8c02088e322b9d701df121fef714d7c52e2483cc10b8fc2c802740",
+    "note_mapping_sha256": "ec358f049ae89d398b32d4482f6bd97bbd3f215af2fc9e69e8615d0326ab1802",
+    "prompt": "īnsula: Genitiv Singular?",
+    "answer": "īnsulae",
+    "assertions": [
+     {
+      "id": "source",
+      "kind": "label",
+      "value": "īnsula, īnsulae f.",
+      "selected_sense": null,
+      "alternatives": [],
+      "evidence": [
+       {
+        "source": "Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsula, īnsulae f."
+       }
+      ]
+     },
+     {
+      "id": "target",
+      "kind": "label",
+      "value": "genitive singular: īnsulae",
+      "selected_sense": null,
+      "alternatives": [],
+      "evidence": [
+       {
+        "source": "Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsulae f."
+       }
+      ]
+     },
+     {
+      "id": "rendered",
+      "kind": "label",
+      "value": "{\"answer\":\"īnsulae\",\"prompt\":\"īnsula: Genitiv Singular?\"}",
+      "selected_sense": null,
+      "alternatives": [],
+      "evidence": [
+       {
+        "source": "Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsula, īnsulae f."
+       }
+      ]
+     }
+    ]
+   },
+   "excerpts": [],
+   "policy_sha256": "77d7f7c0275a76fc46c891e753bc7c78d029ef5fc3211dc1643bf957ccda825f",
+   "mandate_id": "46852386bcabceedcb59b70c0e9e2802b245637e8375c9235ee8d7bac0a7663b",
+   "author": {
+    "agent": {
+     "name": "author",
+     "model": "synthetic-model/1",
+     "configuration_sha256": "48882ab48bfdf3bef2fe65e3304e91ccfd8f74e357c183367ad6fe903fe0e697",
+     "session_id": "session-1"
+    },
+    "judgments": [
+     {
+      "assertion_id": "source",
+      "verdict": "pass",
+      "reason": "Matches the cited source.",
+      "evidence": [
+       {
+        "source": "r1/Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsula, īnsulae f."
+       }
+      ]
+     },
+     {
+      "assertion_id": "target",
+      "verdict": "pass",
+      "reason": "Matches the cited source.",
+      "evidence": [
+       {
+        "source": "r1/Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsulae f."
+       }
+      ]
+     },
+     {
+      "assertion_id": "rendered",
+      "verdict": "pass",
+      "reason": "Matches the cited source.",
+      "evidence": [
+       {
+        "source": "r1/Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsula, īnsulae f."
+       }
+      ]
+     }
+    ],
+    "completed_at": "2026-12-23T12:01:00Z"
+   },
+   "reviews": [
+    {
+     "stage": "blind",
+     "agent": {
+      "name": "reviewer",
+      "model": "synthetic-model/1",
+      "configuration_sha256": "48882ab48bfdf3bef2fe65e3304e91ccfd8f74e357c183367ad6fe903fe0e697",
+      "session_id": "session-2"
+     },
+     "input_sha256": "9edd4421ec994788865a51441483bdda7b26c7dfbaf72525f3b7999ed84167cd",
+     "judgments": [
+      {
+       "assertion_id": "source",
+       "verdict": "object",
+       "reason": "The quoted row does not support this assertion.",
+       "evidence": [
+        {
+         "source": "r1/Konstruktion_Hinweise",
+         "reference": "example row 1",
+         "version": "1",
+         "text": "īnsula, īnsulae f."
+        }
+       ]
+      },
+      {
+       "assertion_id": "target",
+       "verdict": "pass",
+       "reason": "Matches the cited source.",
+       "evidence": [
+        {
+         "source": "r1/Konstruktion_Hinweise",
+         "reference": "example row 1",
+         "version": "1",
+         "text": "īnsulae f."
+        }
+       ]
+      },
+      {
+       "assertion_id": "rendered",
+       "verdict": "pass",
+       "reason": "Matches the cited source.",
+       "evidence": [
+        {
+         "source": "r1/Konstruktion_Hinweise",
+         "reference": "example row 1",
+         "version": "1",
+         "text": "īnsula, īnsulae f."
+        }
+       ]
+      }
+     ],
+     "completed_at": "2026-12-23T12:10:00Z"
+    },
+    {
+     "stage": "escalation",
+     "agent": {
+      "name": "second reviewer",
+      "model": "synthetic-model/1",
+      "configuration_sha256": "48882ab48bfdf3bef2fe65e3304e91ccfd8f74e357c183367ad6fe903fe0e697",
+      "session_id": "session-3"
+     },
+     "input_sha256": "5aee567cce176eff11bc999bdea1edf19927fcf0ac1310c85a85d6bc0f02888c",
+     "judgments": [
+      {
+       "assertion_id": "source",
+       "verdict": "object",
+       "reason": "The second reviewer objects.",
+       "evidence": [
+        {
+         "source": "r1/Konstruktion_Hinweise",
+         "reference": "example row 1",
+         "version": "1",
+         "text": "īnsula, īnsulae f."
+        }
+       ]
+      },
+      {
+       "assertion_id": "target",
+       "verdict": "pass",
+       "reason": "Matches the cited source.",
+       "evidence": [
+        {
+         "source": "r1/Konstruktion_Hinweise",
+         "reference": "example row 1",
+         "version": "1",
+         "text": "īnsulae f."
+        }
+       ]
+      },
+      {
+       "assertion_id": "rendered",
+       "verdict": "pass",
+       "reason": "Matches the cited source.",
+       "evidence": [
+        {
+         "source": "r1/Konstruktion_Hinweise",
+         "reference": "example row 1",
+         "version": "1",
+         "text": "īnsula, īnsulae f."
+        }
+       ]
+      }
+     ],
+     "completed_at": "2026-12-23T12:20:00Z"
+    }
+   ],
+   "resolutions": [
+    {
+     "objection_sha256": "c4e1988c21960a121162e3425b0d3665c30e722e23648ad6214da38f7e0527e1",
+     "disposition": "refuted",
+     "evidence": [
+      {
+       "source": "r1/Konstruktion_Hinweise",
+       "reference": "example row 1",
+       "version": "1",
+       "text": "īnsula"
+      }
+     ],
+     "confirmed_by_session": "session-3",
+     "withdrawal": {
+      "session_id": "session-2",
+      "withdrawn_at": "2026-12-23T12:15:00Z",
+      "reason": "I overlooked the form in the quoted row."
+     },
+     "reason": "The source row shows the form."
+    },
+    {
+     "objection_sha256": "5e8289c070f4f82f5172111e56861f6bab7fbea0c12171d723f6fba6418ebfc5",
+     "disposition": "refuted",
+     "evidence": [
+      {
+       "source": "r1/Konstruktion_Hinweise",
+       "reference": "example row 1",
+       "version": "1",
+       "text": "īnsula"
+      }
+     ],
+     "confirmed_by_session": "session-3",
+     "withdrawal": {
+      "session_id": "session-3",
+      "withdrawn_at": "2026-12-23T12:25:00Z",
+      "reason": "I overlooked the form in the quoted row."
+     },
+     "reason": "The source row shows the form."
+    }
+   ],
+   "observations": [
+    {
+     "assertion_id": "source",
+     "tool": "cltk (not run; synthetic example)",
+     "agrees": false,
+     "text": "Recorded separately; never counts as support."
+    }
+   ],
+   "reauthorized_from": null,
+   "produced_by": "latinitas-cards 0.5.1.dev0",
+   "created_at": "2026-12-23T12:30:00Z"
+  },
   "author_verdict_before_review": {
    "format": "latinitas-acceptance",
    "version": 2,
@@ -8762,7 +9718,7 @@
    }
   },
   {
-   "name": "same time, other role",
+   "name": "same stored time, other role (files copied by hand)",
    "breaks": "same_session",
    "decision": "pipeline",
    "also_stored": [
@@ -9473,9 +10429,157 @@
     [
      "resolutions",
      0,
-     "objector_outcome"
+     "withdrawal"
     ],
-    "maintained"
+    null
+   ]
+  },
+  {
+   "name": "withdrawal by another session",
+   "breaks": "objection_unresolved",
+   "decision": "objection_resolved",
+   "decision_set": [
+    [
+     "resolutions",
+     0,
+     "withdrawal",
+     "session_id"
+    ],
+    "session-1"
+   ]
+  },
+  {
+   "name": "withdrawal older than the objection",
+   "breaks": "objection_unresolved",
+   "decision": "objection_resolved",
+   "decision_set": [
+    [
+     "resolutions",
+     0,
+     "withdrawal",
+     "withdrawn_at"
+    ],
+    "2026-12-23T12:09:59Z"
+   ]
+  },
+  {
+   "name": "confirmed by another session than the second reviewer",
+   "breaks": "objection_unresolved",
+   "decision": "objection_resolved",
+   "decision_set": [
+    [
+     "resolutions",
+     0,
+     "confirmed_by_session"
+    ],
+    "session-2"
+   ]
+  },
+  {
+   "name": "two resolutions for one objection",
+   "breaks": "objection_unresolved",
+   "decision": "objection_resolved",
+   "decision_set": [
+    [
+     "resolutions"
+    ],
+    [
+     {
+      "objection_sha256": "c4e1988c21960a121162e3425b0d3665c30e722e23648ad6214da38f7e0527e1",
+      "disposition": "refuted",
+      "evidence": [
+       {
+        "source": "r1/Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsula"
+       }
+      ],
+      "confirmed_by_session": "session-3",
+      "withdrawal": {
+       "session_id": "session-2",
+       "withdrawn_at": "2026-12-23T12:15:00Z",
+       "reason": "I overlooked the form in the quoted row."
+      },
+      "reason": "The source row shows the form."
+     },
+     {
+      "objection_sha256": "c4e1988c21960a121162e3425b0d3665c30e722e23648ad6214da38f7e0527e1",
+      "disposition": "refuted",
+      "evidence": [
+       {
+        "source": "r1/Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsula"
+       }
+      ],
+      "confirmed_by_session": "session-3",
+      "withdrawal": {
+       "session_id": "session-2",
+       "withdrawn_at": "2026-12-23T12:15:00Z",
+       "reason": "I overlooked the form in the quoted row."
+      },
+      "reason": "Again."
+     }
+    ]
+   ]
+  },
+  {
+   "name": "resolution for an objection that is not open",
+   "breaks": "objection_unresolved",
+   "decision": "pipeline",
+   "decision_set": [
+    [
+     "resolutions"
+    ],
+    [
+     {
+      "objection_sha256": "c4e1988c21960a121162e3425b0d3665c30e722e23648ad6214da38f7e0527e1",
+      "disposition": "refuted",
+      "evidence": [
+       {
+        "source": "r1/Konstruktion_Hinweise",
+        "reference": "example row 1",
+        "version": "1",
+        "text": "īnsula"
+       }
+      ],
+      "confirmed_by_session": "session-3",
+      "withdrawal": {
+       "session_id": "session-2",
+       "withdrawn_at": "2026-12-23T12:15:00Z",
+       "reason": "I overlooked the form in the quoted row."
+      },
+      "reason": "The source row shows the form."
+     }
+    ]
+   ]
+  },
+  {
+   "name": "the second reviewer closes their own objection",
+   "breaks": "objection_unresolved",
+   "decision": "second_reviewer_closes_own_objection"
+  },
+  {
+   "name": "same stored time, other order of IDs",
+   "breaks": "same_session",
+   "decision": "pipeline",
+   "also_stored": [
+    "author_at_the_same_time_other_id_order"
+   ]
+  },
+  {
+   "name": "the second reviewer did not refute the objection",
+   "breaks": "objection_unresolved",
+   "decision": "objection_resolved",
+   "decision_set": [
+    [
+     "resolutions",
+     0,
+     "disposition"
+    ],
+    "sustained"
    ]
   },
   {

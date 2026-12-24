@@ -507,6 +507,14 @@
  ],
  "withheld": [
   {
+   "name": "empty principal-parts field",
+   "breaks": "missing_principal_parts",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": ""
+  },
+  {
    "name": "untagged look-alike",
    "breaks": "word_class_missing",
    "tags": [],

@@ -3178,6 +3178,281 @@
    "state": "withheld"
   },
   {
+   "name": "limit: a rejection made with usage notes on is lost when they are turned off",
+   "role": "present_infinitive",
+   "claim": {
+    "candidate_id": "synthetic-note:present_infinitive",
+    "candidate_text": "iubēre + AcI",
+    "kind": "label",
+    "value": "present_infinitive",
+    "analyzer": "confirmed-source/v1",
+    "evidence": [
+     {
+      "source": "confirmed-source",
+      "reference": "row 2",
+      "version": "1",
+      "text": "iubēre + AcI, iubeō, iussī, iussum"
+     }
+    ],
+    "profile_version": "principal-parts/v1",
+    "alternatives": [
+     "iubēre + AcI"
+    ],
+    "supported": true,
+    "extraction": {
+     "raw": "iubēre + AcI, iubeō, iussī, iussum",
+     "roles": [
+      "present_infinitive",
+      "present_1s",
+      "perfect_1s",
+      "perfect_passive_participle"
+     ],
+     "status": "supported",
+     "candidates": [
+      [
+       "iubēre + AcI"
+      ],
+      [
+       "iubeō"
+      ],
+      [
+       "iussī"
+      ],
+      [
+       "iussum"
+      ]
+     ],
+     "hints": [],
+     "rules": [
+      "literal comma",
+      "trim"
+     ]
+    }
+   },
+   "readings": [
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": false,
+     "claim": {
+      "candidate_id": "synthetic-note:present_infinitive",
+      "candidate_text": "iubēre + AcI",
+      "kind": "label",
+      "value": "present_infinitive",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "iubēre + AcI, iubeō, iussī, iussum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "iubēre + AcI"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "iubēre + AcI, iubeō, iussī, iussum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "iubēre + AcI"
+        ],
+        [
+         "iubeō"
+        ],
+        [
+         "iussī"
+        ],
+        [
+         "iussum"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "trim"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": false,
+     "trailing_poet_hint": true,
+     "claim": {
+      "candidate_id": "synthetic-note:present_infinitive",
+      "candidate_text": "iubēre + AcI",
+      "kind": "label",
+      "value": "present_infinitive",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "iubēre + AcI, iubeō, iussī, iussum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "iubēre + AcI"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "iubēre + AcI, iubeō, iussī, iussum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "iubēre + AcI"
+        ],
+        [
+         "iubeō"
+        ],
+        [
+         "iussī"
+        ],
+        [
+         "iussum"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "trim"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": false,
+     "claim": {
+      "candidate_id": "synthetic-note:present_infinitive",
+      "candidate_text": "iubēre + AcI",
+      "kind": "label",
+      "value": "present_infinitive",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "iubēre + AcI, iubeō, iussī, iussum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "iubēre + AcI"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "iubēre + AcI, iubeō, iussī, iussum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "iubēre + AcI"
+        ],
+        [
+         "iubeō"
+        ],
+        [
+         "iussī"
+        ],
+        [
+         "iussum"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "trim"
+       ]
+      }
+     }
+    },
+    {
+     "pipe_alternatives": true,
+     "trailing_poet_hint": true,
+     "claim": {
+      "candidate_id": "synthetic-note:present_infinitive",
+      "candidate_text": "iubēre + AcI",
+      "kind": "label",
+      "value": "present_infinitive",
+      "analyzer": "confirmed-source/v1",
+      "evidence": [
+       {
+        "source": "confirmed-source",
+        "reference": "row 2",
+        "version": "1",
+        "text": "iubēre + AcI, iubeō, iussī, iussum"
+       }
+      ],
+      "profile_version": "principal-parts/v1",
+      "alternatives": [
+       "iubēre + AcI"
+      ],
+      "supported": true,
+      "extraction": {
+       "raw": "iubēre + AcI, iubeō, iussī, iussum",
+       "roles": [
+        "present_infinitive",
+        "present_1s",
+        "perfect_1s",
+        "perfect_passive_participle"
+       ],
+       "status": "supported",
+       "candidates": [
+        [
+         "iubēre + AcI"
+        ],
+        [
+         "iubeō"
+        ],
+        [
+         "iussī"
+        ],
+        [
+         "iussum"
+        ]
+       ],
+       "hints": [],
+       "rules": [
+        "literal comma",
+        "trim"
+       ]
+      }
+     }
+    }
+   ],
+   "settings": {},
+   "stored": [
+    [
+     "f81e14314b1f10965f009ad58f166eaf53bcd0a69e1ac2c19f8c02b11c18b0f0",
+     "withheld"
+    ]
+   ],
+   "state": "open"
+  },
+  {
    "name": "usage notes turned on after deponents",
    "role": "perfect_1s",
    "claim": {

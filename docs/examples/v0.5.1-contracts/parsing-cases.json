@@ -1085,6 +1085,127 @@
    }
   },
   {
+   "name": "one-word remark",
+   "lexical": "legere",
+   "principal_parts": "legere, legō, lēgī, lēctum (selten)",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "(selten)",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "remark that names the role",
+   "lexical": "amāre",
+   "principal_parts": "amāre, amō, amāvī, amātum (PPP)",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "(PPP)",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "the same for the perfect",
+   "lexical": "amāre",
+   "principal_parts": "amāre, amō, amāvī (Perfekt), amātum",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "(Perfekt)",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "alternative without macron or pipe",
+   "lexical": "ferre",
+   "principal_parts": "ferre, ferō, tulī (tetuli), lātum",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "(tetuli)",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "one-word remark in the lexical field",
+   "lexical": "legere (selten)",
+   "principal_parts": "legere, legō, lēgī, lēctum",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "(selten)",
+    "note_code": "ambiguous_annotation",
+    "field": "lexical"
+   }
+  },
+  {
+   "name": "nothing left in the lexical field",
+   "lexical": "(īvī)",
+   "principal_parts": "īre, eō, iī, itum",
+   "expect": {
+    "parser_code": "missing_lexical_entry",
+    "fragment": "(īvī)",
+    "note_code": "missing_lexical_entry",
+    "field": "lexical"
+   }
+  },
+  {
+   "name": "alternative without a form",
+   "lexical": "esse",
+   "principal_parts": "esse, sum, fuī, (futūrus)",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "(futūrus)",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "alternative next to a dash",
+   "lexical": "dare",
+   "principal_parts": "dare, dō, dedī, - (datūrus)",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "- (datūrus)",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "deponent whose perfect is only an alternative",
+   "lexical": "loquī",
+   "principal_parts": "loquī, loquor, (locūtus)",
+   "expect": {
+    "parser_code": "ambiguous_annotation",
+    "fragment": "(locūtus)",
+    "note_code": "ambiguous_annotation",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "too few parts and a remark",
+   "lexical": "āiō",
+   "principal_parts": "āiō (selten)",
+   "expect": {
+    "parser_code": "too_few_parts",
+    "fragment": "āiō (selten)",
+    "note_code": "too_few_parts",
+    "field": "principal_parts"
+   }
+  },
+  {
+   "name": "pipe between spaces in a noun",
+   "lexical": "prae | ceptum",
+   "principal_parts": "prae|ceptum, prae|ceptī n.",
+   "expect": {
+    "parser_code": "ambiguous_pipe",
+    "fragment": "prae | ceptum",
+    "note_code": "ambiguous_pipe",
+    "field": "lexical"
+   }
+  },
+  {
    "name": "unmarked second line",
    "lexical": "dīcere",
    "principal_parts": "dīcere, dīcō, dīxī, dictum<br>sagen und meinen",

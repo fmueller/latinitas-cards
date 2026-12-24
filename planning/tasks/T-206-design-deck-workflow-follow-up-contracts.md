@@ -105,7 +105,7 @@ Recheck the proposal against T-287's managed-update changes if that task lands f
 
 ## Implementation Notes
 
-The proposal lists 30 decisions, D1 to D30, for T-207. Each has a recommendation
+The proposal lists 33 decisions, D1 to D33, for T-207. Each has a recommendation
 and an alternative with its cost. Section 17 shows where each acceptance bullet is
 answered. The proposal is not an approval, and T-207 and T-291 stay blocked.
 
@@ -113,59 +113,70 @@ SHA-256 after the last edit:
 
 | File | SHA-256 |
 | --- | --- |
-| `docs/v0.5.1-contract-proposal.md` | `45810c6052c7f3de95198e969a139f7780c1498cce2db51cf9957dd8f2887eb5` |
+| `docs/v0.5.1-contract-proposal.md` | `9db1ba57354256ac55a713070811d37e77401ceddeb60218efe212db7f29bd4c` |
 | `docs/examples/v0.5.1-contracts/authored-input.jsonl` | `cd993dfc0b03dacc39290f7631cb693e235ef52143a35da52f406977efca5a4a` |
-| `docs/examples/v0.5.1-contracts/claim-archive.json` | `af3315c76040adf6f012f3a43d2f3facce8a1fecb1da429dd3c0835dc4bb64cf` |
-| `docs/examples/v0.5.1-contracts/decision-survival.json` | `b2fc8e05adb9002eec44fc0cf88f9f8be1815fb20149cb5882e9ac281e10fd6f` |
-| `docs/examples/v0.5.1-contracts/delegated-review.json` | `bc64ccdded5c36bafe72c4fad0c4098b7096cb9064fdc611b85e91fa776b28aa` |
-| `docs/examples/v0.5.1-contracts/nominal-layout.json` | `c1819717b553faa0645b1355e5883044c168f5f1a901c2e4b92608d405f18850` |
-| `docs/examples/v0.5.1-contracts/parsing-cases.json` | `3238edc942f0ca6a4c714b204c4b38bb9d6309f7afd1bc665d3587a650fef6d5` |
-| `docs/examples/v0.5.1-contracts/presentation-cases.json` | `621a569a9841e54fdcbdc06188e76ab772a1acf6b3dc768ad8b85db02fa4f492` |
+| `docs/examples/v0.5.1-contracts/claim-archive.json` | `8822913c88c497b74f2f0ac612701f067aaa2ffbbabaf8aaae15e986e6e6eb9e` |
+| `docs/examples/v0.5.1-contracts/decision-survival.json` | `2348a51093a641e9bf4ae7e44021246dcd953ea7bd9835a34c7cfea12f406735` |
+| `docs/examples/v0.5.1-contracts/delegated-review.json` | `c95c4e4ff65e8bb6116e7f66f992b46a96e8205674d382e7371b4b9f4e62cbd0` |
+| `docs/examples/v0.5.1-contracts/nominal-layout.json` | `b31be16bd7e9ed5335455e38cfe0ee684f366a9e0b221b4038dee9d827bcabc8` |
+| `docs/examples/v0.5.1-contracts/parsing-cases.json` | `210cf356968807ffbd81a77f94b4d6994484391938b14359c4c7072f4142f95c` |
+| `docs/examples/v0.5.1-contracts/presentation-cases.json` | `23af75dffc88db4e5584efda68dfcfbe163c16f6890197a79fe5f1e64e1c71dd` |
 | `docs/examples/v0.5.1-contracts/profile-settings.json` | `fc2ad5b5888b411ca1ea53c76c203bef2f45811c072393b0ef271fb58334c095` |
 | `docs/examples/v0.5.1-contracts/reference-setup.json` | `b0ec99dbe6b8608893f8c5dd34ea15d8ea5392a6958bf463a6909c1a3624c514` |
-| `docs/examples/v0.5.1-contracts/review-sheet-cases.json` | `8698ec13278fdc8db5c76506268d97a510dab2ac7a287df44ac59cda72a89395` |
-| `docs/examples/v0.5.1-contracts/review-sheet.csv` | `9145a31a6ab55898eccdae1be52a20d6c3017633787af640f530d450fafe110a` |
-| `docs/examples/v0.5.1-contracts/skip-report.csv` | `0bf281289524b6bfa70fdafc92ef7693609608216aa0624ed79a1caaaace030c` |
-| `docs/examples/v0.5.1-contracts/skip-report.json` | `de6469157e413b8ab4449371fa961bfae7874a10cc752cf8d336cc98eea43ddb` |
+| `docs/examples/v0.5.1-contracts/review-sheet-cases.json` | `53a52af97cfefe6807de4996bce6bf9ffc9a5f252024560640d868bca8d5bec9` |
+| `docs/examples/v0.5.1-contracts/review-sheet.csv` | `21672863bfef8a6097ac0e349fb778898ab5099b19f9b3aebc3f2e182141d852` |
+| `docs/examples/v0.5.1-contracts/skip-report.csv` | `d9b078b1f9ec6eeb1f11a5b2499ef9de18cbeb34970d4556916b818ce5095c53` |
+| `docs/examples/v0.5.1-contracts/skip-report.json` | `db176ce3363f1455b20da70c9874be05d5dba224df72a5c5f686af50b9e8781c` |
 | `docs/examples/v0.5.1-contracts/source-stream.json` | `f0deeb1b99ba4289712c908c8fb33f4938eb02b31d2a4c9a960c28dee6516e5a` |
 
 ### Review
 
-Risk tier: high. `conventional-review` ran with a coordinator, five specialists
-(general, security, integrity, parsing, claims) and a separate outcome check.
+Risk tier: high. The first delivery (`4fb7dd8`) went through `conventional-review` with
+a coordinator, five specialists (general, security, integrity, parsing, claims) and a
+separate outcome check. A later independent acceptance check found two blocking points,
+D6 (one-word parentheses) and D16 (withdrawal of an objection), and several smaller
+ones. This revision answers them and had its own scoped review:
 
-- The coordinator reviewed proposal
-  `203f31ec7f289337d68e22ede42336d59e75b597f760f945b358716f47da92c7` with the
-  payloads above and found no blocking defect. The last edit then applied its three
-  wording fixes in sections 4, 14 and 16. Nobody reviewed the text after that edit.
-- The security reviewer last checked
-  `71b6d5aa393e44ff130fc78e73c6241b72c1f67778b734eeb838afa10808f10b`, the claims
-  reviewer and the outcome check
-  `09594b861211f38096e3496c5e6d623859a3e12e4f91e813ef458f4a60f6f577`. None reported
-  a blocker that is still open.
-- The parsing reviewer rewrote the rules of sections 5 and 6 from the prose and last
-  compared them with
-  `8a408e025b639a2f9e03922dafef18bffa93da4f696a39d0f84690cb3d38e38a`. Since then
-  these sections gained only the deck and tags of nominal notes and a pointer to D30.
-- All blocking findings were fixed. The late ones: decisions of a profile with its
-  own deck name were lost when the tag filter was turned on; agents could not obtain
-  the digests they must submit; a late objection could attach to another wording.
+- The coordinator and the security reviewer checked the exact proposal above,
+  `9db1ba57354256ac55a713070811d37e77401ceddeb60218efe212db7f29bd4c`, with the payloads
+  above, after the last edit. Both said that nothing must change.
+- The parsing and claims reviewers last checked
+  `538304c2bca26b4ad78bc3b28251a41062e19911fee3961d9af44e690212eb9c` with the same
+  payloads. Neither found anything that must change. Two sentences changed after that:
+  a cross-reference in section 6 and one sentence on reports in section 14.
+- The parsing reviewer wrote the rules of sections 5 and 6 again from the prose and
+  found no difference in any example row.
+- The integrity and general reviewers and the outcome check did not see this revision.
+- Blocking findings of this round, all fixed: the proposed spec amendment did not allow
+  every output change that section 4 prescribes; a rejection can also be lost when a
+  parsing setting is turned on; the order of refusal codes could hide a human refusal.
+
+Left for the implementing tasks, no contract change needed:
+
+- T-208: the lexical field `- (dō)`, and which text the report names for
+  `dare, dō, dedī, (dātum)<br>dō = ich gebe`.
+- T-285: a second `delegation reauthorize` run under the same mandate; which code is
+  reported when the newest record belongs to an earlier wording; whether preview still
+  names a refusal that a later acceptance lifted.
 
 ### Checks
 
-- A scratch checker outside the repository ran 855 checks. Every valid example
-  satisfied the proposed rules, and 159 invalid cases failed for the reason they name.
-  27 times, today's readers refused a new record as expected.
-- `git diff --check` reports only the CRLF line ends of the two CSV examples, which
-  the proposed formats require. With `core.whitespace=cr-at-eol` it is clean.
+- A scratch checker outside the repository ran 972 checks. Every valid example
+  satisfied the proposed rules, and 181 invalid cases failed for the reason they name.
+  29 times, today's readers refused a new record as expected.
 - 133 affected contract tests passed. The Ruff, mypy and full pytest chain was not
   run, because no code, test, dependency or configuration changed.
+- `git diff --check` with `core.whitespace=cr-at-eol` is clean. The two CSV examples
+  need CRLF line ends.
 - Design only: no proposed command, reader or parser exists in the product, and
   nothing was imported into Anki. No private source or provider was used.
 
 ### For the maintainer
 
-- D19 recommends adding T-292 as a dependency of T-209. Without it `taskrail next`
-  offers T-209 first, although both change `generation.py`. That task is unchanged.
-- D30 goes beyond the spec's rule on output changes and needs an explicit yes.
+- D19 recommends three new dependencies: T-292 for T-209, T-213 for T-211 and T-295 for
+  T-293. Those tasks are unchanged.
+- D24 and D30 need the spec amendment proposed in section 4, and one acceptance line of
+  T-284 then needs the same exception. The spec and T-284 are unchanged.
+- D31 to D33 are new: separated text on cards, the state of a source stream after a
+  rename or loss, and damaged mandate files.
 - 2026-12-24T01:34:42Z: verification pass

@@ -1,4 +1,274 @@
 {
+ "kept_parentheses": [
+  {
+   "name": "alternative",
+   "lexical": "in|cipere",
+   "principal_parts": "in|cipere, in|cipiō, coepī, coeptum (in|ceptum)",
+   "parts": [
+    {
+     "role": "present_infinitive",
+     "forms": [
+      "in|cipere"
+     ],
+     "alternatives": [],
+     "notes": []
+    },
+    {
+     "role": "present_1s",
+     "forms": [
+      "in|cipiō"
+     ],
+     "alternatives": [],
+     "notes": []
+    },
+    {
+     "role": "perfect_1s",
+     "forms": [
+      "coepī"
+     ],
+     "alternatives": [],
+     "notes": []
+    },
+    {
+     "role": "perfect_passive_participle",
+     "forms": [
+      "coeptum"
+     ],
+     "alternatives": [
+      "in|ceptum"
+     ],
+     "notes": []
+    }
+   ],
+   "fronts": {
+    "completion:present_infinitive": [
+     "Infinitiv: ____",
+     "Präsens, 1. Person Singular: in|cipiō",
+     "Perfekt, 1. Person Singular: coepī",
+     "Partizip Perfekt Passiv (PPP): coeptum"
+    ],
+    "completion:present_1s": [
+     "Infinitiv: in|cipere",
+     "Präsens, 1. Person Singular: ____",
+     "Perfekt, 1. Person Singular: coepī",
+     "Partizip Perfekt Passiv (PPP): coeptum"
+    ],
+    "completion:perfect_1s": [
+     "Infinitiv: in|cipere",
+     "Präsens, 1. Person Singular: in|cipiō",
+     "Perfekt, 1. Person Singular: ____",
+     "Partizip Perfekt Passiv (PPP): coeptum"
+    ],
+    "completion:perfect_passive_participle": [
+     "Infinitiv: in|cipere",
+     "Präsens, 1. Person Singular: in|cipiō",
+     "Perfekt, 1. Person Singular: coepī",
+     "Partizip Perfekt Passiv (PPP): ____"
+    ],
+    "recognition:present_infinitive": [
+     "in|cipere",
+     "in|cipere"
+    ],
+    "recognition:present_1s": [
+     "in|cipiō",
+     "in|cipere"
+    ],
+    "recognition:perfect_1s": [
+     "coepī",
+     "in|cipere"
+    ],
+    "recognition:perfect_passive_participle": [
+     "coeptum",
+     "in|cipere"
+    ]
+   },
+   "back": [
+    "Lemma: in|cipere",
+    "Infinitiv: in|cipere",
+    "Präsens, 1. Person Singular: in|cipiō",
+    "Perfekt, 1. Person Singular: coepī",
+    "Partizip Perfekt Passiv (PPP): coeptum (in|ceptum)"
+   ]
+  },
+  {
+   "name": "grammatical note",
+   "lexical": "amāre",
+   "principal_parts": "amāre, amō, amāvī (Perf.), amātum",
+   "parts": [
+    {
+     "role": "present_infinitive",
+     "forms": [
+      "amāre"
+     ],
+     "alternatives": [],
+     "notes": []
+    },
+    {
+     "role": "present_1s",
+     "forms": [
+      "amō"
+     ],
+     "alternatives": [],
+     "notes": []
+    },
+    {
+     "role": "perfect_1s",
+     "forms": [
+      "amāvī"
+     ],
+     "alternatives": [],
+     "notes": [
+      "Perf."
+     ]
+    },
+    {
+     "role": "perfect_passive_participle",
+     "forms": [
+      "amātum"
+     ],
+     "alternatives": [],
+     "notes": []
+    }
+   ],
+   "fronts": {
+    "completion:present_infinitive": [
+     "Infinitiv: ____",
+     "Präsens, 1. Person Singular: amō",
+     "Perfekt, 1. Person Singular: amāvī",
+     "Partizip Perfekt Passiv (PPP): amātum"
+    ],
+    "completion:present_1s": [
+     "Infinitiv: amāre",
+     "Präsens, 1. Person Singular: ____",
+     "Perfekt, 1. Person Singular: amāvī",
+     "Partizip Perfekt Passiv (PPP): amātum"
+    ],
+    "completion:perfect_1s": [
+     "Infinitiv: amāre",
+     "Präsens, 1. Person Singular: amō",
+     "Perfekt, 1. Person Singular: ____",
+     "Partizip Perfekt Passiv (PPP): amātum"
+    ],
+    "completion:perfect_passive_participle": [
+     "Infinitiv: amāre",
+     "Präsens, 1. Person Singular: amō",
+     "Perfekt, 1. Person Singular: amāvī",
+     "Partizip Perfekt Passiv (PPP): ____"
+    ],
+    "recognition:present_infinitive": [
+     "amāre",
+     "amāre"
+    ],
+    "recognition:present_1s": [
+     "amō",
+     "amāre"
+    ],
+    "recognition:perfect_1s": [
+     "amāvī",
+     "amāre"
+    ],
+    "recognition:perfect_passive_participle": [
+     "amātum",
+     "amāre"
+    ]
+   },
+   "back": [
+    "Lemma: amāre",
+    "Infinitiv: amāre",
+    "Präsens, 1. Person Singular: amō",
+    "Perfekt, 1. Person Singular: amāvī (Perf.)",
+    "Partizip Perfekt Passiv (PPP): amātum"
+   ]
+  },
+  {
+   "name": "alternative in the lexical field",
+   "lexical": "dare (dō)",
+   "principal_parts": "dare, dō, dedī, datum",
+   "parts": [
+    {
+     "role": "present_infinitive",
+     "forms": [
+      "dare"
+     ],
+     "alternatives": [],
+     "notes": []
+    },
+    {
+     "role": "present_1s",
+     "forms": [
+      "dō"
+     ],
+     "alternatives": [],
+     "notes": []
+    },
+    {
+     "role": "perfect_1s",
+     "forms": [
+      "dedī"
+     ],
+     "alternatives": [],
+     "notes": []
+    },
+    {
+     "role": "perfect_passive_participle",
+     "forms": [
+      "datum"
+     ],
+     "alternatives": [],
+     "notes": []
+    }
+   ],
+   "fronts": {
+    "completion:present_infinitive": [
+     "Infinitiv: ____",
+     "Präsens, 1. Person Singular: dō",
+     "Perfekt, 1. Person Singular: dedī",
+     "Partizip Perfekt Passiv (PPP): datum"
+    ],
+    "completion:present_1s": [
+     "Infinitiv: dare",
+     "Präsens, 1. Person Singular: ____",
+     "Perfekt, 1. Person Singular: dedī",
+     "Partizip Perfekt Passiv (PPP): datum"
+    ],
+    "completion:perfect_1s": [
+     "Infinitiv: dare",
+     "Präsens, 1. Person Singular: dō",
+     "Perfekt, 1. Person Singular: ____",
+     "Partizip Perfekt Passiv (PPP): datum"
+    ],
+    "completion:perfect_passive_participle": [
+     "Infinitiv: dare",
+     "Präsens, 1. Person Singular: dō",
+     "Perfekt, 1. Person Singular: dedī",
+     "Partizip Perfekt Passiv (PPP): ____"
+    ],
+    "recognition:present_infinitive": [
+     "dare",
+     "dare"
+    ],
+    "recognition:present_1s": [
+     "dō",
+     "dare"
+    ],
+    "recognition:perfect_1s": [
+     "dedī",
+     "dare"
+    ],
+    "recognition:perfect_passive_participle": [
+     "datum",
+     "dare"
+    ]
+   },
+   "back": [
+    "Lemma: dare (dō)",
+    "Infinitiv: dare",
+    "Präsens, 1. Person Singular: dō",
+    "Perfekt, 1. Person Singular: dedī",
+    "Partizip Perfekt Passiv (PPP): datum"
+   ]
+  }
+ ],
  "note": "Text lines without markup. The segmentation 'd | ō' is synthetic and repeated for every role.",
  "withheld_analysis": [
   {
