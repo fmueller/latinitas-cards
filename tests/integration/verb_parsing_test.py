@@ -604,34 +604,56 @@ def test_a_dash_beside_a_form_refuses_the_note_only_with_usage_notes(parts: str,
         (["; "], "amāre;&lt;b&gt;amō&lt;/b&gt;; amāvī; amātum"),
         (["; "], "amāre; amō; amāvī&nbsp; amātum"),
         (["; "], "amāre;<b>amō</b>; amāvī; amātum &amp;cetera"),  # Read only on closing.
-        ([" — "], "<b>amāre</b>— amō — amāvī — amātum"),
+        ([" — "], "<b>amāre </b>— amō —<i>amāvī</i> — amātum"),  # Only the second cut changes the text.
+        ([" — "], "amāre —<title>amō</title>— amāvī — amātum"),
         ([";"], "amāre;am&#333;amāvī;amātum"),
         ([", ", "; ", ", "], "amāre, amō;<i>amāvī</i>, amātum"),
     ],
 )
-def test_a_separator_never_cuts_markup_open(separators: list[str], parts: str) -> None:
+def test_a_cut_that_changes_the_visible_text_refuses_the_note(separators: list[str], parts: str) -> None:
     for settings in ({}, {"trailing_poet_hint": True, "pipe_alternatives": True}, {"compound_pipes": True}, ALL_ON):
         assert isinstance(parse("amāre", parts, {**settings, "separators": separators}), PrincipalPartParseFailure)
+
+
+@pytest.mark.parametrize(
+    "separators,cut,whole",
+    [
+        # The sign stands outside the tag, but a space of the separator does not.
+        ([" — "], "<b>amāre </b>— amō — amāvī — amātum", "<b>amāre </b> — amō — amāvī — amātum"),
+        ([" — "], "amāre — amō — amāvī<br>— amātum", "amāre — amō — amāvī<br> — amātum"),
+        ([" / "], "amāre / amō<div>/ amāvī / amātum</div>", "amāre / amō<div> / amāvī / amātum</div>"),
+        ([" - "], "<i>amāre </i>- amō - amāvī - amātum", "<i>amāre </i> - amō - amāvī - amātum"),
+        ([", ", " / ", "; "], "amāre, <b>amō </b>/ amāvī; amātum", "amāre, <b>amō </b> / amāvī; amātum"),
+        ([" — "], "<title>amāre </title>— amō<!-- x -->— amāvī — amātum", "amāre — amō — amāvī — amātum"),
+    ],
+)
+def test_a_cut_that_leaves_the_visible_text_intact_keeps_the_note(
+    tmp_path: Path, separators: list[str], cut: str, whole: str
+) -> None:
+    settings = {"separators": separators}
+    exported = []
+    for text in (cut, whole):
+        parts = parse("amāre", text, settings).value.parts
+        assert [part.display for part in parts] == ["amāre", "amō", "amāvī", "amātum"]
+        source, saved = write_deck(tmp_path, [("amāre", text)], settings)
+        exported.append(cards(source, saved, "--approve-scope"))
+    assert exported[0] == exported[1] and len(exported[0]["amāre"]) == 6
 
 
 @pytest.mark.parametrize(
     "separator,cut,corrected",
     [
         ("; ", "amāre;<b>amō</b>; amāvī; amātum", "amāre; <b>amō</b>; amāvī; amātum"),
-        ("; ", "amāre; amō; amāvī&nbsp; amātum", "amāre; amō; amāvī&nbsp;; amātum"),
-        # The sign stands outside the tag, but a space of the separator does not.
-        (" — ", "<b>amāre </b>— amō — amāvī — amātum", "<b>amāre</b> — amō — amāvī — amātum"),
-        (" — ", "amāre — amō — amāvī<br>— amātum", "amāre — amō — amāvī<br> — amātum"),
-        (" / ", "amāre / amō<div>/ amāvī / amātum</div>", "amāre / amō<div> / amāvī / amātum</div>"),
-        (" - ", "<i>amāre </i>- amō - amāvī - amātum", "<i>amāre</i> - amō - amāvī - amātum"),
+        ("; ", "amāre; amō; amāvī&nbsp; amātum", "amāre; amō; amāvī; amātum"),
+        (";", "amāre;am&#333;amāvī;amātum", "amāre;amō;amāvī;amātum"),
+        (" — ", "amāre — amō —<br>amāvī — amātum", "amāre — amō — <br>amāvī — amātum"),
     ],
 )
-def test_writing_the_whole_separator_outside_markup_makes_the_note_readable(
-    separator: str, cut: str, corrected: str
-) -> None:
+def test_following_the_advice_makes_the_note_readable(separator: str, cut: str, corrected: str) -> None:
     settings = {"separators": [separator]}
     failure = parse("amāre", cut, settings)
-    assert failure.code == "separator_mismatch" and "whole separator, including its spaces" in failure.message
+    assert failure.code == "separator_mismatch"
+    assert "Replace such a reference" in failure.message and "whole separator" in failure.message
     parts = parse("amāre", corrected, settings).value.parts
     assert [part.display for part in parts] == ["amāre", "amō", "amāvī", "amātum"]
 
@@ -640,6 +662,9 @@ def test_the_message_names_the_cut_and_uncut_markup_stays_valid() -> None:
     settings = {"separators": ["; "]}
     failure = parse("amāre", "amāre;<b>amō</b>; amāvī; amātum", settings)
     assert failure.code == "separator_mismatch" and "cut a tag" in failure.message
+    # Only the match shows this cut: the open <title> makes ``<div>`` visible in the note, but not in the part.
+    hidden = parse("amāre", "amāre - amō - <title>amāvī&#32;- amātum<title><div>", {"separators": [" - "]})
+    assert isinstance(hidden, PrincipalPartParseFailure) and hidden.code == "separator_mismatch"
     deponent = parse("loquī", "loquī;<b>loquor</b>; locūtus sum", {**settings, "deponent_layouts": True})
     assert isinstance(deponent, PrincipalPartParseFailure)
     for parts in (

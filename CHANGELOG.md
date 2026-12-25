@@ -55,10 +55,9 @@ Notable user-facing changes to Latinitas Cards are documented here.
   ignored and reported.
 - If you exported cards that show `-`, their whole note stops exporting, also with
   `--approve-fresh-import`.
-- **A note makes no cards while a separator cuts its markup open**, as `; ` does in
-  `amāre;<b>amō</b>; …`, which gave the form `b>amō`. Correct its text to get cards again.
-- **This also refuses some notes that v0.5.0 read correctly**, mostly if a tag stands where the
-  separator has a space: `<b>amāre </b>— amō` or `amāvī<br>— amātum` with ` — `. Write the whole
+- **A note makes no cards while a separator cuts its markup open and changes its visible text**, as
+  `; ` does in `amāre;<b>amō</b>; …`, which gave the form `b>amō`. To get cards again, replace
+  a reference that is cut with its character, or `&nbsp;` with a space, and write the whole
   separator, including its spaces, outside tags and character references.
 - After you correct such a note, make every decision on it again. Its earlier rejections no longer
   count, so rejected forms can get their cards back.

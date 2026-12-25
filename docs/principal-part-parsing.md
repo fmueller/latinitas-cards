@@ -15,7 +15,7 @@ semantic contract for that source.
 | Three-part deponents | With `deponent_layouts`, a three-part entry in a four-role profile is read as infinitive, present and perfect if it fits a pattern completely. See below. | The class is only proposed. No fourth role or active form is created. |
 | Reusable separator | A single configured literal separator is reused between every role, for example `(" — ",)` or `(", ")`. | Commas, semicolons, slashes, dashes, and newlines are not accepted as alternatives unless confirmed in the profile. |
 | Position-specific separators | Exactly `role_count - 1` configured literal separators, in order, for example `(", ", "; ", " / ")`. | The parser does not reorder or substitute separators. |
-| Separators and markup | Markup and character references that no separator touches, for example `amāre; <b>amō</b>; …` or `<b>amāre; amō</b>; …`. | If a separator matches partly inside a tag or a character reference, the note is refused in every profile. See [cut markup](#cut-markup). |
+| Separators and markup | Markup and character references that no separator touches, for example `amāre; <b>amō</b>; …` or `<b>amāre; amō</b>; …`. | If a separator matches partly inside a tag or a character reference and this changes the visible text, the note is refused in every profile. See [cut markup](#cut-markup). |
 | Parenthetical notes | Without [`usage_notes`](#usage-notes): balanced parenthetical notes, including nested notes, are excluded from delimiter counting and form candidates. Raw segments retain them for review. Unbalanced notes are withheld. | Separators and alternatives inside notes never supply a form. |
 | Explicit omission | A blank delimited slot is preserved as an omitted role, for example `sum — esse — fui — `. Non-leading omissions return success with `display=None` and `comparison=None`. | The first two roles are required; an explicitly blank leading role returns `incomplete`. |
 | Normalized display | Semantic display text is normalized exactly once in the parser from the raw source value: source markup is flattened structurally, comments and active elements are dropped, entities are decoded exactly once, and whitespace is collapsed per the safe-HTML text contract. A value with no readable text (markup-only such as `<b></b>`, comment-only, or encoded-whitespace-only such as `&nbsp;`) is an omitted role exactly like an explicit blank slot. | Normalization never selects between alternatives, renames a role, or infers a missing form; rendering escapes this text again but never decodes entities a second time. |
@@ -56,39 +56,44 @@ such as `; `, can therefore match a `;` and the `<` of the next tag. v0.5.0 cut 
 `amāre;<b>amō</b>; amāvī; amātum` gave the form `b>amō`. A separator `;` can also match the end
 of a character reference such as `&#333;`.
 
-Such a note is now refused with `separator_mismatch`. It makes no cards until you correct its
-text, for example to `amāre; <b>amō</b>; …`.
-
-**Some notes that v0.5.0 read correctly also lose all their cards.** This happens if
-a tag stands where the separator has a space, or if the match takes in the end of a character
-reference. Write the whole separator, including its spaces, outside tags and character
-references:
+A note is now refused with `separator_mismatch` if such a cut changes its visible text. The parts
+and separators, put together again, must spell the text that the field shows. Spaces do not count.
+A refused note makes no cards until you correct it. Replace a reference that is cut with its
+character, or `&nbsp;` with a space. Write the whole separator, including its spaces, outside tags
+and character references:
 
 | Separator | Refused | Correct |
 |---|---|---|
-| ` — ` | `<b>amāre </b>— amō — …` | `<b>amāre</b> — amō — …` |
-| ` — ` | `… — amāvī<br>— amātum` | `… — amāvī<br> — amātum` |
-| ` / ` | `amāre / amō<div>/ amāvī / …</div>` | `amāre / amō<div> / amāvī / …</div>` |
+| `; ` | `amāre;<b>amō</b>; …` | `amāre; <b>amō</b>; …` |
+| ` — ` | `… — amō —<br>amāvī — …` | `… — amō — <br>amāvī — …` |
 | `; ` | `…; amāvī&nbsp; amātum` | `…; amāvī; amātum` |
+| `;` | `amāre;am&#333;amāvī;…` | `amāre;amō;amāvī;…` |
+
+In the last two rows, the `;` that ends the reference is no separator in the visible text.
+
+A cut that leaves the visible text intact is harmless. These notes are read as in v0.5.0, and
+decisions on them still count: `<b>amāre </b>— amō — …` and `… — amāvī<br>— amātum` with ` — `, or
+`amāre / amō<div>/ amāvī / …</div>` with ` / `.
 
 Profiles with [usage notes](#usage-notes) never cut markup open and refuse
 `amāre;<b>amō</b>; …` for its number of parts.
 
-If you exported cards of such a note, the checkpoint keeps their record and the whole note stops
+If you exported cards of a refused note, the checkpoint keeps their record and the whole note stops
 exporting. While the note is refused, recorded rejections are kept and do not block other
 decisions. An acceptance becomes stale, and a stale entry blocks new decisions in that file, so
 keep a copy of the file and take the entry out first.
 
-**After you correct the text, make every decision on that note again.** The earlier ones,
+**After you correct a refused note, make every decision on that note again.** The earlier ones,
 including rejections, are then stale and no longer count, so a form you rejected can get its
 cards back. Take their entries out of the file in the same way before you record new ones.
 
 ## Usage notes, compound pipes and deponents
 
 `usage_notes`, `compound_pipes` and `deponent_layouts` are off by default. Without them,
-entries are read as in v0.5.0, except that [cut markup](#cut-markup) is refused and that an entry
-the parser cannot read no longer stops the whole deck. `setup` turns each one on or off with an option,
-for example `--usage-notes` or `--no-usage-notes`. Source fields are never changed.
+entries are read as in v0.5.0, except that [cut markup](#cut-markup) is refused if it changes the
+visible text, and that an entry the parser cannot read no longer stops the whole deck. `setup`
+turns each one on or off with an option, for example `--usage-notes` or `--no-usage-notes`. Source
+fields are never changed.
 
 ### Usage notes
 

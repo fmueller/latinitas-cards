@@ -460,6 +460,17 @@ def test_a_refused_note_keeps_its_rejections_and_its_exported_cards(
     assert [entry["base_fingerprint"] for entry in kept[:-1]] == list(fingerprints)
 
 
+def test_a_rejection_from_v0_5_0_still_counts_on_a_note_with_a_harmless_cut(tmp_path: Path) -> None:
+    note: Note = ("n1", "", "amāre", "<b>amāre </b>— amō — amāvī — amātum")
+    source, saved = package(tmp_path, [note], profile({"separators": [" — "]}, **GUID))
+    fingerprint = "e1ee805d4052e9ea0d698ff2ba2e2c3d3faf1392220c90357c4a99cec1e07ce1"  # v0.5.0, for ``amāvī``
+    batch = tmp_path / "batch.json"
+    batch.write_text(json.dumps([{"fingerprint": fingerprint, "status": "withheld", "reviewer": "R", "reason": "x"}]))
+    before = report(source, saved)["notes"][0]["cards"]
+    cli("claims", "record", source, "--profile", saved, "--batch", batch, "--json")
+    assert (before, report(source, saved)["notes"][0]["cards"]) == (6, 4)
+
+
 def test_matching_decisions_are_listed_in_file_order_with_the_digest_of_the_stored_entry(tmp_path: Path) -> None:
     # With its own deck name, a new decision does not store the fingerprint that v0.5.0 would.
     deck = profile(**GUID, target_deck="Eigenes Deck")

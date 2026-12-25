@@ -488,7 +488,7 @@ def _unconfirmed_evidence(evidence: SourceExtraction) -> PrincipalPartParseFailu
 
 
 def _read_confirmed_parts(value: str, layout: PrincipalPartLayout) -> _Reading | PrincipalPartParseFailure:
-    """Read the field without usage-note rules as v0.5.0 does, but refuse what it cut open or could not read."""
+    """Read the field without usage-note rules as v0.5.0 does, but refuse what it could not read and cuts that show."""
     segments = _split_value(value, layout)
     if layout.deponent_layouts and (isinstance(segments, PrincipalPartParseFailure) or len(segments) == 3):
         short = _three_role_layout(layout)
@@ -561,19 +561,25 @@ def _read_segments(
 
 
 def _cuts_markup(value: str, segments: tuple[str, ...], layout: PrincipalPartLayout) -> bool:
-    """Whether a separator between two segments matched partly inside a tag or a character reference."""
+    """Whether a separator matched partly inside a tag or a character reference and this changes the visible text."""
     if "<" not in value and "&" not in value:
         return False
     separators = layout.separators * (len(segments) - 1) if len(layout.separators) == 1 else layout.separators
+    # Each part is read alone, as for a card. If the parts and separators spell the visible text, no cut shows.
+    if _spells(value, [source_html_to_text(segment) for segment in segments], separators):
+        return False
     # Hidden markup counts as spaces, so a match that touches it is not the literal separator.
     if _joined(segments, separators) != value:
         return True
     # Any other match is whole if a neutral character in its place leaves the rest of the text as it is.
     shown = source_html_to_text(_SEPARATOR_MARK.join(segments)).split(_SEPARATOR_MARK)
-    if len(shown) != len(segments):
-        return True
-    text = _joined(shown, [source_html_to_text(separator) for separator in separators])
-    return "".join(text.split()) != "".join(source_html_to_text(value).split())
+    return len(shown) != len(segments) or not _spells(value, shown, separators)
+
+
+def _spells(value: str, parts: Sequence[str], separators: Sequence[str]) -> bool:
+    """Whether the displayed parts and separators give the visible text of the field, apart from spaces."""
+    text = _joined(parts, [source_html_to_text(separator) for separator in separators])
+    return "".join(text.split()) == "".join(source_html_to_text(value).split())
 
 
 def _joined(segments: Sequence[str], separators: Sequence[str]) -> str:
@@ -584,8 +590,9 @@ def _cut_markup(value: str, layout: PrincipalPartLayout) -> PrincipalPartParseFa
     failure = _failure(
         "unsupported",
         "separator_mismatch",
-        "every configured separator stands outside markup tags and character references",
-        "A separator would cut a tag or character reference open. "
+        "no configured separator cuts a markup tag or character reference so that the visible text changes",
+        "A separator would cut a tag or character reference open and change the visible text. "
+        "Replace such a reference with its character, or &nbsp; with a space. "
         "Write the whole separator, including its spaces, outside tags and character references.",
     )
     rules = (*separator_rules(layout), "reject cut markup")
