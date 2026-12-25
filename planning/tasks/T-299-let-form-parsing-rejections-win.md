@@ -101,8 +101,8 @@ an embedded acceptance counts. The second case above covers this too.
 
 ### For the maintainer
 
-Output change 4 in the spec names only withheld cards. Three more effects follow from the
-same rule, and a single stored rejection already had them on v0.5.0. The spec was not edited:
+Three more effects follow from the same rule, and a single stored rejection already had them
+on v0.5.0. On 2026-12-25 the maintainer decided that output change 4 in the spec names them:
 
 - A rejected alternative no longer conflicts with an accepted one, so a card that v0.5.0
   withheld for "Conflicting accepted alternatives" can now be exported.

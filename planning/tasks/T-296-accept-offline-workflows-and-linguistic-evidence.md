@@ -10,6 +10,7 @@ dependencies:
     - T-293-accept-claims-through-reviewed-calibration
     - T-295-bridge-authored-cards-into-delegated-review
     - T-287-enable-disabled-card-slots
+    - T-301-build-the-usual-forms-of-meus-filia-and-dea
 updated_at: "2026-12-22T00:40:00Z"
 ---
 
