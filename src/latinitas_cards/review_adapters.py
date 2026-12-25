@@ -153,7 +153,10 @@ def principal_review(result: PrincipalPartExportResult) -> ReviewState:
 
 def _note_claims(identity: str, record: CanonicalSourceRecord, profile: DeckProfile) -> list[BoundClaim]:
     """Every claim that ``profile`` gives one note; none if it cannot read the note."""
-    parsed = parse_principal_parts(record, profile)
+    try:
+        parsed = parse_principal_parts(record, profile)
+    except ValueError:  # Only an earlier layout: every generated note was read with the current one.
+        return []
     if isinstance(parsed, PrincipalPartParseFailure):
         return []
     bases: list[BoundClaim] = []

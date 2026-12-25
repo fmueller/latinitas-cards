@@ -156,7 +156,8 @@ def test_command_option_wins_over_the_saved_profile_and_preview_names_the_source
         preview = command("preview", tmp_path, *options)
         assert f"{label}{value}; source: {origin}\n" in preview
         assert ("schenken" in generate(tmp_path, *options)["dare"][prompt]) is (value == "show")
-        assert command("generate", tmp_path, "--output", str(tmp_path / "again.csv"), *options).startswith(preview)
+        shared = preview.partition("Source notes not shown above")[0]  # Only preview has the report options.
+        assert command("generate", tmp_path, "--output", str(tmp_path / "again.csv"), *options).startswith(shared)
         assert (tmp_path / "profile.json").read_bytes() == profile
         # The stored meaning stays visible to whoever reviews the preview.
         assert "Meaning: geben &amp; schenken" in preview
@@ -182,7 +183,8 @@ def test_back_option_wins_over_the_saved_profile_and_preview_names_the_manual_st
         preview = command("preview", tmp_path, *options)
         assert "Meaning on completion/recognition fronts: hide; source: saved profile\n" in preview
         assert f"Meaning on card backs: {line}" in preview
-        assert command("generate", tmp_path, "--output", str(tmp_path / "again.csv"), *options).startswith(preview)
+        shared = preview.partition("Source notes not shown above")[0]  # Only preview has the report options.
+        assert command("generate", tmp_path, "--output", str(tmp_path / "again.csv"), *options).startswith(shared)
         assert (tmp_path / "profile.json").read_bytes() == profile
     # Without a meaning there is nothing to disclose, so there is no manual step.
     unmapped = json.loads((tmp_path / "profile.json").read_text())

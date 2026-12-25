@@ -27,6 +27,10 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - Before saving, `setup` lists notes that usage notes, compound pipes or deponent layouts would
   skip, and rejections that would stop counting, also for a new profile next to an existing
   decision file. See `docs/principal-part-parsing.md`.
+- `preview --json`, `--report-table` and `--report-csv PATH` show what became of every source
+  note: productive, fully skipped or out of scope, with the reasons, the refused or separated
+  text and whether the new parsing settings changed the result. The normal preview now says
+  how many notes it leaves out.
 - `setup --reconfigure --no-include-source-tag` removes a saved source-tag filter.
 - Commands that report stale deck, phrase or form-parsing decisions now count stale
   rejections separately; such rejections do not withhold cards. `preview` and `generate`

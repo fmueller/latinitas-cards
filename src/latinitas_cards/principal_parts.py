@@ -579,6 +579,32 @@ def _refusal(
     )
 
 
+def refused_text(failure: PrincipalPartParseFailure, layout: PrincipalPartLayout) -> str:
+    """The text that a failure is about, also if the parser itself names none; empty for an empty field."""
+    if failure.fragment is not None or failure.evidence is None:
+        return failure.fragment or ""
+    raw = failure.evidence.raw
+    refused = raw
+    if failure.code == "extra_separator":
+        separators = layout.separators * (len(layout.roles) - 1) if len(layout.separators) == 1 else layout.separators
+        masked = mask_parenthetical_notes(source_html_boundary_text(raw))
+        refused = (_segment_value(raw, separators, masked) or (raw,))[-1]
+    elif failure.code == "unconfirmed_source_evidence" and layout.usage_notes is not None:
+        # With usage-note rules, only an empty alternative gets here.
+        forms = (form.text for form in read_principal_parts(raw, layout))
+        return next(text for text in forms if "|" in text and not all(part.strip() for part in text.split("|")))
+    elif failure.code == "unconfirmed_source_evidence":
+        segments = _split_value(raw, layout)
+        if not isinstance(segments, PrincipalPartParseFailure):
+            # Parts are read in order, so the first one that adds a refusal is the refused one.
+            refused = next(
+                part
+                for count, part in enumerate(segments, start=1)
+                if extract_segments(raw, segments[:count], layout).candidates is None
+            )
+    return source_html_to_text(refused)
+
+
 def _split_value(value: str, layout: PrincipalPartLayout) -> tuple[str, ...] | PrincipalPartParseFailure:
     expected_separator_count = len(layout.roles) - 1
     separators = layout.separators
@@ -743,4 +769,5 @@ __all__ = [
     "normalize_principal_part_for_comparison",
     "parse_principal_parts",
     "parse_principal_part_value",
+    "refused_text",
 ]

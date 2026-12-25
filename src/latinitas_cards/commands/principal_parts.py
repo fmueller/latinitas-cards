@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import json
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Annotated
@@ -18,6 +19,7 @@ from ..preview_export import (
 from ..profile import DeckProfile, load_profile, resolve_profile
 from ..profile_setup import safe_source_value
 from ..reference_templates import REFERENCE_STYLE_VERSION, manual_back_step
+from ..skip_report import build_skip_report, write_report_csv
 from ..terminology import terminology_report
 
 _MAX_DIAGNOSTIC_ROWS = 50
@@ -103,6 +105,16 @@ MeaningBackOption = Annotated[
     str | None,
     typer.Option(help="Meaning on card backs, for this run: inline or disclosure; the CSV does not install the backs"),
 ]
+JsonReportOption = Annotated[
+    bool, typer.Option("--json", help="Print the complete skip report as JSON instead of the preview; needs --profile")
+]
+CsvReportOption = Annotated[
+    Path | None,
+    typer.Option(help="Write the complete skip report to this CSV file instead of printing the preview"),
+]
+TableReportOption = Annotated[
+    bool, typer.Option("--report-table", help="Print the complete skip report as a table instead of the preview")
+]
 
 
 def run_principal_part_preview(
@@ -122,8 +134,11 @@ def run_principal_part_preview(
     terminology: str | None = None,
     meaning_front: str | None = None,
     meaning_back: str | None = None,
+    json_report: bool = False,
+    csv_report: Path | None = None,
+    table_report: bool = False,
 ) -> None:
-    """Prepare and render a profile-driven preview without writing output."""
+    """Render a profile-driven preview, or the complete skip report instead if one is requested."""
 
     if limit < 0:
         raise ValueError("preview limit must not be negative")
@@ -143,6 +158,9 @@ def run_principal_part_preview(
         meaning_front=meaning_front,
         meaning_back=meaning_back,
     )
+    if json_report or table_report or csv_report is not None:
+        _emit_skip_report(result, recipes, as_json=json_report, as_table=table_report, csv_path=csv_report)
+        return
     render_principal_part_preview(
         result,
         limit=limit,
@@ -150,6 +168,39 @@ def run_principal_part_preview(
         meaning_front_override=meaning_front,
         meaning_back_override=meaning_back,
     )
+    left_out = result.source_entry_count - _notes_shown(result, limit)
+    typer.echo(
+        f"Source notes not shown above: {left_out} of {result.source_entry_count}. "
+        "For one row per note, use --json, --report-csv PATH or --report-table."
+    )
+
+
+def _notes_shown(result: PrincipalPartExportResult, limit: int) -> int:
+    """How many source notes the preview names, as an example, a skip or a manifest review."""
+    shown: set[str | int | None] = {note.provenance.location for note in result.generation.notes[:limit]}
+    shown |= {skip.source_location for skip in result.generation.skips[:_MAX_DIAGNOSTIC_ROWS]}
+    # A row under review has no identity yet, so it is neither a note nor a skip.
+    rows = {review.row_index for review in result.manifest_reviews[:_MAX_DIAGNOSTIC_ROWS]} - {None}
+    return len(shown) + len(rows)
+
+
+def _emit_skip_report(
+    result: PrincipalPartExportResult,
+    recipes: Sequence[str] | None,
+    *,
+    as_json: bool,
+    as_table: bool,
+    csv_path: Path | None,
+) -> None:
+    report = build_skip_report(result, recipes)
+    if csv_path is not None:
+        write_report_csv(report, csv_path, result)
+    if as_json:
+        typer.echo(json.dumps(report.to_machine_readable(), indent=2))
+    else:
+        typer.echo(report.to_table() if as_table else report.summary())
+    if csv_path is not None:
+        typer.echo(f"Skip report: {safe_source_value(str(csv_path), 'report path', limit=4096)}", err=as_json)
 
 
 def run_principal_part_export(
@@ -681,8 +732,13 @@ def preview_impl(
             ),
         ),
     ] = None,
+    json_report: JsonReportOption = False,
+    report_csv: CsvReportOption = None,
+    report_table: TableReportOption = False,
 ) -> None:
     """Preview principal-part cards with --profile, or experimental USFX clozes, without writing output."""
+    if json_report and report_table:
+        raise typer.BadParameter("--json cannot be combined with --report-table.")
     if profile is not None:
         if legacy_note_type is not None and any(not name.strip() for name in legacy_note_type):
             raise typer.BadParameter("--legacy-note-type requires a non-empty note type name.")
@@ -714,6 +770,9 @@ def preview_impl(
                 terminology=terminology,
                 meaning_front=meaning_front,
                 meaning_back=meaning_back,
+                json_report=json_report,
+                csv_report=report_csv,
+                table_report=report_table,
             )
         except (OSError, ValueError) as error:
             typer.echo(f"Error: {safe_source_value(str(error), 'error')}", err=True)
@@ -737,6 +796,9 @@ def preview_impl(
             approve_scope,
             approve_fresh_import,
             legacy_note_type,
+            json_report,
+            report_csv,
+            report_table,
         )
     ):
         raise typer.BadParameter("Profile-only options require --profile.")

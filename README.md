@@ -247,6 +247,20 @@ during `setup` and confirm the proposal. The saved `include_source_tag` requires
 exact source tag match; it does not bypass the verb checks. CSV sources without
 source tags do not match this filter.
 
+To see what became of every source note, ask `preview` for the complete skip report. It
+replaces the short preview and has one row per note, never cut off:
+
+```bash
+latinitas-cards preview --input source.csv --profile .latinitas/profile.json --report-table
+latinitas-cards preview --input source.csv --profile .latinitas/profile.json --json
+latinitas-cards preview --input source.csv --profile .latinitas/profile.json --report-csv skips.csv
+```
+
+Each row gives the outcome, the main reason, other reasons, the refused or separated text and
+whether usage notes, compound pipes and deponent layouts changed the outcome. The
+[parser guide](https://github.com/fmueller/latinitas-cards/blob/main/docs/principal-part-parsing.md)
+explains the columns.
+
 Prepare the generated note type, fields, template, and HTML import setting before the
 first import; the note type keeps a user-owned `Personal Notes` field that generated CSVs
 never contain. For repeat imports, use the same note type with `LatinitasID` as the
@@ -261,7 +275,7 @@ Collections from earlier pre-release Latinitas models are never silently convert
 collections with valuable history or personal annotations, and offers only an explicitly
 approved, backed-up fresh start into a new dedicated note type for disposable data.
 
-Treat setup JSON, terminal previews, generated CSVs, and identity manifests as
+Treat setup JSON, terminal previews, skip reports, generated CSVs, and identity manifests as
 source-derived data: they can contain study text, stable IDs, and provenance. Redact
 them before sharing an issue or other public report.
 

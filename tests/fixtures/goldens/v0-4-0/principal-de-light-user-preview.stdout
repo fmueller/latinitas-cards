@@ -43,3 +43,4 @@ Representative note 1:
   Provenance: csv row 2 a
 Card eligibility reviews:
   checkpoint_confirmation: note=none; source=none; affected keys=none; A committed source scope exists without a prior-export checkpoint; earlier exports cannot …
+Source notes not shown above: 0 of 1. For one row per note, use --json, --report-csv PATH or --report-table.

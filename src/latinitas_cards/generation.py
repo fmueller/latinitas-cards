@@ -37,6 +37,7 @@ from .notes import (
 from .principal_parts import (
     ParsedPrincipalParts,
     PrincipalPartParseFailure,
+    PrincipalPartParseResult,
     PrincipalPartValue,
     normalize_principal_part_for_comparison,
     parse_principal_parts,
@@ -66,6 +67,8 @@ class GenerationSkip:
     evidence: SourceExtraction | None = None
     # The refused text, if the parser can name it.
     fragment: str | None = None
+    # The roles that make no card for this reason, if the note itself is not refused.
+    roles: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,72 +196,14 @@ def generate_learning_object_notes(
             )
             continue
 
-        invalid_tag = _first_invalid_tag(record.source_tags)
+        invalid_tag = tag_refusal(record, source_identity.value)
         if invalid_tag is not None:
-            position, reason = invalid_tag
-            skipped.append(
-                GenerationSkip(
-                    status="unsupported",
-                    code="invalid_source_tags",
-                    message=(
-                        f"The source note has an invalid tag at position {position} containing {reason}; "
-                        "fix the tag in the source deck."
-                    ),
-                    source_identity=source_identity.value,
-                    source_location=record.provenance.location,
-                )
-            )
+            skipped.append(invalid_tag)
             continue
 
-        parsed = parse_principal_parts(record, profile)
-        failure = parsed if isinstance(parsed, PrincipalPartParseFailure) else None
-        # Empty if the lexical field could not be read: then the parser code says why.
-        lexical_entry = (
-            parsed.lexical_entry if isinstance(parsed, PrincipalPartParseFailure) else parsed.value.lexical_entry
-        )
-        lemma = _bare(lexical_entry or "", profile)
-        if (
-            (profile.include_source_tag is not None and profile.include_source_tag not in record.source_tags)
-            or (lemma and not _names_multiple_lexemes(lemma) and not _plausible_verb_lemma(lemma))
-            or (
-                not isinstance(parsed, PrincipalPartParseFailure)
-                and any(
-                    not _plausible_verb_form(part.role, _bare(candidate, profile))
-                    for part in parsed.value.parts
-                    for candidate in part.candidates
-                )
-            )
-        ):
-            skipped.append(
-                GenerationSkip(
-                    status="unsupported",
-                    code="not_a_verb_entry",
-                    message="The entry does not match the source-tag filter or plausible Latin verb forms.",
-                    source_identity=source_identity.value,
-                    source_location=record.provenance.location,
-                    evidence=parsed.evidence,
-                    fragment=None if failure is None else failure.fragment,
-                )
-            )
-            continue
-        if isinstance(parsed, PrincipalPartParseFailure):
-            skipped.append(_parse_failure_skip(parsed, record, source_identity.value))
-            continue
-
-        if _names_multiple_lexemes(lemma):
-            skipped.append(
-                GenerationSkip(
-                    status="ambiguous",
-                    code="multi_object_source",
-                    message=(
-                        "The lexical entry names more than one distinct lexeme; confirm one coherent "
-                        "learning object or review explicit object boundaries. Spelling variants that "
-                        "normalize to one comparison form remain one object."
-                    ),
-                    source_identity=source_identity.value,
-                    source_location=record.provenance.location,
-                )
-            )
+        parsed, refusals = entry_refusals(record, profile, source_identity.value)
+        if refusals or isinstance(parsed, PrincipalPartParseFailure):
+            skipped.append(refusals[0])
             continue
 
         omitted_roles = tuple(part.role for part in parsed.value.parts if part.is_omitted)
@@ -275,6 +220,7 @@ def generate_learning_object_notes(
                     source_identity=source_identity.value,
                     source_location=record.provenance.location,
                     evidence=parsed.value.evidence,
+                    roles=omitted_roles,
                 )
             )
 
@@ -290,6 +236,7 @@ def generate_learning_object_notes(
                     source_identity=source_identity.value,
                     source_location=record.provenance.location,
                     evidence=parsed.value.evidence,
+                    roles=unresolved_roles,
                 )
             )
 
@@ -318,6 +265,7 @@ def generate_learning_object_notes(
                     source_identity=source_identity.value,
                     source_location=record.provenance.location,
                     evidence=parsed.value.evidence,
+                    roles=review_roles,
                 )
             )
         note = _render_note(
@@ -349,6 +297,95 @@ def generate_learning_object_notes(
         source_entry_count=len(records),
         principal_part_comparisons=tuple(comparisons),
     )
+
+
+def entry_refusals(
+    record: CanonicalSourceRecord, profile: DeckProfile, source_identity: str | None
+) -> tuple[PrincipalPartParseResult, tuple[GenerationSkip, ...]]:
+    """Read one entry and give every reason to make no note from it; generation reports only the first."""
+    location = record.provenance.location
+    refusals: list[GenerationSkip] = []
+    parsed = parse_principal_parts(record, profile)
+    failure = parsed if isinstance(parsed, PrincipalPartParseFailure) else None
+    # Empty if the lexical field could not be read: then the parser code says why.
+    lexical_entry = (
+        parsed.lexical_entry if isinstance(parsed, PrincipalPartParseFailure) else parsed.value.lexical_entry
+    )
+    lemma = _bare(lexical_entry or "", profile)
+    multiple = _names_multiple_lexemes(lemma)
+    if (
+        not has_confirmed_tag(record, profile)
+        or (lemma and not multiple and not _plausible_verb_lemma(lemma))
+        or (
+            not isinstance(parsed, PrincipalPartParseFailure)
+            and any(
+                not _plausible_verb_form(part.role, _bare(candidate, profile))
+                for part in parsed.value.parts
+                for candidate in part.candidates
+            )
+        )
+    ):
+        refusals.append(
+            GenerationSkip(
+                status="unsupported",
+                code="not_a_verb_entry",
+                message="The entry does not match the source-tag filter or plausible Latin verb forms.",
+                source_identity=source_identity,
+                source_location=location,
+                evidence=parsed.evidence,
+                fragment=None if failure is None else failure.fragment,
+            )
+        )
+    if failure is not None:
+        refusals.append(
+            GenerationSkip(
+                status=failure.status,
+                code=failure.code,
+                message=failure.message,
+                source_identity=source_identity,
+                source_location=location,
+                evidence=failure.evidence,
+                fragment=failure.fragment,
+            )
+        )
+    if multiple:
+        refusals.append(
+            GenerationSkip(
+                status="ambiguous",
+                code="multi_object_source",
+                message=(
+                    "The lexical entry names more than one distinct lexeme; confirm one coherent "
+                    "learning object or review explicit object boundaries. Spelling variants that "
+                    "normalize to one comparison form remain one object."
+                ),
+                source_identity=source_identity,
+                source_location=location,
+            )
+        )
+    return parsed, tuple(refusals)
+
+
+def tag_refusal(record: CanonicalSourceRecord, source_identity: str | None) -> GenerationSkip | None:
+    """Refuse a note with a tag that cannot be exported safely."""
+    invalid_tag = _first_invalid_tag(record.source_tags)
+    if invalid_tag is None:
+        return None
+    position, reason = invalid_tag
+    return GenerationSkip(
+        status="unsupported",
+        code="invalid_source_tags",
+        message=(
+            f"The source note has an invalid tag at position {position} containing {reason}; "
+            "fix the tag in the source deck."
+        ),
+        source_identity=source_identity,
+        source_location=record.provenance.location,
+    )
+
+
+def has_confirmed_tag(record: CanonicalSourceRecord, profile: DeckProfile) -> bool:
+    """Whether the note passes the tag filter; a profile without one lets every note pass."""
+    return profile.include_source_tag is None or profile.include_source_tag in record.source_tags
 
 
 def _bare(text: str, profile: DeckProfile) -> str:
@@ -384,22 +421,6 @@ def _plausible_verb_lemma(value: str) -> bool:
         _plausible_verb_form("present_1s", variant) or _plausible_verb_form("present_infinitive", variant)
         for variant in _MULTI_OBJECT_SPLIT.split(value)
         if variant.strip()
-    )
-
-
-def _parse_failure_skip(
-    failure: PrincipalPartParseFailure,
-    record: CanonicalSourceRecord,
-    source_identity: str,
-) -> GenerationSkip:
-    return GenerationSkip(
-        status=failure.status,
-        code=failure.code,
-        message=failure.message,
-        source_identity=source_identity,
-        source_location=record.provenance.location,
-        evidence=failure.evidence,
-        fragment=failure.fragment,
     )
 
 
@@ -527,6 +548,9 @@ __all__ = [
     "GenerationSkipStatus",
     "LearningObjectGenerationResult",
     "SINGLE_LEXEME_OBJECT_KEY",
+    "entry_refusals",
     "generate_learning_object_notes",
+    "has_confirmed_tag",
     "profile_digest",
+    "tag_refusal",
 ]

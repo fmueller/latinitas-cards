@@ -139,6 +139,39 @@ In every profile, `-` is never a prompt, an answer or an acceptable claim. Witho
 the text stays as it is. An earlier acceptance of `-` is ignored and reported. If its cards were
 exported, the note stops exporting, with or without `--approve-fresh-import`.
 
+## The skip report
+
+`preview --profile FILE` with `--json`, `--report-table` or `--report-csv PATH` gives one row per
+source note instead of the short preview. The three formats have the same rows and totals and
+never cut anything off. `--report-csv` can be combined with either of the others. It replaces an
+existing file, but never the source, the profile or their state files.
+
+| Column | Content |
+| --- | --- |
+| `source_note`, `location` | The note's identity and its place in the source. Without an identity, both are the location. |
+| `lemma` | The dictionary form without usage notes, or the raw text if the note could not be read |
+| `outcome` | `productive`: at least one card. `fully_skipped`: in scope, but no card. `out_of_scope`: another note type, or without the confirmed source tag |
+| `primary_code`, `related` | The first reason why a fully skipped note has no card, and all other codes, with the affected roles |
+| `fragments` | Separated text with its rule, or the refused text with an empty rule |
+| `word_class` | The class and why it is assumed. The source tag is your filter, not proof of grammar. |
+| `cards` | Eligible cards. The checkpoint can still withhold the note from an export. |
+| `comparison` | `recovered`, `residual`, `newly_skipped` or `unchanged_productive` |
+
+`comparison` runs the current program a second time without usage notes, compound pipes and
+deponent layouts, with the same decisions. It says nothing about an earlier release, so the
+report gives `not_evaluable` for v0.4.0. Rows that wait for scope confirmation or for an identity
+decision are counted as `not_compared`.
+
+A note that is refused as a whole, for example for an invalid tag, lists every reason to refuse
+it, but no codes about single roles.
+
+In the CSV file, `related`, `fragments` and `word_class` are JSON, and a cell that a spreadsheet
+could read as a formula starts with `'`. `--json` also lists `rematched_decisions`: recorded
+decisions that match a current claim although v0.5.0 would treat them as stale. The list can
+include decisions that another one overrides. It can also include decisions recorded after the
+upgrade if the profile changes the default note type, target deck, base tags, selected recipes,
+source-tag filter, `pipe_alternatives` or `trailing_poet_hint`.
+
 ## Structured outcomes
 
 | Status | Example failed assumption | Meaning |

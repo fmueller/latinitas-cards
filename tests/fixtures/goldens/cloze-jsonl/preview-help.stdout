@@ -39,6 +39,11 @@
 │    --legacy-note-type               <str>   Declare a legacy note type from your destination inventory; repeatable.  │
 │                                             The preview is rejected when the profile's generated note type matches   │
 │                                             one                                                                      │
+│    --json                                   Print the complete skip report as JSON instead of the preview; needs     │
+│                                             --profile                                                                │
+│    --report-csv                     <path>  Write the complete skip report to this CSV file instead of printing the  │
+│                                             preview                                                                  │
+│    --report-table                           Print the complete skip report as a table instead of the preview         │
 │    --help                   -h              Show this message and exit.                                              │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
