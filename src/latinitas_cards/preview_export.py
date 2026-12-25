@@ -275,6 +275,20 @@ def prepare_principal_part_export(
     )
 
 
+def source_and_state_files(source: Path) -> tuple[Path, ...]:
+    """The source and its state files at their default names, which a report or export file must never replace.
+
+    Every path that a symlinked source leads through counts, because each can have state files beside it.
+    """
+    paths = [source]
+    while paths[-1].is_symlink():
+        paths.append(paths[-1].parent / paths[-1].readlink())
+    ends = ("", ".latinitas.json", CHECKPOINT_SUFFIX)
+    files = [Path(f"{path}{end}") for path in paths for end in ends]
+    decisions = [sidecar_path(path) for path in paths]
+    return (*files, *decisions, *(Path(f"{path}.lock") for path in decisions))
+
+
 def _resolve_checkpoint_path(source: Path, override: str | Path | None) -> Path:
     return Path(override) if override is not None else Path(f"{source}{CHECKPOINT_SUFFIX}")
 
@@ -944,5 +958,6 @@ __all__ = [
     "PrincipalPartExportResult",
     "deterministic_csv_bytes",
     "prepare_principal_part_export",
+    "source_and_state_files",
     "write_principal_part_csv",
 ]

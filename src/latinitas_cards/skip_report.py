@@ -30,7 +30,7 @@ from .generation import (
     profile_digest,
     tag_refusal,
 )
-from .preview_export import CHECKPOINT_SUFFIX, PrincipalPartExportResult
+from .preview_export import PrincipalPartExportResult, source_and_state_files
 from .principal_parts import (
     PrincipalPartParseFailure,
     PrincipalPartParseResult,
@@ -99,6 +99,8 @@ class SkipReport:
     profile: DeckProfile
     rows: tuple[SkipRow, ...]
     rematched_decisions: tuple[Mapping[str, str], ...]
+    # The source field that supplies the identities. A package uses its note GUIDs, whatever the profile says.
+    identity_field: str | None
 
     def totals(self) -> dict[str, Any]:
         outcomes = Counter(row.outcome for row in self.rows)
@@ -162,30 +164,28 @@ class SkipReport:
         return "\n".join(lines)
 
     def to_table(self) -> str:
-        """The totals and every row in full, safe for a terminal."""
-        mapped = self.profile.fields
-        names = (mapped.lexical_entry_field, mapped.principal_parts_field, self.profile.source_identity.field)
-        source_fields = ", ".join(name for name in names if name is not None)
+        """The totals and every row in full, safe for a terminal.
 
-        def shown(text: str) -> str:
-            return _in_full(text, source_fields)
-
+        Text from a source field with a sensitive name is redacted, but nothing else in its row.
+        """
+        lexical_field = self.profile.fields.lexical_entry_field
+        identity_field = self.identity_field or "identity"
         header = (
             *("source_note", "location", "lemma", "outcome", "primary_code", "related"),
             *("word_class", "cards", "comparison", "fragments"),
         )
         body = [
             (
-                shown(row.source_note),
-                shown(row.location),
-                shown(row.lemma),
+                _in_full(row.source_note, "location" if row.source_note == row.location else identity_field),
+                _in_full(row.location, "location"),
+                _in_full(row.lemma, lexical_field),
                 row.outcome,
                 row.primary_code or "-",
                 _in_full("; ".join(_related_text(item) for item in row.related) or "-", "roles"),
                 _in_full(f"{row.word_class['value'] or '-'} ({row.word_class['basis'] or '-'})", "class"),
                 str(row.cards),
                 row.comparison or "-",
-                shown("; ".join(_fragment_text(item) for item in row.fragments) or "-"),
+                "; ".join(_fragment_text(item) for item in row.fragments) or "-",
             )
             for row in self.rows
         ]
@@ -216,11 +216,12 @@ def build_skip_report(result: PrincipalPartExportResult, recipes: Sequence[str] 
     rows = []
     for record in records:
         location = record.provenance.location
+        name = identities.get(location) or ""
         rows.append(
             _row(
                 record,
                 profile,
-                identities.get(location) or location,
+                name if name.strip() else location,  # A blank source ID is no identity.
                 skips[location],
                 cards.get(location),
                 had_cards=bool(earlier.get(location)),
@@ -228,7 +229,12 @@ def build_skip_report(result: PrincipalPartExportResult, recipes: Sequence[str] 
             )
         )
     notes = {note.latinitas_id: note.provenance.source_identity or "" for note in result.generation.notes}
-    return SkipReport(profile, tuple(rows), tuple(_rematched(item, notes) for item in result.rematched_decisions))
+    return SkipReport(
+        profile=profile,
+        rows=tuple(rows),
+        rematched_decisions=tuple(_rematched(item, notes) for item in result.rematched_decisions),
+        identity_field=identity.field if all(record.source_kind == "csv" for record in records) else None,
+    )
 
 
 def entry_sha256(entry: StoredDecision) -> str:
@@ -243,17 +249,9 @@ def escape_cell(text: str) -> str:
 
 def write_report_csv(report: SkipReport, target: Path, result: PrincipalPartExportResult) -> None:
     """Write or replace the CSV report, but none of the files that belong to the source."""
-    source = result.source_path
-    decisions = sidecar_path(source)
-    state = (
-        Path(f"{source}.latinitas.json"),
-        Path(f"{source}{CHECKPOINT_SUFFIX}"),
-        decisions,
-        Path(f"{decisions}.lock"),
-    )
     named = (result.profile_path, result.manifest_path, result.checkpoint_path)
     try:
-        reject_aliases(target, (source, *state, *(path for path in named if path is not None)))
+        reject_aliases(target, (*source_and_state_files(result.source_path), *(p for p in named if p is not None)))
         atomic_replace(target, report.to_csv())
     except ContractError as error:
         raise ValueError(f"The skip report was not written: {error}") from error
@@ -308,7 +306,7 @@ def _row(
     primary = None if cards else ordered.pop(0)
     tag = profile.include_source_tag
     return SkipRow(
-        source_note=location if "source_identity_unresolved" in codes else identity,
+        source_note=identity,
         location=location,
         lemma=lemma,
         outcome="productive" if cards else "fully_skipped",
@@ -439,9 +437,12 @@ def _related_text(item: Mapping[str, Any]) -> str:
 
 
 def _fragment_text(item: Mapping[str, object]) -> str:
+    """One fragment, safe for a terminal; only its text comes from the source field."""
+    field = _in_full(str(item["field"]), "field")
+    text = _in_full(str(item["text"]), str(item["field"]))
     if item["rule"] is None:
-        return f"{item['field']}: refused: {item['text']}"
-    return f"{item['field']}, part {item['position']}: {item['text']} [{item['rule']}]"
+        return f"{field}: refused: {text}"
+    return f"{field}, part {item['position']}: {text} [{item['rule']}]"
 
 
 def _width(text: str) -> int:

@@ -307,6 +307,11 @@ def test_a_row_without_a_usable_identity_is_named_by_its_location(tmp_path: Path
         ("row 3", "residual"),
     ]
 
+    # Also if the ID is only spaces and the note is out of scope.
+    source, saved = write_csv(tmp_path, [("   ", *AMARE, "lieben")], profile(include_source_tag="Verb"))
+    (outside,) = report(source, saved)["notes"]
+    assert (outside["source_note"], outside["outcome"]) == ("row 2", "out_of_scope")
+
 
 def test_an_entry_that_only_the_old_parsing_cannot_read_does_not_stop_the_report(tmp_path: Path) -> None:
     deck = profile({**ALL_ON, "trailing_poet_hint": True}, **GUID)
@@ -428,6 +433,62 @@ def test_matching_decisions_are_listed_in_file_order_with_the_digest_of_the_stor
         (4, "unchanged_productive"),
         (8, "unchanged_productive"),
     ]
+
+
+def test_a_report_never_replaces_state_files_beside_a_linked_source(tmp_path: Path) -> None:
+    for name in ("real", "middle"):
+        (tmp_path / name).mkdir()
+    source, saved = write_csv(tmp_path / "real", [("n1", *AMARE, "lieben")], profile())
+    middle, link = tmp_path / "middle/m.csv", tmp_path / "link.csv"
+    middle.symlink_to("../real/source.csv")
+    link.symlink_to("middle/m.csv")
+    for path in (source, middle, link):
+        for end in (".latinitas.json", ".latinitas-cards.json", ".claims.json", ".claims.json.lock"):
+            target = Path(f"{path}{end}")
+            assert "skip report" in preview(link, saved, "--report-csv", target, exit_code=2)
+            assert not target.exists()
+    decisions = Path(f"{source}.claims.json")
+    decisions.write_text("recorded")
+    assert "skip report" in preview(link, saved, "--report-csv", decisions, exit_code=2)
+    assert decisions.read_text() == "recorded"
+    preview(link, saved, "--report-csv", tmp_path / "real/report.csv")
+
+
+def test_the_table_redacts_only_text_from_a_field_with_a_sensitive_name(tmp_path: Path) -> None:
+    redacted = "[redacted sensitive source field]"
+    rows = [("n1", "dare (+ Dat.)", "dare, dō (+ Akk.), dedī, datum"), ("", "decet", "decet, \x1bdecuit")]
+
+    def lines(*names: str) -> list[str]:
+        source, saved = tmp_path / "source.csv", tmp_path / "profile.json"
+        with source.open("w", newline="", encoding="utf-8") as stream:
+            csv.writer(stream).writerows([names, *rows])
+        mapped = {**BASE["fields"], "lexical_entry_field": names[1], "principal_parts_field": names[2]}
+        mapped["meaning_field"] = None
+        profile(fields=mapped, source_identity={"strategy": "source_id_field", "field": names[0]}).save(saved)
+        Path(f"{source}.latinitas.json").unlink(missing_ok=True)
+        Path(f"{source}.latinitas-cards.json").unlink(missing_ok=True)
+        cli("generate", "--input", source, "--profile", saved, "--output", tmp_path / "o.csv", "--approve-scope")
+        return preview(source, saved, "--report-table").splitlines()[-2:]
+
+    first, second = lines("ID", "Latein Token", "For\x1bmen")
+    assert re.match(rf"n1 +row 2 +{re.escape(redacted)} +productive ", first)
+    assert f"Latein Token, part 0: {redacted} [" in first and r"For\x1bmen, part 2: (+ Akk.) [" in first
+    assert re.match(rf"row 3 +row 3 +{re.escape(redacted)} ", second)
+    assert r"For\x1bmen: refused: decet, \x1bdecuit" in second
+
+    first, second = lines("ID", "Latein", "Formen Token")
+    assert re.match(r"n1 +row 2 +dare +productive ", first)
+    assert "Latein, part 0: (+ Dat.) [" in first and f"Formen Token, part 2: {redacted} [" in first
+    assert second.endswith(f"Formen Token: refused: {redacted}")
+
+    first, second = lines("ID Token", "Latein", "Formen")
+    assert re.match(rf"{re.escape(redacted)} +row 2 +dare ", first)
+    assert re.match(r"row 3 +row 3 +decet ", second)
+
+    # A package names its notes by GUID, so the field supplies no text.
+    deck = profile(source_identity={"strategy": "source_id_field", "field": "ID Token"})
+    source, saved = package(tmp_path, [("n1", "", *AMARE)], deck)
+    assert re.match(r"n1 +note 2 +amāre ", preview(source, saved, "--report-table").splitlines()[-1])
 
 
 def test_a_report_never_replaces_the_files_it_was_made_from(tmp_path: Path) -> None:

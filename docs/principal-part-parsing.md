@@ -144,7 +144,9 @@ exported, the note stops exporting, with or without `--approve-fresh-import`.
 `preview --profile FILE` with `--json`, `--report-table` or `--report-csv PATH` gives one row per
 source note instead of the short preview. The three formats have the same rows and totals and
 never cut anything off. `--report-csv` can be combined with either of the others. It replaces an
-existing file, but never the source, the profile or their state files.
+existing file, but never the source, the profile or their state files, also if `--input` is a
+symlink. In the table, text from a source field whose name looks sensitive, such as `Token`, is
+redacted.
 
 | Column | Content |
 | --- | --- |
@@ -163,7 +165,8 @@ report gives `not_evaluable` for v0.4.0. Rows that wait for scope confirmation o
 decision are counted as `not_compared`.
 
 A note that is refused as a whole, for example for an invalid tag, lists every reason to refuse
-it, but no codes about single roles.
+it, but no codes about single roles. A row that waits for scope confirmation or for an identity
+decision lists only that one code and no fragments.
 
 In the CSV file, `related`, `fragments` and `word_class` are JSON, and a cell that a spreadsheet
 could read as a formula starts with `'`. `--json` also lists `rematched_decisions`: recorded
