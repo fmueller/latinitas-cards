@@ -36,6 +36,8 @@ role/layout contracts. Own profile routing and card/template consumers after par
 - Register the nominal layout as a managed layout. A nominal export passes managed
   capture and planning on synthetic data, and existing layouts are still recognized.
 - Apply the Meaning settings to nominal cards as the approved contract states.
+- In the skip report, a nominal note that is refused as a whole lists every reason to refuse
+  it, but no codes about single roles, as the spec says for verbs.
 
 ## Verification Notes
 

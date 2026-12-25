@@ -25,6 +25,13 @@ v0.5.0 and bcb243b behave the same:
 The task runs after T-292, whose report must show the refused text, and before T-209. It owns
 `principal_parts.py`, `usage_notes.py` and `source_extraction.py` during that time.
 
+Two small points from the check of T-292 belong to it as well:
+
+- `generate --output` can overwrite recorded decisions if `--input` is a symbolic link. With
+  `link.csv -> real/s.csv` and `--output real/s.csv.claims.json` it exits 0 and replaces the
+  decision file, its lock or the identity file. v0.5.0 does the same.
+- The help of `preview` says "without writing output", but `--report-csv` writes a file.
+
 ## Acceptance
 
 - With `usage_notes` on, a part whose ` / ` forms include one that is only `-` is refused with
@@ -42,8 +49,13 @@ The task runs after T-292, whose report must show the refused text, and before T
 - An earlier rejection on a refused note does not get lost or block recording, as T-208 built
   it. If cards of a refused note were already exported, the existing checkpoint review
   withholds the whole note.
-- All other entries keep their parsing, evidence, fingerprints and exported bytes, and the
-  goldens stay unchanged.
+- `generate --output` refuses the state files beside the resolved source as well as those
+  beside the path as given: identity file, checkpoint, decision file and its lock. It exits 2
+  and leaves them unchanged. Use one shared rule with `preview --report-csv`. Every other
+  target works as before.
+- The help of `preview` says "without exporting cards" instead of "without writing output".
+- All other entries keep their parsing, evidence, fingerprints and exported bytes. Of the
+  goldens, only the help text of `preview` and its hash in `CAPTURE` change.
 
 ## Verification Notes
 
@@ -61,5 +73,8 @@ cards until their text is corrected. Run the mandatory ruff → mypy → pytest 
   task for all three as recommended, after T-292". The question said that affected notes make
   no cards until they are corrected, and that notes already exported stop exporting. An agent
   recorded this decision; it did not make it.
+- On the same day the maintainer answered "Yes to all three as recommended" in that thread. This
+  covers the two points from T-292 above. The third answer keeps T-292's behaviour that a note
+  refused as a whole lists no codes about single roles.
 - The first case goes beyond section 6 of the contract approved in T-207, which speaks only of
   a part that is only `-`. The rest of section 6 applies, and the contract file stays unchanged.
