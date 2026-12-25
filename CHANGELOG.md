@@ -19,7 +19,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - `managed capture` names the card backs it found on stderr, and `managed plan` reports
   backs that differ from the profile. Content updates work with any backs.
 - `setup --usage-notes` separates usage text such as `+ Dat.` from the forms, so these notes
-  can make cards. A note with text that no rule recognizes is skipped, and the text is named.
+  can make cards. A note with text that no rule recognizes, or with `-` beside a form as in
+  `- / fuī`, is skipped and the text is named. It makes no cards until you correct its text.
 - `setup --compound-pipes` reads `|` inside a word, as in `ab|sūmere`, as a compound marker.
 - `setup --deponent-layouts` reads three-part deponent and semi-deponent entries such as
   `loquī, loquor, locūtus sum`. They make cards once you accept their verb class.
@@ -54,6 +55,10 @@ Notable user-facing changes to Latinitas Cards are documented here.
   ignored and reported.
 - If you exported cards that show `-`, their whole note stops exporting, also with
   `--approve-fresh-import`.
+- **A note makes no cards while a separator cuts its markup open**, as `; ` does in
+  `amāre;<b>amō</b>; …`, which gave the form `b>amō`. Correct its text to get cards again.
+- If you exported cards of such a note, the whole note stops exporting. An earlier acceptance on
+  it becomes stale and blocks new decisions; see `docs/principal-part-parsing.md`.
 - A rejection keeps withholding its role when a new parsing setting changes the form, until
   you decide on the new form. An acceptance of the old form becomes stale. A rejection
   recorded with usage notes, compound pipes or `pipe_alternatives` on can stop counting when
@@ -79,6 +84,10 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 - With position-specific separators such as `; `, one entry like `ōdī&nbsp;(Perf.)` no longer
   stops `setup`, `preview` and `generate` for the whole deck. Only that entry is skipped.
+- An entry such as `dedī (selten<br>Perf.)<div>poet.</div>` no longer stops the whole deck with
+  `trailing_poet_hint`. Only that note is skipped, and it makes no cards until you correct its text.
+- `generate --output` no longer replaces the recorded decisions or other state files beside the
+  real source when `--input` is a symbolic link. It exits 2 instead.
 - `pipeline resume` reuses the matching reconciled export and its manual handoffs
   instead of writing duplicate cards or failing on the existing CSV.
 - `managed capture` keeps your own CSS and card backs, such as left alignment or a

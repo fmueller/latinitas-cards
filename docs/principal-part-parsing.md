@@ -15,6 +15,7 @@ semantic contract for that source.
 | Three-part deponents | With `deponent_layouts`, a three-part entry in a four-role profile is read as infinitive, present and perfect if it fits a pattern completely. See below. | The class is only proposed. No fourth role or active form is created. |
 | Reusable separator | A single configured literal separator is reused between every role, for example `(" — ",)` or `(", ")`. | Commas, semicolons, slashes, dashes, and newlines are not accepted as alternatives unless confirmed in the profile. |
 | Position-specific separators | Exactly `role_count - 1` configured literal separators, in order, for example `(", ", "; ", " / ")`. | The parser does not reorder or substitute separators. |
+| Separators and markup | Markup and character references that no separator touches, for example `amāre; <b>amō</b>; …` or `<b>amāre; amō</b>; …`. | If a separator matches partly inside a tag or a character reference, the note is refused in every profile. See [cut markup](#cut-markup). |
 | Parenthetical notes | Without [`usage_notes`](#usage-notes): balanced parenthetical notes, including nested notes, are excluded from delimiter counting and form candidates. Raw segments retain them for review. Unbalanced notes are withheld. | Separators and alternatives inside notes never supply a form. |
 | Explicit omission | A blank delimited slot is preserved as an omitted role, for example `sum — esse — fui — `. Non-leading omissions return success with `display=None` and `comparison=None`. | The first two roles are required; an explicitly blank leading role returns `incomplete`. |
 | Normalized display | Semantic display text is normalized exactly once in the parser from the raw source value: source markup is flattened structurally, comments and active elements are dropped, entities are decoded exactly once, and whitespace is collapsed per the safe-HTML text contract. A value with no readable text (markup-only such as `<b></b>`, comment-only, or encoded-whitespace-only such as `&nbsp;`) is an omitted role exactly like an explicit blank slot. | Normalization never selects between alternatives, renames a role, or infers a missing form; rendering escapes this text again but never decodes entities a second time. |
@@ -48,10 +49,28 @@ Failures withhold the whole entry as `not_a_verb_entry`. These are plausibility
 checks, not dictionary verification. An optional `include_source_tag` profile value
 also requires an exact source-tag match and is shown for confirmation during setup.
 
+## Cut markup
+
+Hidden markup counts as spaces when the parser looks for separators. A separator with a space,
+such as `; `, can therefore match a `;` and the `<` of the next tag. v0.5.0 cut the tag open:
+`amāre;<b>amō</b>; amāvī; amātum` gave the form `b>amō`. A separator `;` can also match the end
+of a character reference such as `&#333;`.
+
+Such a note is now refused with `separator_mismatch`. It makes no cards until you correct its
+text, for example to `amāre; <b>amō</b>; …`. This also holds if v0.5.0 happened to read the note
+correctly, as in `amāvī&nbsp; amātum`. Profiles with [usage notes](#usage-notes) never cut markup
+open and refuse the example for its number of parts.
+
+If you exported cards of such a note, the checkpoint keeps their record and the whole note stops
+exporting. Recorded rejections are kept and do not block other decisions. An acceptance becomes
+stale, and a stale entry blocks new decisions in that file, so keep a copy of the file and take
+the entry out first.
+
 ## Usage notes, compound pipes and deponents
 
-`usage_notes`, `compound_pipes` and `deponent_layouts` are off by default, and a profile
-without them reads every entry as before. `setup` turns each one on or off with an option,
+`usage_notes`, `compound_pipes` and `deponent_layouts` are off by default. Without them,
+entries are read as in v0.5.0, except that [cut markup](#cut-markup) is refused and that an entry
+the parser cannot read no longer stops the whole deck. `setup` turns each one on or off with an option,
 for example `--usage-notes` or `--no-usage-notes`. Source fields are never changed.
 
 ### Usage notes
@@ -77,7 +96,10 @@ appears on neither side of a card. Other parentheses are kept or refused:
 | Anything else, such as `(selten)` or `(tetuli)` | The note is skipped with `ambiguous_annotation`, and the message names the text |
 
 Kept parentheses appear only on the back, because on a front they could give the answer away.
-A part that is only `-` is an absent form.
+A part that is only `-` is an absent form. A part that lists `-` beside a form, such as
+`- / fuī` or `futūrum / -`, is refused with `ambiguous_annotation`, because it is unclear whether
+the form exists. The note makes no cards until you correct its text. Without usage notes, such a
+part is read as before.
 
 ### Compound pipes
 
@@ -138,6 +160,13 @@ role order, field, language or identity setting makes decisions stale, as before
 In every profile, `-` is never a prompt, an answer or an acceptable claim. Without usage notes
 the text stays as it is. An earlier acceptance of `-` is ignored and reported. If its cards were
 exported, the note stops exporting, with or without `--approve-fresh-import`.
+
+## The `poet.` line
+
+With `trailing_poet_hint` and without usage notes, a line break inside parentheses is no boundary
+for a `poet.` line. An entry such as `dedī (selten<br>Perf.)<div>poet.</div>` is skipped with
+`unconfirmed_source_evidence`. It used to stop `setup`, `preview`, `generate` and `claims list`
+for the whole deck. With usage notes, `(selten<br>Perf.)` is refused as `ambiguous_annotation`.
 
 ## The skip report
 

@@ -275,18 +275,21 @@ def prepare_principal_part_export(
     )
 
 
-def source_and_state_files(source: Path) -> tuple[Path, ...]:
-    """The source and its state files at their default names, which a report or export file must never replace.
+def protected_files(result: PrincipalPartExportResult) -> tuple[Path, ...]:
+    """The source, the profile and every state file, which a report or export file must never replace.
 
-    Every path that a symlinked source leads through counts, because each can have state files beside it.
+    State files count at their default names and where an option puts them. Every path that a symlinked
+    source leads through counts, because each can have state files beside it.
     """
-    paths = [source]
+    paths = [result.source_path]
     while paths[-1].is_symlink():
         paths.append(paths[-1].parent / paths[-1].readlink())
     ends = ("", ".latinitas.json", CHECKPOINT_SUFFIX)
     files = [Path(f"{path}{end}") for path in paths for end in ends]
     decisions = [sidecar_path(path) for path in paths]
-    return (*files, *decisions, *(Path(f"{path}.lock") for path in decisions))
+    named = (result.profile_path, result.manifest_path, result.checkpoint_path)
+    locks = (Path(f"{path}.lock") for path in decisions)
+    return (*files, *decisions, *locks, *(path for path in named if path is not None))
 
 
 def _resolve_checkpoint_path(source: Path, override: str | Path | None) -> Path:
@@ -611,13 +614,7 @@ def write_principal_part_csv(
         and not _same_path(profile_override, result.profile_path)
     ):
         raise PrincipalPartExportError("The profile path override must match the prepared profile path.")
-    protected_paths = (
-        result.source_path,
-        result.profile_path,
-        profile_override,
-        result.manifest_path,
-        result.checkpoint_path,
-    )
+    protected_paths = (*protected_files(result), profile_override)
     if any(path is not None and _same_path(destination, path) for path in protected_paths):
         raise PrincipalPartExportError("The output path must not overwrite the input, profile, or state.")
     _validate_regular_file_destination("output", destination)
@@ -958,6 +955,6 @@ __all__ = [
     "PrincipalPartExportResult",
     "deterministic_csv_bytes",
     "prepare_principal_part_export",
-    "source_and_state_files",
+    "protected_files",
     "write_principal_part_csv",
 ]

@@ -736,7 +736,7 @@ def preview_impl(
     report_csv: CsvReportOption = None,
     report_table: TableReportOption = False,
 ) -> None:
-    """Preview principal-part cards with --profile, or experimental USFX clozes, without writing output."""
+    """Preview principal-part cards with --profile, or experimental USFX clozes, without exporting cards."""
     if json_report and report_table:
         raise typer.BadParameter("--json cannot be combined with --report-table.")
     if profile is not None:

@@ -45,7 +45,8 @@ class ReviewState:
     # The claim that each stored rejection is about, by its position in the decision file.
     rejected_claims: Mapping[int, BoundClaim] = field(default_factory=dict)
 
-    # Claims that earlier parsing settings gave notes that the current ones refuse.
+    # Claims on notes that make none now: those of earlier parsing settings, and those that the parser
+    # read before it refused the note.
     refused: tuple[BoundClaim, ...] = ()
 
     @property
@@ -142,22 +143,26 @@ def principal_review(result: PrincipalPartExportResult) -> ReviewState:
         if profile.include_source_tag is not None and profile.include_source_tag not in record.source_tags:
             continue
         identity = derive_latinitas_id(skip.source_identity, SINGLE_LEXEME_OBJECT_KEY, source_scope=result.source_scope)
-        for layout in earlier_layouts(profile.principal_parts):
+        # The current layout gives claims only if the note was refused after it had been read.
+        parsed = parse_principal_parts(record, profile)
+        own = isinstance(parsed, PrincipalPartParseFailure) and parsed.refused_reading is not None
+        layouts = ((profile.principal_parts,) if own else ()) + tuple(earlier_layouts(profile.principal_parts))
+        for layout in layouts:
             for bound in _note_claims(identity, record, profile.model_copy(update={"principal_parts": layout})):
                 claim = bound.claim
-                # Claims on the same form have the same fingerprints under every layout.
-                form = (claim.candidate_id, claim.kind, claim.candidate_text, claim.alternatives, claim.supported)
+                # Claims on the same form have the same fingerprints under every layout, unless only one of
+                # them leaves the role unresolved, as for ``ab|x`` without compound pipes.
+                same = (claim.candidate_text, claim.alternatives, claim.supported, bound.authorable)
+                form = (claim.candidate_id, claim.kind, *same)
                 refused.setdefault(form, bound)
     return review_state(tuple(bases), result.source_path, tuple(refused.values()))
 
 
 def _note_claims(identity: str, record: CanonicalSourceRecord, profile: DeckProfile) -> list[BoundClaim]:
-    """Every claim that ``profile`` gives one note; none if it cannot read the note."""
-    try:
-        parsed = parse_principal_parts(record, profile)
-    except ValueError:  # Only an earlier layout: every generated note was read with the current one.
-        return []
-    if isinstance(parsed, PrincipalPartParseFailure):
+    """Every claim that ``profile`` gives one note, also if it refuses what it read; none if it cannot read it."""
+    result = parse_principal_parts(record, profile)
+    parsed = result.refused_reading if isinstance(result, PrincipalPartParseFailure) else result.value
+    if parsed is None:
         return []
     bases: list[BoundClaim] = []
     meaning = record.fields.get(profile.fields.meaning_field or "", "")
@@ -167,21 +172,21 @@ def _note_claims(identity: str, record: CanonicalSourceRecord, profile: DeckProf
         "1",
         record.fields[profile.fields.principal_parts_field],
     )
-    if parsed.value.verb_class is not None:
+    if parsed.verb_class is not None:
         claim = Claim(
             candidate_id=f"{identity}:{VERB_CLASS_FEATURE}",
-            candidate_text=class_claim_text(parsed.value),
+            candidate_text=class_claim_text(parsed),
             kind="label",
-            value=parsed.value.verb_class,
+            value=parsed.verb_class,
             analyzer="confirmed-source/v1",
             evidence=(source_evidence,),
             profile=profile,
             profile_version=VERB_CLASS_CLAIM_VERSION,
-            alternatives=parsed.value.class_forms,
-            extraction=parsed.value.evidence,
+            alternatives=parsed.class_forms,
+            extraction=parsed.evidence,
         )
         bases.append(BoundClaim(identity, VERB_CLASS_FEATURE, claim))
-    for part in parsed.value.parts:
+    for part in parsed.parts:
         if part.is_omitted or part.display is None:
             continue
         for kind in ("label", "segmentation", "explanation", "translation"):
@@ -209,7 +214,7 @@ def _note_claims(identity: str, record: CanonicalSourceRecord, profile: DeckProf
                 profile_version=ROLE_CLAIM_VERSION,
                 alternatives=part.candidates,
                 supported=kind == "label" and not part.unresolved,
-                extraction=parsed.value.evidence,
+                extraction=parsed.evidence,
             )
             bases.append(BoundClaim(identity, part.role, claim, authorable=not part.unresolved))
     return bases

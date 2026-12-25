@@ -72,11 +72,11 @@ def extract_segments(raw: str, segments: tuple[str, ...], layout: PrincipalPartL
         lines = text.split("\n")
         if len(lines) > 1 and layout.trailing_poet_hint:
             raw_lines = re.split(r"<br\s*/?>|\n", segment, flags=re.IGNORECASE)
-            if (
-                len(raw_lines) != 2
-                or re.sub(r"[^\S\n]+", " ", mask_parenthetical_notes(source_html_to_text(raw_lines[0]))).strip()
-                != lines[0]
-            ):
+            try:
+                first_line = mask_parenthetical_notes(source_html_to_text(raw_lines[0]))
+            except ValueError:  # The line break is inside parentheses, so it is no hint boundary.
+                first_line = ""
+            if len(raw_lines) != 2 or re.sub(r"[^\S\n]+", " ", first_line).strip() != lines[0]:
                 return SourceExtraction(
                     raw,
                     layout.roles,

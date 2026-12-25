@@ -574,3 +574,83 @@ def test_separated_text_keeps_its_raw_source(parts: str, forms: list[str], raw: 
 def test_text_that_no_rule_covers_refuses_the_note(parts: str, code: str, fragment: str) -> None:
     failure = parse("dare", parts, {**ALL_ON, "trailing_poet_hint": True})
     assert (failure.code, failure.fragment) == (code, fragment)
+
+
+@pytest.mark.parametrize(
+    "parts,fragment",
+    [
+        ("- / esse, sum, fuī, -", "- / esse"),
+        ("esse, sum / -, fuī, -", "sum / -"),
+        ("esse, sum, -&nbsp;/ fuī (Perf.), -", "- / fuī"),
+        ("esse, sum, fuī, <i>futūrum</i> / <b>-</b><br>+ Dat.", "futūrum / -"),
+        ("esse, sum, fuī / - / fuit, -", "fuī / - / fuit"),
+        ("loquī, loquor, - / locūtus sum", "- / locūtus sum"),
+        ("esse, -, - / fuī, -", "- / fuī"),
+        ("ab | esse, sum, - / fuī, -", "- / fuī"),
+    ],
+)
+def test_a_dash_beside_a_form_refuses_the_note_only_with_usage_notes(parts: str, fragment: str) -> None:
+    failure = parse("esse", parts)
+    assert (failure.code, failure.fragment, failure.field) == ("ambiguous_annotation", fragment, "principal_parts")
+    if parts.count(",") == 3 and "|" not in parts:
+        assert fragment in [(part.display or "").split("\n")[0] for part in parse("esse", parts, {}).value.parts]
+
+
+@pytest.mark.parametrize(
+    "separators,parts",
+    [
+        (["; "], "amāre;<b>amō</b>; amāvī; amātum"),
+        (["; "], "amāre;<!-- x -->amō; amāvī; amātum"),
+        (["; "], "amāre;&lt;b&gt;amō&lt;/b&gt;; amāvī; amātum"),
+        (["; "], "amāre; amō; amāvī&nbsp; amātum"),
+        (["; "], "amāre;<b>amō</b>; amāvī; amātum &amp;cetera"),  # Read only on closing.
+        ([" — "], "<b>amāre</b>— amō — amāvī — amātum"),
+        ([";"], "amāre;am&#333;amāvī;amātum"),
+        ([", ", "; ", ", "], "amāre, amō;<i>amāvī</i>, amātum"),
+    ],
+)
+def test_a_separator_never_cuts_markup_open(separators: list[str], parts: str) -> None:
+    for settings in ({}, {"trailing_poet_hint": True, "pipe_alternatives": True}, {"compound_pipes": True}, ALL_ON):
+        assert isinstance(parse("amāre", parts, {**settings, "separators": separators}), PrincipalPartParseFailure)
+
+
+def test_the_message_names_the_cut_and_uncut_markup_stays_valid() -> None:
+    settings = {"separators": ["; "]}
+    failure = parse("amāre", "amāre;<b>amō</b>; amāvī; amātum", settings)
+    assert failure.code == "separator_mismatch" and "cut a tag" in failure.message
+    deponent = parse("loquī", "loquī;<b>loquor</b>; locūtus sum", {**settings, "deponent_layouts": True})
+    assert isinstance(deponent, PrincipalPartParseFailure)
+    for parts in (
+        "amāre; <b>amō</b>; amāvī; amātum",
+        "<b>amāre; amō</b>; amāvī; amātum",
+        '<b title="; ">amāre</b>; amō; am&#257;vī; amātum&nbsp;',
+        "amāre; amō; amāvī; <title>amātum",  # The parser reads the end of an open element only on closing.
+    ):
+        assert [part.display for part in parse("amāre", parts, settings).value.parts] == [
+            "amāre",
+            "amō",
+            "amāvī",
+            "amātum",
+        ]
+    # HTML ends this reference after ``&nbsp``, so the next ``;`` or ``.`` belongs to the separator.
+    for separator in ("; ", ". "):
+        parts = separator.join(("esse", "&nbspsum", "fuī", "futūrum"))
+        short = parse("esse", parts, {"separators": [separator]}).value
+        assert [part.display for part in short.parts] == ["esse", "sum", "fuī", "futūrum"]
+    # The separator contains the whole reference.
+    whole = parse("amāre", "amāre&nbsp;amō&nbsp;amāvī&nbsp;amātum", {"separators": ["&nbsp;"]})
+    assert isinstance(whole, PrincipalPartParseSuccess)
+
+
+def test_a_break_inside_parentheses_skips_only_its_own_note(tmp_path: Path) -> None:
+    rows = [
+        ("dare", "dare, dō, dedī (selten<br>Perf.)<div>poet.</div>, datum"),
+        ("amāre", "amāre, amō, amāvī (selten)<br>poet., amātum"),
+    ]
+    source, saved = write_deck(tmp_path, rows, {"trailing_poet_hint": True})
+    exported = cards(source, saved, "--approve-scope")
+    assert set(exported) == {"amāre"} and "CompletionPerfect" not in exported["amāre"]
+    preview = cli("preview", "--input", source, "--profile", saved)
+    assert "unconfirmed_source_evidence" in preview and "dedī (selten<br>Perf.)" in preview
+    assert {claim["form"] for claim in claims(source, saved)} == {"amāre", "amō", "amāvī", "amātum"}
+    assert "Saved confirmed profile" in reconfigure(source, saved, "--usage-notes")

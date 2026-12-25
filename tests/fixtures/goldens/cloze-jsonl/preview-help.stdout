@@ -1,7 +1,7 @@
                                                                                                                         
  Usage: python -m latinitas_cards preview [OPTIONS]                                                                     
                                                                                                                         
- Preview principal-part cards with --profile, or experimental USFX clozes, without writing output.                      
+ Preview principal-part cards with --profile, or experimental USFX clozes, without exporting cards.                     
                                                                                                                         
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ *  --input                          <path>  Path to Anki CSV export or .apkg file [required]                         │

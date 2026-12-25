@@ -200,11 +200,8 @@ def _role(claim: Claim) -> str:
 @lru_cache(maxsize=256)
 def _reading(raw: str, layout: PrincipalPartLayout) -> ParsedPrincipalParts | None:
     # The lexical field decides nothing about the parts; it only has to be readable.
-    try:
-        result = parse_principal_part_value(raw, layout, lexical_entry="baseline")
-    except ValueError:  # ``trailing_poet_hint`` cannot read some line breaks inside parentheses; try the others.
-        return None
-    return result.value if isinstance(result, PrincipalPartParseSuccess) else None
+    result = parse_principal_part_value(raw, layout, lexical_entry="baseline")
+    return result.value if isinstance(result, PrincipalPartParseSuccess) else result.refused_reading
 
 
 def _baseline_extraction(claim: Claim, layout: PrincipalPartLayout) -> SourceExtraction | _RoleExtraction | None:

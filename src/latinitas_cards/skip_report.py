@@ -30,12 +30,11 @@ from .generation import (
     profile_digest,
     tag_refusal,
 )
-from .preview_export import PrincipalPartExportResult, source_and_state_files
+from .preview_export import PrincipalPartExportResult, protected_files
 from .principal_parts import (
     PrincipalPartParseFailure,
     PrincipalPartParseResult,
     PrincipalPartParseSuccess,
-    parse_principal_parts,
     refused_text,
 )
 from .profile import DeckProfile
@@ -249,9 +248,8 @@ def escape_cell(text: str) -> str:
 
 def write_report_csv(report: SkipReport, target: Path, result: PrincipalPartExportResult) -> None:
     """Write or replace the CSV report, but none of the files that belong to the source."""
-    named = (result.profile_path, result.manifest_path, result.checkpoint_path)
     try:
-        reject_aliases(target, (*source_and_state_files(result.source_path), *(p for p in named if p is not None)))
+        reject_aliases(target, protected_files(result))
         atomic_replace(target, report.to_csv())
     except ContractError as error:
         raise ValueError(f"The skip report was not written: {error}") from error
@@ -284,8 +282,8 @@ def _row(
 
     if record.note_type is not None and record.note_type != profile.note_type:
         return not_compared(lexical, "out_of_scope", None, "another note type")
-    parsed, refusals = _read(record, profile)
-    lemma = lexical if parsed is None or isinstance(parsed, PrincipalPartParseFailure) else parsed.value.lexical_entry
+    parsed, refusals = entry_refusals(record, profile, None)
+    lemma = lexical if isinstance(parsed, PrincipalPartParseFailure) else parsed.value.lexical_entry
     if not has_confirmed_tag(record, profile):
         return not_compared(lemma, "out_of_scope", None, f"no source tag {profile.include_source_tag}")
     if scope_pending:
@@ -312,20 +310,11 @@ def _row(
         outcome="productive" if cards else "fully_skipped",
         primary_code=primary,
         related=tuple({"code": code, **({"roles": codes[code]} if codes[code] else {})} for code in ordered),
-        fragments=() if parsed is None else _fragments(parsed, profile),
+        fragments=_fragments(parsed, profile),
         word_class={"value": "verb", "basis": "profile without a source tag" if tag is None else f"source tag {tag}"},
         cards=cards or 0,
         comparison=_compared(bool(cards), had_cards),
     )
-
-
-def _read(
-    record: CanonicalSourceRecord, profile: DeckProfile
-) -> tuple[PrincipalPartParseResult | None, tuple[GenerationSkip, ...]]:
-    try:
-        return entry_refusals(record, profile, None)
-    except ValueError:  # Only for a note that generation did not read either.
-        return None, ()
 
 
 def _rank(code: str) -> int:
@@ -370,12 +359,11 @@ def _without_new_parsing(
         return result.generation
     earlier = profile.model_copy(update={"principal_parts": layout})
     known = [record for record in records if record.provenance.location in identities]
-    readable = [_readable(record, earlier) for record in known]
     manifest = [identities[record.provenance.location] for record in known]
 
     def generate(**reviewed: Any) -> LearningObjectGenerationResult:
         return generate_learning_object_notes(
-            readable,
+            known,
             earlier,
             manifest_identities=manifest if earlier.source_identity.strategy == "manifest" else None,
             source_scope=result.source_scope,
@@ -387,19 +375,6 @@ def _without_new_parsing(
         return generation
     state = principal_review(replace(result, profile=earlier, generation=generation))
     return generate(claim_assessments=principal_assessments(state))
-
-
-def _readable(record: CanonicalSourceRecord, profile: DeckProfile) -> CanonicalSourceRecord:
-    """The record, or one without principal parts if ``profile`` cannot read them without stopping the whole deck.
-
-    Without usage notes but with ``trailing_poet_hint``, the parser raises an error for some line breaks
-    inside parentheses. Such a note counts as one that makes no cards in the second run.
-    """
-    try:
-        parse_principal_parts(record, profile)
-    except ValueError:
-        return replace(record, fields={**record.fields, profile.fields.principal_parts_field: ""})
-    return record
 
 
 def _compared(now: bool, before: bool) -> Comparison:

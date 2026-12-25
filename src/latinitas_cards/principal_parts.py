@@ -44,6 +44,8 @@ VERB_CLASSES: tuple[VerbClass, ...] = ("deponent", "semi_deponent")
 #: Marks an absent form. No profile may show it as a form, whether or not its parsing reads it that way.
 LONE_DASH = "-"
 
+# A Unicode noncharacter, which source text cannot sensibly contain.
+_SEPARATOR_MARK = "\ufdd0"
 _SEPARATOR_HINTS = (",", ";", " / ", "|", " - ", " — ", "\n", "\t")
 
 
@@ -194,6 +196,9 @@ class PrincipalPartParseFailure:
     field: SourceField | None = None
     # The lexical entry, unless that field itself could not be read.
     lexical_entry: str | None = None
+    # What the parser made of an entry before it refused a dash beside a form or cut markup. It only
+    # keeps recorded decisions matched and must never reach a card.
+    refused_reading: ParsedPrincipalParts | None = None
 
 
 type PrincipalPartParseResult = PrincipalPartParseSuccess | PrincipalPartParseFailure
@@ -297,6 +302,8 @@ def parse_principal_part_value(
     if isinstance(reading, PrincipalPartParseFailure):
         return replace(_with_source(reading, source_identity, source_location), lexical_entry=lexical.text)
     if any(part.is_omitted for part in reading.parts[:2]):
+        if reading.refusal is not None:
+            return replace(_with_source(reading.refusal, source_identity, source_location), lexical_entry=lexical.text)
         failure = _failure(
             "incomplete",
             "required_role_omitted",
@@ -316,19 +323,21 @@ def parse_principal_part_value(
             hints=(*(item.hint for item in lexical.separated), *evidence.hints),
             rules=(*separator_rules(layout), *(item.rule for item in lexical.separated), *reading.hint_rules),
         )
-    return PrincipalPartParseSuccess(
-        ParsedPrincipalParts(
-            lexical_entry=lexical.text,
-            lexical_entry_comparison=_comparison(lexical.text, layout),
-            parts=reading.parts,
-            source_identity=source_identity,
-            source_location=source_location,
-            raw_lexical_entry=lexical_entry,
-            evidence=evidence,
-            verb_class=reading.verb_class,
-            lexical_parentheses=(*lexical.alternatives, *lexical.notes),
-        )
+    parsed = ParsedPrincipalParts(
+        lexical_entry=lexical.text,
+        lexical_entry_comparison=_comparison(lexical.text, layout),
+        parts=reading.parts,
+        source_identity=source_identity,
+        source_location=source_location,
+        raw_lexical_entry=lexical_entry,
+        evidence=evidence,
+        verb_class=reading.verb_class,
+        lexical_parentheses=(*lexical.alternatives, *lexical.notes),
     )
+    if reading.refusal is not None:
+        refusal = _with_source(reading.refusal, source_identity, source_location)
+        return replace(refusal, lexical_entry=lexical.text, refused_reading=parsed)
+    return PrincipalPartParseSuccess(parsed)
 
 
 @dataclass(frozen=True, slots=True)
@@ -337,6 +346,8 @@ class _Reading:
     evidence: SourceExtraction
     verb_class: VerbClass | None = None
     hint_rules: tuple[str, ...] = ()
+    # Why the entry makes no cards although every part could be read.
+    refusal: PrincipalPartParseFailure | None = None
 
 
 def _comparison(text: str, layout: PrincipalPartLayout) -> str:
@@ -384,6 +395,29 @@ def _read_separated_parts(value: str, layout: PrincipalPartLayout) -> _Reading |
     """Read the field with the closed usage-note rules."""
     try:
         forms = read_principal_parts(value, layout)
+    except RefusedText as refused:
+        return _refusal(refused, value, layout, "principal_parts")
+    reading = _read_forms(value, forms, layout)
+    dash = next((form.text for form in forms if _lists_dash(form.text, layout)), None)
+    if dash is None:
+        return reading
+    refusal = _refusal(RefusedText("ambiguous_annotation", dash), value, layout, "principal_parts")
+    return replace(reading, refusal=refusal) if isinstance(reading, _Reading) else refusal
+
+
+def _lists_dash(text: str, layout: PrincipalPartLayout) -> bool:
+    """Whether `` / `` lists a ``-`` beside a form, so that it is unclear if the form is absent."""
+    return any(
+        " / " in candidate and any(form.strip(" /") == LONE_DASH for form in candidate.split(" / "))
+        for candidate in (text.split("|") if layout.pipe_alternatives else (text,))
+    )
+
+
+def _read_forms(
+    value: str, forms: tuple[FormText, ...], layout: PrincipalPartLayout
+) -> _Reading | PrincipalPartParseFailure:
+    """Assign the separated forms to their roles."""
+    try:
         used = layout if len(forms) == len(layout.roles) else _three_role_layout(layout)
         parts = []
         for role, form in zip(used.roles, forms, strict=True):
@@ -454,7 +488,7 @@ def _unconfirmed_evidence(evidence: SourceExtraction) -> PrincipalPartParseFailu
 
 
 def _read_confirmed_parts(value: str, layout: PrincipalPartLayout) -> _Reading | PrincipalPartParseFailure:
-    """Read the field without usage-note rules, exactly as v0.5.0 does for a profile without new settings."""
+    """Read the field without usage-note rules as v0.5.0 does, but refuse what it cut open or could not read."""
     segments = _split_value(value, layout)
     if layout.deponent_layouts and (isinstance(segments, PrincipalPartParseFailure) or len(segments) == 3):
         short = _three_role_layout(layout)
@@ -522,7 +556,39 @@ def _read_segments(
         )
     except RefusedText as refused:
         return _refusal(refused, value, layout, "principal_parts")
-    return _Reading(parts, evidence)
+    refusal = _cut_markup(value, layout) if _cuts_markup(value, segments, layout) else None
+    return _Reading(parts, evidence, refusal=refusal)
+
+
+def _cuts_markup(value: str, segments: tuple[str, ...], layout: PrincipalPartLayout) -> bool:
+    """Whether a separator between two segments matched partly inside a tag or a character reference."""
+    if "<" not in value and "&" not in value:
+        return False
+    separators = layout.separators * (len(segments) - 1) if len(layout.separators) == 1 else layout.separators
+    # Hidden markup counts as spaces, so a match that touches it is not the literal separator.
+    if _joined(segments, separators) != value:
+        return True
+    # Any other match is whole if a neutral character in its place leaves the rest of the text as it is.
+    shown = source_html_to_text(_SEPARATOR_MARK.join(segments)).split(_SEPARATOR_MARK)
+    if len(shown) != len(segments):
+        return True
+    text = _joined(shown, [source_html_to_text(separator) for separator in separators])
+    return "".join(text.split()) != "".join(source_html_to_text(value).split())
+
+
+def _joined(segments: Sequence[str], separators: Sequence[str]) -> str:
+    return "".join(part for pair in zip(segments, (*separators, ""), strict=True) for part in pair)
+
+
+def _cut_markup(value: str, layout: PrincipalPartLayout) -> PrincipalPartParseFailure:
+    failure = _failure(
+        "unsupported",
+        "separator_mismatch",
+        "every configured separator stands outside markup tags and character references",
+        "A separator would cut a tag or character reference open. Write it outside the markup.",
+    )
+    rules = (*separator_rules(layout), "reject cut markup")
+    return replace(failure, evidence=SourceExtraction(value, layout.roles, "unsupported", None, rules=rules))
 
 
 _REFUSALS: dict[RefusalCode, tuple[ParseFailureStatus, str, str]] = {

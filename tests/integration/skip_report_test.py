@@ -31,7 +31,7 @@ ALL_ON = {"usage_notes": "usage-notes/1", "compound_pipes": True, "deponent_layo
 FIELDS = ("Latein", "Konstruktion_Hinweise", "Deutsch")
 GUID: dict[str, Any] = {"source_identity": {"strategy": "note_guid"}}
 AMARE = ("amāre", "amāre, amō, amāvī, amātum")
-# Without usage notes, ``trailing_poet_hint`` makes the parser raise an error for this entry.
+# Without usage notes, ``trailing_poet_hint`` refuses this entry, because the first break is inside parentheses.
 UNREADABLE = ("dare", "dare, dō, dedī (<br>Perf.)<div>x</div>, datum")
 
 Note = tuple[str, str, str, str]  # GUID, tags, lexical field, principal parts
@@ -313,16 +313,18 @@ def test_a_row_without_a_usable_identity_is_named_by_its_location(tmp_path: Path
     assert (outside["source_note"], outside["outcome"]) == ("row 2", "out_of_scope")
 
 
-def test_an_entry_that_only_the_old_parsing_cannot_read_does_not_stop_the_report(tmp_path: Path) -> None:
+def test_an_entry_that_only_the_old_parsing_refuses_for_its_break_does_not_stop_the_report(tmp_path: Path) -> None:
     deck = profile({**ALL_ON, "trailing_poet_hint": True}, **GUID)
     odd = "dare, dō, dedī (selten<br>Perf.)<div>poet.</div>, datum"
     source, saved = package(tmp_path, [("n1", "", *AMARE), ("n2", "", "dare", odd)], deck)
     assert [n["comparison"] for n in report(source, saved)["notes"]] == ["unchanged_productive", "residual"]
 
-    # Generation refuses the tag before it reads the entry, so the report must not stop at the entry either.
+    # Generation stops at the tag, but the report also names the entry's own reason and text.
     old = profile({"trailing_poet_hint": True}, **GUID)
     source, saved = package(tmp_path, [("n1", "bad&tag", "dare", odd)], old)
-    assert codes(report(source, saved)) == {"note 2": ("fully_skipped", "invalid_source_tags", [])}
+    data = report(source, saved)
+    assert codes(data) == {"note 2": ("fully_skipped", "invalid_source_tags", ["unconfirmed_source_evidence"])}
+    assert [f["text"] for f in data["notes"][0]["fragments"]] == ["dedī (selten\nPerf.)\npoet."]
 
 
 def test_full_modes_never_truncate_and_the_normal_preview_says_what_it_leaves_out(tmp_path: Path) -> None:
@@ -398,6 +400,66 @@ def test_a_rejection_on_a_newly_refused_note_is_not_stale_if_an_earlier_layout_c
     assert (row["primary_code"], row["comparison"]) == ("ambiguous_annotation", "newly_skipped")
 
 
+@pytest.mark.parametrize(
+    "settings,parts,refusal,fingerprints",
+    [
+        (  # Recorded with v0.5.0 for ``amāre`` and ``b>amō``.
+            {"separators": ["; "]},
+            "amāre;<b>amō</b>; amāvī; amātum",
+            ("separator_mismatch", "amāre;amō; amāvī; amātum"),
+            (
+                "4f48f7b0eaa472f0376e4710f5c3e1c3b17d0d883ace3c49750e88d48be14993",
+                "d657af6602f01082feda09a79545e7cd00b4c37a8c379e7ad4c84ede3878ea30",
+            ),
+        ),
+        (  # Recorded before T-302, for the separated ``esse`` and for ``- / fuī``.
+            {"usage_notes": "usage-notes/1"},
+            "esse + Dat., sum, - / fuī, -",
+            ("ambiguous_annotation", "- / fuī"),
+            (
+                "23ca700578fa27acf31dfe667b7f481b30751cd837b018cc35ace1e964c525cb",
+                "26aaa22b7dba3c344139a1f1f4b4bed43d6441934f548428d6ea21348cb3ec72",
+            ),
+        ),
+        (  # The segmentation of ``ab|futūrum``, recorded with v0.5.0, where ``|`` left the role unresolved.
+            {"usage_notes": "usage-notes/1", "compound_pipes": True},
+            "esse, sum, - / fuī, ab|futūrum",
+            ("ambiguous_annotation", "- / fuī"),
+            ("339d74f82354f92bb38d279c91ab69deb063583dcdb423d7da47833297c8c609",),
+        ),
+    ],
+    ids=["cut-markup", "dash-beside-form", "compound-pipe-turned-on"],
+)
+def test_a_refused_note_keeps_its_rejections_and_its_exported_cards(
+    tmp_path: Path, settings: dict[str, Any], parts: str, refusal: tuple[str, str], fingerprints: tuple[str, ...]
+) -> None:
+    separator = settings.get("separators", [", "])[0]
+    other: Note = ("n2", "", "amāre", separator.join(("amāre", "amō", "amāvī", "amātum")))
+    lexical = re.split("[;,+ ]", parts)[0]
+    deck, output = profile(settings, **GUID), tmp_path / "cards.csv"
+    export = ("generate", "--input", tmp_path / "deck.apkg", "--profile", tmp_path / "profile.json", "--output", output)
+    package(tmp_path, [("n1", *other[1:]), other], deck)
+    assert "Objects: 2" in cli(*export, "--approve-fresh-import")
+
+    source, saved = package(tmp_path, [("n1", "", lexical, parts), other], deck)
+    decisions = Path(f"{source}.claims.json")
+    stored = [
+        {
+            "base_fingerprint": value,
+            "decision": {"claim_fingerprint": value, "status": "withheld", "reviewer": "R", "reason": "x"},
+        }
+        for value in fingerprints
+    ]
+    decisions.write_text(json.dumps({"version": 1, "decisions": stored}))
+    exported = cli(*export)
+    assert "Objects: 1" in exported and "absent: note=" in exported and "Stale" not in exported
+    row = report(source, saved)["notes"][0]
+    assert (row["primary_code"], row["fragments"][0]["text"]) == refusal
+    decide(source, saved, {"amātum": "accepted"})  # The rejections do not block it.
+    kept = json.loads(decisions.read_text())["decisions"]
+    assert [entry["base_fingerprint"] for entry in kept[:-1]] == list(fingerprints)
+
+
 def test_matching_decisions_are_listed_in_file_order_with_the_digest_of_the_stored_entry(tmp_path: Path) -> None:
     # With its own deck name, a new decision does not store the fingerprint that v0.5.0 would.
     deck = profile(**GUID, target_deck="Eigenes Deck")
@@ -435,23 +497,40 @@ def test_matching_decisions_are_listed_in_file_order_with_the_digest_of_the_stor
     ]
 
 
-def test_a_report_never_replaces_state_files_beside_a_linked_source(tmp_path: Path) -> None:
+@pytest.mark.parametrize("option", ["--report-csv", "--output"])
+def test_no_written_file_replaces_state_files_beside_a_linked_source(tmp_path: Path, option: str) -> None:
     for name in ("real", "middle"):
         (tmp_path / name).mkdir()
     source, saved = write_csv(tmp_path / "real", [("n1", *AMARE, "lieben")], profile())
     middle, link = tmp_path / "middle/m.csv", tmp_path / "link.csv"
     middle.symlink_to("../real/source.csv")
     link.symlink_to("middle/m.csv")
-    for path in (source, middle, link):
-        for end in (".latinitas.json", ".latinitas-cards.json", ".claims.json", ".claims.json.lock"):
-            target = Path(f"{path}{end}")
-            assert "skip report" in preview(link, saved, "--report-csv", target, exit_code=2)
-            assert not target.exists()
-    decisions = Path(f"{source}.claims.json")
-    decisions.write_text("recorded")
-    assert "skip report" in preview(link, saved, "--report-csv", decisions, exit_code=2)
-    assert decisions.read_text() == "recorded"
-    preview(link, saved, "--report-csv", tmp_path / "real/report.csv")
+    manifest = tmp_path / "own.json"
+    command, refusal = (
+        (["preview"], "report was not written")
+        if option == "--report-csv"
+        else (["generate", "--approve-scope"], "must not overwrite")
+    )
+
+    def write(target: Path, exit_code: int = 0) -> str:
+        arguments = ("--input", link, "--profile", saved, "--manifest", manifest, option, target)
+        return cli(*command, *arguments, exit_code=exit_code)
+
+    targets = [
+        Path(f"{path}{end}")
+        for path in (source, middle, link)
+        for end in (".latinitas.json", ".latinitas-cards.json", ".claims.json", ".claims.json.lock")
+    ]
+    for target in (*targets, manifest):
+        assert refusal in write(target, exit_code=2)
+        assert not target.exists()
+    for target in targets[:4]:
+        target.write_text("recorded")
+        write(target, exit_code=2)
+        assert target.read_text() == "recorded"
+    other = tmp_path / "real/other.csv"
+    write(other)
+    assert other.exists()
 
 
 def test_the_table_redacts_only_text_from_a_field_with_a_sensitive_name(tmp_path: Path) -> None:
