@@ -160,13 +160,15 @@ Without `--value` and `--evidence`, the command reports a `conflict` and changes
 A new decision replaces every stored decision on that proposal, including rejections of
 other values. It is refused if it would end the rejection of a claim that another proposal in
 the input still has, unless you release that claim. You can also correct or remove a rejection
-in the input; a rejection in the decision file still counts then.
+in the input; a rejection in the decision file still counts then. If you merged decision files
+by hand, a release can also be refused because of a hidden rejection. The message then says
+which claim to reject first, if necessary in the input.
 
 Recording is blocked while the decision file has malformed or stale entries or two acceptances
 of a claim that is not rejected, or while one feature would have different accepted values. A
-malformed rejection, or a malformed entry for a rejected proposal, also stops listing,
-preview and export for the whole input, even if the proposal has another entry. The message
-names the entry.
+malformed rejection, a malformed entry for a rejected proposal, or a malformed first entry for
+any proposal also stops listing, preview and export for the whole input, even if the proposal
+has another entry. The message names the entry.
 
 A stale rejection does not withhold. It is reported and counted, also if the decision file
 has an entry for the same claim.
