@@ -89,6 +89,10 @@ or reference in the packet and whose `text` occurs in it exactly. `reference` an
 are your own words for the place and the edition; the tool stores them and does not check
 them.
 
+The reference texts keep the line breaks of their source, so a sentence can run over
+several lines. Copy each line break into the quote as `\n`, or quote within one line.
+Otherwise the quote does not count and the card is withheld as `evidence_not_in_source`.
+
 `configuration_sha256` is a SHA-256 digest, written as 64 lowercase hexadecimal digits. Use
 the digest of the file that holds the agent's prompt and settings. The tool cannot check
 what it stands for.
