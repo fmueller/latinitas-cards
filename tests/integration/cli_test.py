@@ -341,6 +341,10 @@ def test_command_callbacks_are_split_into_command_modules() -> None:
     assert set(phrases.commands) == {"inspect", "select", "generate", "recipes", "preview", "export", "plan"}
     commands.remove(phrases)
     commands.extend(phrases.commands.values())
+    delegation = cast(click.Group, click_app.commands["delegation"])
+    assert set(delegation.commands) == {"create", "extend", "revoke", "show", "reauthorize"}
+    commands.remove(delegation)
+    commands.extend(delegation.commands.values())
     pipeline = cast(click.Group, click_app.commands["pipeline"])
     assert set(pipeline.commands) == {
         "adapt",
@@ -348,6 +352,8 @@ def test_command_callbacks_are_split_into_command_modules() -> None:
         "preview",
         "export",
         "handoff",
+        "record-delegated",
+        "review-request",
         "stage",
         "validate",
         "migration-plan",

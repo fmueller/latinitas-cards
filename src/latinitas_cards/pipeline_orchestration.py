@@ -52,6 +52,7 @@ from .cltk_execution import CLTKAnalysisV2, ComparisonV2
 from .cltk_library import BoundComparison, CLTKLatinLibrary
 from .cltk_resolution import resolve
 from .deck_evidence import CHECKER, DeckTask, analyze_deck
+from .delegated_pipeline import check_export, open_run
 from .form_additions import RECIPE_ADDITIONS, FormAdditionsTask, FormFacts, requested
 from .html_text import source_html_to_text
 from .latin_library import LocalStanza, ProcessingUnavailable
@@ -1015,6 +1016,9 @@ def execute(
             raise ValueError("--retry-unknown is not available for profile v4; reconcile the unknown call")
         source = load_source(path, profile)
         cards, skipped = current_cards(path, profile, saved.objectives, root)
+        if only in (None, "export"):
+            # A run that must not export is refused before this command writes anything.
+            check_export(open_run(root, path), cards)
         provider = _provider(root, state, profile)
         offline = offline or state.offline
         local_only = local_only or state.local_only

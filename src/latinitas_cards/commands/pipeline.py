@@ -7,6 +7,7 @@ import typer
 
 from ..acceptance_presentation import ACCEPTANCE_FIELDS, confirm_installation, layout_digest, stylesheet
 from ..acceptance_records import canonical
+from ..delegated_pipeline import record_delegated, require_stored, review_request
 from ..grammar_layout import GRAMMAR_FIELDS, GRAMMAR_LAYOUT, LAYOUT_SHA256
 from ..hosted_accounting import Campaign, CampaignAllocation
 from ..human_review import packet, record
@@ -23,6 +24,12 @@ ProfileOption = Annotated[Path, typer.Option("--profile")]
 RunOption = Annotated[Path, typer.Option("--run")]
 NoteOption = Annotated[str, typer.Option("--note-id")]
 CardOption = Annotated[str, typer.Option("--card-key")]
+DelegationOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--delegation", help="Directory with the mandates; by default .latinitas/delegation/ next to the profile."
+    ),
+]
 
 
 def _show(result: dict[str, object], machine: bool) -> None:
@@ -136,6 +143,7 @@ def preview_command(
     include_recipe: list[str] | None = None,
     exclude_recipe: list[str] | None = None,
     save_profile: Path | None = None,
+    delegation: DelegationOption = None,
     machine: JsonOption = False,
 ) -> None:
     """Read-only linguistic inspection; saving an explicitly requested profile grants no authority."""
@@ -145,16 +153,18 @@ def preview_command(
         effective = _effective(
             path, preset, include_recipe, exclude_recipe, save_profile, None if profile else saved.profile
         )
-        _emit(preview(run, path, effective_profile=effective), machine)
+        _emit(preview(run, path, effective_profile=effective, delegation=delegation), machine)
     except (OSError, ValueError) as error:
         _error(error, machine)
 
 
 @app.command(name="handoff")
-def handoff_command(run: RunOption, profile: Path | None = None, machine: JsonOption = False) -> None:
+def handoff_command(
+    run: RunOption, profile: Path | None = None, delegation: DelegationOption = None, machine: JsonOption = False
+) -> None:
     """List unresolved prior exports and manual actions; never observe or apply to Anki."""
     try:
-        _emit(handoff(run, profile), machine)
+        _emit(handoff(run, profile, delegation), machine)
     except (OSError, ValueError) as error:
         _error(error, machine)
 
@@ -167,6 +177,7 @@ def export_command(
     output_limit: Annotated[int | None, typer.Option(min=1)] = None,
     after_receipt: str | None = None,
     reconcile_receipt: str | None = None,
+    delegation: DelegationOption = None,
     machine: JsonOption = False,
 ) -> None:
     """Export or replay a checked batch; advance only with its explicit receipt ID."""
@@ -179,9 +190,45 @@ def export_command(
                 output_limit=output_limit,
                 after_receipt=after_receipt,
                 reconcile_receipt=reconcile_receipt,
+                delegation=delegation,
             ),
             machine,
         )
+    except (OSError, ValueError) as error:
+        _error(error, machine)
+
+
+@app.command(name="review-request")
+def review_request_command(
+    run: RunOption,
+    note_id: NoteOption,
+    card_key: CardOption,
+    stage: Annotated[Literal["blind", "escalation"], typer.Option("--stage")] = "blind",
+    machine: JsonOption = False,
+) -> None:
+    """Print the exact input for one agent reviewer. Give the reviewer `packet` and nothing else."""
+    try:
+        _emit(review_request(run, note_id, card_key, stage), machine)
+    except (OSError, ValueError) as error:
+        _error(error, machine)
+
+
+@app.command(name="record-delegated")
+def record_delegated_command(
+    run: RunOption,
+    mandate: Annotated[str, typer.Option("--mandate")],
+    submission: Annotated[Path, typer.Option("--submission", help="JSON array with one object per card.")],
+    profile: Annotated[Path | None, typer.Option("--profile", help="Selects only the delegation directory.")] = None,
+    delegation: DelegationOption = None,
+    machine: JsonOption = False,
+) -> None:
+    """Store agents' judgments under a mandate, also refused ones; never a human or automatic decision."""
+    try:
+        result = record_delegated(
+            run, mandate_id=mandate, submission=submission, profile_path=profile, delegation=delegation
+        )
+        _emit(result, machine)
+        require_stored(result)
     except (OSError, ValueError) as error:
         _error(error, machine)
 

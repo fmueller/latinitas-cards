@@ -1,13 +1,13 @@
 ---
 id: T-285-record-explicitly-delegated-agent-card-review
 title: Record explicitly delegated agent card review
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.1.md#delegated-agent-review
 dependencies:
     - T-207-approve-deck-workflow-contract-and-calibration
     - T-294-disclose-meaning-on-the-answer-side
-updated_at: "2026-12-22T00:40:00Z"
+updated_at: "2026-12-25T00:45:03Z"
 ---
 
 # T-285-record-explicitly-delegated-agent-card-review Record explicitly delegated agent card review
@@ -78,3 +78,78 @@ because executor capacity is unknown. No actual provider/network or private data
 required. Run the mandatory ruff → mypy → pytest chain.
 
 ## Implementation Notes
+
+Implemented as §14 of `docs/v0.5.1-contract-proposal.md` prescribes. The contract, its
+examples and the spec are unchanged. `docs/delegated-review.md` is the user guide and has
+the whole command sequence from mandate to CSV.
+
+### Modules
+
+- `delegated_rules.py` holds every rule that decides acceptance. It imports only the
+  standard library and record types; a test enforces this. Its digest is part of every
+  policy, so any edit invalidates all delegated decisions. T-295 and T-213 should need none.
+- `delegation_records.py` has the record types and `delegation_store.py` the files and locks.
+  `delegated_export.py` decides when a run may publish. `delegated_pipeline.py` connects
+  these to pipeline runs. `delegated_policies/` has one policy per recipe.
+- Export receipts have a version 2, written from the first export with a delegated card on.
+
+### Choices the contract left open
+
+- `mapping_sha256` is not compared for a stored CLTK analysis. §4 says that delegated
+  decisions do not bind it; the wording of §14 alone could be read otherwise.
+- `record-delegated` creates an empty file `delegated-review` in the run directory. §14
+  covers a run with a delegated file "readable or not", and without this file a run whose
+  only delegated record is in an unreadable folder looks like a run without any. Runs
+  without delegated review never get the file. It does not help if someone deletes it.
+- If the `decisions` folder of such a run cannot be listed, the whole export refuses with
+  `digest_mismatch`, because any card might have a record there. Preview and handoff
+  still run and name the folder.
+- A damaged export receipt also refuses the export; preview calls it
+  `export_receipt_unreadable`. Reviews, objections and refusals can still be recorded.
+- `note_waits_for_repair` is the report reason for an accepted card whose note waits
+  because of a sibling's damaged file.
+- If one card of a submission cannot be written, the others are stored, the card is listed
+  as `not_stored` and the command ends with status 1.
+- The report schema stays 7. The new hold `delegated_review` occurs only in runs with
+  delegated review.
+
+### Left to later owners
+
+- T-295: authored input is refused with `unsupported_input`. It supplies the namespace,
+  paths, item tags and a projection callback in `SourceFacts` and `Card`, and policies for
+  the authored kinds.
+- T-213: supplies `stream_id` in `card_facts`. Until then stream mandates give
+  `mandate_scope`.
+- T-216: installed Anki behaviour was not checked.
+- T-217: `docs/agent-cli-contract.md` and its acceptance row still name only version 1 of
+  the export receipt.
+
+### Tests
+
+The maintainer replaced the full local pytest run with the tests this change can affect.
+The full suite did not run locally and is left to CI on the pushed commit.
+
+All results are for the committed code, on Python 3.14 unless named otherwise:
+
+- `ruff check` and `mypy` passed.
+- 1,062 tests passed: the new and changed test files and the tests of the edited modules
+  and of their direct users.
+- The four new or changed test files also passed with terminal colours on, as in GitHub
+  Actions, and on Python 3.13 (230 tests each).
+- Two runs without delegated review, one in `grammar-v1` and one in `acceptance-1`, gave the
+  same 381 files and the same command output as the base commit, once run IDs, times and
+  digests were masked.
+- 179 tests were added in three files and none was removed. They take about two and a half
+  minutes.
+
+### Review
+
+Risk tier high: a coordinator, eight specialists and one independent verifier. All
+confirmed defects were fixed. Two points were declined: `mapping_sha256` and the report
+schema, both explained above. The coordinator checked the fixes in three rounds and
+found further defects in each, which were fixed too. The last fix, for a `decisions` folder that cannot be
+listed, follows its tested patch. Only the order of refusal codes was changed afterwards, to
+the contract's; that has a test and no second reviewer. The comment-hygiene check did not
+run because its tool is not installed.
+- 2026-12-25T00:45:03Z: verification pass
+- 2026-12-25T00:45:03Z: Implemented contract section 14 for pipeline cards; full suite left to CI.

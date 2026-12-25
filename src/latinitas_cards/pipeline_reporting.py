@@ -21,11 +21,14 @@ from .adaptive_report import AdaptiveChain, chain
 from .claim_review import ClaimKind
 from .cltk_resolution import ResolutionReport
 from .cltk_resolution import report as resolution_report
+from .delegated_pipeline import NOTICES, open_run, run_export_state, run_report
+from .delegation_records import ORIGIN
 from .export_receipts import IMPORT_ACTION, Handoff
 from .pipeline_batches import Batches
 from .pipeline_consumers import (
     FormObjective,
     Rendered,
+    _agents_accept,
     _analysis_decision,
     _selected,
     _selection_snapshot,
@@ -38,7 +41,15 @@ from .pipeline_consumers import (
 )
 from .pipeline_profile import ProfileSnapshot
 from .providers import HostedPermission, Limits
-from .review_guidance import STALE, Guidance, ReviewCard, current_evidence, describe, diagnostic_checks
+from .review_guidance import (
+    STALE,
+    WAITS_FOR_REPAIR,
+    Guidance,
+    ReviewCard,
+    current_evidence,
+    describe,
+    diagnostic_checks,
+)
 
 _HANDOFFS = TypeAdapter(tuple[Handoff, ...])
 
@@ -75,7 +86,14 @@ class OutcomeDetails(Outcome):
 
 
 type Hold = Literal[
-    "none", "policy_only", "policy_withdrawn", "linguistic", "implementation", "installed_content", "processing"
+    "none",
+    "policy_only",
+    "policy_withdrawn",
+    "linguistic",
+    "implementation",
+    "installed_content",
+    "processing",
+    "delegated_review",
 ]
 HOLD_LABELS: dict[str, str] = {
     "none": "not held",
@@ -85,6 +103,7 @@ HOLD_LABELS: dict[str, str] = {
     "implementation": "implementation failure; saved evidence is stale or inconsistent",
     "installed_content": "installed content needs manual resolution",
     "processing": "processing failure; not a linguistic rejection",
+    "delegated_review": "delegated review does not accept the card",
 }
 NEXT_ACTIONS: dict[str, str] = {
     "policy_only": "None required. Automatic acceptance policy is not enabled, so this card stays withheld.",
@@ -93,6 +112,8 @@ NEXT_ACTIONS: dict[str, str] = {
     "implementation": "Resume or rerun the pipeline to rebuild the saved evidence.",
     "installed_content": "Resolve the previously installed note manually; see installed_handoff.",
     "processing": "Fix the processing problem, then resume the run.",
+    "delegated_review": "See delegation in this report. Restore a damaged file; without damage, record another "
+    "delegated review or review the card yourself.",
     "deferred": "Resume the run to finish deferred work.",
     # A profile-v4 recipe without both endpoints has no graph; the skip used a source-unit slot.
     "adaptive_graph_requires_endpoints": "Configure both proposal and counter_check endpoints in a new "
@@ -213,7 +234,8 @@ class ChainDetails(ReportDetails):
 
 
 # 3 adds the contract_violation reason; 4 review outcomes; 5 review context; 6 CLTK resolution;
-# 7 adaptive chains. 1/2 equal their profile's accounting version.
+# 7 adaptive chains, and later the hold delegated_review, which only runs with delegated review
+# contain; other reports keep their bytes. 1/2 equal their profile's accounting version.
 REPORT_SCHEMA = 7
 
 
@@ -332,9 +354,14 @@ def build_report(
     path = Path(run.profile_path)
     profile = run.profile
     source = load_source(path, profile)
-    cards, skipped = current_cards(path, profile, run.objectives, root)
-    selected, suppressed = _selected(cards)
-    handoffs, _ = installed_handoff(Batches(root, digest(str(root.resolve()))), cards, source, profile)
+    delegated = open_run(root, path)
+    cards, skipped = current_cards(path, profile, run.objectives, root, delegation=delegated)
+    # As in an export, whose selection does not contain notes that wait for a repair.
+    kept_out = run_export_state(delegated, cards).kept_out if delegated is not None else frozenset()
+    selected, suppressed = _selected(tuple(c for c in cards if c.claims.note_id not in kept_out))
+    handoffs, _, undetermined = installed_handoff(
+        Batches(root, digest(str(root.resolve()))), cards, source, profile, delegated
+    )
     retained = {(str(s["note_id"]), str(s["card_key"])): s for s in suppressed}
     chosen = {(c.claims.note_id, c.claims.card_key) for c in selected[: profile.selection.output_limit]}
     exported = cast(dict[str, object], execution.get("file_export", {}))
@@ -480,6 +507,8 @@ def build_report(
                 kind, reason = "exported", "accepted_selected"
             elif any(h.note_id == card.claims.note_id for h in handoffs):
                 kind, reason = "withheld", "installed_content_unresolved"
+            elif card.claims.note_id in kept_out:
+                kind, reason = "withheld", WAITS_FOR_REPAIR
             elif ref not in chosen:
                 kind, reason = "accepted_unselected", str(retained.get(ref, {}).get("reason", "output_limit"))
             else:
@@ -605,6 +634,14 @@ def build_report(
     return {
         **execution,
         "installed_handoff": [h.model_dump(mode="json") for h in handoffs],
+        **(
+            {}
+            if delegated is None
+            else {
+                "undetermined": [ref.model_dump() for ref in undetermined],
+                "delegation": run_report(delegated, cards),
+            }
+        ),
         "outcome_report": Reporting(schema_version=REPORT_SCHEMA, record=report, details=details).model_dump(
             mode="json"
         ),
@@ -655,6 +692,22 @@ def _card_outcome(
                     limitations.add(f"{check.method}: {check.result}")
         except (OSError, ValueError, TypeError):
             limitations.add("No current readable acceptance decision.")
+    assessment = card.claims.assess()
+    policy_id, policy_version = card.versions.policy, card.claims.decisions[0].reader.policy_revision
+    policy_sha256 = card.versions.policy_sha256
+    if card.claims.delegated is not None:
+        # Agents' objections are shown beside every acceptance, also a human one.
+        # The digest keeps two objections apart if redaction makes their texts equal.
+        objections.update(
+            f"{ORIGIN} {digest(o)} {o.session_id}: {o.text}" for o in card.claims.delegated.verdict.objections
+        )
+    delegated = _agents_accept(card)
+    if delegated is not None:
+        accepted = delegated.decision
+        decisions.add(accepted.decision_id)
+        related.update((accepted.decision_id, accepted.mandate_id))
+        limitations.add(NOTICES["en"])
+        policy_id, policy_version, policy_sha256 = "delegated-review", "1", accepted.policy_sha256
     entries = (
         [card.objective.entry]
         if isinstance(card.objective, FormObjective)
@@ -672,6 +725,8 @@ def _card_outcome(
             hold = "policy_only" if reason == "policy_not_enabled" else "policy_withdrawn"
         elif reason == "installed_content_unresolved":
             hold = "installed_content"
+        elif reason == WAITS_FOR_REPAIR or (card.claims.delegated is not None and reason != "human_refused"):
+            hold = "delegated_review"
         elif (evidence_reason if policy else reason) in STALE:
             hold = "implementation"
         else:
@@ -682,7 +737,11 @@ def _card_outcome(
         action = NEXT_ACTIONS["accepted"]
     else:
         action = NEXT_ACTIONS[kind]
-    review, guidance = describe(card, installed_content_unresolved=reason == "installed_content_unresolved")
+    review, guidance = describe(
+        card,
+        installed_content_unresolved=reason == "installed_content_unresolved",
+        waits_for_repair=reason == WAITS_FOR_REPAIR,
+    )
     try:
         # Only analysis that passed the bound diagnostic reader; a broken record shows no resolution.
         diagnostics = diagnostic_checks(card)
@@ -707,10 +766,10 @@ def _card_outcome(
         reason=_reason(reason),
         related_ids=tuple(sorted(related)),
         source_links=tuple(links),
-        origin=card.claims.assess().origin,
-        policy_id=card.versions.policy,
-        policy_version=card.claims.decisions[0].reader.policy_revision,
-        policy_sha256=card.versions.policy_sha256,
+        origin=assessment.origin,
+        policy_id=policy_id,
+        policy_version=policy_version,
+        policy_sha256=policy_sha256,
         claim_ids=tuple(sorted(claims.values())),
         failed_claim_ids=tuple(sorted(failed)),
         alternatives=tuple(sorted(alternatives)),
@@ -779,6 +838,9 @@ def readable(report: dict[str, object]) -> str:
         IMPORT_ACTION,
         str(report.get("coverage_limit", "")),
     ]
+    if "delegation" in report:
+        lines.append("Delegated agent review: " + json.dumps(report["delegation"], ensure_ascii=True))
+        lines.append("Undetermined until a file is restored: " + json.dumps(report.get("undetermined", [])))
     for (kind, reason, origin, policy, version), examples in sorted(groups.items()):
         example = examples[0]
         lines.extend(

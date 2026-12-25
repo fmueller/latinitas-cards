@@ -1,0 +1,29 @@
+{
+  "criteria": [
+    {
+      "id": "support",
+      "text": "Each quote supports the assertion it is given for. A quote that merely occurs in the source is not enough."
+    },
+    {
+      "id": "participle",
+      "text": "The form is the verb's perfect passive participle and not a supine."
+    },
+    {
+      "id": "form",
+      "text": "Every Latin form is spelled as the source or a reference requires, including vowel lengths, and fits the stated features."
+    },
+    {
+      "id": "meaning",
+      "text": "Every translation fits the cited sense of this entry and the grammar of the form."
+    },
+    {
+      "id": "task",
+      "text": "The prompt has the stated answer, does not reveal it, and names every feature that the learner needs. Other correct answers are listed or excluded by the prompt."
+    },
+    {
+      "id": "limits",
+      "text": "The card states no more than the source or a reference shows. Defective, impersonal, rare or disputed forms are objected to unless the source or a reference attests them."
+    }
+  ],
+  "references": []
+}

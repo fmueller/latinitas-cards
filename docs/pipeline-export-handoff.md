@@ -7,11 +7,14 @@ original CSVs: later exports validate the recorded file hashes and receipts.
 Batch options `--after-receipt` and `--reconcile-receipt` take the **batch** ID,
 not the nested export ID. The export receipt is committed inside the same durable
 publication as the CSV and batch receipt, rather than published as another file.
+Runs that exported a card accepted by [delegated agent review](delegated-review.md) write
+version 2, which also names each card's mandate. All other runs keep version 1.
 
 Each exported card lists its semantic note/card identity, decision IDs, assertion
 IDs, rendered-content digest, acceptance origin and owned fields/tags. Decision
 IDs bind the assertions to their evidence, source, checker versions and policy.
-Legacy `grammar-v1` owns no acceptance tags; opt-in `acceptance-1` receipts own
+Legacy `grammar-v1` owns no acceptance tags, except `latinitas::acceptance::agent-delegated`
+on a card accepted by delegated agent review; opt-in `acceptance-1` receipts own
 the managed tags described below. Neither receipt installs a layout or approves
 any destination.
 
@@ -99,7 +102,7 @@ proposal only by explicit opt-in. The exporter does not write Personal Notes in
 this layout. Offline identity/ordinal checks do not prove scheduling or review
 history preservation; native import/update acceptance remains T-201.
 
-Answers show each card's own human/automatic origin and a native keyboard-operable
+Answers show each card's own human, automatic or agent-delegated origin and a native keyboard-operable
 disclosure: `Warum diese Antwort?` or `Why this answer?`. Evidence is collapsed
 initially, with basis/check summaries and limitations, not private reasoning or
 model-confidence percentages. Full references remain in the stored report.
@@ -115,8 +118,8 @@ CSV. Decision IDs stay in metadata rather than changing the approved appearance.
 and limitations; `Evidence Summary` stores escaped per-card HTML; `Acceptance
 Receipt` identifies the local run and card keys, not the circular final receipt
 digest. These fields never supply acceptance authority. Namespaced tags summarize
-all currently assessed siblings: human only when all are human, automatic only
-when all are automatic, mixed otherwise, incomplete when one is unresolved.
+all currently assessed siblings: human, automatic or agent-delegated only
+when all siblings have that origin, mixed otherwise, incomplete when one is unresolved.
 Basis tags indicate at least one sibling's basis. Source tags retain their case;
 an unowned acceptance/basis namespace collision blocks export, conservatively
 including case variants. Grammar source tags contribute to the export snapshot,

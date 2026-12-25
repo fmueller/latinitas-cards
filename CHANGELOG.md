@@ -6,6 +6,12 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Added
 
+- `delegation create` lets you ask agents to review pipeline cards within a named scope.
+  `pipeline review-request` prints the exact input for a reviewer and `pipeline
+  record-delegated` stores the answers. Accepted cards can be exported and are marked as
+  `agent-delegated`, never as human or automatic. See `docs/delegated-review.md`.
+- `delegation extend`, `revoke`, `show` and `reauthorize` manage these mandates. These
+  commands never contact a model or change Anki.
 - `--meaning-front hide` in `setup`, `preview` and `generate` leaves the source meaning
   out of completion and recognition fronts. Answers still show it.
 - `--meaning-back disclosure` in the same commands asks for card backs that hide the meaning

@@ -16,7 +16,14 @@ if TYPE_CHECKING:
 
 
 type Category = Literal[
-    "setup", "linguistic", "implementation", "policy_only", "policy_withdrawn", "installed_content", "none"
+    "setup",
+    "linguistic",
+    "implementation",
+    "policy_only",
+    "policy_withdrawn",
+    "installed_content",
+    "delegated_review",
+    "none",
 ]
 
 
@@ -59,6 +66,8 @@ class Guidance(Record):
 STALE = frozenset(
     {"stale_evidence", "binding_mismatch", "origin_mismatch", "missing_check_artifact", "invalid_review_provenance"}
 )
+# An accepted card whose note has another card with a damaged decision file.
+WAITS_FOR_REPAIR = "note_waits_for_repair"
 EXPLANATIONS = {
     "setup": "The required analyzer could not supply usable evidence. This is not a linguistic rejection.",
     "linguistic": "A claim taught by this card is unchecked, uncertain or contradicted.",
@@ -66,6 +75,8 @@ EXPLANATIONS = {
     "policy_only": "The evidence checks passed, but automatic acceptance policy is not enabled.",
     "policy_withdrawn": "The evidence checks passed, but the automatic acceptance policy was withdrawn.",
     "installed_content": "A previously installed copy needs manual resolution before this card can be exported.",
+    "delegated_review": "The rules for delegated review withhold this card. The reason code names the first rule "
+    "that is not met, or says that the note waits for the repair of a damaged file.",
     "none": "This card has no unresolved acceptance hold.",
 }
 ACTIONS = {
@@ -78,6 +89,8 @@ ACTIONS = {
     "separate qualification and maintainer enablement.",
     "policy_withdrawn": "Leave the card withheld and check installed_handoff for previously exported copies.",
     "installed_content": "Resolve the previously installed note manually; see installed_handoff.",
+    "delegated_review": "See delegation in the report for objections, refusals and damaged files. Restore a damaged "
+    "file and never delete it. Without damage, record another delegated review or review the card yourself.",
     "none": "No acceptance review is required; selection and export permissions still apply.",
 }
 
@@ -145,7 +158,9 @@ def diagnostic_checks(card: Rendered) -> tuple[Check, ...]:
         return ()
 
 
-def describe(card: Rendered, *, installed_content_unresolved: bool = False) -> tuple[ReviewCard, Guidance]:
+def describe(
+    card: Rendered, *, installed_content_unresolved: bool = False, waits_for_repair: bool = False
+) -> tuple[ReviewCard, Guidance]:
     from .pipeline_consumers import FormObjective, review_analysis_sha256, reviewed_sha256
     from .production_contracts import omissions
 
@@ -156,15 +171,19 @@ def describe(card: Rendered, *, installed_content_unresolved: bool = False) -> t
     reason = evidence_reason if current.reason in ("policy_not_enabled", "policy_withdrawn") else current.reason
     if installed_content_unresolved:
         category, reason = "installed_content", "installed_content_unresolved"
+    elif waits_for_repair:
+        category, reason = "delegated_review", WAITS_FOR_REPAIR
     elif current.eligible:
         category = "none"
+    elif card.claims.delegated is not None and current.reason != "human_refused":
+        category = "delegated_review"
     elif any(
         o.startswith("cltk_unavailable:") or o == "processing_unavailable"
         for c in analysis_checks or checks
         for o in c.objections
     ):
         category, reason = "setup", "processing_unavailable"
-    elif evidence_reason in STALE:
+    elif evidence_reason in STALE and current.reason != "human_refused":
         category = "implementation"
     elif evidence_reason == "accepted" and current.reason in ("policy_not_enabled", "policy_withdrawn"):
         category, reason = (

@@ -10,6 +10,8 @@ and outside-US jurisdiction caveat remain attached to the file. Redistribution
 here is without charge under those terms; this notice does not claim worldwide
 public-domain status. See [the acquisition/rights ledger](docs/t234-reference-acquisition.json)
 for exact URL, digest, scope, failed requests and retained unsuitable ASCII edition.
+The files in `src/latinitas_cards/delegated_policies/references/` are single sections of
+this text for the reviewers in delegated agent review; the same terms apply to them.
 
 ## Bundled Wiktionary production references
 

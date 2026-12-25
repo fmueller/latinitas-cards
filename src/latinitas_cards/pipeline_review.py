@@ -11,7 +11,7 @@ import re
 import unicodedata
 from collections import Counter
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from .acceptance_records import canonical
 from .adaptive_report import STATUS_TEXT, AdaptiveChain
@@ -50,6 +50,44 @@ def card_side(value: str) -> str:
     return "<br>".join(inline(line) if line else "" for line in value.split("\n"))
 
 
+def _delegation_lines(report: dict[str, object]) -> list[str]:
+    """Origin, mandate and problems of a run with delegated review; nothing for any other run."""
+    if "delegation" not in report:
+        return []
+    delegation = cast(dict[str, Any], report["delegation"])
+    lines = ["## Delegated agent review", "", f"- {delegation['notice']}"]
+    lines.append(f"- Delegation directory: {inline(delegation['directory'])}")
+    lines.extend(f"- {limit}" for limit in delegation["limits"])
+    if delegation["export_refused"] is not None:
+        refused = delegation["export_refused"]
+        lines.append(f"- Export is refused ({inline(refused['code'])}): {inline(refused['next_step'])}")
+    for label, key in (
+        ("Note waits for a repair", "notes_kept_out_until_repair"),
+        ("Unreadable decision file", "unreadable_decision_files"),
+        ("Unreadable delegation file", "unreadable_delegation_files"),
+    ):
+        lines.extend(f"- {label}: {inline(value)}" for value in delegation[key])
+    for ref in cast(list[dict[str, str]], report.get("undetermined", [])):
+        lines.append(f"- Undetermined exported card: {inline(ref['note_id'])} / {inline(ref['card_key'])}")
+    for card in delegation["cards"]:
+        lines.append(f"- Card {inline(card['note_id'])} / {inline(card['card_key'])}")
+        lines.append(f"  - Delegated review: {card['delegated_state']} ({inline(card['delegated_reason'])})")
+        if card["mandate"] is not None:
+            mandate = card["mandate"]
+            lines.append(
+                f"  - Mandate {inline(mandate['mandate_id'])} by {inline(mandate['commissioned_by'])}: "
+                f"{inline(mandate['mandate_reference'])}"
+            )
+        if card["human_refusal"] is not None:
+            refusal = card["human_refusal"]
+            lines.append(f"  - Refused by {inline(refusal['reviewer'] or '')}: {inline(refusal['reason'])}")
+        for objection in card["open_objections"]:
+            lines.append(f"  - Open objection of {inline(objection['session_id'])}: {inline(objection['text'])}")
+        for objection in card["objections_to_earlier_wordings"]:
+            lines.append(f"  - Objection to an earlier wording: {inline(objection['text'])}")
+    return [*lines, ""]
+
+
 def render(report: dict[str, object], report_sha256: str) -> str:
     view = Reporting.read_json(canonical(report["outcome_report"]))
     if not isinstance(view.details, (ReviewDetails, ActionableDetails, ResolvedDetails, ChainDetails)):
@@ -73,6 +111,7 @@ def render(report: dict[str, object], report_sha256: str) -> str:
         "",
         *(f"- {kind}: {counts[kind]}" for kind in sorted(counts)),
         "",
+        *_delegation_lines(report),
         "## Withheld items",
         "",
     ]

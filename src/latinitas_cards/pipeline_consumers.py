@@ -8,6 +8,7 @@ full-card gate at the actual writer boundary.
 from __future__ import annotations
 
 import hashlib
+import os
 from contextlib import suppress
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -34,17 +35,37 @@ from .adaptive_recipes import PROMPT_VERSIONS as ADAPTIVE_PROMPTS
 from .card_acceptance import CardClaims, DecisionSource, export_cards
 from .claim_review import Evidence
 from .deck_evidence import SourceCell, _construction_issues
+from .delegated_export import DELEGATED_TAG, row_tag
+from .delegated_pipeline import (
+    NOTICES,
+    DelegatedCard,
+    RunDelegation,
+    attach,
+    check_export,
+    open_run,
+    receipt_version,
+    run_report,
+    settle,
+)
+from .delegated_rules import blocks
+from .delegation_records import ORIGIN
 from .export_receipts import (
     IMPORT_ACTION,
     MANUAL_ACTION,
+    AnyExportCard,
+    AnyExportReceipt,
     Assessment,
     Cursor,
     ExportCard,
+    ExportCardV2,
     ExportFile,
     ExportReceipt,
+    ExportReceiptV2,
     Handoff,
     ReceiptCardRef,
+    as_v2,
     invalidated_cards,
+    read_receipt,
 )
 from .form_additions import PROMPT_VERSIONS as FORM_ADDITIONS_PROMPTS
 from .form_additions import RECIPE_ADDITIONS
@@ -144,6 +165,9 @@ class Source:
     records: dict[str, CanonicalSourceRecord]
     identities: dict[str, ResolvedSourceIdentity]
     scope: str
+    # The resolved source file, and the identity file that the phrase input uses for a CSV.
+    path: Path
+    identity_file: Path | None
 
 
 @dataclass(frozen=True)
@@ -187,6 +211,7 @@ def load_source(profile_path: Path, profile: PipelineProfile) -> Source:
         raise ValueError("confirmed source must be a hashed deck input")
     records = read_source_records(source_path, source_id_field=deck.source_identity.field, note_type=deck.note_type)
     scope: str | None = None
+    manifest_path: Path | None = None
     manifest_ids: tuple[str | None, ...] | None = None
     if source_path.suffix.lower() == ".csv":
         manifest_path = path.parent / data.manifest if data.manifest else Path(f"{source_path}.latinitas.json")
@@ -207,7 +232,9 @@ def load_source(profile_path: Path, profile: PipelineProfile) -> Source:
     expected = input_binding(data, deck, source_path.read_bytes(), scope or supplied.source_scope)
     if supplied != expected:
         raise ValueError("stale phrase input binding")
-    return Source(data, deck, by_id, {i.value: i for i in identities}, expected.source_scope)
+    return Source(
+        data, deck, by_id, {i.value: i for i in identities}, expected.source_scope, source_path, manifest_path
+    )
 
 
 def input_binding(data: PhraseInputV2, deck: DeckProfile, source_bytes: bytes, scope: str) -> Binding:
@@ -1013,7 +1040,15 @@ def current_cards(
     root: Path,
     *,
     resolve_decisions: bool = True,
+    delegation: RunDelegation | None = None,
 ) -> tuple[tuple[Rendered, ...], tuple[dict[str, str], ...]]:
+    """Rebuild every card with today's decisions.
+
+    A caller that also checks or reports the run's delegated review passes its own `delegation`;
+    otherwise the default directory next to the profile applies.
+    """
+    if resolve_decisions and delegation is None:
+        delegation = open_run(root, profile_path)
     if (root / "run.json").exists():
         saved = decode_json((root / "run.json").read_bytes())
         if not isinstance(saved, dict):
@@ -1251,10 +1286,13 @@ def current_cards(
             claims = CardClaims(note_id, key, assertions, (DecisionSource(reader, path),))
             human_path = path.with_name("unanalysed.json")
             reviewed = review_path(root, path.parent, binding, versions, assertions)
-            if resolve_decisions and reviewed.exists():
+            # Python 3.13 raises for a file in an unreadable folder. With delegated review the
+            # export checks report that folder as damage, so the card itself must still be built.
+            exists = Path.exists if delegation is None else os.path.exists
+            if resolve_decisions and exists(reviewed):
                 # An explicit review of exactly this content decides this card alone, accepted or withheld.
                 claims = CardClaims(note_id, key, assertions, (DecisionSource(reader, reviewed),))
-            elif resolve_decisions and human_path.exists():
+            elif resolve_decisions and exists(human_path):
                 try:
                     if load_acceptance(human_path).origin == "human":
                         decision, eligibility = reader.read(human_path)
@@ -1319,6 +1357,8 @@ def current_cards(
         for recipe in profile.recipes
         if recipe not in available
     )
+    if resolve_decisions and delegation is not None:
+        rendered = list(attach(delegation, tuple(rendered), source))
     return tuple(rendered), tuple(skipped)
 
 
@@ -1455,13 +1495,15 @@ def preview(
     overrides: RecipeOverrides | None = None,
     *,
     effective_profile: PipelineProfile | None = None,
+    delegation: Path | None = None,
 ) -> dict[str, object]:
     run = load_run(root)
     path = profile_path or Path(run.profile_path)
     profile = effective_profile or (load_pipeline_profile(path) if profile_path else run.profile)
     if overrides is not None:
         profile = profile.overridden(overrides)
-    cards, skipped = current_cards(path, profile, run.objectives, root)
+    delegated = open_run(root, path, delegation)
+    cards, skipped = current_cards(path, profile, run.objectives, root, delegation=delegated)
     selected, suppressed = _selected(cards)
     limit = profile.selection.output_limit
     source = load_source(path, profile)
@@ -1483,10 +1525,12 @@ def preview(
                 ),
                 "state": "accepted" if c.claims.assess().eligible else "withheld",
                 "reason": c.claims.assess().reason,
+                **({"origin": c.claims.assess().origin} if delegated is not None else {}),
                 "assertions": [a.model_dump(mode="json") for a in c.claims.assertions],
             }
             for c in cards
         ],
+        **({} if delegated is None else {"delegation": _preview_delegation(delegated, cards, source, profile)}),
         "ranking": "selection-v1",
         "selection": profile.selection.model_dump(mode="json"),
         "suppressed": [*suppressed, *(s for s in skipped if s["reason"] in ("variant_limit", "duplicate_card_ref"))],
@@ -1497,6 +1541,17 @@ def preview(
         "skipped": skipped,
         "grading": "self-assessment; translations are reference guidance",
     }
+
+
+def _preview_delegation(
+    delegation: RunDelegation, cards: tuple[Rendered, ...], source: Source, profile: PipelineProfile
+) -> dict[str, object]:
+    report = run_report(delegation, cards)
+    kept = {action.note_id for receipt in delegation.receipts for action in receipt.ineligible}
+    actions = invalidated_cards(delegation.receipts, _assessments(cards, source, profile))
+    # While an export is refused, nothing leaves the run, and a repair can still change the list.
+    leaving = [] if report["export_refused"] else sorted({a.note_id for a in actions} - kept)
+    return {**report, "notes_leaving_run_at_next_export": leaving}
 
 
 def _selected(cards: tuple[Rendered, ...]) -> tuple[list[Rendered], list[dict[str, str]]]:
@@ -1558,9 +1613,32 @@ def export(
     after_receipt: str | None = None,
     reconcile_receipt: str | None = None,
     effective_profile: PipelineProfile | None = None,
+    delegation: Path | None = None,
 ) -> dict[str, object]:
     with run_lock(root):
-        return _export(root, output, profile_path, output_limit, after_receipt, reconcile_receipt, effective_profile)
+        return _export(
+            root,
+            output,
+            profile_path,
+            output_limit,
+            after_receipt,
+            reconcile_receipt,
+            effective_profile,
+            delegation=delegation,
+        )
+
+
+def _agents_accept(card: Rendered) -> DelegatedCard | None:
+    """The delegated side of a card that a delegated decision accepts, and no person or policy."""
+    assessment = card.claims.assess()
+    return card.claims.delegated if assessment.eligible and assessment.origin == ORIGIN else None
+
+
+def _decision_ids(card: Rendered) -> tuple[str, ...]:
+    delegated = _agents_accept(card)
+    if delegated is not None:
+        return (delegated.decision.decision_id,)
+    return tuple(s.reader.read(s.path)[0].decision_id for s in card.claims.decisions)
 
 
 def _card_projection(items: list[Rendered]) -> object:
@@ -1573,7 +1651,7 @@ def _card_projection(items: list[Rendered]) -> object:
             c.claims.assertions,
             c.prompt,
             c.answer,
-            tuple(s.reader.read(s.path)[0].decision_id for s in c.claims.decisions),
+            _decision_ids(c),
         )
         for c in items
     ]
@@ -1619,7 +1697,12 @@ def _inherited_tags(cards: tuple[Rendered, ...], source: Source) -> tuple[str, .
 
 def presentation(card: Rendered, language: str) -> Presentation:
     assessment = card.claims.assess()
-    decisions = tuple(s.reader.read(s.path)[0] for s in card.claims.decisions) if assessment.eligible else ()
+    delegated = _agents_accept(card)
+    decisions = (
+        tuple(s.reader.read(s.path)[0] for s in card.claims.decisions)
+        if assessment.eligible and delegated is None
+        else ()
+    )
     checks = tuple(c for d in decisions for c in d.checks)
     methods = {c.method for c in checks}
     categories = {"source"} | (methods & {"rule", "library"})
@@ -1631,10 +1714,16 @@ def presentation(card: Rendered, language: str) -> Presentation:
     return Presentation(
         card.claims.card_key,
         assessment.origin if assessment.eligible else "none",
-        tuple(d.decision_id for d in decisions),
+        tuple(d.decision_id for d in decisions) if delegated is None else _decision_ids(card),
         basis,
-        tuple(dict.fromkeys(f"{c.method}: {c.result}" for c in checks)),
+        tuple(dict.fromkeys(f"{c.method}: {c.result}" for c in checks))
+        if delegated is None
+        else tuple(
+            f"agent {role}: {'pass' if all(j.verdict == 'pass' for j in block.judgments) else 'objection withdrawn'}"
+            for role, block in blocks(delegated.decision)
+        ),
         (
+            *((NOTICES[language],) if delegated is not None else ()),
             (
                 "Referenzantwort; Selbstbeurteilung. Keine empirische Richtigkeitsquote."
                 if language == "de"
@@ -1669,55 +1758,95 @@ def _answer(card: Rendered, source: Source, profile: PipelineProfile | None) -> 
     return answer.removesuffix("</div>") + panel + "</div>"
 
 
-def _export_card(card: Rendered, source: Source, profile: PipelineProfile | None = None) -> ExportCard | None:
+def _export_card(card: Rendered, source: Source, profile: PipelineProfile | None = None) -> AnyExportCard | None:
     assessment = card.claims.assess()
     if not assessment.eligible:
         return None
-    decisions = tuple(s.reader.read(s.path)[0].decision_id for s in card.claims.decisions)
+    delegated = _agents_accept(card)
     slot = next(t.slot for t in GRAMMAR_LAYOUT if t.slot.recipe == card.recipe)
-    return ExportCard(
-        note_id=card.claims.note_id,
-        card_key=card.claims.card_key,
-        decision_ids=decisions,
-        assertion_ids=tuple(a.id for a in card.claims.assertions),
-        rendered_sha256=digest((render_phrase_text(card.prompt, source.deck), _answer(card, source, profile))),
-        acceptance=cast(Literal["human", "automatic", "mixed"], assessment.origin),
-        owned_fields=(
+    acceptance_layout = profile is not None and profile.layout.id == "acceptance-1"
+    commitments: dict[str, object] = {
+        "note_id": card.claims.note_id,
+        "card_key": card.claims.card_key,
+        "decision_ids": _decision_ids(card),
+        "assertion_ids": tuple(a.id for a in card.claims.assertions),
+        "rendered_sha256": digest((render_phrase_text(card.prompt, source.deck), _answer(card, source, profile))),
+        "acceptance": assessment.origin,
+        "owned_fields": (
             "LatinitasID",
             "CardKey",
             slot.enabled_field,
             slot.prompt_field,
             slot.answer_field,
-            *(ACCEPTANCE_FIELDS if profile and profile.layout.id == "acceptance-1" else ()),
+            *(ACCEPTANCE_FIELDS if acceptance_layout else ()),
         ),
-        owned_tags=note_tags((presentation(card, profile.language),), ())
-        if profile and profile.layout.id == "acceptance-1"
+        "owned_tags": note_tags((presentation(card, profile.language),), ())
+        if profile is not None and acceptance_layout
         else (),
-    )
+    }
+    if delegated is None:
+        return ExportCard.model_validate(commitments)
+    if not acceptance_layout:
+        # Only this card owns the row's tag; on its siblings it would make an unchanged human card look changed.
+        commitments["owned_tags"] = (DELEGATED_TAG,)
+    return ExportCardV2.model_validate({**commitments, "mandate_id": delegated.decision.mandate_id})
 
 
-def installed_handoff(
-    batches: Batches, cards: tuple[Rendered, ...], source: Source | None, profile: PipelineProfile | None = None
-) -> tuple[tuple[Handoff, ...], dict[CardRef, ExportCard]]:
-    """Reassess all prior exports, including other branches of the batch history."""
-    current = {}
-    for card in cards:
-        assert source is not None
-        ref = CardRef(note_id=card.claims.note_id, card_key=card.claims.card_key)
-        current[ref] = Assessment(_export_card(card, source, profile), card.claims.assess().reason)
+def _assessments(
+    cards: tuple[Rendered, ...], source: Source, profile: PipelineProfile | None
+) -> dict[CardRef, Assessment]:
+    """Every current card as an export would commit to it, with the summary tag of its whole note."""
+    current = {
+        CardRef(note_id=c.claims.note_id, card_key=c.claims.card_key): Assessment(
+            _export_card(c, source, profile), c.claims.assess().reason
+        )
+        for c in cards
+    }
     if profile and profile.layout.id == "acceptance-1":
         for ref, assessment in tuple(current.items()):
             siblings = tuple(c for c in cards if c.claims.note_id == ref.note_id)
             tags = note_tags(tuple(presentation(c, profile.language) for c in siblings), ())
             if assessment.card:
                 current[ref] = Assessment(assessment.card.model_copy(update={"owned_tags": tags}), assessment.reason)
-    previous = []
+    return current
+
+
+def installed_handoff(
+    batches: Batches,
+    cards: tuple[Rendered, ...],
+    source: Source | None,
+    profile: PipelineProfile | None = None,
+    delegation: RunDelegation | None = None,
+) -> tuple[tuple[Handoff, ...], dict[CardRef, AnyExportCard], tuple[CardRef, ...]]:
+    """Reassess all prior exports, including other branches of the batch history.
+
+    The third value lists exported cards whose state is unknown until a damaged or missing
+    file of delegated review is restored. They get no manual action.
+    """
+    current: dict[CardRef, Assessment] = {}
+    undetermined: frozenset[CardRef] = frozenset()
+    if source is not None:
+        current = _assessments(cards, source, profile)
+    if source is not None and delegation is not None:
+        # An acceptance-1 answer also contains the decision, so it cannot show that the wording changed.
+        renderings = (
+            {}
+            if profile and profile.layout.id == "acceptance-1"
+            else {
+                CardRef(note_id=c.claims.note_id, card_key=c.claims.card_key): digest(
+                    (render_phrase_text(c.prompt, source.deck), render_phrase_text(c.answer, source.deck))
+                )
+                for c in cards
+            }
+        )
+        current, undetermined = settle(delegation, current, cards, renderings)
+    previous: list[AnyExportReceipt] = []
     legacy: dict[CardRef, Handoff] = {}
     for receipt_id in sorted(set(batches.index.requests.values())):
         batch = batches.read(receipt_id)
         raw = batch.result.get("export_receipt")
         if raw is not None:
-            receipt = ExportReceipt.read_json(canonical(raw))
+            receipt = read_receipt(raw)
             if receipt.run_id != batches.run_id or receipt.files != (
                 ExportFile(path=batch.output, sha256=batch.output_sha256),
             ):
@@ -1734,15 +1863,18 @@ def installed_handoff(
                     resolution="manual",
                     required_action=MANUAL_ACTION,
                 )
-    handoffs = {CardRef(note_id=h.note_id, card_key=h.card_key): h for h in invalidated_cards(previous, current)}
+    handoffs = {
+        CardRef(note_id=h.note_id, card_key=h.card_key): h for h in invalidated_cards(previous, current, undetermined)
+    }
     handoffs.update(legacy)
     return (
         tuple(handoffs[ref] for ref in sorted(handoffs, key=lambda r: (r.note_id, r.card_key))),
         {ref: a.card for ref, a in current.items() if a.card is not None},
+        tuple(sorted(undetermined, key=lambda r: (r.note_id, r.card_key))),
     )
 
 
-def handoff(root: Path, profile_path: Path | None = None) -> dict[str, object]:
+def handoff(root: Path, profile_path: Path | None = None, delegation: Path | None = None) -> dict[str, object]:
     """Inspect unresolved installed content even when current inputs cannot load."""
     with run_lock(root):
         run = load_run(root)
@@ -1750,19 +1882,30 @@ def handoff(root: Path, profile_path: Path | None = None) -> dict[str, object]:
         profile = load_pipeline_profile(path) if profile_path else run.profile
         source = None
         cards: tuple[Rendered, ...] = ()
+        delegated = open_run(root, path, delegation)
         try:
             source = load_source(path, profile)
-            cards, _ = current_cards(path, profile, run.objectives, root)
+            cards, _ = current_cards(path, profile, run.objectives, root, delegation=delegated)
         except (ValueError, OSError):
             # This cannot authorize export. Preserve known identities rather
             # than treating unavailable input as proof of successful resolution.
             pass
-        actions, _ = installed_handoff(Batches(root, digest(str(root.resolve()))), cards, source, profile)
+        actions, _, undetermined = installed_handoff(
+            Batches(root, digest(str(root.resolve()))), cards, source, profile, delegated
+        )
         return {
             "state": "not_applied",
             "installation": "presumed_from_export_not_observed",
             "ineligible": [a.model_dump(mode="json") for a in actions],
             "required_action": IMPORT_ACTION,
+            **(
+                {}
+                if delegated is None
+                else {
+                    "undetermined": [ref.model_dump() for ref in undetermined],
+                    "delegation": run_report(delegated, cards),
+                }
+            ),
         }
 
 
@@ -1776,6 +1919,7 @@ def _export(
     effective_profile: PipelineProfile | None = None,
     *,
     resume: bool = False,
+    delegation: Path | None = None,
 ) -> dict[str, object]:
     if output.is_symlink() or output.resolve().is_relative_to(root.resolve()):
         raise ValueError("choose an output outside the evidence store")
@@ -1794,10 +1938,20 @@ def _export(
     if limit is not None and limit <= 0:
         raise ValueError("output_limit must be positive")
     source = load_source(path, profile)
-    cards, skipped = current_cards(path, profile, run.objectives, root)
+
+    def current() -> tuple[tuple[Rendered, ...], tuple[dict[str, str], ...], RunDelegation | None, dict[str, object]]:
+        """Read everything again; refuse damage, and leave out new notes that wait for a repair."""
+        delegated = open_run(root, path, delegation)
+        found, skipped = current_cards(path, profile, run.objectives, root, delegation=delegated)
+        kept_out = check_export(delegated, found)
+        report: dict[str, object] = {} if delegated is None else {"delegation": run_report(delegated, found)}
+        return tuple(c for c in found if c.claims.note_id not in kept_out), skipped, delegated, report
+
+    # Before anything is written, also before an interrupted earlier export is completed.
+    cards, skipped, delegated, delegation_report = current()
     selected, suppressed = _selected(cards)
     # Reconstruct the whole snapshot, not just this batch, before replay/publication.
-    repeated, repeated_skipped = current_cards(path, profile, run.objectives, root)
+    repeated, repeated_skipped, _, _ = current()
     repeated_selected, repeated_suppressed = _selected(repeated)
 
     if (_card_projection(selected), skipped, suppressed) != (
@@ -1809,14 +1963,16 @@ def _export(
     snapshot = _selection_snapshot(selected, skipped, suppressed, profile, source)
     batches = Batches(root, digest(str(root.resolve())))
     batches.recover(snapshot)
-    handoffs, commitments = installed_handoff(batches, cards, source, profile)
+    # A completed earlier export adds its receipt to the history, which decides the receipt version.
+    delegated = open_run(root, path, delegation)
+    handoffs, commitments, _ = installed_handoff(batches, cards, source, profile, delegated)
     unresolved_notes = {h.note_id for h in handoffs}
 
     def current_handoffs(batch: Receipt) -> bool:
         raw = batch.result.get("export_receipt")
         if raw is None:
             return not handoffs
-        prior = ExportReceipt.read_json(canonical(raw))
+        prior = read_receipt(raw)
         return handoffs == prior.ineligible and not any(c.note_id in unresolved_notes for c in prior.cards)
 
     request_id, replay, emitted = batches.request(
@@ -1832,7 +1988,8 @@ def _export(
             raise ValueError("installed content changed; explicit reconciliation required")
         if reconcile_receipt is not None and batches.index.snapshot != snapshot:
             batches.activate(replay)
-        return batches.result(replay)
+        # The stored result shows the delegated state of its own time, so today's replaces it.
+        return {**batches.result(replay), **delegation_report}
     if output.exists():
         raise ValueError("choose a new output outside the evidence store")
     safe_selected = [c for c in selected if c.claims.note_id not in unresolved_notes]
@@ -1868,6 +2025,10 @@ def _export(
                 if c.claims.note_id == note_id:
                     ref = CardRef(note_id=note_id, card_key=c.claims.card_key)
                     commitments[ref] = commitments[ref].model_copy(update={"owned_tags": owned})
+    elif delegated is not None:
+        for note_id, fields in notes.items():
+            row_cards = (c for c in (*eligible, *carried) if c.claims.note_id == note_id)
+            fields["Tags"] = row_tag(c.claims.assess().origin for c in row_cards)
     rows = tuple(tuple(fields[column] for column in columns) for fields in notes.values())
     payload = serialize_anki_csv(source.deck.generated_note_type, source.deck.target_deck, columns, rows)
     exported_refs = tuple(CardRef(note_id=c.claims.note_id, card_key=c.claims.card_key) for c in eligible)
@@ -1878,24 +2039,25 @@ def _export(
     )
     previous_id = after_receipt or reconcile_receipt
     previous_export = batches.read(previous_id).result.get("export_receipt") if previous_id is not None else None
+    exported_cards = tuple(
+        commitments[CardRef(note_id=c.claims.note_id, card_key=c.claims.card_key)] for c in (*eligible, *carried)
+    )
+    version = receipt_version(delegated, exported_cards)
     export_record = {
         "format": "latinitas-export-receipt",
-        "version": 1,
+        "version": version,
         "run_id": batches.run_id,
-        "previous_receipt_id": ExportReceipt.read_json(canonical(previous_export)).receipt_id
-        if previous_export
-        else None,
+        "previous_receipt_id": read_receipt(previous_export).receipt_id if previous_export else None,
         "selection_sha256": snapshot,
         "layout_sha256": profile.layout.template_sha256,
         "files": (ExportFile(path=str(output.resolve()), sha256=hashlib.sha256(payload).hexdigest()),),
-        "cards": tuple(
-            commitments[CardRef(note_id=c.claims.note_id, card_key=c.claims.card_key)] for c in (*eligible, *carried)
-        ),
+        "cards": exported_cards if version == 1 else tuple(as_v2(card) for card in exported_cards),
         "ineligible": handoffs,
         "batch_cursor": cursor,
         "created_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
     }
-    export_receipt = ExportReceipt.model_validate({**export_record, "receipt_id": digest(export_record)})
+    receipt_type = ExportReceipt if version == 1 else ExportReceiptV2
+    export_receipt = receipt_type.model_validate({**export_record, "receipt_id": digest(export_record)})
     result: dict[str, object] = {
         "exported": len(eligible),
         "notes": len(rows),
@@ -1933,6 +2095,7 @@ def _export(
         "application": {"state": "not_applied", "resolution": "manual", "required_action": IMPORT_ACTION},
         "requires": "explicit grammar-v1 new note type installation and manual import; "
         "destination inspection/approval and manual resolution are separate; no Anki application",
+        **delegation_report,
     }
     receipt = Receipt(
         format="latinitas-selection-receipt",
@@ -1950,7 +2113,7 @@ def _export(
     )
     # Rendering/publication must not widen the authority checked above.
     load_source(path, profile)
-    final_cards, final_skipped = current_cards(path, profile, run.objectives, root)
+    final_cards, final_skipped, _, _ = current()
     final_selected, final_suppressed = _selected(final_cards)
     if (_card_projection(final_selected), final_skipped, final_suppressed) != (
         _card_projection(selected),

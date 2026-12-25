@@ -89,6 +89,7 @@ class Presentation:
             "human": "Menschlich geprüft" if de else "Human reviewed",
             "automatic": "Automatisch geprüft" if de else "Automatically checked",
             "mixed": "Menschlich und automatisch geprüft" if de else "Human and automatic checks",
+            "agent-delegated": "Von Agenten im Auftrag geprüft" if de else "Reviewed by agents on request",
             "none": "Nicht freigegeben" if de else "Not accepted",
             "curated": "Freigabeweg: menschlich" if de else "Approval route: human",
         }
@@ -104,10 +105,14 @@ class Presentation:
                 "blind_model": "Unabhängiger Modellcheck",
                 "semantic_comparison": "Bedeutungsvergleich",
                 "pass": "bestanden",
+                "objection withdrawn": "Einwand zurückgezogen",
                 "approved": "freigegeben",
                 "unreviewed": "ungeprüft",
                 "rendered_card": "Kartendarstellung",
                 "mnemonic": "Eselsbrücke",
+                "agent author": "Agent (Autor)",
+                "agent blind": "Agent (erste Prüfung)",
+                "agent escalation": "Agent (zweite Prüfung)",
             }
             if de
             else {}

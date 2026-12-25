@@ -1,0 +1,131 @@
+103. Active voice.—Moneō, I
+advise.
+PRINCIPAL PARTS.
+PRES. IND.
+PRES. INF.
+PERF. IND.
+PERF. PASS. PARTIC.
+moneō
+monēre
+monuī
+monitus
+INDICATIVE MOOD.
+PRESENT TENSE.
+I advise.
+SINGULAR.
+PLURAL.
+moneō
+monēmus
+monēs
+monētis
+monet
+monent
+IMPERFECT.
+I was advising, or I advised.
+monēbam
+monēbāmus
+monēbās
+monēbātis
+monēbat
+monēbant
+FUTURE.
+I shall advise.
+monēbō
+monēbimus
+monēbis
+monēbitis
+monēbit
+monēbunt
+PERFECT.
+I have advised, or I advised.
+monuī
+monuimus
+monuistī
+monuistis
+monuit
+monuērunt, or -ēre
+PLUPERFECT.
+I had advised.
+monueram
+monuerāmus
+monuerās
+monuerātis
+monuerat
+monuerant
+FUTURE PERFECT.
+I shall have advised.
+monuerō
+monuerimus
+monueris
+monueritis
+monuerit
+monuerint
+SUBJUNCTIVE.
+PRESENT.
+May I advise, let him advise.
+moneam
+moneāmus
+moneās
+moneātis
+moneat
+moneant
+IMPERFECT.
+I should advise, he would advise.
+monērem
+monērēmus
+monērēs
+monērētis
+monēret
+monērent
+PERFECT.
+I may have advised.
+monuerim
+monuerīmus
+monuerīs
+monuerītis
+monuerit
+monuerint
+PLUPERFECT.
+I should have advised, he would have advised.
+monuissem
+monuissēmus
+monuissēs
+monuissētis
+monuisset
+monuissent
+IMPERATIVE.
+Pres.
+monē, advise thou;
+monēte, advise ye.
+Fut.
+monētō, thou shall advise,
+monētōte, ye shall advise,
+monētō, he shall advise;
+monentō, they shall advise.
+INFINITIVE.
+PARTICIPLE.
+Pres.
+monēre, to advise.
+Pres.
+monēns, advising.
+Perf.
+monuisse, to have advised.
+(Gen. monentis.)
+Fut.
+monitūrus esse, to be about to advise.
+Fut.
+monitūrus, about to advise.
+GERUND.
+SUPINE.
+Gen.
+monendī, of advising,
+Dat.
+monendō, for advising,
+Acc.
+monendum, advising,
+Acc.
+monitum, to advise,
+Abl.
+monendō, by advising.
+Abl.
+monitū, to advise, be advised.

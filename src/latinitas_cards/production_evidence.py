@@ -63,10 +63,17 @@ def evidence_view(
     cells: Sequence[ScopeCell],
     objective: FormObjective | PhraseObjective | None,
     config: dict[str, object] | None,
+    implementation: str | None = None,
 ) -> EvidenceView:
-    """Derive scope from current trusted inputs, never a resolution's declared scope."""
+    """Derive scope from current trusted inputs, never a resolution's declared scope.
+
+    `implementation` names the package that wrote a stored analysis which is checked against
+    its own values. Its configuration can name an older layout, so that is not rebuilt.
+    """
     from .acceptance_policy import implementation_digest
     from .pipeline_consumers import FormObjective
+
+    checker = "grammar-card/2:" + (implementation or implementation_digest())
 
     if (
         not cells
@@ -79,7 +86,7 @@ def evidence_view(
         or digest(objective) != binding.task_sha256
         or cells[0].recipe != objective.recipe
         or config is None
-        or digest(config) != binding.config_sha256
+        or (implementation is None and digest(config) != binding.config_sha256)
     ):
         raise ValueError("missing or mismatched trusted production scope")
     presentation = config.get("production_presentation")
@@ -92,15 +99,14 @@ def evidence_view(
         presentation,
         versions.checker,
     )
-    if config != expected or (
-        versions.checker.startswith("grammar-card/2:")
-        and versions.checker != "grammar-card/2:" + implementation_digest()
+    if (implementation is None and config != expected) or (
+        versions.checker.startswith("grammar-card/2:") and versions.checker != checker
     ):
         raise ValueError("invalid presentation config preimage")
     values = {a.id: decode_json(a.value) for a in assertions if a.id in ("source", "target", "rendered")}
     target = values.get("target")
     bounded = (
-        versions.checker == "grammar-card/2:" + implementation_digest()
+        versions.checker == checker
         and isinstance(objective, FormObjective)
         and objective.recipe in ("noun_declension", "verb_production")
         and cells[0].material == "source-form/1"

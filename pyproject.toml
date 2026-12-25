@@ -82,7 +82,13 @@ include-package-data = true
 where = ["src"]
 
 [tool.setuptools.package-data]
-latinitas_cards = ["references/*.html", "references/*.json", "references/*.txt"]
+latinitas_cards = [
+  "references/*.html",
+  "references/*.json",
+  "references/*.txt",
+  "delegated_policies/*.json",
+  "delegated_policies/references/*.txt",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

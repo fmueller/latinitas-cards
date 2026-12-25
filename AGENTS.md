@@ -18,6 +18,7 @@ Current command set:
 - `setup`: inspect a source and confirm a reusable deck profile
 - `authored {validate,preview,export}`: import authored JSONL notes
 - `managed {plan,approve,emit,observe,reconcile}`: offline managed CSV update handoff
+- `delegation {create,extend,revoke,show,reauthorize}`: mandates for delegated agent review
 - `form-parsing {preview,export}`: reviewed contextual form-parsing exercises
 - `corpus-cards profile validate`: validate a corpus-generation profile
 

@@ -2039,6 +2039,7 @@ def _register_commands() -> None:
     from .commands.corpus import app as corpus_app
     from .commands.corpus_cards import app as corpus_cards_app
     from .commands.curated import app as curated_app
+    from .commands.delegation import app as delegation_app
     from .commands.form_parsing import app as form_parsing_app
     from .commands.generate import generate
     from .commands.inspect import inspect
@@ -2073,6 +2074,7 @@ def _register_commands() -> None:
     app.add_typer(curated_app, name="curated")
     app.add_typer(phrases_app, name="phrases")
     app.add_typer(pipeline_app, name="pipeline")
+    app.add_typer(delegation_app, name="delegation")
     app.add_typer(terminology_app, name="terminology")
 
 

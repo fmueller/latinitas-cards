@@ -1,0 +1,122 @@
+105. Active Voice.—Regō, I
+rule.
+PRINCIPAL PARTS.
+PRES. IND.
+PRES. INF.
+PERF. IND.
+PERF. PASS. PARTIC.
+regō
+regere
+rēxī
+rēctus
+INDICATIVE MOOD.
+PRESENT TENSE.
+I rule
+SINGULAR.
+PLURAL.
+regō
+regimus
+regis
+regitis
+regit
+regunt
+IMPERFECT.
+I was ruling, or I ruled.
+regēbam
+regēbāmus
+regēbās
+regēbātis
+regēbat
+regēbant
+FUTURE.
+I shall rule.
+regam
+regēmus
+regēs
+regētis
+reget
+regent
+PERFECT.
+I have ruled, or I ruled
+rēxī
+rēximus
+rēxistī
+rēxistis
+rēxit
+rēxērunt, or -ēre
+PLUPERFECT.
+I had ruled.
+rēxeram
+rēxerāmus
+rēxerās
+rēxerātis
+rēxerat
+rēxerant
+FUTURE PERFECT.
+I shall have ruled.
+rēxerō
+rēxerimus
+rēxeris
+rēxeritis
+rēxerit
+rēxerint
+SUBJUNCTIVE.
+PRESENT.
+May I rule, let him rule.
+regam
+regāmus
+regās
+regātis
+regat
+regant
+IMPERFECT.
+I should rule, he would rule.
+regerem
+regerēmus
+regerēs
+regerētis
+regeret
+regerent
+PERFECT.
+I may have ruled.
+rēxerim
+rēxerīmus
+rēxerīs
+rēxerītis
+rēxerit
+rēxerint
+PLUPERFECT.
+I should have ruled, he would have ruled.
+rēxissem
+rēxissēmus
+rēxissēs
+rēxissētis
+rēxisset
+rēxissent
+IMPERATIVE.
+rege, rule thou;
+regite, rule ye.
+regitō, thou shall rule,
+regitōte, ye shall rule,
+regitō, he shall rule;
+reguntō, they shall rule.
+INFINITIVE.
+PARTICIPLE.
+regere, to rule.
+Pres.
+regēns, ruling.
+rēxisse, to have ruled.
+(Gen. regentis.)
+rēctūrus esse, to be about to rule
+Fut.
+rēctūrus, about to rule.
+GERUND.
+SUPINE.
+regendī, of ruling,
+regendō, for ruling,
+regendum, ruling,
+Acc.
+rēctum, to rule,
+regendō, by ruling.
+Abl.
+rēctū, to rule, be ruled.

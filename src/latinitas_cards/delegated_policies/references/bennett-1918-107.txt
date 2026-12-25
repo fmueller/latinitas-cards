@@ -1,0 +1,131 @@
+107. Active voice.—Audiō, I
+hear.
+PRINCIPAL PARTS.
+PRES. IND.
+PRES. INF.
+PERF. IND.
+PERF. PASS. PARTIC.
+audiō
+audīre
+audīvī
+audītus
+INDICATIVE MOOD.
+PRESENT TENSE.
+I hear.
+SINGULAR.
+PLURAL.
+audiō
+audīmus
+audīs
+audītis
+audit
+audiunt
+IMPERFECT.
+I was hearing, or I heard.
+audiēbam
+audiēbāmus
+audiēbās
+audiēbātis
+audiēbat
+audiēbant
+FUTURE.
+I shall hear.
+audiam
+audiēmus
+audiēs
+audiētis
+audiet
+audient
+PERFECT.
+I have heard, or I heard.
+audīvī
+audīvimus
+audīvistī
+audīvistis
+audīvit
+audīvērunt, or -ēre
+PLUPERFECT.
+I had heard.
+audīveram
+audīverāmus
+audīverās
+audīverātis
+audīverat
+audīverant
+FUTURE PERFECT.
+I shall have heard.
+audīverō
+audīverimus
+audīveris
+audīveritis
+audīverit
+audīverint
+SUBJUNCTIVE.
+PRESENT.
+May I hear, let him hear.
+audiam
+audiāmus
+audiās
+audiātis
+audiat
+audiant
+IMPERFECT.
+I should hear, he would hear.
+audīrem
+audīrēmus
+audīrēs
+audīrētis
+audīret
+audīrent
+PERFECT.
+I may have heard.
+audīverim
+audīverīmus
+audīverīs
+audīverītis
+audīverit
+audīverint
+PLUPERFECT.
+I should have heard, he would have heard.
+audīvissem
+audīvissēmus
+audīvissēs
+audīvissētis
+audīvisset
+audīvissent
+IMPERATIVE.
+Pres.
+audī, hear thou;
+audīte, hear ye.
+Fut.
+audītō, thou shalt hear,
+audītōte, ye shall hear,
+audītō, he shall hear;
+audiuntō, they shall hear.
+INFINITIVE.
+PARTICIPLE.
+Pres.
+audīre, to hear.
+Pres.
+audiēns, hearing.
+Perf.
+audīvisse, to have heard.
+(Gen. audientis.)
+Fut.
+audītūrus esse, to be about to hear.
+Fut.
+audītūrus, about to hear.
+GERUND.
+SUPINE
+Gen.
+audiendī, of hearing,
+Dat.
+audiendō, for hearing,
+Acc.
+audiendum, hearing,
+Acc.
+audītum, to hear,
+Abl.
+audiendō, by hearing.
+Abl.
+audītū, to hear, be heard.

@@ -1,0 +1,42 @@
+{
+  "criteria": [
+    {
+      "id": "support",
+      "text": "Each quote supports the assertion it is given for. A quote that merely occurs in the source is not enough."
+    },
+    {
+      "id": "applicability",
+      "text": "The verb belongs to the conjugation that the form was built from, and it has this person, number, tense, mood and voice."
+    },
+    {
+      "id": "form",
+      "text": "Every Latin form is spelled as the source or a reference requires, including vowel lengths, and fits the stated features."
+    },
+    {
+      "id": "task",
+      "text": "The prompt has the stated answer, does not reveal it, and names every feature that the learner needs. Other correct answers are listed or excluded by the prompt."
+    },
+    {
+      "id": "limits",
+      "text": "The card states no more than the source or a reference shows. Defective, impersonal, rare or disputed forms are objected to unless the source or a reference attests them."
+    }
+  ],
+  "references": [
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 101",
+      "file": "bennett-1918-101.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 103",
+      "file": "bennett-1918-103.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 105",
+      "file": "bennett-1918-105.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 107",
+      "file": "bennett-1918-107.txt"
+    }
+  ]
+}

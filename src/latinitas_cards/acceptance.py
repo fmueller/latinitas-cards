@@ -412,6 +412,8 @@ class AcceptanceReader:
     analysis: Path | None = None
     objective: FormObjective | PhraseObjective | None = None
     presentation_config: dict[str, object] | None = None
+    # Set only to check a stored analysis against the package that wrote it (delegated review).
+    implementation: str | None = None
 
     def model_checks(self) -> tuple[tuple[Check, ...], tuple[str, ...]]:
         """Regenerate complete-card model evidence, not eligibility or authority.
@@ -496,6 +498,27 @@ class AcceptanceReader:
             **{**record.model_dump(exclude={"decision_id"}), "state": "withheld", "reason": eligibility.reason}
         )
 
+    def _production(self) -> bool:
+        from .pipeline_profile import PRODUCTION_RECIPES
+
+        if any(cell.recipe in PRODUCTION_RECIPES for cell in self.cells):
+            return True
+        return self.versions.checker.startswith("grammar-card/2:") and (
+            (self.objective is not None and self.objective.recipe in PRODUCTION_RECIPES)
+            or any(
+                isinstance(value := decode_json(a.value), dict) and value.get("version") == 2
+                for a in self.assertions
+                if a.id == "source"
+            )
+        )
+
+    def needs_cltk_analysis(self) -> bool:
+        """Whether a person could review this card today only with a current CLTK analysis."""
+        try:
+            return self.versions.analyzer.startswith("cltk-latin/") and self._production()
+        except ValueError:
+            return True
+
     def required_analysis_current(self, *, human: bool = False) -> bool:
         """V3 production requires bound CLTK execution even for a human decision.
 
@@ -507,33 +530,23 @@ class AcceptanceReader:
         from .cltk_library import BoundComparison
         from .cltk_resolution import ResolutionV2, applicable_references, bound
         from .pipeline_consumers import Analysis
-        from .pipeline_profile import PRODUCTION_RECIPES
         from .production_evidence import evidence_view
 
-        production = any(cell.recipe in PRODUCTION_RECIPES for cell in self.cells)
         view = None
-        if self.versions.checker.startswith("grammar-card/2:"):
-            try:
-                production = (
-                    production
-                    or (self.objective is not None and self.objective.recipe in PRODUCTION_RECIPES)
-                    or any(
-                        isinstance(value := decode_json(a.value), dict) and value.get("version") == 2
-                        for a in self.assertions
-                        if a.id == "source"
-                    )
+        try:
+            production = self._production()
+            if production and self.versions.checker.startswith("grammar-card/2:"):
+                view = evidence_view(
+                    self.binding,
+                    self.versions,
+                    self.assertions,
+                    self.cells,
+                    self.objective,
+                    self.presentation_config,
+                    self.implementation,
                 )
-                if production:
-                    view = evidence_view(
-                        self.binding,
-                        self.versions,
-                        self.assertions,
-                        self.cells,
-                        self.objective,
-                        self.presentation_config,
-                    )
-            except (ValueError, OSError, TypeError, KeyError):
-                return False
+        except (ValueError, OSError, TypeError, KeyError):
+            return False
         if not self.versions.analyzer.startswith("cltk-latin/") or not production:
             return True
         if self.analysis is None:

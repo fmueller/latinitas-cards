@@ -1,0 +1,66 @@
+63. In these the Masculine is declined
+like hortus, puer, or ager, the Feminine like
+porta, and the Neuter like bellum. Thus, Masculine like
+hortus:—
+Bonus, good.
+SINGULAR.
+MASCULINE.
+FEMININE.
+NEUTER.
+Nom.
+bonus
+bona
+bonum
+Gen.
+bonī
+bonae
+bonī
+Dat.
+bonō
+bonae
+bonō
+Acc.
+bonum
+bonam
+bonum
+Voc.
+bone
+bona
+bonum
+Abl.
+bonō
+bonā
+bonō
+PLURAL.
+Nom.
+bonī
+bonae
+bona
+Gen.
+bonōrum
+bonārum
+bonōrum
+Dat.
+bonīs
+bonīs
+bonīs
+Acc.
+bonōs
+bonās
+bona
+Voc.
+bonī
+bonae
+bona
+Abl.
+bonīs
+bonīs
+bonīs
+1. The Gen. Sing. Masc. and Neut. of Adjectives in -ius ends in
+-iī (not in -ī as in case of Nouns; see § 25, 1; 2). So also the Voc. Sing. of such Adjectives
+ends in -ie, not in ī. Thus eximius forms Gen.
+eximiī; Voc. eximie.
+2. Distributives (see § 78, 1, c)
+regularly form the Gen. Plu. Masc. and Neut. in -um instead of
+-ōrum (compare § 25, 6); as,
+dēnum centēnum; but always singulōrum.

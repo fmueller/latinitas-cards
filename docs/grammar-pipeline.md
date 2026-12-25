@@ -1096,7 +1096,8 @@ prompt/answer preview (`preview_prompt`, `preview_answer`, in the content langua
 one `claims` entry per assertion (stable `claim_id`, `state` `supported`,
 `conflicting` or `unchecked`, with applicable evidence, conflicting evidence and open
 findings), a `hold` (`none`, `policy_only`, `linguistic`, `implementation`,
-`installed_content`, `processing`) and a fixed `next_action`. Schema 3 added the
+`installed_content`, `processing`, or `delegated_review` in runs with
+[delegated review](delegated-review.md)) and a fixed `next_action`. Schema 3 added the
 `contract_violation` processing reason. Historical reports with schema 1 or 2 (equal
 to their profile version), 3 or 4 stay readable with their original fields; no preview is
 invented for them, and claiming a newer reason or field under an older schema is

@@ -11,9 +11,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .acceptance import AcceptanceReader, Eligibility
 from .acceptance_records import Assertion
+
+if TYPE_CHECKING:
+    from .delegated_pipeline import DelegatedCard
 
 
 @dataclass(frozen=True)
@@ -28,8 +32,15 @@ class CardClaims:
     card_key: str
     assertions: tuple[Assertion, ...]
     decisions: tuple[DecisionSource, ...]
+    # Set only if agents reviewed the card; it never replaces a human or automatic acceptance.
+    delegated: DelegatedCard | None = None
 
     def assess(self) -> Eligibility:
+        """A current human or automatic acceptance stands; otherwise a delegated one can apply."""
+        result = self.assess_decisions()
+        return result if result.eligible or self.delegated is None else self.delegated.assess()
+
+    def assess_decisions(self) -> Eligibility:
         """Re-read authority on every use, including a previously selected batch."""
         if not self.note_id or not self.card_key or not self.assertions:
             return Eligibility(False, "none", "incomplete_coverage")

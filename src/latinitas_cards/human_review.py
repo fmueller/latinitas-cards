@@ -184,6 +184,8 @@ def _card(root: Path, note_id: str, card_key: str) -> Rendered:
 
 def packet(root: Path, note_id: str, card_key: str) -> dict[str, object]:
     """Show one complete current card and an inert evidence template; records nothing."""
+    from .delegated_pipeline import card_report, open_run
+    from .delegation_records import ORIGIN
     from .pipeline_batches import Batches
     from .pipeline_consumers import installed_handoff, load_source
 
@@ -197,12 +199,26 @@ def packet(root: Path, note_id: str, card_key: str) -> dict[str, object]:
         else {}
     )
     unresolved = False
-    if current.eligible:
-        saved = load_run(root)
-        path = Path(saved.profile_path)
-        cards, _ = current_cards(path, saved.profile, saved.objectives, root)
-        handoffs, _ = installed_handoff(Batches(root, run), cards, load_source(path, saved.profile), saved.profile)
-        unresolved = any(h.note_id == note_id for h in handoffs)
+    saved = load_run(root)
+    path = Path(saved.profile_path)
+    delegation = open_run(root, path)
+    delegated: dict[str, object] = {}
+    if current.eligible or delegation is not None:
+        cards, _ = current_cards(path, saved.profile, saved.objectives, root, delegation=delegation)
+        try:
+            handoffs, _, undetermined = installed_handoff(
+                Batches(root, run), cards, load_source(path, saved.profile), saved.profile, delegation
+            )
+            unresolved = current.eligible and any(h.note_id == note_id for h in handoffs)
+            if delegation is not None:
+                delegated["undetermined"] = [ref.model_dump() for ref in undetermined if ref.note_id == note_id]
+        except (OSError, ValueError) as error:
+            if current.eligible and current.origin != ORIGIN:
+                raise
+            # A person must be able to refuse the card although an earlier export cannot be read.
+            delegated["installed_handoff_unavailable"] = str(error)
+    if card.claims.delegated is not None:
+        delegated["delegated_review"] = card_report(card.claims.delegated)
     review, guidance = describe(card, installed_content_unresolved=unresolved)
     return {
         "format": "latinitas-human-review-packet",
@@ -223,6 +239,7 @@ def packet(root: Path, note_id: str, card_key: str) -> dict[str, object]:
             "origin": current.origin,
             "reason": current.reason,
         },
+        **delegated,
         "evidence_template": {
             "format": "latinitas-human-review-evidence",
             "version": 2 if context else 1,
