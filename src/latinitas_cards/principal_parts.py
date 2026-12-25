@@ -11,17 +11,37 @@ omission.
 from __future__ import annotations
 
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Literal
 
 from .html_text import source_html_boundary_text, source_html_to_text
 from .profile import DeckProfile, PrincipalPartLayout
-from .source_extraction import SourceExtraction, extract_segments, mask_parenthetical_notes, separator_rules
+from .source_extraction import (
+    SourceExtraction,
+    extract_segments,
+    mask_parenthetical_notes,
+    separated_extraction,
+    separator_rules,
+)
 from .sources import CanonicalSourceRecord
+from .usage_notes import (
+    FormText,
+    RefusalCode,
+    RefusedText,
+    SourceField,
+    read_lexical_entry,
+    read_principal_parts,
+    refused_pipe,
+)
 
 ParseFailureStatus = Literal["incomplete", "unsupported", "ambiguous"]
+type VerbClass = Literal["deponent", "semi_deponent"]
+
+VERB_CLASSES: tuple[VerbClass, ...] = ("deponent", "semi_deponent")
+#: Marks an absent form. No profile may show it as a form, whether or not its parsing reads it that way.
+LONE_DASH = "-"
 
 _SEPARATOR_HINTS = (",", ";", " / ", "|", " - ", " — ", "\n", "\t")
 
@@ -36,6 +56,9 @@ class PrincipalPartValue:
     raw: str = ""
     candidates: tuple[str, ...] = ()
     unresolved: bool = False
+    # Kept parentheses: other forms and grammatical notes, for the back of a card only.
+    alternatives: tuple[str, ...] = ()
+    notes: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.role.strip():
@@ -53,6 +76,25 @@ class PrincipalPartValue:
     def is_omitted(self) -> bool:
         return self.display is None
 
+    @property
+    def is_lone_dash(self) -> bool:
+        return self.display == LONE_DASH
+
+    @property
+    def forms(self) -> tuple[str, ...]:
+        """Every form of this role; `` / `` inside a role lists forms."""
+
+        return tuple(form.strip() for candidate in self.candidates for form in candidate.split(" / "))
+
+    def with_kept_parentheses(self, text: str) -> str:
+        """Append what may be shown on the back of a card but never on a front."""
+
+        return _with_parentheses(text, (*self.alternatives, *self.notes))
+
+
+def _with_parentheses(text: str, kept: tuple[str, ...]) -> str:
+    return " ".join((text, *(f"({item})" for item in kept)))
+
 
 @dataclass(frozen=True, slots=True)
 class ParsedPrincipalParts:
@@ -65,6 +107,9 @@ class ParsedPrincipalParts:
     source_location: str | None = None
     raw_lexical_entry: str = ""
     evidence: SourceExtraction | None = None
+    # Proposed by the three forms of a deponent entry; a reviewer confirms it.
+    verb_class: VerbClass | None = None
+    lexical_parentheses: tuple[str, ...] = ()
     _by_role: Mapping[str, PrincipalPartValue] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -97,6 +142,26 @@ class ParsedPrincipalParts:
     def omitted_roles(self) -> tuple[str, ...]:
         return tuple(part.role for part in self.parts if part.is_omitted)
 
+    @property
+    def full_lexical_entry(self) -> str:
+        """The lexical entry with its kept parentheses, for the back of a card only."""
+
+        return _with_parentheses(self.lexical_entry, self.lexical_parentheses)
+
+    @property
+    def class_forms(self) -> tuple[str, ...]:
+        """The three forms that propose ``verb_class``."""
+
+        return tuple(part.display or "" for part in self.parts)
+
+    def confirmed_form(self, role: str) -> str | None:
+        """The form that the source and the profile confirm for ``role`` without a recorded decision."""
+
+        part = self.by_role.get(role)
+        if part is None or part.unresolved or part.is_lone_dash or self.verb_class is not None:
+            return None
+        return part.display
+
 
 @dataclass(frozen=True, slots=True)
 class PrincipalPartParseSuccess:
@@ -123,6 +188,11 @@ class PrincipalPartParseFailure:
     observed_count: int | None = None
     expected_count: int | None = None
     evidence: SourceExtraction | None = None
+    # The refused text, if the parser can name it, and the field that contains it.
+    fragment: str | None = None
+    field: SourceField | None = None
+    # The lexical entry, unless that field itself could not be read.
+    lexical_entry: str | None = None
 
 
 type PrincipalPartParseResult = PrincipalPartParseSuccess | PrincipalPartParseFailure
@@ -164,13 +234,16 @@ def parse_principal_parts(record: CanonicalSourceRecord, profile: DeckProfile) -
             source_location=source_location,
         )
     if principal_parts_field not in record.fields:
-        return _failure(
+        failure = _failure(
             "incomplete",
             "missing_principal_parts_field",
             "the confirmed principal-parts field is present in every canonical source record",
             "The confirmed principal-parts field is missing from this source record.",
             source_identity=source_identity,
             source_location=source_location,
+        )
+        return replace(
+            failure, lexical_entry=_lexical_text(_read_lexical_entry(raw_lexical_entry, profile.principal_parts))
         )
 
     return parse_principal_part_value(
@@ -192,8 +265,7 @@ def parse_principal_part_value(
 ) -> PrincipalPartParseResult:
     """Parse one principal-parts value using one already-confirmed layout."""
 
-    display_lexical_entry = _display_value(lexical_entry)
-    if display_lexical_entry is None:
+    if _display_value(lexical_entry) is None:
         return _failure(
             "incomplete",
             "missing_lexical_entry",
@@ -203,8 +275,9 @@ def parse_principal_part_value(
             source_location=source_location,
         )
 
+    lexical = _read_lexical_entry(lexical_entry, layout)
     if not value.strip():
-        return _failure(
+        failure = _failure(
             "incomplete",
             "missing_principal_parts",
             "the confirmed principal-parts value is non-empty",
@@ -213,18 +286,194 @@ def parse_principal_part_value(
             source_location=source_location,
             expected_count=len(layout.roles),
         )
+        return replace(failure, fragment="", field="principal_parts", lexical_entry=_lexical_text(lexical))
+    if isinstance(lexical, RefusedText):
+        return _with_source(_refusal(lexical, value, layout, "lexical"), source_identity, source_location)
 
-    segments_or_failure = _split_value(value, layout)
-    if isinstance(segments_or_failure, PrincipalPartParseFailure):
-        rule = "reject extra slot" if segments_or_failure.code == "extra_separator" else segments_or_failure.code
+    reading = (
+        _read_separated_parts(value, layout) if layout.usage_notes is not None else _read_confirmed_parts(value, layout)
+    )
+    if isinstance(reading, PrincipalPartParseFailure):
+        return replace(_with_source(reading, source_identity, source_location), lexical_entry=lexical.text)
+    if any(part.is_omitted for part in reading.parts[:2]):
+        failure = _failure(
+            "incomplete",
+            "required_role_omitted",
+            "the first two confirmed semantic roles are present",
+            "A required leading principal-part role is explicitly omitted.",
+            source_identity=source_identity,
+            source_location=source_location,
+            observed_count=len(reading.parts),
+            expected_count=len(layout.roles),
+        )
+        return replace(failure, evidence=reading.evidence, lexical_entry=lexical.text)
+
+    evidence = reading.evidence
+    if lexical.separated:
+        evidence = replace(
+            evidence,
+            hints=(*(item.hint for item in lexical.separated), *evidence.hints),
+            rules=(*separator_rules(layout), *(item.rule for item in lexical.separated), *reading.hint_rules),
+        )
+    return PrincipalPartParseSuccess(
+        ParsedPrincipalParts(
+            lexical_entry=lexical.text,
+            lexical_entry_comparison=_comparison(lexical.text, layout),
+            parts=reading.parts,
+            source_identity=source_identity,
+            source_location=source_location,
+            raw_lexical_entry=lexical_entry,
+            evidence=evidence,
+            verb_class=reading.verb_class,
+            lexical_parentheses=(*lexical.alternatives, *lexical.notes),
+        )
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _Reading:
+    parts: tuple[PrincipalPartValue, ...]
+    evidence: SourceExtraction
+    verb_class: VerbClass | None = None
+    hint_rules: tuple[str, ...] = ()
+
+
+def _comparison(text: str, layout: PrincipalPartLayout) -> str:
+    return normalize_principal_part_for_comparison(text.replace("|", "") if layout.compound_pipes else text)
+
+
+def _read_lexical_entry(raw: str, layout: PrincipalPartLayout) -> FormText | RefusedText:
+    try:
+        if layout.usage_notes is not None:
+            return read_lexical_entry(raw, layout)
+        text = _display_value(raw) or ""
+        if layout.compound_pipes and refused_pipe(text):
+            raise RefusedText("ambiguous_pipe", text)
+        return FormText(text, raw)
+    except RefusedText as refused:
+        return refused
+
+
+def _lexical_text(lexical: FormText | RefusedText) -> str | None:
+    return None if isinstance(lexical, RefusedText) else lexical.text
+
+
+def _role_value(
+    role: str, candidates: tuple[str, ...], raw: str, layout: PrincipalPartLayout, *, hinted: bool = False
+) -> PrincipalPartValue:
+    if layout.compound_pipes:
+        for candidate in candidates:
+            if refused_pipe(candidate):
+                raise RefusedText("ambiguous_pipe", candidate)
+    display = " | ".join(candidates) or None
+    return PrincipalPartValue(
+        role=role,
+        display=display,
+        comparison=None if display is None else _comparison(display, layout),
+        raw=raw,
+        candidates=candidates,
+        unresolved=len(candidates) > 1
+        or hinted
+        or "\n" in (display or "")
+        or ("|" in (display or "") and not layout.compound_pipes),
+    )
+
+
+def _read_separated_parts(value: str, layout: PrincipalPartLayout) -> _Reading | PrincipalPartParseFailure:
+    """Read the field with the closed usage-note rules."""
+    try:
+        forms = read_principal_parts(value, layout)
+        used = layout if len(forms) == len(layout.roles) else _three_role_layout(layout)
+        parts = []
+        for role, form in zip(used.roles, forms, strict=True):
+            candidates: tuple[str, ...] = () if form.text in ("", LONE_DASH) else (form.text,)
+            if layout.pipe_alternatives and "|" in form.text:
+                candidates = tuple(candidate.strip() for candidate in form.text.split("|"))
+                if not all(candidates):
+                    return _unconfirmed_evidence(
+                        SourceExtraction(
+                            value,
+                            layout.roles,
+                            "unsupported",
+                            None,
+                            rules=(*separator_rules(layout), "reject empty alternative"),
+                        )
+                    )
+            part = _role_value(role, candidates, form.raw, layout, hinted=form.poet)
+            parts.append(replace(part, alternatives=form.alternatives, notes=form.notes))
+        verb_class = None if used is layout else _verb_class(parts, layout)
+        if used is not layout and verb_class is None:
+            raise RefusedText("unmarked_omission", _display_value(value) or "")
+    except RefusedText as refused:
+        return _refusal(refused, value, layout, "principal_parts")
+    separated = sorted(
+        (item for form in forms for item in form.separated), key=lambda item: (item.position, item.offset)
+    )
+    hint_rules = tuple(item.rule for item in separated)
+    evidence = separated_extraction(
+        value, tuple(part.candidates for part in parts), used, tuple(item.hint for item in separated), hint_rules
+    )
+    return _Reading(tuple(parts), evidence, verb_class, hint_rules)
+
+
+def _three_role_layout(layout: PrincipalPartLayout) -> PrincipalPartLayout:
+    """The layout of a deponent entry, which has no fourth role."""
+    separators = layout.separators if len(layout.separators) == 1 else layout.separators[:2]
+    return layout.model_copy(update={"roles": layout.roles[:3], "separators": separators, "deponent_layouts": False})
+
+
+def _verb_class(parts: Sequence[PrincipalPartValue], layout: PrincipalPartLayout) -> VerbClass | None:
+    """Propose a class if every form of the three parts fits its pattern completely."""
+    forms = {part.role: [_comparison(form, layout) for form in part.forms] for part in parts}
+    if not all(forms.values()) or any(
+        len(words) != 2 or words[1] != "sum" for words in (form.split() for form in forms["perfect_1s"])
+    ):
+        return None
+    endings: dict[VerbClass, tuple[str, str]] = {"deponent": ("i", "or"), "semi_deponent": ("re", "o")}
+    for verb_class, (infinitive, present) in endings.items():
+        if all(form.endswith(infinitive) for form in forms["present_infinitive"]) and all(
+            form.endswith(present) for form in forms["present_1s"]
+        ):
+            return verb_class
+    return None
+
+
+def _unconfirmed_evidence(evidence: SourceExtraction) -> PrincipalPartParseFailure:
+    return PrincipalPartParseFailure(
+        status="unsupported",
+        code="unconfirmed_source_evidence",
+        assumption="alternatives and hints match explicitly reviewed profile rules",
+        message=(
+            "Source evidence cannot be assigned safely; review the hint grammar, "
+            "role order, or pipe confirmation in the profile."
+        ),
+        evidence=evidence,
+    )
+
+
+def _read_confirmed_parts(value: str, layout: PrincipalPartLayout) -> _Reading | PrincipalPartParseFailure:
+    """Read the field without usage-note rules, exactly as v0.5.0 does for a profile without new settings."""
+    segments = _split_value(value, layout)
+    if layout.deponent_layouts and (isinstance(segments, PrincipalPartParseFailure) or len(segments) == 3):
+        short = _three_role_layout(layout)
+        three = _split_value(value, short)
+        if (
+            not isinstance(three, PrincipalPartParseFailure)
+            and len(three) == 3
+            and not _contain_separator(three, layout.separators)
+        ):
+            reading = _read_segments(value, three, short)
+            if isinstance(reading, _Reading) and (verb_class := _verb_class(reading.parts, layout)) is not None:
+                return replace(reading, verb_class=verb_class)
+    if isinstance(segments, PrincipalPartParseFailure):
+        rule = "reject extra slot" if segments.code == "extra_separator" else segments.code
         return replace(
-            _with_source(segments_or_failure, source_identity, source_location),
+            segments,
             evidence=SourceExtraction(
-                value, layout.roles, segments_or_failure.status, None, rules=(*separator_rules(layout), rule)
+                value, layout.roles, segments.status, None, rules=(*separator_rules(layout), rule)
             ),
         )
 
-    segments = segments_or_failure
     if len(segments) != len(layout.roles):
         status: ParseFailureStatus = "incomplete" if len(segments) < len(layout.roles) - 1 else "ambiguous"
         code = "too_few_parts" if status == "incomplete" else "unmarked_omission"
@@ -243,8 +492,6 @@ def parse_principal_part_value(
             code,
             assumption,
             message,
-            source_identity=source_identity,
-            source_location=source_location,
             observed_count=len(segments),
             expected_count=len(layout.roles),
         )
@@ -254,62 +501,79 @@ def parse_principal_part_value(
                 value, layout.roles, status, None, rules=(*separator_rules(layout), "reject unmarked short layout")
             ),
         )
+    return _read_segments(value, segments, layout)
 
+
+def _read_segments(
+    value: str, segments: tuple[str, ...], layout: PrincipalPartLayout
+) -> _Reading | PrincipalPartParseFailure:
     evidence = extract_segments(value, segments, layout)
     if evidence.candidates is None:
-        return PrincipalPartParseFailure(
-            status="unsupported",
-            code="unconfirmed_source_evidence",
-            assumption="alternatives and hints match explicitly reviewed profile rules",
-            message=(
-                "Source evidence cannot be assigned safely; review the hint grammar, "
-                "role order, or pipe confirmation in the profile."
-            ),
-            source_identity=source_identity,
-            source_location=source_location,
-            evidence=evidence,
-        )
-    values: list[PrincipalPartValue] = []
-    for position, (role, segment, candidates) in enumerate(
-        zip(layout.roles, segments, evidence.candidates, strict=True), start=1
-    ):
-        display = " | ".join(candidates) or None
-        values.append(
-            PrincipalPartValue(
-                role=role,
-                display=display,
-                comparison=None if display is None else normalize_principal_part_for_comparison(display),
-                raw=segment,
-                candidates=candidates,
-                unresolved=len(candidates) > 1
-                or any(hint.position == position for hint in evidence.hints)
-                or "\n" in (display or "")
-                or "|" in (display or ""),
+        return _unconfirmed_evidence(evidence)
+    hinted = {hint.position for hint in evidence.hints}
+    try:
+        parts = tuple(
+            _role_value(role, candidates, segment, layout, hinted=position in hinted)
+            for position, (role, segment, candidates) in enumerate(
+                zip(layout.roles, segments, evidence.candidates, strict=True), start=1
             )
         )
-    if any(value.is_omitted for value in values[:2]):
-        failure = _failure(
-            "incomplete",
-            "required_role_omitted",
-            "the first two confirmed semantic roles are present",
-            "A required leading principal-part role is explicitly omitted.",
-            source_identity=source_identity,
-            source_location=source_location,
-            observed_count=len(segments),
-            expected_count=len(layout.roles),
-        )
-        return replace(failure, evidence=evidence)
+    except RefusedText as refused:
+        return _refusal(refused, value, layout, "principal_parts")
+    return _Reading(parts, evidence)
 
-    return PrincipalPartParseSuccess(
-        ParsedPrincipalParts(
-            lexical_entry=display_lexical_entry,
-            lexical_entry_comparison=normalize_principal_part_for_comparison(display_lexical_entry),
-            parts=tuple(values),
-            source_identity=source_identity,
-            source_location=source_location,
-            raw_lexical_entry=lexical_entry,
-            evidence=evidence,
-        )
+
+_REFUSALS: dict[RefusalCode, tuple[ParseFailureStatus, str, str]] = {
+    "ambiguous_annotation": (
+        "ambiguous",
+        "text beside a form matches a rule of usage-notes/1",
+        "No usage-note rule recognizes a part of the entry, so it could belong to a form.",
+    ),
+    "ambiguous_pipe": (
+        "ambiguous",
+        "a compound pipe stands between two letters",
+        "A | that does not stand between two letters is no compound pipe.",
+    ),
+    "extra_separator": (
+        "ambiguous",
+        "the confirmed separator occurs only between the confirmed number of roles",
+        "The principal-parts value contains more configured separators than the confirmed layout.",
+    ),
+    "missing_lexical_entry": (
+        "incomplete",
+        "the lexical-entry value contains a word besides usage notes",
+        "The lexical-entry value contains only usage notes.",
+    ),
+    "too_few_parts": (
+        "incomplete",
+        "the confirmed layout contains enough segments for every required role",
+        "The principal-parts value does not contain enough configured separators.",
+    ),
+    "unbalanced_parenthetical_note": (
+        "unsupported",
+        "parenthetical notes have balanced boundaries",
+        "A source field contains an unbalanced parenthetical note.",
+    ),
+    "unmarked_omission": (
+        "ambiguous",
+        "each omitted role is explicitly represented by a blank slot or a confirmed shorter layout",
+        "The principal-parts value omits a role without an explicit blank slot.",
+    ),
+}
+
+
+def _refusal(
+    refused: RefusedText, value: str, layout: PrincipalPartLayout, field: SourceField
+) -> PrincipalPartParseFailure:
+    status, assumption, message = _REFUSALS[refused.code]
+    return PrincipalPartParseFailure(
+        status=status,
+        code=refused.code,
+        assumption=assumption,
+        message=message,
+        evidence=SourceExtraction(value, layout.roles, status, None, rules=(*separator_rules(layout), refused.code)),
+        fragment=refused.fragment,
+        field=field,
     )
 
 
@@ -338,7 +602,7 @@ def _split_value(value: str, layout: PrincipalPartLayout) -> tuple[str, ...] | P
                 expected_count=len(layout.roles),
             )
         if occurrences < expected_separator_count - 1:
-            if _has_unconfigured_separator(masked, separators):
+            if _has_unconfigured_separator(masked, layout):
                 return _failure(
                     "unsupported",
                     "separator_mismatch",
@@ -359,7 +623,7 @@ def _split_value(value: str, layout: PrincipalPartLayout) -> tuple[str, ...] | P
 
     segments = _segment_value(value, separators, masked)
     if segments is None:
-        if _has_unconfigured_separator(masked, separators):
+        if _has_unconfigured_separator(masked, layout):
             return _failure(
                 "unsupported",
                 "separator_mismatch",
@@ -375,11 +639,7 @@ def _split_value(value: str, layout: PrincipalPartLayout) -> tuple[str, ...] | P
             expected_count=len(layout.roles),
         )
 
-    if any(
-        separator in mask_parenthetical_notes(source_html_boundary_text(segment))
-        for segment in segments
-        for separator in separators
-    ):
+    if _contain_separator(segments, separators):
         return _failure(
             "ambiguous",
             "extra_separator",
@@ -389,6 +649,14 @@ def _split_value(value: str, layout: PrincipalPartLayout) -> tuple[str, ...] | P
             expected_count=len(layout.roles),
         )
     return segments
+
+
+def _contain_separator(segments: tuple[str, ...], separators: tuple[str, ...]) -> bool:
+    return any(
+        separator in mask_parenthetical_notes(source_html_boundary_text(segment))
+        for segment in segments
+        for separator in separators
+    )
 
 
 def _segment_value(value: str, separators: tuple[str, ...], masked: str) -> tuple[str, ...] | None:
@@ -403,9 +671,9 @@ def _segment_value(value: str, separators: tuple[str, ...], masked: str) -> tupl
     return tuple((*segments, value[start:]))
 
 
-def _has_unconfigured_separator(value: str, configured: tuple[str, ...]) -> bool:
-    configured_set = set(configured)
-    return any(hint not in configured_set and hint in value for hint in _SEPARATOR_HINTS)
+def _has_unconfigured_separator(value: str, layout: PrincipalPartLayout) -> bool:
+    known = {*layout.separators, "|"} if layout.compound_pipes else set(layout.separators)
+    return any(hint not in known and hint in value for hint in _SEPARATOR_HINTS)
 
 
 def _display_value(value: str) -> str | None:
@@ -456,12 +724,15 @@ def _with_source(
 
 
 __all__ = [
+    "LONE_DASH",
     "ParseFailureStatus",
     "ParsedPrincipalParts",
     "PrincipalPartParseFailure",
     "PrincipalPartParseResult",
     "PrincipalPartParseSuccess",
     "PrincipalPartValue",
+    "VERB_CLASSES",
+    "VerbClass",
     "normalize_principal_part_for_comparison",
     "parse_principal_parts",
     "parse_principal_part_value",

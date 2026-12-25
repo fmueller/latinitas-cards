@@ -10,12 +10,12 @@ import hashlib
 import json
 from collections import Counter
 from collections.abc import Iterable, Iterator
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from functools import lru_cache
 from itertools import product
 from typing import Literal
 
-from .principal_parts import ParsedPrincipalParts, PrincipalPartParseSuccess, parse_principal_part_value
+from .principal_parts import LONE_DASH, ParsedPrincipalParts, PrincipalPartParseSuccess, parse_principal_part_value
 from .profile import (
     DEFAULT_GENERATED_NOTE_TYPE,
     DEFAULT_SELECTED_RECIPES,
@@ -32,7 +32,9 @@ type ReviewStatus = Literal["accepted", "withheld"]
 
 # Claims whose decisions survive unrelated profile settings. Phrase and form-parsing claims
 # keep their single fingerprint, because a phrase exercise contains those of its input claims.
-DECK_CLAIM_VERSIONS = frozenset({"principal-parts/v1"})
+ROLE_CLAIM_VERSION = "principal-parts/v1"
+VERB_CLASS_CLAIM_VERSION = "verb-class/v1"
+DECK_CLAIM_VERSIONS = frozenset({ROLE_CLAIM_VERSION, VERB_CLASS_CLAIM_VERSION})
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,11 +82,16 @@ class Claim:
         This is the v0.5.0 value and must stay so; see ``claim_fingerprints``
         for the others that a deck decision may carry.
         """
-        return _fingerprint(_claim_json(self), self.profile, self.extraction)
+        return fingerprint_under(self, self.profile)
 
     @property
     def is_deck_claim(self) -> bool:
         return self.profile_version in DECK_CLAIM_VERSIONS
+
+    @property
+    def is_lone_dash(self) -> bool:
+        """Whether this is a claim about ``-``, which marks an absent form and can never be accepted."""
+        return self.is_deck_claim and self.candidate_text == LONE_DASH
 
     @property
     def primary_fingerprint(self) -> str:
@@ -111,7 +118,10 @@ def _json(value: object) -> str:
 # these attempts share are serialized once and joined in the order of ``sort_keys``.
 @lru_cache(maxsize=256)
 def _profile_json(profile: DeckProfile) -> str:
-    return _json(profile.model_dump(mode="json", exclude={"morphology", "presentation"}))
+    parsing = {"usage_notes", "compound_pipes", "deponent_layouts"}
+    return _json(
+        profile.model_dump(mode="json", exclude={"morphology": True, "presentation": True, "principal_parts": parsing})
+    )
 
 
 @lru_cache(maxsize=256)
@@ -183,6 +193,10 @@ def _legacy_profiles(profile: DeckProfile) -> tuple[DeckProfile, ...]:
     )
 
 
+def _role(claim: Claim) -> str:
+    return claim.candidate_id.partition(":")[2]
+
+
 @lru_cache(maxsize=256)
 def _reading(raw: str, layout: PrincipalPartLayout) -> ParsedPrincipalParts | None:
     # The lexical field decides nothing about the parts; it only has to be readable.
@@ -191,11 +205,16 @@ def _reading(raw: str, layout: PrincipalPartLayout) -> ParsedPrincipalParts | No
 
 
 def _baseline_extraction(claim: Claim, layout: PrincipalPartLayout) -> SourceExtraction | _RoleExtraction | None:
-    """Read the note as ``layout`` would, so that a change to another role does not reach this claim."""
-    if claim.extraction is None or layout == claim.profile.principal_parts:
+    """Read the note as v0.5.0 would with ``layout``, so that a change to another role does not reach this claim."""
+    layout = layout.without_new_parsing()
+    if claim.extraction is None or not claim.is_deck_claim:
         return claim.extraction
-    raw, role = claim.extraction.raw, claim.candidate_id.partition(":")[2]
+    raw, role = claim.extraction.raw, _role(claim)
+    if claim.profile_version == VERB_CLASS_CLAIM_VERSION:
+        return _RoleExtraction(raw, role, claim.alternatives)
     current, baseline = _reading(raw, claim.profile.principal_parts), _reading(raw, layout)
+    if baseline is not None and layout == claim.profile.principal_parts:
+        return claim.extraction
     if current is not None and baseline is not None:
         now, before = current.by_role.get(role), baseline.by_role.get(role)
         if (
@@ -205,6 +224,60 @@ def _baseline_extraction(claim: Claim, layout: PrincipalPartLayout) -> SourceExt
         ):
             return baseline.evidence
     return _RoleExtraction(raw, role, claim.alternatives)
+
+
+def earlier_layouts(layout: PrincipalPartLayout) -> Iterator[PrincipalPartLayout]:
+    """The layouts under which a decision may have been recorded without usage notes and compound pipes.
+
+    They read deponent entries, which v0.5.0 could not read at all, so that switching that setting loses nothing.
+    """
+    for pipes, hint in product((False, True), (False, True)):
+        yield layout.without_new_parsing().model_copy(
+            update={
+                "pipe_alternatives": pipes,
+                "trailing_poet_hint": hint,
+                "deponent_layouts": layout.fits_deponents,
+            }
+        )
+
+
+def claims_before_separation(claim: Claim) -> Iterator[Claim]:
+    """The claims on this note, of the same kind, whose form one of the earlier layouts reads differently.
+
+    A rejection of such a form must keep its effect when a parsing setting changes the form. If the
+    role has no form any more, the rejection withholds nothing, but it is still not stale.
+    """
+    if claim.extraction is None or claim.profile_version != ROLE_CLAIM_VERSION:
+        return
+    raw, own = claim.extraction.raw, claim.profile.principal_parts
+    current = _reading(raw, own)
+    if current is None:
+        return
+    present = {part.role: part for part in current.parts if not part.is_omitted}
+    for layout in earlier_layouts(own):
+        before = _reading(raw, layout)
+        if before is None:
+            continue
+        for part in before.parts:
+            now = present.get(part.role)
+            if part.display is None or (now is not None and part.role != _role(claim)):
+                continue
+            if now is not None and (now.display, now.candidates, now.unresolved) == (
+                part.display,
+                part.candidates,
+                part.unresolved,
+            ):
+                continue
+            yield replace(
+                claim,
+                candidate_id=f"{claim.candidate_id.partition(':')[0]}:{part.role}",
+                candidate_text=part.display,
+                value=part.role if claim.kind == "label" else claim.value,
+                alternatives=part.candidates,
+                supported=claim.kind == "label" and not part.unresolved,
+                profile=claim.profile.model_copy(update={"principal_parts": layout}),
+                extraction=before.evidence,
+            )
 
 
 def fingerprint_under(claim: Claim, profile: DeckProfile) -> str:
@@ -255,13 +328,15 @@ def review_claim(claim: Claim, *, status: ReviewStatus, reviewer: str, reason: s
     """
     if status == "accepted" and not claim.supported:
         raise ValueError("cannot accept an unsupported claim")
+    if status == "accepted" and claim.is_lone_dash:
+        raise ValueError(f'cannot accept "{LONE_DASH}": it marks an absent form and is never a form itself')
     return ReviewDecision(claim.primary_fingerprint, status, reviewer, reason)
 
 
 def assess_claim(claim: Claim, decision: ReviewDecision | None = None, *, language_tag: str = "en") -> ClaimAssessment:
     if decision is not None and not is_current(claim, decision):
         return ClaimAssessment(claim, "withheld", card_text("claim_stale", language_tag), decision)
-    if not claim.supported:
+    if not claim.supported or (claim.is_lone_dash and decision is not None and decision.status == "accepted"):
         return ClaimAssessment(claim, "withheld", card_text("claim_unsupported", language_tag), decision)
     if decision is not None:
         return ClaimAssessment(claim, decision.status, decision.reason, decision)

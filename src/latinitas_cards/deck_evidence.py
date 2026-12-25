@@ -22,7 +22,7 @@ from .html_text import source_html_readable_spans, source_html_to_text
 from .identity import resolve_source_identity
 from .latin_library import LatinLibrary, LibraryReading, ProcessingUnavailable
 from .phrase_inputs import POS, Features, Form, Pattern, Sense, construction_diagnostics
-from .principal_parts import PrincipalPartParseSuccess, parse_principal_parts
+from .principal_parts import LONE_DASH, PrincipalPartParseSuccess, parse_principal_parts
 from .profile import DeckProfile
 from .sources import CanonicalSourceRecord
 
@@ -151,6 +151,8 @@ def analyze_deck(
     if task.meaning.field != profile.fields.meaning_field:
         raise ValueError("meaning is outside confirmed meaning mapping")
     form, meaning = task.form.extract(record), task.meaning.extract(record)
+    if form == LONE_DASH:
+        raise ValueError("a lone - marks an absent form")
     lemma = source_html_to_text(record.fields.get(profile.fields.lexical_entry_field, "")).strip()
     if not lemma:
         raise ValueError("missing confirmed lemma")
@@ -158,8 +160,7 @@ def analyze_deck(
         parsed = parse_principal_parts(record, profile)
         if not isinstance(parsed, PrincipalPartParseSuccess):
             raise ValueError("unconfirmed source role")
-        part = parsed.value.by_role.get(task.source_role)
-        if part is None or part.unresolved or part.is_omitted or part.display != form:
+        if parsed.value.confirmed_form(task.source_role) != form:
             raise ValueError("source role not confirmed for selected form")
         if task.form.field != profile.fields.principal_parts_field:
             raise ValueError("source role outside confirmed principal-part mapping")

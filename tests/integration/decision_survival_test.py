@@ -15,6 +15,7 @@ from latinitas_cards.claim_sidecar import (
     Sidecar,
     StoredDecision,
     authored_claim,
+    claim_report,
     record_batch,
     resolve_decisions,
 )
@@ -91,12 +92,7 @@ def test_contract_fingerprints(case: dict[str, Any]) -> None:
     assert result.stale_rejections == (not case["valid"])
 
 
-@pytest.mark.parametrize(
-    "case",
-    # The other one and `separated_text` need the readings that T-208 adds.
-    [case for case in VECTORS["other_settings"] if case["name"] != "usage notes turned on after deponents"],
-    ids=lambda case: case["name"],
-)
+@pytest.mark.parametrize("case", VECTORS["other_settings"], ids=lambda case: case["name"])
 def test_contract_decisions_survive_parsing_settings(case: dict[str, Any]) -> None:
     changes = dict(case["settings"])
     parts = {key: changes.pop(key) for key in ("pipe_alternatives", "trailing_poet_hint") if key in changes}
@@ -109,6 +105,24 @@ def test_contract_decisions_survive_parsing_settings(case: dict[str, Any]) -> No
     state = "open" if bound.decision is None else assess_claim(bound.claim, bound.decision).status
     assert state == case["state"]
     assert result.stale_rejections == (state == "open")
+
+
+@pytest.mark.parametrize("note", VECTORS["separated_text"], ids=lambda note: note["principal_parts"])
+def test_contract_decisions_survive_usage_notes(note: dict[str, Any]) -> None:
+    today, now = profile({}), profile({"principal_parts": {**BASE["principal_parts"], "usage_notes": "usage-notes/1"}})
+    cases = note["claims"]
+    assert [claim(case["today"], today).fingerprint for case in cases] == [case["today_fingerprint"] for case in cases]
+    entries = tuple(stored(*item) for item in note["stored"])
+    result = resolve_decisions(
+        tuple(BoundClaim("synthetic-note", case["role"], claim(case["with_usage_notes"], now)) for case in cases),
+        Sidecar(decisions=entries),
+    )
+    assert [claim_report(bound)["review_status"] for bound in result.claims] == [case["state"] for case in cases]
+    # A rejection never becomes stale here; an acceptance of a changed form does.
+    assert result.stale_rejections == 0
+    changed = {case["today_fingerprint"] for case in cases if case["today"]["candidate_text"].count("+")}
+    lost = [index for index, (found, status) in enumerate(note["stored"]) if found in changed and status == "accepted"]
+    assert [(d.code, d.item) for d in result.diagnostics] == [("stale", index) for index in lost]
 
 
 @pytest.mark.parametrize("tag", [None, "Verb"])

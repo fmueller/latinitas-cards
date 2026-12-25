@@ -64,6 +64,8 @@ class GenerationSkip:
     source_identity: str | None = None
     source_location: str | None = None
     evidence: SourceExtraction | None = None
+    # The refused text, if the parser can name it.
+    fragment: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,14 +211,19 @@ def generate_learning_object_notes(
             continue
 
         parsed = parse_principal_parts(record, profile)
-        lemma = source_html_to_text(record.fields.get(profile.fields.lexical_entry_field, ""))
+        failure = parsed if isinstance(parsed, PrincipalPartParseFailure) else None
+        # Empty if the lexical field could not be read: then the parser code says why.
+        lexical_entry = (
+            parsed.lexical_entry if isinstance(parsed, PrincipalPartParseFailure) else parsed.value.lexical_entry
+        )
+        lemma = _bare(lexical_entry or "", profile)
         if (
             (profile.include_source_tag is not None and profile.include_source_tag not in record.source_tags)
             or (lemma and not _names_multiple_lexemes(lemma) and not _plausible_verb_lemma(lemma))
             or (
                 not isinstance(parsed, PrincipalPartParseFailure)
                 and any(
-                    not _plausible_verb_form(part.role, candidate)
+                    not _plausible_verb_form(part.role, _bare(candidate, profile))
                     for part in parsed.value.parts
                     for candidate in part.candidates
                 )
@@ -230,6 +237,7 @@ def generate_learning_object_notes(
                     source_identity=source_identity.value,
                     source_location=record.provenance.location,
                     evidence=parsed.evidence,
+                    fragment=None if failure is None else failure.fragment,
                 )
             )
             continue
@@ -237,7 +245,7 @@ def generate_learning_object_notes(
             skipped.append(_parse_failure_skip(parsed, record, source_identity.value))
             continue
 
-        if _names_multiple_lexemes(parsed.value.lexical_entry):
+        if _names_multiple_lexemes(lemma):
             skipped.append(
                 GenerationSkip(
                     status="ambiguous",
@@ -303,7 +311,8 @@ def generate_learning_object_notes(
                 GenerationSkip(
                     status="ambiguous",
                     code="linguistic_review_required",
-                    message="Linguistic review required; targets withheld for: "
+                    message=_class_review_hint(comparison)
+                    + "Linguistic review required; targets withheld for: "
                     + ", ".join(review_roles)
                     + ". Review individual role claims; successful extraction is not linguistic approval.",
                     source_identity=source_identity.value,
@@ -340,6 +349,17 @@ def generate_learning_object_notes(
         source_entry_count=len(records),
         principal_part_comparisons=tuple(comparisons),
     )
+
+
+def _bare(text: str, profile: DeckProfile) -> str:
+    """The text as one word: a confirmed compound pipe separates neither lexemes nor forms."""
+    return text.replace("|", "") if profile.principal_parts.compound_pipes else text
+
+
+def _class_review_hint(comparison: PrincipalPartComparison) -> str:
+    if comparison.verb_class is None or comparison.verb_class.accepted is not None:
+        return ""
+    return f"Accept the verb_class claim first (proposed: {comparison.verb_class.proposed}). "
 
 
 def _plausible_verb_form(role: str, value: str) -> bool:
@@ -379,6 +399,7 @@ def _parse_failure_skip(
         source_identity=source_identity,
         source_location=record.provenance.location,
         evidence=failure.evidence,
+        fragment=failure.fragment,
     )
 
 
@@ -428,7 +449,7 @@ def _render_note(
     tags = _combined_tags(record, profile)
     withheld = {role.role for role in comparison.roles if role.status == "withheld"}
     content = ManagedNoteContent(
-        lemma=_escape_normalized_lines(parsed.lexical_entry),
+        lemma=_escape_normalized_lines(parsed.full_lexical_entry),
         principal_parts=(
             '<span hidden class="source-extraction">'
             + _escape_text(json.dumps(asdict(parsed.evidence), ensure_ascii=False))
@@ -436,11 +457,11 @@ def _render_note(
             if parsed.evidence is not None
             else ""
         )
-        + _render_parts(parsed.parts, withheld, profile.language_tag)
+        + _render_parts(parsed.parts, withheld, profile.language_tag, comparison.accepted_class)
         + '<span hidden class="principal-part-review">'
         + _escape_text(
             json.dumps(
-                asdict(comparison),
+                comparison.to_review_data(),
                 ensure_ascii=False,
                 # Presentation is no part of a claim, so a display choice must not change this field.
                 default=lambda value: value.model_dump(mode="json", exclude={"presentation"}),
@@ -473,15 +494,18 @@ def _render_note(
     )
 
 
-def _render_parts(parts: Sequence[PrincipalPartValue], withheld: set[str], language_tag: str) -> str:
+def _render_parts(
+    parts: Sequence[PrincipalPartValue], withheld: set[str], language_tag: str, verb_class: str | None
+) -> str:
     lines = []
     for part in parts:
-        value = "—" if part.is_omitted else _escape_normalized_lines(part.display or "")
+        value = "—" if part.is_omitted else _escape_normalized_lines(part.with_kept_parentheses(part.display or ""))
         if part.unresolved:
             value += f" <em>{card_text('part_unresolved', language_tag)}</em>"
         elif part.role in withheld:
             value += f" <em>{card_text('part_review_required', language_tag)}</em>"
-        lines.append(f"<strong>{_escape_text(role_display_label(part.role, language_tag))}:</strong> {value}")
+        label = role_display_label(part.role, language_tag, verb_class)
+        lines.append(f"<strong>{_escape_text(label)}:</strong> {value}")
     return "<br>".join(lines)
 
 

@@ -62,6 +62,7 @@ class PrincipalPartExportResult:
     claim_review_diagnostics: tuple[str, ...] = ()
     rematched_decisions: tuple[RematchedDecision, ...] = ()
     stale_rejections: int = 0
+    rejected_before_separation: int = 0
     profile_path: Path | None = None
     manifest_path: Path | None = None
     manifest_reviews: tuple[ManifestReviewItem, ...] = ()
@@ -184,6 +185,7 @@ def prepare_principal_part_export(
                 claim_review_diagnostics=tuple(d.message for d in state.diagnostics),
                 rematched_decisions=state.rematched,
                 stale_rejections=state.stale_rejections,
+                rejected_before_separation=state.rejected_before_separation,
             )
 
     plan_legacy_transition(profile, (), legacy_note_types=legacy_note_types)

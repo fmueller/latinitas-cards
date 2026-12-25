@@ -157,6 +157,10 @@ class ProfileSetupProposal:
     # serialized profile contract.  This attribute is attached by the factory.
     _records_for_examples: tuple[CanonicalSourceRecord, ...] = ()
 
+    @property
+    def records_for_examples(self) -> tuple[CanonicalSourceRecord, ...]:
+        return self._records_for_examples
+
     def with_profile(
         self,
         profile: DeckProfile,

@@ -151,7 +151,8 @@ def record(
             diagnostics = record_corpus_batch(source, annotations, items)
         else:
             state = _state(source, profile, phrase_input, selections, recipes)
-            diagnostics = record_batch(sidecar_path(recipes if recipes is not None else source), state.bases, items)
+            path = sidecar_path(recipes if recipes is not None else source)
+            diagnostics = record_batch(path, state.bases, items, state.refused)
             report["stale_rejections"] = state.stale_rejections
         _emit(
             {

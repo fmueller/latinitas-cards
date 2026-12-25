@@ -18,6 +18,14 @@ Notable user-facing changes to Latinitas Cards are documented here.
   behind a control. Replace the ten backs in Anki by hand; see `docs/reference-note-type.md`.
 - `managed capture` names the card backs it found on stderr, and `managed plan` reports
   backs that differ from the profile. Content updates work with any backs.
+- `setup --usage-notes` separates usage text such as `+ Dat.` from the forms, so these notes
+  can make cards. A note with text that no rule recognizes is skipped, and the text is named.
+- `setup --compound-pipes` reads `|` inside a word, as in `ab|sūmere`, as a compound marker.
+- `setup --deponent-layouts` reads three-part deponent and semi-deponent entries such as
+  `loquī, loquor, locūtus sum`. They make cards once you accept their verb class.
+- `setup` also gets `--pipe-alternatives` and `--trailing-poet-hint`.
+- Before saving, `setup` lists notes that usage notes, compound pipes or deponent layouts would
+  skip, and rejections that would stop counting. See `docs/principal-part-parsing.md`.
 - `setup --reconfigure --no-include-source-tag` removes a saved source-tag filter.
 - Commands that report stale deck, phrase or form-parsing decisions now count stale
   rejections separately; such rejections do not withhold cards. `preview` and `generate`
@@ -37,6 +45,12 @@ Notable user-facing changes to Latinitas Cards are documented here.
   release it, accept the claim with its current value as `--value` and your own
   `--evidence`. Stale entries block this. Keep a copy of the decision file before you
   remove any: a removed rejection never counts again, even if its setting returns.
+- **A lone `-` is never a form.** You can no longer accept it, and an earlier acceptance is
+  ignored and reported.
+- If you exported cards that show `-`, their whole note stops exporting, also with
+  `--approve-fresh-import`.
+- A rejection keeps withholding its role when a new parsing setting changes the form, until
+  you decide on the new form. An acceptance of the old form becomes stale.
 - If two decisions match one principal-part claim, a rejection now wins, and two
   acceptances with different values both stop counting.
 - **Form-parsing cards can be withheld after the upgrade.** A rejection in the input or the

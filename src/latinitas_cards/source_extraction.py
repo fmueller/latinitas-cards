@@ -109,6 +109,15 @@ def extract_segments(raw: str, segments: tuple[str, ...], layout: PrincipalPartL
             candidates.append(alternatives)
         else:
             candidates.append((text,) if text else ())
+    rules.extend(_reading_rules(raw, tuple(candidates), layout, hints=bool(hints)))
+    return SourceExtraction(raw, layout.roles, "supported", tuple(candidates), tuple(hints), tuple(rules))
+
+
+def _reading_rules(
+    raw: str, candidates: tuple[tuple[str, ...], ...], layout: PrincipalPartLayout, *, hints: bool
+) -> list[str]:
+    """Name the conversions that the supported reading of a whole field went through."""
+    rules: list[str] = []
     has_alternatives = any(len(slot) > 1 for slot in candidates)
     has_omission = any(not slot for slot in candidates)
     if hints:
@@ -125,4 +134,19 @@ def extract_segments(raw: str, segments: tuple[str, ...], layout: PrincipalPartL
         rules.append("preserve alternative order")
     if len(layout.roles) == 3:
         rules.append("confirmed three-role order")
-    return SourceExtraction(raw, layout.roles, "supported", tuple(candidates), tuple(hints), tuple(rules))
+    return rules
+
+
+def separated_extraction(
+    raw: str,
+    candidates: tuple[tuple[str, ...], ...],
+    layout: PrincipalPartLayout,
+    hints: tuple[SourceHint, ...],
+    hint_rules: tuple[str, ...],
+) -> SourceExtraction:
+    """Evidence for a field read with usage-note rules: one rule per hint, in the same order.
+
+    A note without separated text keeps the evidence that it has without those rules.
+    """
+    rules = hint_rules or tuple(_reading_rules(raw, candidates, layout, hints=False))
+    return SourceExtraction(raw, layout.roles, "supported", candidates, hints, (*separator_rules(layout), *rules))

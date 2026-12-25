@@ -17,20 +17,28 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .annotation_sidecar import Layer
 from .claim_review import (
+    ROLE_CLAIM_VERSION,
+    VERB_CLASS_CLAIM_VERSION,
     Claim,
     ClaimAssessment,
     Evidence,
     ReviewDecision,
     assess_claim,
     claim_fingerprints,
+    claims_before_separation,
     fingerprint_under,
     is_current,
     review_claim,
 )
 from .corpus_model import CorpusId, Sha256
+from .principal_parts import VERB_CLASSES
 from .profile import DeckProfile
 
 PARSING_CLAIM_VERSION = "contextual-form-parsing/v1"
+ABSENT_FORM = "absent_form"
+_ABSENT_FORM_MESSAGE = 'Stored acceptance of "-" ignored: it marks an absent form and is never a form itself'
+# These entries do not count, but they match a current claim, so they do not block recording.
+_NOT_BLOCKING = frozenset({"duplicate", ABSENT_FORM})
 
 
 @dataclass(frozen=True)
@@ -41,6 +49,9 @@ class BoundClaim:
     decision: ReviewDecision | None = None
     authorable: bool = True
     value_model: type[BaseModel] | None = None
+    # ``decision`` rejects the form that this role had before a parsing setting changed it. It keeps
+    # withholding the role until someone decides on the new form.
+    rejected_before_separation: bool = False
 
 
 class DecisionItem(BaseModel):
@@ -187,6 +198,8 @@ class Resolution:
     stale_rejections: int
     # Every current rejection of a form-parsing claim, also one that a later rejection hides.
     rejections: Mapping[str, ReviewDecision]
+    # The claim that each current rejection is about, by file position, also for an earlier form.
+    rejected_claims: Mapping[int, BoundClaim]
 
 
 def _match(claims: Sequence[BoundClaim], wanted: Collection[str]) -> dict[str, tuple[int, DeckProfile]]:
@@ -223,6 +236,42 @@ def _reviewed_claim(bound: BoundClaim, profile: DeckProfile, entry: StoredDecisi
     ):
         return None
     return claim
+
+
+def _decisions_before_separation(
+    claims: Sequence[BoundClaim], refused: Sequence[BoundClaim], sidecar: Sidecar, unmatched: Collection[int]
+) -> tuple[dict[str, ReviewDecision], dict[int, BoundClaim]]:
+    """Find decisions on forms that a parsing setting changed, except acceptances, which become stale.
+
+    Returns the rejection that counts for each current claim, and the earlier claim for the file position
+    of each rejection and of each acceptance of ``-``.
+    """
+    if not unmatched:
+        return {}, {}
+    earlier: list[tuple[BoundClaim | None, BoundClaim]] = [
+        (b, replace(b, claim=claim)) for b in claims for claim in claims_before_separation(b.claim)
+    ]
+    earlier += ((None, b) for b in refused)
+    bases = [before for _, before in earlier]
+    found = _match(bases, {sidecar.decisions[index].base_fingerprint for index in unmatched})
+    rejected: dict[str, ReviewDecision] = {}
+    positions: dict[int, BoundClaim] = {}
+    for index in sorted(unmatched):
+        entry = sidecar.decisions[index]
+        match = found.get(entry.base_fingerprint)
+        if match is None or _reviewed_claim(bases[match[0]], match[1], entry, index) is None:
+            continue
+        now, before = earlier[match[0]]
+        if entry.decision.status == "accepted" and not before.claim.is_lone_dash:
+            continue
+        positions[index] = before
+        if (
+            entry.decision.status == "withheld"
+            and now is not None
+            and now.claim.candidate_id == before.claim.candidate_id
+        ):
+            rejected[now.claim.fingerprint] = entry.decision
+    return rejected, positions
 
 
 def _is_parsing_claim(claim: Claim) -> bool:
@@ -320,7 +369,12 @@ def _let_rejections_win(
     return tuple(resolved), diagnostics
 
 
-def resolve_decisions(claims: Sequence[BoundClaim], sidecar: Sidecar) -> Resolution:
+def resolve_decisions(claims: Sequence[BoundClaim], sidecar: Sidecar, refused: Sequence[BoundClaim] = ()) -> Resolution:
+    """Apply the stored decisions to ``claims``.
+
+    ``refused`` holds the claims that earlier parsing settings gave notes that make no claims now. A
+    rejection of one of them has nothing to withhold, but it is not stale.
+    """
     found = _match(claims, {entry.base_fingerprint for entry in sidecar.decisions})
     embedded = _rejections(claims)
     stored, stored_rejections = _stored_rejections(claims, found, sidecar)
@@ -330,8 +384,15 @@ def resolve_decisions(claims: Sequence[BoundClaim], sidecar: Sidecar) -> Resolut
     diagnostics: list[Diagnostic] = []
     rematched: list[RematchedDecision] = []
     stale_rejections = 0
+    unmatched = {i for i, entry in enumerate(sidecar.decisions) if entry.base_fingerprint not in found}
+    earlier, before = _decisions_before_separation(claims, refused, sidecar, unmatched)
+    rejected_claims = {i: bound for i, bound in before.items() if sidecar.decisions[i].decision.status == "withheld"}
     for index, entry in enumerate(sidecar.decisions):
         match = found.get(entry.base_fingerprint)
+        if index in before:
+            if index not in rejected_claims:
+                diagnostics.append(Diagnostic(ABSENT_FORM, _ABSENT_FORM_MESSAGE, index))
+            continue
         if match is None:
             diagnostics.append(Diagnostic("stale", "Stale or unmatched decision ignored", index))
             stale_rejections += entry.decision.status == "withheld"
@@ -349,11 +410,17 @@ def resolve_decisions(claims: Sequence[BoundClaim], sidecar: Sidecar) -> Resolut
             stale_rejections += entry.decision.status == "withheld"
             continue
         matches.setdefault(key, []).append((index, entry, claim.value))
+        if entry.decision.status == "withheld":
+            rejected_claims[index] = bound
         if entry.base_fingerprint != key:
             rematched.append(RematchedDecision(entry, bound))
     counting: dict[str, StoredDecision] = {}
+    dashes = {b.claim.fingerprint for b in claims if b.claim.is_lone_dash}
     for key, entries in matches.items():
         winner = _counting(entries)
+        if key in dashes and (winner is None or winner.decision.status == "accepted"):
+            diagnostics += (Diagnostic(ABSENT_FORM, _ABSENT_FORM_MESSAGE, index) for index, _, _ in entries)
+            continue
         if key in rejected and seen[key] > 1 and winner is not None and winner.decision.status == "accepted":
             winner = None  # Several entries without a valid rejection cancel out, so they release nothing.
         if winner is not None:
@@ -372,13 +439,19 @@ def resolve_decisions(claims: Sequence[BoundClaim], sidecar: Sidecar) -> Resolut
     resolved, ignored = _let_rejections_win(claims, matches, counting, rejections, rejected)
     diagnostics += ignored
     return Resolution(
-        claims=resolved,
+        claims=tuple(
+            replace(bound, decision=earlier[key], rejected_before_separation=True)
+            if bound.decision is None and (key := bound.claim.fingerprint) in earlier
+            else bound
+            for bound in resolved
+        ),
         diagnostics=tuple(sorted(diagnostics, key=lambda d: -1 if d.item is None else d.item)),
         counting=counting,
         positions={key: tuple(index for index, _, _ in entries) for key, entries in matches.items()},
         rematched=tuple(rematched),
         stale_rejections=stale_rejections,
         rejections=rejections,
+        rejected_claims=rejected_claims,
     )
 
 
@@ -402,6 +475,13 @@ def assessments(claims: Sequence[BoundClaim]) -> tuple[ClaimAssessment, ...]:
 
 def claim_report(bound: BoundClaim) -> dict[str, object]:
     assessment = assess_claim(bound.claim, bound.decision)
+    reason = assessment.reason
+    if bound.rejected_before_separation and bound.decision is not None:
+        review_status, reason = "rejected_before_separation", bound.decision.reason
+    elif bound.decision is not None and is_current(bound.claim, bound.decision):
+        review_status = bound.decision.status
+    else:
+        review_status = "open"
     return {
         "identity": bound.identity,
         "candidate_id": bound.claim.candidate_id,
@@ -415,10 +495,8 @@ def claim_report(bound: BoundClaim) -> dict[str, object]:
         "evidence": [asdict(e) for e in bound.claim.evidence],
         "fingerprint": bound.claim.fingerprint,
         "status": assessment.status,
-        "review_status": bound.decision.status
-        if bound.decision is not None and is_current(bound.claim, bound.decision)
-        else "open",
-        "reason": assessment.reason,
+        "review_status": review_status,
+        "reason": reason,
     }
 
 
@@ -457,13 +535,15 @@ def _ended_rejection(fingerprint: str, shown: str, visible: bool) -> str:
     return f"This would also end a hidden rejection that another proposal in the input needs. To keep it, {first}"
 
 
-def record_batch(path: Path, claims: Sequence[BoundClaim], items: Sequence[object]) -> tuple[Diagnostic, ...]:
+def record_batch(
+    path: Path, claims: Sequence[BoundClaim], items: Sequence[object], refused: Sequence[BoundClaim] = ()
+) -> tuple[Diagnostic, ...]:
     """Validate every item before one atomic replacement; serialize concurrent writers."""
     with Path(f"{path}.lock").open("a+b") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         sidecar = load_sidecar(path)
-        resolution = resolve_decisions(claims, sidecar)
-        blocking = tuple(d for d in resolution.diagnostics if d.code != "duplicate")
+        resolution = resolve_decisions(claims, sidecar, refused)
+        blocking = tuple(d for d in resolution.diagnostics if d.code not in _NOT_BLOCKING)
         if blocking:
             return blocking
         named = (raw.get("fingerprint") for raw in items if isinstance(raw, dict))
@@ -494,11 +574,13 @@ def record_batch(path: Path, claims: Sequence[BoundClaim], items: Sequence[objec
                 claim = authored_claim(bound.claim, item.value, item.evidence, item.selected_sense)
                 # Role labels are canonical slots, never free-text identity changes.
                 if (
-                    base.claim.profile_version == "principal-parts/v1"
+                    base.claim.profile_version == ROLE_CLAIM_VERSION
                     and claim.kind == "label"
                     and claim.value != base.feature
                 ):
                     raise ValueError("role label must match the confirmed canonical role")
+                if base.claim.profile_version == VERB_CLASS_CLAIM_VERSION and claim.value not in VERB_CLASSES:
+                    raise ValueError(f"verb class must be one of: {', '.join(VERB_CLASSES)}")
                 decision = review_claim(claim, status=item.status, reviewer=item.reviewer, reason=item.reason)
                 if item.status == "accepted" and item.value is not None:
                     released.add(bound.claim.fingerprint)

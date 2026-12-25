@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-12-25T07:42:07Z"
+updated_at: "2026-12-25T10:23:43Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
@@ -8,8 +8,8 @@ current_task_title: ""
 status_summary: blocked
 blockers:
     - 'T-291-approve-calibration-reference-and-evaluation: maintainer-only calibration approval: accept the exact T-290 reference, rights, evaluation criteria and judges, or record calibration as not evaluable'
-next_action: Resolve blocker on T-291-approve-calibration-reference-and-evaluation
-last_verification_result: pass for T-300-accept-notes-whose-meaning-is-only-spaces at 2026-12-25T07:09:25Z
+next_action: Select the next eligible task
+last_verification_result: pass for T-208-parse-confirmed-verb-variants-and-report at 2026-12-25T10:23:43Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -35,11 +35,11 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-300-accept-notes-whose-meaning-is-only-spaces at 2026-12-25T07:09:25Z
+- pass for T-208-parse-confirmed-verb-variants-and-report at 2026-12-25T10:23:43Z
 
 ## Next Action
 
-- Resolve blocker on T-291-approve-calibration-reference-and-evaluation
+- Select the next eligible task
 
 ## Relevant Artifacts
 
@@ -51,8 +51,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 22
+- todo: 21
 - in_progress: 0
-- completed: 277
+- completed: 278
 - blocked: 1
 - cancelled: 0

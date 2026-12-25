@@ -276,7 +276,7 @@ def test_front_and_back_meaning_settings_are_saved_and_overridden_independently(
 
 
 def test_presentation_refuses_invalid_values_and_settings_of_later_tasks() -> None:
-    base, complete = CONTRACT_PROFILES["base"], CONTRACT_PROFILES["all_new_settings"]
+    base = CONTRACT_PROFILES["base"]
     valid = {"version": 1, "meaning_front": "hide"}
     invalid = [
         {**valid, case["path"][1]: case["value"]}
@@ -294,9 +294,39 @@ def test_presentation_refuses_invalid_values_and_settings_of_later_tasks() -> No
     ):
         with pytest.raises(ProfileValidationError, match="presentation"):
             DeckProfile.from_mapping({**base, "presentation": presentation})
-    for key in ("usage_notes", "compound_pipes", "deponent_layouts"):
-        parts = {**base["principal_parts"], key: complete["principal_parts"][key]}
-        with pytest.raises(ProfileValidationError, match=key):
-            DeckProfile.from_mapping({**base, "principal_parts": parts})
     with pytest.raises(ProfileValidationError, match="nominal"):
-        DeckProfile.from_mapping({**base, "nominal": complete["nominal"]})
+        DeckProfile.from_mapping({**base, "nominal": CONTRACT_PROFILES["all_new_settings"]["nominal"]})
+
+
+def test_parsing_settings_are_saved_only_when_they_are_on(tmp_path: Path) -> None:
+    base, off = CONTRACT_PROFILES["base"], CONTRACT_PROFILES["explicit_defaults"]["principal_parts"]
+    on = CONTRACT_PROFILES["all_new_settings"]["principal_parts"]
+    path = tmp_path / "profile.json"
+    enabled = DeckProfile.from_mapping({**base, "principal_parts": on})
+    enabled.save(path)
+    assert json.loads(path.read_text()) == {**base, "principal_parts": on}
+    assert DeckProfile.from_json(path.read_text()) == enabled
+    for same in (
+        DeckProfile.from_mapping({**base, "principal_parts": {**base["principal_parts"], **off}}),
+        enabled.apply_overrides({"principal_parts": off}),
+    ):
+        same.save(path)
+        assert path.read_text() == json.dumps(base, ensure_ascii=False, indent=2) + "\n"
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        *(
+            ({case["path"][1]: case["value"]}, "usage_notes" if "version" in case["breaks"] else case["breaks"])
+            for case in CONTRACT_PROFILES["invalid"]
+            if case["path"][0] == "principal_parts"
+        ),
+        ({"separators": ["|"]}, "pipe_policy_conflict"),
+        ({"roles": ["present_infinitive", "present_1s", "supine", "perfect_1s"]}, "deponent_layout_roles"),
+    ],
+)
+def test_parsing_settings_refuse_invalid_combinations(changes: dict[str, Any], message: str) -> None:
+    complete = CONTRACT_PROFILES["all_new_settings"]["principal_parts"]
+    with pytest.raises(ProfileValidationError, match=message):
+        DeckProfile.from_mapping({**CONTRACT_PROFILES["base"], "principal_parts": {**complete, **changes}})

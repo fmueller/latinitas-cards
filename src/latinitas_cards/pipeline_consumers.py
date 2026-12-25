@@ -87,7 +87,7 @@ from .pipeline_profile import (
     load_pipeline_profile,
 )
 from .preview_export import serialize_anki_csv
-from .principal_parts import PrincipalPartParseSuccess, parse_principal_parts
+from .principal_parts import LONE_DASH, PrincipalPartParseSuccess, parse_principal_parts
 from .production_contracts import rendered_value as production_rendered_value
 from .production_contracts import source_value as production_source_value
 from .production_evidence import EvidenceView, evidence_view, presentation_config, production_cell
@@ -294,16 +294,14 @@ def _form(source: Source, entry: EntryV2, key: str) -> FormV2:
         )
     )
     cell = _cell(record, fields, form.text)
+    if form.text == LONE_DASH:
+        raise ValueError("a lone - marks an absent form")
     if form.source_role != "other":
         parsed = parse_principal_parts(record, source.deck)
         if not isinstance(parsed, PrincipalPartParseSuccess):
             raise ValueError("unconfirmed source role")
-        part = parsed.value.by_role.get(form.source_role)
         if (
-            part is None
-            or part.unresolved
-            or part.is_omitted
-            or part.display != form.text
+            parsed.value.confirmed_form(form.source_role) != form.text
             or cell.field != source.deck.fields.principal_parts_field
         ):
             raise ValueError("source role mismatch; supine/fourth position cannot establish PPP")

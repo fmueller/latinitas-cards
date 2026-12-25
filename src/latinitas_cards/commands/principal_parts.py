@@ -225,6 +225,11 @@ def render_principal_part_preview(
             "Restoring the earlier setting or note makes them count again. Stale entries block new decisions; "
             "keep a copy of the decision file before you remove any."
         )
+    if result.rejected_before_separation:
+        typer.echo(
+            f"Rejected before separation: {result.rejected_before_separation}; these rejections were made for a form "
+            "that a parsing setting has changed. They keep counting until you decide on the new form."
+        )
     if result.rematched_decisions:
         typer.echo(
             f"Matching decisions that v0.5.0 would treat as stale: {len(result.rematched_decisions)} "
@@ -474,6 +479,8 @@ def _render_skip(skip: GenerationSkip, field_context: str) -> None:
         )
     )
     if skip.evidence is not None:
+        if skip.fragment:
+            typer.echo("  Refused text: " + safe_source_value(skip.fragment, field_context, limit=512))
         typer.echo("  Raw extraction evidence: " + safe_source_value(skip.evidence.raw, field_context, limit=512))
 
 

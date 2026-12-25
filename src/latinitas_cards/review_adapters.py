@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from .claim_review import Claim, ClaimAssessment, ClaimKind, Evidence, is_current
+from .claim_review import (
+    ROLE_CLAIM_VERSION,
+    VERB_CLASS_CLAIM_VERSION,
+    Claim,
+    ClaimAssessment,
+    ClaimKind,
+    Evidence,
+    earlier_layouts,
+    is_current,
+)
 from .claim_sidecar import (
     BoundClaim,
     Diagnostic,
@@ -16,9 +26,13 @@ from .claim_sidecar import (
     sidecar_path,
 )
 from .form_parsing import ParsingCase, ParsingInput, ParsingProposal
+from .generation import SINGLE_LEXEME_OBJECT_KEY
+from .identity import derive_latinitas_id
 from .preview_export import PrincipalPartExportResult
 from .principal_parts import PrincipalPartParseFailure, parse_principal_parts
-from .sources import read_source_records
+from .principal_relationships import VERB_CLASS_FEATURE, class_claim_text
+from .profile import DeckProfile
+from .sources import CanonicalSourceRecord, read_source_records
 
 
 @dataclass(frozen=True)
@@ -28,14 +42,23 @@ class ReviewState:
     diagnostics: tuple[Diagnostic, ...]
     rematched: tuple[RematchedDecision, ...] = ()
     stale_rejections: int = 0
+    # The claim that each stored rejection is about, by its position in the decision file.
+    rejected_claims: Mapping[int, BoundClaim] = field(default_factory=dict)
+
+    # Claims that earlier parsing settings gave notes that the current ones refuse.
+    refused: tuple[BoundClaim, ...] = ()
+
+    @property
+    def rejected_before_separation(self) -> int:
+        return sum(claim.rejected_before_separation for claim in self.claims)
 
     def stale_report(self) -> dict[str, int]:
         """The count that accompanies stale entries in a report."""
         return {"stale_rejections": self.stale_rejections} if self.stale_rejections else {}
 
 
-def review_state(bases: tuple[BoundClaim, ...], source: Path) -> ReviewState:
-    resolution = resolve_decisions(bases, load_sidecar(sidecar_path(source)))
+def review_state(bases: tuple[BoundClaim, ...], source: Path, refused: tuple[BoundClaim, ...] = ()) -> ReviewState:
+    resolution = resolve_decisions(bases, load_sidecar(sidecar_path(source)), refused)
     # A decision file may replace a stale embedded decision, but must not hide that a rejection was lost.
     inline_stale = tuple(
         base.decision
@@ -50,6 +73,8 @@ def review_state(bases: tuple[BoundClaim, ...], source: Path) -> ReviewState:
         (*resolution.diagnostics, *(Diagnostic("stale", "Stale embedded decision ignored") for _ in inline_stale)),
         resolution.rematched,
         resolution.stale_rejections + sum(decision.status == "withheld" for decision in inline_stale),
+        resolution.rejected_claims,
+        refused,
     )
 
 
@@ -104,50 +129,87 @@ def principal_review(result: PrincipalPartExportResult) -> ReviewState:
     records = {r.provenance.location: r for r in read_source_records(result.source_path)}
     bases: list[BoundClaim] = []
     for note in result.generation.notes:
-        record = records[note.provenance.location]
-        meaning = record.fields.get(profile.fields.meaning_field or "", "")
-        parsed = parse_principal_parts(record, profile)
-        if isinstance(parsed, PrincipalPartParseFailure):
+        bases += _note_claims(note.latinitas_id, records[note.provenance.location], profile)
+    # Notes that the current settings refuse. Decisions on notes that the tag filter leaves out stay stale.
+    generated = {note.provenance.location for note in result.generation.notes}
+    refused: dict[tuple[object, ...], BoundClaim] = {}
+    for skip in result.generation.skips:
+        if skip.source_identity is None or skip.source_location is None or skip.source_location in generated:
             continue
-        for part in parsed.value.parts:
-            if part.is_omitted or part.display is None:
-                continue
-            for kind in ("label", "segmentation", "explanation", "translation"):
-                claim_kind: ClaimKind = kind
-                claim = Claim(
-                    candidate_id=f"{note.latinitas_id}:{part.role}",
-                    candidate_text=part.display,
-                    kind=claim_kind,
-                    value=part.role if kind == "label" else "No proposal; reviewer-authored evidence required",
-                    analyzer="confirmed-source/v1",
-                    evidence=(
+        if skip.evidence is None and skip.code != "multi_object_source":
+            continue
+        record = records[skip.source_location]
+        if profile.include_source_tag is not None and profile.include_source_tag not in record.source_tags:
+            continue
+        identity = derive_latinitas_id(skip.source_identity, SINGLE_LEXEME_OBJECT_KEY, source_scope=result.source_scope)
+        for layout in earlier_layouts(profile.principal_parts):
+            for bound in _note_claims(identity, record, profile.model_copy(update={"principal_parts": layout})):
+                claim = bound.claim
+                # Claims on the same form have the same fingerprints under every layout.
+                form = (claim.candidate_id, claim.kind, claim.candidate_text, claim.alternatives, claim.supported)
+                refused.setdefault(form, bound)
+    return review_state(tuple(bases), result.source_path, tuple(refused.values()))
+
+
+def _note_claims(identity: str, record: CanonicalSourceRecord, profile: DeckProfile) -> list[BoundClaim]:
+    """Every claim that ``profile`` gives one note; none if it cannot read the note."""
+    parsed = parse_principal_parts(record, profile)
+    if isinstance(parsed, PrincipalPartParseFailure):
+        return []
+    bases: list[BoundClaim] = []
+    meaning = record.fields.get(profile.fields.meaning_field or "", "")
+    source_evidence = Evidence(
+        "confirmed-source",
+        record.provenance.location,
+        "1",
+        record.fields[profile.fields.principal_parts_field],
+    )
+    if parsed.value.verb_class is not None:
+        claim = Claim(
+            candidate_id=f"{identity}:{VERB_CLASS_FEATURE}",
+            candidate_text=class_claim_text(parsed.value),
+            kind="label",
+            value=parsed.value.verb_class,
+            analyzer="confirmed-source/v1",
+            evidence=(source_evidence,),
+            profile=profile,
+            profile_version=VERB_CLASS_CLAIM_VERSION,
+            alternatives=parsed.value.class_forms,
+            extraction=parsed.value.evidence,
+        )
+        bases.append(BoundClaim(identity, VERB_CLASS_FEATURE, claim))
+    for part in parsed.value.parts:
+        if part.is_omitted or part.display is None:
+            continue
+        for kind in ("label", "segmentation", "explanation", "translation"):
+            claim_kind: ClaimKind = kind
+            claim = Claim(
+                candidate_id=f"{identity}:{part.role}",
+                candidate_text=part.display,
+                kind=claim_kind,
+                value=part.role if kind == "label" else "No proposal; reviewer-authored evidence required",
+                analyzer="confirmed-source/v1",
+                evidence=(source_evidence,)
+                + (
+                    (
                         Evidence(
-                            "confirmed-source",
+                            "source-meaning",
                             record.provenance.location,
                             "1",
-                            record.fields[profile.fields.principal_parts_field],
+                            meaning if meaning.strip() else "No source meaning",
                         ),
                     )
-                    + (
-                        (
-                            Evidence(
-                                "source-meaning",
-                                record.provenance.location,
-                                "1",
-                                meaning if meaning.strip() else "No source meaning",
-                            ),
-                        )
-                        if kind == "translation"
-                        else ()
-                    ),
-                    profile=profile,
-                    profile_version="principal-parts/v1",
-                    alternatives=part.candidates,
-                    supported=kind == "label" and not part.unresolved,
-                    extraction=parsed.value.evidence,
-                )
-                bases.append(BoundClaim(note.latinitas_id, part.role, claim, authorable=not part.unresolved))
-    return review_state(tuple(bases), result.source_path)
+                    if kind == "translation"
+                    else ()
+                ),
+                profile=profile,
+                profile_version=ROLE_CLAIM_VERSION,
+                alternatives=part.candidates,
+                supported=kind == "label" and not part.unresolved,
+                extraction=parsed.value.evidence,
+            )
+            bases.append(BoundClaim(identity, part.role, claim, authorable=not part.unresolved))
+    return bases
 
 
 def principal_assessments(state: ReviewState) -> tuple[ClaimAssessment, ...]:

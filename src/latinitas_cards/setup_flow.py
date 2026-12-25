@@ -11,7 +11,15 @@ from typing import Annotated, Any
 import typer
 
 from . import interaction
-from .profile import DeckProfile, ProfileOverrides, ProfileValidationError, load_profile, resolve_profile
+from .parsing_setup import ParsingCheck, check_parsing, detect_deponents, detect_parsing
+from .profile import (
+    DeckProfile,
+    PrincipalPartLayout,
+    ProfileOverrides,
+    ProfileValidationError,
+    load_profile,
+    resolve_profile,
+)
 from .profile_setup import (
     FieldChoiceRole,
     ProfileSetupError,
@@ -92,6 +100,36 @@ def setup(
         list[str] | None,
         typer.Option("--role", help="Named principal-part role; repeat in semantic order"),
     ] = None,
+    usage_notes: Annotated[
+        bool | None,
+        typer.Option(
+            "--usage-notes/--no-usage-notes",
+            help="Separate recognized usage text such as + Dat. from forms and read a lone - as absent",
+        ),
+    ] = None,
+    compound_pipes: Annotated[
+        bool | None,
+        typer.Option(
+            "--compound-pipes/--no-compound-pipes", help="Read | inside a word as a compound marker, as in ab|esse"
+        ),
+    ] = None,
+    pipe_alternatives: Annotated[
+        bool | None,
+        typer.Option("--pipe-alternatives/--no-pipe-alternatives", help="Read | as a separator of alternative forms"),
+    ] = None,
+    trailing_poet_hint: Annotated[
+        bool | None,
+        typer.Option(
+            "--trailing-poet-hint/--no-trailing-poet-hint", help="Recognize a poet. line after the perfect form"
+        ),
+    ] = None,
+    deponent_layouts: Annotated[
+        bool | None,
+        typer.Option(
+            "--deponent-layouts/--no-deponent-layouts",
+            help="Read three-part deponent entries; each needs a recorded decision on its class",
+        ),
+    ] = None,
     generated_note_type: Annotated[
         str | None,
         typer.Option(help="Generated note type override"),
@@ -160,6 +198,13 @@ def setup(
             meaning_back=meaning_back,
             separator=separator,
             role=role,
+            usage_notes=usage_notes,
+            parsing={
+                "compound_pipes": compound_pipes,
+                "pipe_alternatives": pipe_alternatives,
+                "trailing_poet_hint": trailing_poet_hint,
+                "deponent_layouts": deponent_layouts,
+            },
             generated_note_type=generated_note_type,
             target_deck=target_deck,
             tag=tag,
@@ -204,9 +249,13 @@ def setup(
         issues = profile_source_issues(proposal.profile, inspection)
         if issues:
             raise ProfileSetupError("Profile is not compatible with the inspected source: " + "; ".join(issues))
+        parsing_check = check_parsing(input, inspection.records, saved_profile, proposal.profile)
     except (OSError, CanonicalSourceError, ProfileSetupError, ProfileValidationError, ValueError) as error:
         _error(str(error), json_output)
         raise typer.Exit(code=2) from error
+
+    if parsing_check is not None and not json_output:
+        _print_parsing_check(parsing_check)
 
     save = confirm
     if not confirm and not non_interactive:
@@ -221,6 +270,7 @@ def setup(
                 "profile_path": str(profile),
                 "field_choices_required": [choice.to_machine_readable() for choice in proposal.field_choices_required],
                 **_differences_payload(saved_profile, proposal),
+                **_parsing_payload(parsing_check),
             },
             json_output,
             "Profile setup cancelled; no profile was saved.",
@@ -234,6 +284,7 @@ def setup(
         _error(f"Could not save profile: {error}", json_output)
         raise typer.Exit(code=2) from error
     payload = _result_payload("saved", profile, proposal) | _differences_payload(saved_profile, proposal)
+    payload |= _parsing_payload(parsing_check)
     _emit(payload, json_output, f"Saved confirmed profile to {profile}.")
 
 
@@ -309,6 +360,8 @@ def _build_overrides(
     meaning_back: str | None,
     separator: list[str] | None,
     role: list[str] | None,
+    usage_notes: bool | None,
+    parsing: Mapping[str, bool | None],
     generated_note_type: str | None,
     target_deck: str | None,
     tag: list[str] | None,
@@ -327,7 +380,9 @@ def _build_overrides(
     if without_meaning_field:
         fields["meaning_field"] = None
 
-    principal_parts: dict[str, tuple[str, ...]] = {}
+    principal_parts: dict[str, Any] = {name: value for name, value in parsing.items() if value is not None}
+    if usage_notes is not None:
+        principal_parts["usage_notes"] = "usage-notes/1" if usage_notes else None
     if role:
         principal_parts["roles"] = tuple(role)
     if separator:
@@ -411,14 +466,65 @@ def _prompt_for_names(text: str, current: tuple[str, ...]) -> tuple[str, ...]:
     return current if answer == shown else tuple(value.strip() for value in answer.split(","))
 
 
-def _prompt_for_choice(text: str, choices: tuple[str, str], current: str) -> str:
+def _prompt_for_choice(text: str, choices: tuple[str, ...], current: str) -> str:
     if not interaction._is_interactive():
         raise interaction.prompt_required("--confirm", "--non-interactive")
     while True:
         answer: str = typer.prompt(text, default=current).strip()
         if answer in choices:
             return answer
-        typer.echo(f"Answer {choices[0]} or {choices[1]}.", err=True)
+        typer.echo(f"Answer {', '.join(choices[:-1])} or {choices[-1]}.", err=True)
+
+
+def _confirm_setting(text: str, examples: tuple[str, ...], current: bool) -> bool:
+    if not interaction._is_interactive():
+        raise interaction.prompt_required("--confirm", "--non-interactive")
+    _echo_examples(examples)
+    return typer.confirm(text, default=current)
+
+
+def _echo_examples(examples: tuple[str, ...]) -> None:
+    for example in examples:
+        typer.echo(f"  Found: {example}")
+
+
+def _prompt_for_parsing(proposal: ProfileSetupProposal, profile: DeckProfile) -> dict[str, Any]:
+    """Ask only about settings that the source gives a reason for; the answer never comes from the detection."""
+    layout = profile.principal_parts
+    try:
+        PrincipalPartLayout(roles=layout.roles, separators=layout.separators)
+    except ValueError:
+        return {}  # The layout just answered is invalid; the complete profile reports it.
+    detected = detect_parsing(proposal.records_for_examples, profile)
+    answers: dict[str, Any] = {}
+    if detected.usage_notes:
+        separate = _confirm_setting(
+            "Separate usage notes such as + Dat. from the forms, and read a lone - as absent?",
+            detected.usage_notes,
+            layout.usage_notes is not None,
+        )
+        answers["usage_notes"] = "usage-notes/1" if separate else None
+    if detected.pipes:
+        _echo_examples(detected.pipes)
+        saved = "compound" if layout.compound_pipes else "alternatives" if layout.pipe_alternatives else "leave"
+        meaning = _prompt_for_choice(
+            "Meaning of | in the source (compound marker inside a word, alternatives, or leave it unresolved)",
+            ("compound", "alternatives", "leave"),
+            saved,
+        )
+        answers |= {"compound_pipes": meaning == "compound", "pipe_alternatives": meaning == "alternatives"}
+    if detected.poet_hints:
+        answers["trailing_poet_hint"] = _confirm_setting(
+            "Recognize a poet. line after the perfect form?", detected.poet_hints, layout.trailing_poet_hint
+        )
+    answered = profile.model_copy(update={"principal_parts": layout.model_copy(update=answers)})
+    if deponents := detect_deponents(proposal.records_for_examples, answered):
+        answers["deponent_layouts"] = _confirm_setting(
+            "Read three-part entries as deponents? Each needs a recorded decision on its class",
+            deponents,
+            layout.deponent_layouts,
+        )
+    return answers
 
 
 def _prompt_for_corrections(
@@ -455,6 +561,11 @@ def _prompt_for_corrections(
     if not isinstance(separators, list) or not all(isinstance(value, str) for value in separators):
         raise ProfileSetupError("Principal-part separators must be a JSON list of strings.")
 
+    parsing = _prompt_for_parsing(
+        proposal,
+        _with_mapping(current, note_type, lexical_field, principal_field, tuple(roles), tuple(separators)),
+    )
+
     generated_note_type = typer.prompt("Generated note type", default=current.generated_note_type)
     target_deck = typer.prompt("Target deck", default=current.target_deck)
     language_tag = typer.prompt("Generated-content language tag", default=current.language_tag)
@@ -481,6 +592,7 @@ def _prompt_for_corrections(
         "principal_parts": {
             "roles": roles,
             "separators": tuple(separators),
+            **parsing,
         },
         "generated_note_type": generated_note_type,
         "target_deck": target_deck,
@@ -490,6 +602,22 @@ def _prompt_for_corrections(
         "presentation": {"meaning_front": meaning_front, "meaning_back": meaning_back},
     }
     return apply_profile_overrides(proposal, overrides)
+
+
+def _with_mapping(
+    profile: DeckProfile,
+    note_type: str,
+    lexical_field: str,
+    principal_field: str,
+    roles: tuple[str, ...],
+    separators: tuple[str, ...],
+) -> DeckProfile:
+    """The mapping answered so far, for looking at the source; it is validated only with all answers."""
+    fields = profile.fields.model_copy(
+        update={"lexical_entry_field": lexical_field, "principal_parts_field": principal_field}
+    )
+    layout = profile.principal_parts.model_copy(update={"roles": roles, "separators": separators})
+    return profile.model_copy(update={"note_type": note_type, "fields": fields, "principal_parts": layout})
 
 
 def _print_proposal(proposal: ProfileSetupProposal, *, status: str) -> None:
@@ -523,6 +651,8 @@ def _print_proposal(proposal: ProfileSetupProposal, *, status: str) -> None:
         typer.echo(f"Meaning on card backs: {back}{manual_back_step(back, profile.language_tag)}")
     typer.echo(f"Separators: {list(profile.principal_parts.separators)!r}")
     typer.echo(f"Named role order: {', '.join(profile.principal_parts.roles)}")
+    if parsing := _parsing_summary(profile.principal_parts):
+        typer.echo(f"Confirmed parsing: {parsing}")
     typer.echo(f"Generated note type: {safe_source_value(profile.generated_note_type, 'generated note type')}")
     typer.echo(f"Target deck: {safe_source_value(profile.target_deck, 'target deck')}")
     typer.echo(f"Tags: {safe_source_value(', '.join(profile.tags), 'tags')}")
@@ -562,6 +692,47 @@ def _print_proposal(proposal: ProfileSetupProposal, *, status: str) -> None:
     typer.echo("Uncertainty:")
     for uncertainty in proposal.uncertainties:
         typer.echo(f"  - {uncertainty}")
+
+
+def _parsing_summary(layout: PrincipalPartLayout) -> str:
+    settings = (
+        (f"usage notes ({layout.usage_notes})", layout.usage_notes is not None),
+        ("| as compound marker", layout.compound_pipes),
+        ("| as alternatives", layout.pipe_alternatives),
+        ("trailing poet. hint", layout.trailing_poet_hint),
+        ("three-part deponents", layout.deponent_layouts),
+    )
+    return ", ".join(name for name, on in settings if on)
+
+
+def _print_parsing_check(check: ParsingCheck) -> None:
+    typer.echo(f"Newly skipped notes: {len(check.newly_skipped)} (they make cards without the new parsing settings)")
+    for note in check.newly_skipped:
+        refused = f"; refused text: {note.refused_text}" if note.refused_text else ""
+        typer.echo(
+            "  "
+            + safe_source_value(
+                f"{note.location}: {note.lexical_entry}: {note.code}{refused}", "source note", limit=512
+            )
+        )
+    if check.lost_rejections:
+        typer.echo(
+            f"Warning: {len(check.lost_rejections)} recorded rejection(s) stop counting with these settings and no "
+            "longer withhold cards. Restoring the earlier settings makes them count again:"
+        )
+        for lost in check.lost_rejections:
+            typer.echo(
+                "  " + safe_source_value(f"{lost.form} ({lost.feature}, {lost.kind})", "rejected form", limit=512)
+            )
+    if check.unchecked is not None:
+        typer.echo(
+            "Warning: could not check whether recorded rejections stop counting: "
+            + safe_source_value(check.unchecked, "decision file", limit=512)
+        )
+
+
+def _parsing_payload(check: ParsingCheck | None) -> dict[str, Any]:
+    return {} if check is None else {"parsing_check": check.to_machine_readable()}
 
 
 def _differences_payload(saved: DeckProfile | None, proposal: ProfileSetupProposal) -> dict[str, Any]:

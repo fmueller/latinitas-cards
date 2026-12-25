@@ -12,9 +12,10 @@ semantic contract for that source.
 | Semantic roles | Any confirmed profile with at least two distinct, non-empty role names. The generic default is `present_1s`, `present_infinitive`, `perfect_1s`, and `supine`; the approved sanitized-fixture profile explicitly uses `perfect_passive_participle` (PPP) in slot four. | A position is never renamed from its text, and role names are never guessed from a lemma or ending. |
 | Complete layout | Exactly one segment for every configured role. | Extra segments are not silently discarded. |
 | Deponent/exceptional layout | A profile may explicitly confirm a shorter layout, such as `present_1s`, `present_infinitive`, `perfect_1s` for `sequor — sequi — secutus sum`. The parser treats the third value as the confirmed third role; it does not detect “deponent” itself. | A four-role profile receiving three unmarked values is not treated as a deponent entry. It is ambiguous because the missing role is not identified. |
+| Three-part deponents | With `deponent_layouts`, a three-part entry in a four-role profile is read as infinitive, present and perfect if it fits a pattern completely. See below. | The class is only proposed. No fourth role or active form is created. |
 | Reusable separator | A single configured literal separator is reused between every role, for example `(" — ",)` or `(", ")`. | Commas, semicolons, slashes, dashes, and newlines are not accepted as alternatives unless confirmed in the profile. |
 | Position-specific separators | Exactly `role_count - 1` configured literal separators, in order, for example `(", ", "; ", " / ")`. | The parser does not reorder or substitute separators. |
-| Parenthetical notes | Balanced parenthetical notes, including nested notes, are excluded from delimiter counting and form candidates. Raw segments retain them for review. Unbalanced notes are withheld. | Separators and alternatives inside notes never supply a form. |
+| Parenthetical notes | Without [`usage_notes`](#usage-notes): balanced parenthetical notes, including nested notes, are excluded from delimiter counting and form candidates. Raw segments retain them for review. Unbalanced notes are withheld. | Separators and alternatives inside notes never supply a form. |
 | Explicit omission | A blank delimited slot is preserved as an omitted role, for example `sum — esse — fui — `. Non-leading omissions return success with `display=None` and `comparison=None`. | The first two roles are required; an explicitly blank leading role returns `incomplete`. |
 | Normalized display | Semantic display text is normalized exactly once in the parser from the raw source value: source markup is flattened structurally, comments and active elements are dropped, entities are decoded exactly once, and whitespace is collapsed per the safe-HTML text contract. A value with no readable text (markup-only such as `<b></b>`, comment-only, or encoded-whitespace-only such as `&nbsp;`) is an omitted role exactly like an explicit blank slot. | Normalization never selects between alternatives, renames a role, or infers a missing form; rendering escapes this text again but never decodes entities a second time. |
 | Raw provenance | The raw unnormalized source segment is preserved separately on every `PrincipalPartValue.raw`, and the raw lexical entry on `ParsedPrincipalParts.raw_lexical_entry`, for provenance and review only. | Raw provenance never feeds display, comparison, eligibility, or identity. |
@@ -46,6 +47,91 @@ case. Infinitives allow `-re`, `-rī`, `-ī`, and `esse`; present forms allow `-
 Failures withhold the whole entry as `not_a_verb_entry`. These are plausibility
 checks, not dictionary verification. An optional `include_source_tag` profile value
 also requires an exact source-tag match and is shown for confirmation during setup.
+
+## Usage notes, compound pipes and deponents
+
+`usage_notes`, `compound_pipes` and `deponent_layouts` are off by default, and a profile
+without them reads every entry as before. `setup` turns each one on or off with an option,
+for example `--usage-notes` or `--no-usage-notes`. Source fields are never changed.
+
+### Usage notes
+
+`--usage-notes` saves the closed rule set `usage-notes/1`. It applies to the lexical and the
+principal-parts field and separates:
+
+- a marker at the end of a form, on its own line or in parentheses: `+ Dat.`, `+ Abl.`,
+  `+ Akk.`, `+ Gen.`, `+ AcI`, `+ Konj.`, `+ Inf.`, `mit Dat.`, `mit Abl.`, `mit Akk.` or
+  `mit Gen.`;
+- an explanation with `=`, such as `timeō, nē + Konj. = ich fürchte, dass`, on a later line or
+  after the last form;
+- in the lexical field, two words such as `(est - sunt)`.
+
+Separated text is kept with its raw source text and the rule name in the source evidence. It
+appears on neither side of a card. Other parentheses are kept or refused:
+
+| Parenthesis | Result |
+| --- | --- |
+| `Perf.`, `Präs.`, `Sg.`, `Pl.`, `m.`, `f.`, `n.`, `c.` | Kept as a grammatical note |
+| One word with a macron, as in `iī (īvī)`, or with a confirmed compound pipe, as in `coeptum (in\|ceptum)` | Kept as an alternative |
+| Anything else, such as `(selten)` or `(tetuli)` | The note is skipped with `ambiguous_annotation`, and the message names the text |
+
+Kept parentheses appear only on the back, because on a front they could give the answer away.
+A part that is only `-` is an absent form.
+
+### Compound pipes
+
+With `--compound-pipes`, `|` between two letters stays visible but is ignored when entries are
+compared, so `ab|sūmere` equals `absūmere`. A pipe anywhere else is refused as
+`ambiguous_pipe`. A profile cannot also use `pipe_alternatives` or a separator that contains
+`|` (`pipe_policy_conflict`).
+
+### Deponents
+
+`--deponent-layouts` needs four roles whose first three are infinitive, present and perfect in
+any order. A three-part entry then proposes a class:
+
+| Class | Infinitive | Present | Perfect | Example |
+| --- | --- | --- | --- | --- |
+| `deponent` | `-ī` | `-or` | two words, the second `sum` | `loquī, loquor, locūtus sum` |
+| `semi_deponent` | `-re` | `-ō` | two words, the second `sum` | `audēre, audeō, ausus sum` |
+
+All three roles are withheld until you accept the claim with the feature `verb_class`; see
+[reviewed claims](reviewed-claim-cli.md#verb-classes). Cards then name the class, for example
+`Infinitiv (Deponens)`. Every other three-part entry is still skipped, usually as `unmarked_omission`. Pipeline cards
+cannot use a named principal-part role of an entry with a proposed class.
+
+### What setup shows before saving
+
+Setup lists every note that makes cards without these three settings but none with them, with
+the code and the refused text. If recorded rejections would stop counting, it warns and names
+them. The same data is under `parsing_check` in the JSON output.
+
+### Earlier decisions
+
+A principal-part decision stays valid if the setting does not change its form. If the form
+changes:
+
+- an earlier rejection keeps withholding the role until you decide on the new form. Reports
+  call this state `rejected_before_separation`;
+- an earlier acceptance becomes stale, because the form it accepted is gone. If the note had
+  exported cards that need this decision, the whole note waits for the new one. A stale entry
+  blocks new decisions in that file, so keep a copy of the file and take the entry out first.
+
+On a note that the setting skips, a rejection is kept and counts again if the note makes
+cards later, but an acceptance becomes stale. Human and automatic decisions on pipeline
+cards of this profile become invalid, because those cards depend on the whole profile.
+
+A rejection recorded while `usage_notes`, `compound_pipes` or `pipe_alternatives` is on can
+be lost when you change one of these three again, also when you turn another one on. So can
+the rejected class of a deponent with `|` when you turn on `pipe_alternatives`. Setup warns
+first, and restoring the settings restores the rejection. A changed source text, separator,
+role order, field, language or identity setting makes decisions stale, as before.
+
+### The lone dash
+
+In every profile, `-` is never a prompt, an answer or an acceptable claim. Without usage notes
+the text stays as it is. An earlier acceptance of `-` is ignored and reported. If its cards were
+exported, the note stops exporting, with or without `--approve-fresh-import`.
 
 ## Structured outcomes
 

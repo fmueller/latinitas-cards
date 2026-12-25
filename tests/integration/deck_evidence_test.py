@@ -248,6 +248,7 @@ def test_mapping_and_source_identity_cannot_be_repaired(tmp_path: Path) -> None:
         (source(), task(form=SourceCell(field="Meaning", start=0, end=6))),
         (source(), task(form=SourceCell(field="Parts", start=0, end=99))),
         (source(), task(source_role="ppp")),
+        (source(Parts="-"), task(form=SourceCell(field="Parts", start=0, end=1))),
     ]:
         with pytest.raises(ValueError):
             analyze_deck(

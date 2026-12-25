@@ -164,6 +164,22 @@ fingerprint under which such a claim is current. Note identities and frozen slot
 Withheld/missing linguistic values never become asserted card content. Existing
 source-role and export/checkpoint gates remain in force.
 
+## Verb classes
+
+With `deponent_layouts` on, a three-part entry such as `loquī, loquor, locūtus sum` has one
+more `label` claim. Its `feature` is `verb_class`, and its value is `deponent` or
+`semi_deponent`. Accept it to release the three roles. If the proposal is wrong, reject it, or
+record the other value with `--value` and `--evidence`; no other value is allowed.
+
+## Forms that a parsing setting changed
+
+`review_status` can be `rejected_before_separation`: you rejected the form this role had before
+a parsing setting changed it. The role stays withheld until you record a decision on the
+current form. The old entry is not stale and stays in the file.
+
+`-` marks an absent form and cannot be accepted. An acceptance recorded by an earlier version
+is ignored with the diagnostic `absent_form`; it does not block other decisions.
+
 ## Principal-part translations
 
 `claims list source.csv --profile profile.json --json` includes an open

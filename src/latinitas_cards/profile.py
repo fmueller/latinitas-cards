@@ -34,6 +34,7 @@ ProfileSchemaVersion = Literal[1, 2]
 SourceIdentityStrategy = Literal["note_guid", "source_id_field", "manifest"]
 MeaningFront = Literal["show", "hide"]
 MeaningBack = Literal["inline", "disclosure"]
+UsageNoteRules = Literal["usage-notes/1"]
 RecipeName = Literal["principal_part_completion", "principal_part_recognition"]
 
 _LANGUAGE_TAG_RE = re.compile(r"^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$")
@@ -215,6 +216,10 @@ class PrincipalPartLayout(_ProfileModel):
     separators: tuple[str, ...] = Field(min_length=1)
     pipe_alternatives: bool = False
     trailing_poet_hint: bool = False
+    # Left out at their defaults, so profiles that do not use them keep their bytes and every digest.
+    usage_notes: UsageNoteRules | None = Field(default=None, exclude_if=lambda value: value is None)
+    compound_pipes: bool = Field(default=False, exclude_if=lambda value: not value)
+    deponent_layouts: bool = Field(default=False, exclude_if=lambda value: not value)
 
     @field_validator("roles")
     @classmethod
@@ -242,6 +247,31 @@ class PrincipalPartLayout(_ProfileModel):
             )
         return self
 
+    @model_validator(mode="after")
+    def _validate_parsing_settings(self) -> PrincipalPartLayout:
+        if self.compound_pipes and self.pipe_alternatives:
+            raise ValueError(
+                "pipe_policy_conflict: compound_pipes and pipe_alternatives cannot both be on; "
+                "one | cannot mean two things"
+            )
+        if self.compound_pipes and any("|" in separator for separator in self.separators):
+            raise ValueError("pipe_policy_conflict: compound_pipes cannot be on while separators contain |")
+        if self.deponent_layouts and not self.fits_deponents:
+            raise ValueError(
+                "deponent_layout_roles: deponent_layouts needs four roles that start with present_infinitive, "
+                "present_1s and perfect_1s in any order"
+            )
+        return self
+
+    @property
+    def fits_deponents(self) -> bool:
+        """Whether a three-part entry of this layout can be read as infinitive, present and perfect."""
+        return len(self.roles) == 4 and set(self.roles[:3]) == {"present_infinitive", "present_1s", "perfect_1s"}
+
+    def without_new_parsing(self) -> PrincipalPartLayout:
+        """This layout as v0.5.0 would read it."""
+        return self.model_copy(update={"usage_notes": None, "compound_pipes": False, "deponent_layouts": False})
+
 
 class PrincipalPartOverrides(_ProfileModel):
     """Partial principal-part layout used by explicit configuration overrides."""
@@ -252,6 +282,9 @@ class PrincipalPartOverrides(_ProfileModel):
     separators: tuple[str, ...] | None = Field(default=None, min_length=1)
     pipe_alternatives: bool | None = None
     trailing_poet_hint: bool | None = None
+    usage_notes: UsageNoteRules | None = None
+    compound_pipes: bool | None = None
+    deponent_layouts: bool | None = None
 
 
 def _canonicalise_recipes(value: tuple[str, ...]) -> tuple[str, ...]:
@@ -624,6 +657,13 @@ class DeckProfile(_ProfileModel):
                     and nested_value.meaning_field is None
                 ):
                     nested_changes["meaning_field"] = None
+                if (
+                    nested == "principal_parts"
+                    and nested_value is not None
+                    and "usage_notes" in nested_value.model_fields_set
+                    and nested_value.usage_notes is None
+                ):
+                    nested_changes["usage_notes"] = None
                 if nested == "source_identity":
                     source_identity = parsed.source_identity
                     if source_identity is not None:

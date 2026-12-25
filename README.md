@@ -211,12 +211,31 @@ latinitas-cards setup \
 ```
 
 For the [reviewed source layouts](https://github.com/fmueller/latinitas-cards/blob/main/docs/source-extraction-fixtures.md), the saved
-profile's `principal_parts` section can set `pipe_alternatives: true` (keep `|`
-alternatives within a role) and `trailing_poet_hint: true` (keep a trailing `poet.`
-after the perfect form as a hint). Both are off by default; check representative values
-before turning them on. Alternatives and hints are kept as source evidence, never
+profile can turn on `pipe_alternatives` (keep `|` alternatives within a role) and
+`trailing_poet_hint` (keep a trailing `poet.` after the perfect form as a hint). Both are
+off by default; check representative values before turning them on. Alternatives and hints are kept as source evidence, never
 guessed into a single answer: unresolved forms are left off the cards and listed in the
 preview. Zero-card entries are not exported.
+
+Three more settings recover notes with usage text, compound markers and deponents:
+
+```bash
+latinitas-cards setup --input source.csv --profile .latinitas/profile.json --reconfigure \
+  --usage-notes --compound-pipes --deponent-layouts
+```
+
+- `--usage-notes` separates markers such as `+ Dat.` and explanations such as
+  `placet + Dat. = es gefällt jemandem` from the forms and reads a lone `-` as an absent
+  form. A note with text that no rule recognizes, such as `(selten)`, is skipped.
+- `--compound-pipes` reads `|` inside a word, as in `ab|sūmere`, as a compound marker. It
+  cannot be combined with `pipe_alternatives`.
+- `--deponent-layouts` reads entries such as `loquī, loquor, locūtus sum`. They make cards
+  after you accept their `verb_class` claim.
+
+Before saving, setup lists notes that make cards without these three settings but none with
+them, and recorded rejections that would stop counting. Interactive setup asks about a setting only if the source
+contains such text. The [parser guide](https://github.com/fmueller/latinitas-cards/blob/main/docs/principal-part-parsing.md)
+has the exact rules.
 
 Generation also requires plausible verb endings for the lemma and the configured
 infinitive, present first-person and perfect first-person roles. Non-verb entries
@@ -388,8 +407,9 @@ language renders; another is withheld even when accepted. The tool trusts the de
 language and does not detect it from the text.
 
 Principal-part claim decisions stay valid when you change `morphology`, `presentation`,
-recipes, the source-tag filter, `pipe_alternatives` or `trailing_poet_hint`, unless the
-change alters the claimed form itself. Decisions on notes that the filter leaves out are
+recipes, the source-tag filter or a parsing setting, unless the change alters the claimed
+form itself. If `--usage-notes`, `--compound-pipes` or `--deponent-layouts` alters it, an
+earlier rejection still withholds the role until you decide on the new form. Decisions on notes that the filter leaves out are
 reported as stale until those notes are included again. New decisions also survive another
 generated note type, deck or tags. A v0.5.0 decision survives those only if generated note
 type, deck, tags, recipes, filter, `pipe_alternatives` and `trailing_poet_hint` had their

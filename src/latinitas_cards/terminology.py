@@ -97,6 +97,37 @@ ROLE_LABELS: dict[str, Labels] = {
 }
 
 
+# Roles of a deponent or semi-deponent verb, once a reviewer has accepted that class.
+VERB_CLASS_ROLE_LABELS: dict[tuple[str, str], Labels] = {
+    ("deponent", "present_infinitive"): {
+        "la": "Infinitivus praesentis (deponens)",
+        "de": "Infinitiv (Deponens)",
+        "en": "Present infinitive (deponent)",
+    },
+    ("deponent", "present_1s"): {
+        "la": "Praesens, persona prima singularis (deponens)",
+        "de": "Präsens, 1. Person Singular (Deponens, passive Form)",
+        "en": "Present, 1st person singular (deponent, passive form)",
+    },
+    ("semi_deponent", "present_infinitive"): {
+        "la": "Infinitivus praesentis (semideponens)",
+        "de": "Infinitiv (Semideponens)",
+        "en": "Present infinitive (semi-deponent)",
+    },
+    ("semi_deponent", "present_1s"): {
+        "la": "Praesens, persona prima singularis (semideponens)",
+        "de": "Präsens, 1. Person Singular (Semideponens)",
+        "en": "Present, 1st person singular (semi-deponent)",
+    },
+}
+_COMPOUND_PERFECT: Labels = {
+    "la": "Perfectum, persona prima singularis (cum sum)",
+    "de": "Perfekt, 1. Person Singular (zusammengesetzt mit sum)",
+    "en": "Perfect, 1st person singular (compound with sum)",
+}
+VERB_CLASS_ROLE_LABELS |= {(name, "perfect_1s"): _COMPOUND_PERFECT for name in ("deponent", "semi_deponent")}
+
+
 type CardLanguage = Literal["de", "en"]
 
 # Fixed generated-card text keyed by (string_key, language).
@@ -278,8 +309,8 @@ def feature_value(feature: str, value: str, settings: TerminologySettings, langu
     return labels[terminology_language(settings, language_tag)] if labels else value
 
 
-def role_label(role: str, settings: TerminologySettings, language_tag: str) -> str:
-    labels = ROLE_LABELS.get(role)
+def role_label(role: str, settings: TerminologySettings, language_tag: str, verb_class: str | None = None) -> str:
+    labels = VERB_CLASS_ROLE_LABELS.get((verb_class or "", role), ROLE_LABELS.get(role))
     return labels[terminology_language(settings, language_tag)] if labels else role
 
 

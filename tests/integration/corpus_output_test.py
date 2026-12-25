@@ -457,7 +457,12 @@ def test_no_translation_string_grading_in_source() -> None:
         ("corpus_output.py", "inspect_corpus", "row.get(field) != value"),
         ("review_inspection.py", "inspect_workspace", "current.get(field, '') != value"),
         # Evidence freshness, corpus identity/NFC and required morphology validation.
-        ("principal_relationships.py", "compare_principal_parts", "item.claim.candidate_text != part.display"),
+        ("principal_relationships.py", "compare_principal_parts.assess", "item.claim.candidate_text != text"),
+        # The source marker for an absent form and confirmed usage text, never learner text.
+        ("claim_review.py", "Claim.is_lone_dash", "self.candidate_text == LONE_DASH"),
+        ("pipeline_consumers.py", "_form", "form.text == LONE_DASH"),
+        ("usage_notes.py", "_strip_annotations", "(piece := rest.part(start, end)).text == POET_LINE"),
+        ("usage_notes.py", "_read_form", "form.text == '-'"),
         # Bind historical phrase combination approval to the same original context, never grade an answer.
         ("acceptance_adapters.py", "_project", "base.claim.candidate_text == answer.claim.candidate_text"),
         ("corpus_validation.py", "validate_records", "raw.get('corpus_id') != corpus_id"),
@@ -489,7 +494,7 @@ def test_no_translation_string_grading_in_source() -> None:
         ("meaning_evidence.py", "meaning_checks", "text == 'you love'"),
         # Bind exact source cells/roles and group isolated morphological readings, never grade a learner answer.
         ("pipeline_consumers.py", "_cell", "cell.extract(record) == text"),
-        ("pipeline_consumers.py", "_form", "part.display != form.text"),
+        ("pipeline_consumers.py", "_form", "parsed.value.confirmed_form(form.source_role) != form.text"),
         ("pipeline_consumers.py", "_render_form", "f.text == surface"),
         # v4 preparation groups every attested reading of the exact surface (syncretism), never grades an answer.
         ("adaptive_preparation.py", "_readings", "f.text == surface"),

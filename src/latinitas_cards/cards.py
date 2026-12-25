@@ -132,10 +132,10 @@ def slot_for_recipe_role(recipe: str, role: str) -> CardSlot | None:
     return slot_for_key(derive_card_semantic_key(recipe, role))
 
 
-def role_display_label(role: str, language_tag: str) -> str:
+def role_display_label(role: str, language_tag: str, verb_class: str | None = None) -> str:
     """Keep front labels in the card language, independent of answer terminology."""
 
-    return role_label(role, TerminologySettings(language="user"), language_tag)
+    return role_label(role, TerminologySettings(language="user"), language_tag, verb_class)
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,7 +174,13 @@ def card_is_eligible(
 
     if recipe not in selected_recipes or slot_for_recipe_role(recipe, part.role) is None:
         return False
-    if part.is_omitted or part.unresolved or part.role in withheld_roles or not (part.display or "").strip():
+    if (
+        part.is_omitted
+        or part.is_lone_dash
+        or part.unresolved
+        or part.role in withheld_roles
+        or not (part.display or "").strip()
+    ):
         return False
     if recipe == RECOGNITION_RECIPE:
         return bool(parsed.lexical_entry.strip())
@@ -205,6 +211,7 @@ def render_cards(
     gloss = _escape_text(meaning) if meaning.strip() else ""
     settings = morphology or MorphologySettings()
     withheld = tuple(role.role for role in comparison.roles if role.status == "withheld") if comparison else ()
+    verb_class = comparison.accepted_class if comparison else None
     cards: list[RenderedCard] = []
     for slot in TEMPLATE_REGISTRY:
         part = parsed.by_role.get(slot.role)
@@ -215,13 +222,13 @@ def render_cards(
             continue
         target = _escape_text(part.display or "")
         if slot.recipe == COMPLETION_RECIPE:
-            prompt = _completion_prompt(parsed, part, gloss, withheld, language_tag)
+            prompt = _completion_prompt(parsed, part, gloss, withheld, language_tag, verb_class)
             answer = target
         else:
             prompt = _recognition_prompt(parsed, part, gloss)
-            answer = _escape_text(role_label(slot.role, settings.terminology, language_tag))
+            answer = _escape_text(role_label(slot.role, settings.terminology, language_tag, verb_class))
         if comparison is not None:
-            answer += _render_comparison(comparison, slot.role, settings, language_tag, parsed.lexical_entry)
+            answer += _render_comparison(comparison, slot.role, settings, language_tag, parsed)
         cards.append(RenderedCard(slot=slot, eligible=True, guard=GUARD_VALUE, prompt=prompt, answer=answer))
     return tuple(cards)
 
@@ -243,16 +250,18 @@ def _render_comparison(
     tested_role: str,
     settings: MorphologySettings,
     language_tag: str,
-    lemma: str,
+    parsed: ParsedPrincipalParts,
 ) -> str:
     lines = []
     related = []
     focused = card_text("analysis_withheld", language_tag)
     for role in comparison.roles:
         available = role.status == "present"
-        label = _escape_text(role_label(role.role, settings.terminology, language_tag))
+        label = _escape_text(role_label(role.role, settings.terminology, language_tag, comparison.accepted_class))
+        part = parsed.by_role.get(role.role)
+        form = role.form or ""
         value = (
-            _escape_text(role.form or "")
+            _escape_text(form if part is None else part.with_kept_parentheses(form))
             if available
             else card_text("absent_value" if role.status == "absent" else "withheld_value", language_tag)
         )
@@ -281,7 +290,7 @@ def _render_comparison(
     appearance_class = "" if settings.appearance == "auto" else f" morphology-{settings.appearance}"
     return (
         f'<section class="morphology-v1 morphology-{settings.theme}{appearance_class}">'
-        + f'<div>Lemma: <span class="morphology-lemma">{_escape_text(lemma)}</span></div>'
+        + f'<div>Lemma: <span class="morphology-lemma">{_escape_text(parsed.full_lexical_entry)}</span></div>'
         + f'<div class="tested-form-explanation">{focused}</div>'
         + '<div class="related-stems">'
         + (
@@ -301,6 +310,7 @@ def _completion_prompt(
     gloss: str,
     withheld_roles: Sequence[str],
     language_tag: str,
+    verb_class: str | None,
 ) -> str:
     lines = []
     for part in parsed.parts:
@@ -309,7 +319,8 @@ def _completion_prompt(
             value = card_text("blank_unresolved", language_tag)
         elif part.role in withheld_roles:
             value = card_text("blank_review_required", language_tag)
-        lines.append(f"<strong>{_escape_text(role_display_label(part.role, language_tag))}:</strong> {value}")
+        label = role_display_label(part.role, language_tag, verb_class)
+        lines.append(f"<strong>{_escape_text(label)}:</strong> {value}")
     if gloss:
         lines.append(gloss)
     return "<br>".join(lines)

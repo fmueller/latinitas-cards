@@ -234,8 +234,8 @@ def inspect_artifact(path: Path) -> dict[str, object]:
                 claims.extend(metadata["claims"])
                 claims.extend(metadata["withheld"])
             else:
-                for role in metadata["roles"]:
-                    claims.extend(role["claims"])
+                for reviewed in (*metadata["roles"], metadata.get("verb_class", {"claims": []})):
+                    claims.extend(reviewed["claims"])
         for slot in CORPUS_SLOTS if fields.get("Note Schema") == "corpus-v1" else slots:
             cards.append(
                 card_report(fields, slot, claims, ["Artifact backing evidence is unverified without current source"])
