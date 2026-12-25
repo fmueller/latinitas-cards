@@ -614,6 +614,28 @@ def test_a_separator_never_cuts_markup_open(separators: list[str], parts: str) -
         assert isinstance(parse("amāre", parts, {**settings, "separators": separators}), PrincipalPartParseFailure)
 
 
+@pytest.mark.parametrize(
+    "separator,cut,corrected",
+    [
+        ("; ", "amāre;<b>amō</b>; amāvī; amātum", "amāre; <b>amō</b>; amāvī; amātum"),
+        ("; ", "amāre; amō; amāvī&nbsp; amātum", "amāre; amō; amāvī&nbsp;; amātum"),
+        # The sign stands outside the tag, but a space of the separator does not.
+        (" — ", "<b>amāre </b>— amō — amāvī — amātum", "<b>amāre</b> — amō — amāvī — amātum"),
+        (" — ", "amāre — amō — amāvī<br>— amātum", "amāre — amō — amāvī<br> — amātum"),
+        (" / ", "amāre / amō<div>/ amāvī / amātum</div>", "amāre / amō<div> / amāvī / amātum</div>"),
+        (" - ", "<i>amāre </i>- amō - amāvī - amātum", "<i>amāre</i> - amō - amāvī - amātum"),
+    ],
+)
+def test_writing_the_whole_separator_outside_markup_makes_the_note_readable(
+    separator: str, cut: str, corrected: str
+) -> None:
+    settings = {"separators": [separator]}
+    failure = parse("amāre", cut, settings)
+    assert failure.code == "separator_mismatch" and "whole separator, including its spaces" in failure.message
+    parts = parse("amāre", corrected, settings).value.parts
+    assert [part.display for part in parts] == ["amāre", "amō", "amāvī", "amātum"]
+
+
 def test_the_message_names_the_cut_and_uncut_markup_stays_valid() -> None:
     settings = {"separators": ["; "]}
     failure = parse("amāre", "amāre;<b>amō</b>; amāvī; amātum", settings)

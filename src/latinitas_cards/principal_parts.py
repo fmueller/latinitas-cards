@@ -585,7 +585,8 @@ def _cut_markup(value: str, layout: PrincipalPartLayout) -> PrincipalPartParseFa
         "unsupported",
         "separator_mismatch",
         "every configured separator stands outside markup tags and character references",
-        "A separator would cut a tag or character reference open. Write it outside the markup.",
+        "A separator would cut a tag or character reference open. "
+        "Write the whole separator, including its spaces, outside tags and character references.",
     )
     rules = (*separator_rules(layout), "reject cut markup")
     return replace(failure, evidence=SourceExtraction(value, layout.roles, "unsupported", None, rules=rules))

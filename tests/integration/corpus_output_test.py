@@ -463,6 +463,8 @@ def test_no_translation_string_grading_in_source() -> None:
         ("pipeline_consumers.py", "_form", "form.text == LONE_DASH"),
         ("usage_notes.py", "_strip_annotations", "(piece := rest.part(start, end)).text == POET_LINE"),
         ("usage_notes.py", "_read_form", "form.text == '-'"),
+        # Compare a source field with its own segments to find a cut separator, never learner text.
+        ("principal_parts.py", "_cuts_markup", "_joined(segments, separators) != value"),
         # Bind historical phrase combination approval to the same original context, never grade an answer.
         ("acceptance_adapters.py", "_project", "base.claim.candidate_text == answer.claim.candidate_text"),
         ("corpus_validation.py", "validate_records", "raw.get('corpus_id') != corpus_id"),

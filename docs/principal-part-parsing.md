@@ -57,14 +57,31 @@ such as `; `, can therefore match a `;` and the `<` of the next tag. v0.5.0 cut 
 of a character reference such as `&#333;`.
 
 Such a note is now refused with `separator_mismatch`. It makes no cards until you correct its
-text, for example to `amāre; <b>amō</b>; …`. This also holds if v0.5.0 happened to read the note
-correctly, as in `amāvī&nbsp; amātum`. Profiles with [usage notes](#usage-notes) never cut markup
-open and refuse the example for its number of parts.
+text, for example to `amāre; <b>amō</b>; …`.
+
+**Some notes that v0.5.0 read correctly also lose all their cards.** This happens if
+a tag stands where the separator has a space, or if the match takes in the end of a character
+reference. Write the whole separator, including its spaces, outside tags and character
+references:
+
+| Separator | Refused | Correct |
+|---|---|---|
+| ` — ` | `<b>amāre </b>— amō — …` | `<b>amāre</b> — amō — …` |
+| ` — ` | `… — amāvī<br>— amātum` | `… — amāvī<br> — amātum` |
+| ` / ` | `amāre / amō<div>/ amāvī / …</div>` | `amāre / amō<div> / amāvī / …</div>` |
+| `; ` | `…; amāvī&nbsp; amātum` | `…; amāvī; amātum` |
+
+Profiles with [usage notes](#usage-notes) never cut markup open and refuse
+`amāre;<b>amō</b>; …` for its number of parts.
 
 If you exported cards of such a note, the checkpoint keeps their record and the whole note stops
-exporting. Recorded rejections are kept and do not block other decisions. An acceptance becomes
-stale, and a stale entry blocks new decisions in that file, so keep a copy of the file and take
-the entry out first.
+exporting. While the note is refused, recorded rejections are kept and do not block other
+decisions. An acceptance becomes stale, and a stale entry blocks new decisions in that file, so
+keep a copy of the file and take the entry out first.
+
+**After you correct the text, make every decision on that note again.** The earlier ones,
+including rejections, are then stale and no longer count, so a form you rejected can get its
+cards back. Take their entries out of the file in the same way before you record new ones.
 
 ## Usage notes, compound pipes and deponents
 

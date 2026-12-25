@@ -133,6 +133,10 @@ The same deck through `generate`, with `dīcere` as a second, valid note:
 
 ### Left open
 
+- Realistic notes that v0.5.0 read correctly lose all their cards, because a tag stands
+  where the separator has a space: `<b>amāre </b>— amō — …` and `… — amāvī<br>— amātum` with ` — `,
+  `amāre / amō<div>/ amāvī / …</div>` with ` / `, and `<i>amāre </i>- amō - …` with ` - `. This follows the present wording of output change 6. A
+  narrower rule would change the spec, so the maintainer decides on it.
 - Some notes that v0.5.0 happened to read correctly are refused, because the match lies partly inside
   a reference: `amāvī&nbsp; amātum` with `; `, or `(x&#41;— amō` with ` — `.
 - Three rare inputs are refused although no separator cuts markup: a separator that contains a
@@ -177,3 +181,42 @@ CI on the pushed commit:
 - 22 test cases were added in `verb_parsing_test.py` and `skip_report_test.py`. They take about 4
   seconds. None was removed; two tests were renamed and check more than before.
 - 2026-12-25T17:42:39Z: verification pass
+
+### Fixes after the independent check
+
+The check of d59c665 found no wrong form on a card, no lost decision while a note is refused and
+nothing that stops the whole deck, but three points to fix:
+
+- CI failed in `corpus_output_test.py::test_no_translation_string_grading_in_source`. The new
+  comparison in `_cuts_markup` was missing from its reviewed inventory. It compares a source field
+  with its own segments, never learner text. The first local run had left this file out, although it
+  scans all of `src`.
+- The guide, the changelog and this note did not say that realistic notes which v0.5.0 read
+  correctly are refused. They now do, and the message no longer misleads for them: "A separator
+  would cut a tag or character reference open. Write the whole separator, including its spaces,
+  outside tags and character references." The refusal is unchanged.
+- The guide said that rejections are kept, but correcting the text makes every decision on the note
+  stale. The guide and the changelog now say that these decisions have to be made again. The guide
+  adds that the stale entries must leave the decision file first, because they block new ones.
+
+The four examples under "Left open" ran through `generate`, each with a second, valid note. v0.5.0
+and 307b7c0 export six cards for `amāre`. This code skips the note as `separator_mismatch`. With the
+separator written as the message says, it exports the same six cards as v0.5.0.
+
+A rejection of `amāvī` on `amāre;<b>amō</b>; amāvī; amātum`, recorded on 307b7c0, leaves the note
+without cards while it is refused. After the correction the note exports six cards, the rejection is
+reported as stale, and `claims record` refuses a new decision until the entry is removed.
+
+Checks on the final code, on Python 3.14; the full suite is left to CI. Only this note changed after
+them:
+
+- `ruff check`, `ruff format --check` and `mypy` passed.
+- 1269 tests passed in 44 files: the changed test files, the tests of `principal_parts.py` and its
+  direct users, the golden replays and the tests that scan the source tree, now with both
+  `corpus_output_test.py` and `interaction_test.py`.
+- `verb_parsing_test.py` and `corpus_output_test.py` also passed with terminal colours on.
+- Not run: `grammar_pipeline_test.py`, `bounded_reference_test.py`, `bounded_reference_wheel_test.py`,
+  `known_lemmas_test.py` and `release_candidate_test.py`, which are slow. CI on d59c665 passed the
+  integration files among them; its E2E stage did not run because of the failure above.
+- One test with six cases was added in `verb_parsing_test.py` (about one second). None was removed.
+- These fixes had no new independent review before the push.
