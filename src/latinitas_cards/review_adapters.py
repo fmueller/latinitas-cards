@@ -105,6 +105,7 @@ def principal_review(result: PrincipalPartExportResult) -> ReviewState:
     bases: list[BoundClaim] = []
     for note in result.generation.notes:
         record = records[note.provenance.location]
+        meaning = record.fields.get(profile.fields.meaning_field or "", "")
         parsed = parse_principal_parts(record, profile)
         if isinstance(parsed, PrincipalPartParseFailure):
             continue
@@ -133,7 +134,7 @@ def principal_review(result: PrincipalPartExportResult) -> ReviewState:
                                 "source-meaning",
                                 record.provenance.location,
                                 "1",
-                                record.fields.get(profile.fields.meaning_field or "", "") or "No source meaning",
+                                meaning if meaning.strip() else "No source meaning",
                             ),
                         )
                         if kind == "translation"

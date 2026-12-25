@@ -450,6 +450,55 @@ def test_principal_recipes_authored_values_and_profile_binding(tmp_path: Path, e
     assert stale.exit_code != 0 and "stale" in stale.stdout
 
 
+def test_blank_meaning_counts_as_no_meaning(tmp_path: Path) -> None:
+    from latinitas_cards.profile import DeckProfile, SourceIdentityConfig
+
+    source, deck, batch, output = (tmp_path / name for name in ("s.csv", "profile.json", "batch.json", "cards.csv"))
+    DeckProfile.default(
+        note_type="Latin",
+        lexical_entry_field="Lemma",
+        principal_parts_field="Forms",
+        meaning_field="Meaning",
+        source_identity=SourceIdentityConfig(strategy="source_id_field", field="ID"),
+        principal_part_roles=("present_1s", "present_infinitive", "perfect_1s", "supine"),
+        separators=(",",),
+        selected_recipes=("principal_part_recognition",),
+    ).save(deck)
+    arguments = ("--input", str(source), "--profile", str(deck))
+
+    def results(meaning: str) -> tuple[dict[str, Any], str, str]:
+        source.write_text(
+            "ID,Lemma,Forms,Meaning\n"
+            f'n1,legō,"legō, legere, lēgī, lēctum",{meaning}\n'
+            'n2,dīcō,"dīcō, dīcere, dīxī, dictum", say \n'
+        )
+        before = source.read_bytes()
+        shown = []
+        for command in (("generate", *arguments, "--output", str(output), "--approve-scope"), ("preview", *arguments)):
+            result = runner.invoke(app, command)
+            assert result.exit_code == 0, result.output
+            shown.append(result.stdout)
+        listed = invoke("list", str(source), "--profile", str(deck))
+        assert source.read_bytes() == before
+        return listed, output.read_text(), shown[1]
+
+    blank = " \u00a0 "
+    empty = results("")
+    assert results(blank) == empty
+    translations = [c for c in empty[0]["claims"] if c["kind"] == "translation"]
+    # A meaning with other text keeps its spaces, because its fingerprint contains them.
+    assert [c["evidence"][1]["text"] for c in translations] == ["No source meaning"] * 4 + [" say "] * 4
+
+    evidence = [{"source": "Latin reference", "reference": "lego", "version": "1", "text": "Reviewed meaning"}]
+    batch.write_text(
+        json.dumps([decision(translations[0]) | {"value": "I read", "evidence": evidence, "selected_sense": "read"}])
+    )
+    invoke("record", str(source), "--profile", str(deck), "--batch", str(batch))
+    reviewed = results(blank)
+    assert "I read" in reviewed[1] and reviewed[0]["diagnostics"] == []
+    assert results("") == reviewed
+
+
 @pytest.mark.parametrize("layout", ["supported", "javascript", "wrong-slot"])
 def test_offline_package_contract(tmp_path: Path, layout: str) -> None:
     import csv

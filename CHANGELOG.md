@@ -64,6 +64,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - `managed capture` reads Anki 26.x collections with newer SQLite, empty custom-study
   decks and review logs of deleted cards, and binds notes from `.apkg`/`.colpkg`
   sources with an empty source scope.
+- A meaning that contains only spaces now counts as no meaning. It used to stop `claims`
+  for the whole deck, and `preview` and `generate` once a decision file existed.
 
 ### Limitations
 
