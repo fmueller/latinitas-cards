@@ -8,6 +8,7 @@ dependencies:
     - T-208-parse-confirmed-verb-variants-and-report
     - T-292-report-exhaustive-note-level-skips
     - T-302-refuse-dashes-beside-forms-and-cut-markup
+    - T-303-keep-notes-whose-visible-text-a-cut-leaves
 updated_at: "2026-12-22T23:45:00Z"
 ---
 
