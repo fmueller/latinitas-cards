@@ -46,6 +46,9 @@ Notable user-facing changes to Latinitas Cards are documented here.
   alternative no longer blocks an accepted one. `claims record` can refuse an acceptance, and
   `claims inspect --check` can exit 1, also for a stale rejection in the input. See
   `docs/contextual-form-parsing.md`.
+- A malformed second entry for a form-parsing proposal now stops `form-parsing export` for
+  the whole input if it is a rejection or that proposal is rejected. The message names the
+  entry.
 - A new decision can store another claim fingerprint in the hidden review data. Cards,
   visible text and identities do not change.
 - Human `pipeline review` decisions must be renewed after this upgrade.

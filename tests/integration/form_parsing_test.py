@@ -391,6 +391,7 @@ def test_cli_preview_bidi_controls_are_visible_and_json_remains_lossless(tmp_pat
 
 
 EVIDENCE = [{"source": "Grammar", "reference": "1", "version": "1", "text": "Subject"}]
+OTHER_EVIDENCE = [{**EVIDENCE[0], "text": "Other"}]
 
 
 def review_decision(fingerprint: str, status: str, reviewer: str = "Embedded") -> dict[str, str]:
@@ -585,7 +586,7 @@ def test_a_rejection_wins_over_an_acceptance_authored_for_another_proposal(
     # Other evidence makes this a rejection of another claim. If it would replace the only
     # rejection of the accepted claim, it is refused.
     before = sidecar.read_bytes()
-    code, report = record_items(source, (authored, "withheld", [{**EVIDENCE[0], "text": "Other"}]))
+    code, report = record_items(source, (authored, "withheld", OTHER_EVIDENCE))
     if embedded or rejected_first:
         assert code == 0
     else:
@@ -596,6 +597,72 @@ def test_a_rejection_wins_over_an_acceptance_authored_for_another_proposal(
     rejected = case_claims(source)[0][0]
     assert record_items(source, (rejected, "accepted", [{**EVIDENCE[0], "text": "Released"}]))[0] == 0
     assert exported_cards(source)[0] == 1
+
+
+def test_a_new_rejection_replaces_one_that_no_other_proposal_needs(tmp_path: Path) -> None:
+    source, plain = rejection_case(tmp_path, ("accepted",), ())
+    assert record_items(source, (plain, "withheld", EVIDENCE))[0] == 0
+    ((first, _),) = case_claims(source)
+    assert record_items(source, (first, "withheld", OTHER_EVIDENCE))[0] == 0
+    ((second, status),) = case_claims(source)
+    assert second != first and status == "withheld"
+
+
+def test_a_new_rejection_does_not_end_one_that_the_input_still_needs(tmp_path: Path) -> None:
+    source, plain = rejection_case(tmp_path, ("accepted",), ())
+    sidecar = Path(f"{source}.claims.json")
+    add_case_proposal(source, first=True, analyzer="reviewer-authored/v1", evidence=EVIDENCE, decision=None)
+    assert record_items(source, (plain, "withheld", EVIDENCE))[0] == 0
+    shared = case_claims(source)[-1][0]
+    before = sidecar.read_bytes()
+
+    code, report = record_items(source, (shared, "withheld", OTHER_EVIDENCE))
+    (conflict,) = report["diagnostics"]
+    assert code == 1 and (conflict["code"], conflict["item"]) == ("conflict", 0)
+    assert f"Claim {shared} is already rejected" in conflict["message"] and "To release" not in conflict["message"]
+    assert record_items(source, (shared, "accepted", None))[0] == 1
+    assert sidecar.read_bytes() == before and exported_cards(source)[0] == 0
+
+    assert record_items(source, (shared, "accepted", OTHER_EVIDENCE))[0] == 0
+    assert exported_cards(source)[0] == 1
+
+
+@pytest.mark.parametrize("keep", [True, False])
+def test_releasing_one_claim_does_not_end_a_hidden_rejection_that_the_input_still_needs(
+    tmp_path: Path, keep: bool
+) -> None:
+    source, plain = rejection_case(tmp_path, ("accepted",), ("withheld",))
+    sidecar = Path(f"{source}.claims.json")
+    (own,) = json.loads(sidecar.read_text())["decisions"]
+    assert record_items(source, (plain, "withheld", EVIDENCE))[0] == 0
+    ((shared, _),) = case_claims(source)
+    (authored,) = json.loads(sidecar.read_text())["decisions"]
+    sidecar.write_text(json.dumps({"version": 1, "decisions": [authored, own]}))
+    add_case_proposal(source, first=True, analyzer="reviewer-authored/v1", evidence=EVIDENCE, decision=None)
+    before = sidecar.read_bytes()
+
+    release = (plain, "accepted", OTHER_EVIDENCE)
+    # A plain acceptance of the hidden claim in the same batch is not a release either.
+    for items, advice in (
+        ([release], f"first reject claim {shared}"),
+        ([release, (shared, "accepted", None)], f"To release claim {shared}"),
+    ):
+        code, report = record_items(source, *items)
+        (conflict,) = report["diagnostics"]
+        assert code == 1 and (conflict["code"], conflict["item"]) == ("conflict", len(items) - 1)
+        assert advice in conflict["message"]
+        assert sidecar.read_bytes() == before
+
+    if keep:  # The way out that the message names.
+        assert record_items(source, (shared, "withheld", None))[0] == 0
+    else:  # The other proposal hides the claim behind its own rejection until that is released.
+        assert record_items(source, (shared, "withheld", [{**EVIDENCE[0], "text": "Third"}]))[0] == 0
+        code, report = record_items(source, release)
+        assert code == 1 and f"first reject claim {shared} in the input" in report["diagnostics"][0]["message"]
+        other = case_claims(source)[0][0]
+        assert record_items(source, (other, "accepted", [{**EVIDENCE[0], "text": "Released"}]))[0] == 0
+    assert record_items(source, release)[0] == 0
+    assert exported_cards(source)[0] == 1 and ((shared, "withheld") in case_claims(source)) is keep
 
 
 @pytest.mark.parametrize("authored_first", [True, False])
@@ -615,6 +682,7 @@ def test_every_stored_rejection_counts_in_any_order(tmp_path: Path, authored_fir
     ((shown, _),) = case_claims(source)
     (hidden,) = claims_json("list", str(source))[1]["diagnostics"]
     assert f"still rejects claim {decisions[0]['decision']['claim_fingerprint']}" in hidden["message"]
+    assert "also removes this hidden rejection" in hidden["message"]
     code, refused = record_items(source, (shown, "accepted", EVIDENCE))
     assert code == 1 and [(d["code"], d["item"]) for d in refused["diagnostics"]] == [("conflict", 0)]
     assert f"To release claim {shown}" in refused["diagnostics"][0]["message"]

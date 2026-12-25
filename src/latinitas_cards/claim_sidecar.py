@@ -313,7 +313,10 @@ def _let_rejections_win(
             else:
                 effect = "does not count: several entries for this proposal cancel each other"
             message = f"Stored decision {index} ({bound.feature}, {status}) {effect}"
-            diagnostics.append(Diagnostic("duplicate", f"{message}. {_release_hint(bound.claim.fingerprint)}", index))
+            hint = _release_hint(bound.claim.fingerprint)
+            if status == "withheld" and reviewed != bound.claim.fingerprint:
+                hint += ". A release stored for this proposal also removes this hidden rejection"
+            diagnostics.append(Diagnostic("duplicate", f"{message}. {hint}", index))
     return tuple(resolved), diagnostics
 
 
@@ -429,6 +432,31 @@ def _replace_entries(
     return (*kept, *(entry for key, entry in written.items() if key not in positions))
 
 
+def _still_listed(fingerprint: str, key: str, claims: Sequence[BoundClaim], proposed: Sequence[BoundClaim]) -> bool:
+    """Whether a claim that ``key`` no longer rejects is accepted now or belongs to another proposal in the input.
+
+    Another proposal no longer needs the rejection once another claim is accepted for it.
+    """
+    for base, bound in zip(claims, proposed, strict=True):
+        if _currently(bound, "accepted"):
+            if bound.claim.fingerprint == fingerprint:
+                return True
+        elif base.claim.fingerprint == fingerprint and fingerprint != key:
+            return True
+    return False
+
+
+def _ended_rejection(fingerprint: str, shown: str, visible: bool) -> str:
+    """Why a decision on the proposal that shows ``shown`` may not replace the rejection of ``fingerprint``."""
+    if shown == fingerprint:
+        return (
+            f"Claim {fingerprint} is already rejected and stays rejected. This decision would replace that "
+            "rejection, but another proposal in the input has the same claim"
+        )
+    first = f"first reject claim {fingerprint}" + ("" if visible else " in the input")
+    return f"This would also end a hidden rejection that another proposal in the input needs. To keep it, {first}"
+
+
 def record_batch(path: Path, claims: Sequence[BoundClaim], items: Sequence[object]) -> tuple[Diagnostic, ...]:
     """Validate every item before one atomic replacement; serialize concurrent writers."""
     with Path(f"{path}.lock").open("a+b") as lock:
@@ -442,12 +470,11 @@ def record_batch(path: Path, claims: Sequence[BoundClaim], items: Sequence[objec
         lookup = _match(resolution.claims, {value for value in named if isinstance(value, str)})
         rejections = resolution.rejections
         # Recording accepts the fingerprint of the claim shown, so a hint must not name a hidden one.
-        hints = {
-            base.claim.fingerprint: _release_hint(bound.claim.fingerprint)
+        shown = {
+            base.claim.fingerprint: bound.claim.fingerprint
             for base, bound in zip(claims, resolution.claims, strict=True)
         }
         released: set[str] = set()
-        named_by: dict[str, int] = {}
         written: dict[str, StoredDecision] = {}
         proposals: dict[str, StoredDecision] = {}
         item_indexes: dict[str, int] = {}
@@ -473,8 +500,7 @@ def record_batch(path: Path, claims: Sequence[BoundClaim], items: Sequence[objec
                 ):
                     raise ValueError("role label must match the confirmed canonical role")
                 decision = review_claim(claim, status=item.status, reviewer=item.reviewer, reason=item.reason)
-                named_by[bound.claim.fingerprint] = index
-                if item.status == "accepted":
+                if item.status == "accepted" and item.value is not None:
                     released.add(bound.claim.fingerprint)
                 key = base.claim.fingerprint
                 previous = resolution.counting.get(key)
@@ -511,17 +537,22 @@ def record_batch(path: Path, claims: Sequence[BoundClaim], items: Sequence[objec
         proposed = outcome.claims
         for key in proposals:
             if key not in outcome.counting:
-                message = f"The same claim is rejected. {hints[key]}"
+                message = f"The same claim is rejected. {_release_hint(shown[key])}"
                 errors.append(Diagnostic("conflict", message, item_indexes[key]))
-        still_rejected = rejections.keys() - released
-        for base, bound in zip(claims, proposed, strict=True):
-            fingerprint = bound.claim.fingerprint
-            if fingerprint in still_rejected and _currently(bound, "accepted"):
-                message = (
-                    f"This would lift the rejection of a claim that stays rejected. {hints[base.claim.fingerprint]}"
-                )
-                item_index = item_indexes.get(base.claim.fingerprint, named_by.get(fingerprint))
-                errors.append(Diagnostic("conflict", message, item_index))
+        ended = rejections.keys() - outcome.rejections.keys() - released
+        accepting = {e.decision.claim_fingerprint: key for key, e in written.items() if e.decision.status == "accepted"}
+        for key in written:
+            replaced = (sidecar.decisions[position].decision for position in resolution.positions.get(key, ()))
+            for fingerprint in dict.fromkeys(d.claim_fingerprint for d in replaced if d.status == "withheld"):
+                if fingerprint not in ended or not _still_listed(fingerprint, key, claims, proposed):
+                    continue
+                culprit = accepting.get(fingerprint, key)
+                if fingerprint in accepting:
+                    hint = _release_hint(shown[culprit])
+                    message = f"This would lift the rejection of a claim that stays rejected. {hint}"
+                else:
+                    message = _ended_rejection(fingerprint, shown[key], fingerprint in shown.values())
+                errors.append(Diagnostic("conflict", message, item_indexes[culprit]))
         accepted: dict[tuple[str, str], set[str]] = {}
         for bound in proposed:
             if assess_claim(bound.claim, bound.decision).status == "accepted":

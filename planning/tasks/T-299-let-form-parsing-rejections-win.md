@@ -144,3 +144,50 @@ on the pushed commit:
 - The two changed test files also passed with terminal colours on (83 tests).
 - 29 test cases were added and none was removed. The two files take 13 s instead of 4 s.
 - 2026-12-25T05:40:37Z: verification pass
+
+### Follow-up: rejections that the input still needs
+
+An independent check of the first commit found that a new rejection could still end an
+earlier one. The input lists claim F in two proposals. Rejecting F again with other evidence
+replaced the stored rejection of F, and a plain acceptance of F was then recorded and
+exported. v0.5.0 does the same.
+
+- A decision that would end the rejection of a claim that another proposal in the input
+  still has is now refused, unless it releases that claim with a value and evidence. The
+  message says that the claim stays rejected.
+- Replacing a rejection still works when no other proposal has the claim. A proposal's own
+  original claim does not count as another proposal, and a proposal with another accepted
+  claim no longer needs the rejection. Releases therefore cannot get stuck.
+- The report on a hidden rejection now says that a release stored for the proposal also
+  removes it. The replacement itself is unchanged.
+- The guide and the changelog say that a malformed second entry can stop
+  `form-parsing export` for the whole input.
+
+With the unreviewed proposal listed before the rejected one:
+
+| Step | v0.5.0 and the first commit | Now |
+| --- | --- | --- |
+| Reject F | recorded, 0 cards | recorded, 0 cards |
+| Accept F without value and evidence | `conflict`, 0 cards | `conflict`, 0 cards |
+| Reject F with other evidence | recorded, 0 cards | `conflict`, 0 cards |
+| Accept F without value and evidence | recorded, 1 card | `conflict`, 0 cards |
+
+In the other order the second rejection is still recorded, because the first one stays
+stored, and the last step is refused.
+
+One independent reviewer rated the follow-up `high` risk and found nothing blocking. There
+were no separate verifiers. A misleading hint, two untested behaviours and imprecise wording
+were fixed. One finding was kept: a batch that contradicts itself on a hand-merged decision
+file gets unhelpful advice, but nothing is written. The last wording change in the guide and
+the changelog follows the reviewer's suggestion and had no further review.
+`comment-hygiene` did not run because `uncomment` is not installed.
+
+Checks on the final source and tests, on Python 3.14. The full suite did not run locally and
+is left to CI on the pushed commit:
+
+- `ruff check`, `ruff format --check` and `mypy` passed.
+- 774 tests passed in 28 files, including `interaction_test.py` and the golden replays.
+- `form_parsing_test.py` also passed with terminal colours on (45 tests). Four cases were
+  added and none was removed.
+- After the last wording change in the guide and the changelog, the tests that read the
+  docs or the changelog ran again and passed.
