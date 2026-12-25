@@ -39,6 +39,13 @@ Notable user-facing changes to Latinitas Cards are documented here.
   remove any: a removed rejection never counts again, even if its setting returns.
 - If two decisions match one principal-part claim, a rejection now wins, and two
   acceptances with different values both stop counting.
+- **Form-parsing cards can be withheld after the upgrade.** A rejection in the input or the
+  decision file now wins over an acceptance of the same claim. To release a card, accept the
+  claim with `claims record --value` and new `--evidence`, or correct a rejection in the input.
+- For such inputs, a rejected optional feature disappears from the answer, and a rejected
+  alternative no longer blocks an accepted one. `claims record` can refuse an acceptance, and
+  `claims inspect --check` can exit 1, also for a stale rejection in the input. See
+  `docs/contextual-form-parsing.md`.
 - A new decision can store another claim fingerprint in the hidden review data. Cards,
   visible text and identities do not change.
 - Human `pipeline review` decisions must be renewed after this upgrade.

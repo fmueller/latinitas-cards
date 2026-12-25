@@ -68,7 +68,9 @@ commands that report stale entries therefore count stale rejections separately
 Two entries can match one principal-part claim, for example after you merge decision
 files by hand. A rejection then wins over an acceptance, and two
 acceptances with different values both stop counting. Recording a new value replaces
-all of them.
+all of them. For form-parsing claims a rejection wins too, also over or from a decision in
+the input; see [When decisions disagree](contextual-form-parsing.md#when-decisions-disagree).
+Two entries for one phrase claim still cancel each other.
 
 ## Corpus annotation review (version 2)
 

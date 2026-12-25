@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .cards import CardSlot
 from .claim_review import Claim, Evidence, ReviewDecision, assess_claim
+from .claim_sidecar import PARSING_CLAIM_VERSION
 from .identity import derive_latinitas_id
 from .preview_export import serialize_anki_csv
 from .profile import DeckProfile
@@ -89,7 +90,7 @@ class ParsingProposal(BaseModel):
             analyzer=self.analyzer,
             evidence=self.evidence,
             profile=profile,
-            profile_version="contextual-form-parsing/v1",
+            profile_version=PARSING_CLAIM_VERSION,
             alternatives=self.alternatives,
             supported=self.supported,
         )

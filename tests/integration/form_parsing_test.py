@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from typer.testing import CliRunner
@@ -388,3 +388,247 @@ def test_cli_preview_bidi_controls_are_visible_and_json_remains_lossless(tmp_pat
     parsed = json.loads(result.stdout)
     assert parsed[0]["context"] == text
     assert parsed[0]["claims"][0]["evidence"][0]["text"] == text
+
+
+EVIDENCE = [{"source": "Grammar", "reference": "1", "version": "1", "text": "Subject"}]
+
+
+def review_decision(fingerprint: str, status: str, reviewer: str = "Embedded") -> dict[str, str]:
+    return {"claim_fingerprint": fingerprint, "status": status, "reviewer": reviewer, "reason": "Checked"}
+
+
+def rejection_case(tmp_path: Path, embedded: tuple[str | None, ...], stored: tuple[str, ...]) -> tuple[Path, str]:
+    """The documented sample, with the case claim listed once per embedded decision and per stored entry."""
+    source = tmp_path / "cases.json"
+    data = json.loads((Path(__file__).parents[2] / "docs/examples/form-parsing-cases.json").read_text())
+    (case,) = data["cases"]
+    index = next(i for i, p in enumerate(case["proposals"]) if p["feature"] == "case")
+    proposal = case["proposals"][index]
+    fingerprint = proposal["decision"]["claim_fingerprint"]
+
+    def decision(status: str, reviewer: str) -> dict[str, str]:
+        bound = "0" * 64 if status.startswith("stale ") else fingerprint
+        return review_decision(bound, status.removeprefix("stale "), reviewer)
+
+    case["proposals"][index : index + 1] = [
+        {**proposal, "decision": status and decision(status, "Embedded")} for status in embedded
+    ]
+    source.write_text(json.dumps(data))
+    if stored:
+        entries = [
+            {"base_fingerprint": fingerprint, "decision": decision(status, f"Stored {i}")}
+            for i, status in enumerate(stored)
+        ]
+        Path(f"{source}.claims.json").write_text(json.dumps({"version": 1, "decisions": entries}))
+    return source, fingerprint
+
+
+def exported_cards(source: Path) -> tuple[int, str]:
+    """Rows in a new export, which must agree with the preview, and what the preview said on stderr."""
+    runner = CliRunner()
+    output = source.with_name(f"out-{len(list(source.parent.iterdir()))}.csv")
+    result = runner.invoke(app, ["form-parsing", "export", str(source), str(output), "--approve-fresh-import"])
+    assert result.exit_code == 0, result.output
+    rows = sum(not line.startswith("#") for line in output.read_text().splitlines())
+    preview = runner.invoke(app, ["form-parsing", "preview", str(source)])
+    assert [card["eligible"] for card in json.loads(preview.stdout)] == [rows == 1]
+    return rows, preview.stderr
+
+
+def claims_json(*args: str) -> tuple[int, dict[str, Any]]:
+    result = CliRunner().invoke(app, ["claims", *args, "--json"])
+    return result.exit_code, json.loads(result.stdout)
+
+
+def record_items(source: Path, *items: tuple[str, str, list[dict[str, str]] | None]) -> tuple[int, dict[str, Any]]:
+    batch = source.with_name("batch.json")
+    batch.write_text(
+        json.dumps(
+            [
+                {"fingerprint": fingerprint, "status": status, "reviewer": "Learner", "reason": "Checked"}
+                | ({"value": "nominativus", "evidence": evidence} if evidence else {})
+                for fingerprint, status, evidence in items
+            ]
+        )
+    )
+    return claims_json("record", str(source), "--batch", str(batch))
+
+
+def case_claims(source: Path) -> list[tuple[str, str]]:
+    listed = claims_json("list", str(source))[1]["claims"]
+    return [(c["fingerprint"], c["review_status"]) for c in listed if c["feature"] == "case"]
+
+
+def add_case_proposal(source: Path, *, first: bool = False, **changes: object) -> None:
+    """List a changed copy of the case proposal directly before or after the original."""
+    data = json.loads(source.read_text())
+    proposals = data["cases"][0]["proposals"]
+    index = next(i for i, p in enumerate(proposals) if p["feature"] == "case")
+    proposals.insert(index if first else index + 1, {**proposals[index], **changes})
+    source.write_text(json.dumps(data))
+
+
+@pytest.mark.parametrize(
+    ("embedded", "stored", "ignored"),
+    [
+        (("withheld",), (), []),
+        ((None,), ("withheld",), []),
+        (("accepted",), ("withheld",), []),
+        (("withheld",), ("accepted",), [0]),
+        (("withheld",), ("accepted", "accepted"), [0, 1]),
+        (("accepted",), ("withheld", "withheld"), [0]),
+        ((None,), ("withheld", "withheld"), [0]),
+        (("accepted",), ("accepted", "withheld"), [0]),
+        (("accepted",), ("withheld", "accepted"), [1]),
+        (("accepted", "accepted"), ("withheld", "withheld"), [0]),
+        (("accepted", "withheld"), (), [None]),
+        (("withheld", "accepted"), (), [None]),
+    ],
+)
+def test_a_rejection_wins_until_the_learner_releases_it(
+    tmp_path: Path, embedded: tuple[str | None, ...], stored: tuple[str, ...], ignored: list[int | None]
+) -> None:
+    source, fingerprint = rejection_case(tmp_path, embedded, stored)
+    sidecar, original = Path(f"{source}.claims.json"), source.read_bytes()
+    before = sidecar.read_bytes() if stored else None
+
+    listed = claims_json("list", str(source))[1]
+    assert {c["review_status"] for c in listed["claims"] if c["feature"] == "case"} == {"withheld"}
+    assert [(d["code"], d["item"]) for d in listed["diagnostics"]] == [("duplicate", item) for item in ignored]
+    assert all(
+        f"Stored decision {item} " in listed["diagnostics"][i]["message"]
+        for i, item in enumerate(ignored)
+        if item is not None
+    )
+    rows, messages = exported_cards(source)
+    assert rows == 0
+    assert all(messages.count(d["message"]) == 1 and fingerprint in d["message"] for d in listed["diagnostics"])
+
+    learner = ("--reviewer", "Learner", "--reason", "Checked again")
+    record = ("record", str(source), "--fingerprint", fingerprint, "--status", "accepted", *learner)
+    code, refused = claims_json(*record)
+    assert code == 1 and [(d["code"], d["item"]) for d in refused["diagnostics"]] == [("conflict", 0)]
+    assert "--value" in refused["diagnostics"][0]["message"] and "--evidence" in refused["diagnostics"][0]["message"]
+    assert (sidecar.read_bytes() if sidecar.exists() else None) == before
+
+    evidence = tmp_path / "evidence.json"
+    evidence.write_text(json.dumps(EVIDENCE))
+    code, released = claims_json(*record, "--value", "nominativus", "--evidence", str(evidence))
+    assert code == 0, released
+    assert exported_cards(source)[0] == 1 and source.read_bytes() == original
+    assert claims_json("list", str(source))[1]["diagnostics"] == []
+    assert len(json.loads(sidecar.read_text())["decisions"]) == 1
+
+
+def test_correcting_the_input_releases_an_embedded_rejection(tmp_path: Path) -> None:
+    source, _ = rejection_case(tmp_path, ("withheld",), ("accepted",))
+    assert exported_cards(source)[0] == 0
+    rejection_case(tmp_path, ("accepted",), ())
+    assert exported_cards(source)[0] == 1
+
+
+@pytest.mark.parametrize("embedded", [("stale withheld",), ("stale withheld", "accepted")])
+@pytest.mark.parametrize("stored", [(), ("accepted",)])
+def test_a_stale_embedded_rejection_is_counted_but_does_not_withhold(
+    tmp_path: Path, embedded: tuple[str, ...], stored: tuple[str, ...]
+) -> None:
+    source, _ = rejection_case(tmp_path, embedded, stored)
+    listed = claims_json("list", str(source))[1]
+    assert [d["code"] for d in listed["diagnostics"]] == ["stale"] and listed["stale_rejections"] == 1
+    rows, messages = exported_cards(source)
+    assert rows == ("accepted" in (*embedded, *stored)) and "Stale rejections: 1" in messages
+
+
+def test_several_stored_acceptances_still_cancel_out(tmp_path: Path) -> None:
+    source, _ = rejection_case(tmp_path, ("accepted",), ("accepted", "accepted"))
+    assert exported_cards(source)[0] == 1
+    assert [d["code"] for d in claims_json("list", str(source))[1]["diagnostics"]] == ["conflict"]
+
+
+def test_several_authored_acceptances_do_not_release_a_rejection(tmp_path: Path) -> None:
+    source, fingerprint = rejection_case(tmp_path, ("withheld",), ())
+    assert record_items(source, (fingerprint, "accepted", EVIDENCE))[0] == 0
+    assert exported_cards(source)[0] == 1
+    sidecar = Path(f"{source}.claims.json")
+    stored = json.loads(sidecar.read_text())
+    sidecar.write_text(json.dumps({**stored, "decisions": stored["decisions"] * 2}))
+    assert exported_cards(source)[0] == 0
+
+
+@pytest.mark.parametrize("rejected_first", [True, False])
+@pytest.mark.parametrize("embedded", [True, False])
+def test_a_rejection_wins_over_an_acceptance_authored_for_another_proposal(
+    tmp_path: Path, rejected_first: bool, embedded: bool
+) -> None:
+    source, fingerprint = rejection_case(tmp_path, ("accepted",), ())
+    sidecar = Path(f"{source}.claims.json")
+    assert record_items(source, (fingerprint, "accepted", EVIDENCE))[0] == 0
+    ((authored, _),) = case_claims(source)
+    if embedded:
+        rejection = review_decision(authored, "withheld")
+        same_claim = {"analyzer": "reviewer-authored/v1", "evidence": EVIDENCE, "decision": rejection}
+        add_case_proposal(source, first=rejected_first, **same_claim)
+    else:
+        add_case_proposal(source, first=rejected_first, analyzer="another/v1", decision=None)
+        (untouched,) = (claim for claim, _ in case_claims(source) if claim != authored)
+        assert record_items(source, (untouched, "withheld", EVIDENCE))[0] == 0
+
+    def assert_withheld() -> None:
+        assert exported_cards(source)[0] == 0
+        assert {status for _, status in case_claims(source)} == {"withheld"}
+        assert {d["code"] for d in claims_json("list", str(source))[1]["diagnostics"]} <= {"duplicate"}
+
+    assert_withheld()
+    assert record_items(source, (authored, "withheld", None))[0] == 0
+    assert_withheld()
+
+    # Other evidence makes this a rejection of another claim. If it would replace the only
+    # rejection of the accepted claim, it is refused.
+    before = sidecar.read_bytes()
+    code, report = record_items(source, (authored, "withheld", [{**EVIDENCE[0], "text": "Other"}]))
+    if embedded or rejected_first:
+        assert code == 0
+    else:
+        assert code == 1 and [(d["code"], d["item"]) for d in report["diagnostics"]] == [("conflict", 0)]
+        assert sidecar.read_bytes() == before
+    assert_withheld()
+
+    rejected = case_claims(source)[0][0]
+    assert record_items(source, (rejected, "accepted", [{**EVIDENCE[0], "text": "Released"}]))[0] == 0
+    assert exported_cards(source)[0] == 1
+
+
+@pytest.mark.parametrize("authored_first", [True, False])
+def test_every_stored_rejection_counts_in_any_order(tmp_path: Path, authored_first: bool) -> None:
+    source, fingerprint = rejection_case(tmp_path, ("accepted",), ("withheld",))
+    sidecar = Path(f"{source}.claims.json")
+    (plain,) = json.loads(sidecar.read_text())["decisions"]
+    assert record_items(source, (fingerprint, "withheld", EVIDENCE))[0] == 0
+    (own,) = json.loads(sidecar.read_text())["decisions"]
+    ((authored, _),) = case_claims(source)
+    acceptance = review_decision(authored, "accepted")
+    decisions = [own, plain] if authored_first else [plain, own]
+    sidecar.write_text(json.dumps({"version": 1, "decisions": decisions}))
+    before = sidecar.read_bytes()
+
+    # The report says that the first rejection still counts, and it cannot be lifted with its own evidence.
+    ((shown, _),) = case_claims(source)
+    (hidden,) = claims_json("list", str(source))[1]["diagnostics"]
+    assert f"still rejects claim {decisions[0]['decision']['claim_fingerprint']}" in hidden["message"]
+    code, refused = record_items(source, (shown, "accepted", EVIDENCE))
+    assert code == 1 and [(d["code"], d["item"]) for d in refused["diagnostics"]] == [("conflict", 0)]
+    assert f"To release claim {shown}" in refused["diagnostics"][0]["message"]
+    assert sidecar.read_bytes() == before
+
+    add_case_proposal(source, analyzer="reviewer-authored/v1", evidence=EVIDENCE, decision=acceptance)
+    assert exported_cards(source)[0] == 0
+
+
+def test_a_malformed_stored_rejection_is_named(tmp_path: Path) -> None:
+    source, _ = rejection_case(tmp_path, ("accepted",), ("withheld", "withheld"))
+    sidecar = Path(f"{source}.claims.json")
+    data = json.loads(sidecar.read_text())
+    data["decisions"][1]["evidence"] = EVIDENCE  # Evidence without a value.
+    sidecar.write_text(json.dumps(data))
+    code, report = claims_json("list", str(source))
+    assert code == 1 and "Stored decision 1: " in report["diagnostics"][0]["message"]

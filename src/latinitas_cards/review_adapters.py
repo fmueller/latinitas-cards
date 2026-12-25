@@ -36,8 +36,13 @@ class ReviewState:
 
 def review_state(bases: tuple[BoundClaim, ...], source: Path) -> ReviewState:
     resolution = resolve_decisions(bases, load_sidecar(sidecar_path(source)))
+    # A decision file may replace a stale embedded decision, but must not hide that a rejection was lost.
     inline_stale = tuple(
-        b.decision for b in resolution.claims if b.decision is not None and not is_current(b.claim, b.decision)
+        base.decision
+        for base, bound in zip(bases, resolution.claims, strict=True)
+        if base.decision is not None
+        and (base.decision.status == "withheld" or bound.decision is base.decision)
+        and not is_current(base.claim, base.decision)
     )
     return ReviewState(
         bases,

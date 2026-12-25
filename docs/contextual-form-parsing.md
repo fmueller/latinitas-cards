@@ -125,6 +125,47 @@ The complete sample demonstrates one intended contextual reading and optional
 withholding, not universal grammatical coverage. A plausible ending alone does
 not resolve all contextual alternatives.
 
+### When decisions disagree
+
+A current rejection wins over an acceptance of the same claim, wherever each is stored:
+
+| Decisions on one claim | Result |
+| --- | --- |
+| Rejected in the input, accepted in `<input>.claims.json` without its own value and evidence | Rejected |
+| Rejected and accepted in the decision file, in either order | Rejected |
+| Rejected twice in the decision file | Rejected; the last entry is shown, and the earlier one still counts |
+| Listed twice in the input, once accepted and once rejected | Rejected |
+| Accepted twice in the decision file | Neither entry counts; a decision in the input still does |
+
+If a required feature has no other accepted claim, the card is withheld. A rejected optional
+feature is left out of the answer. A rejected claim also no longer conflicts with another
+accepted value of the same feature, so that card can be exported. `claims list` and
+`form-parsing preview` name each stored decision that a rejection overrides or repeats, numbered
+from 0, and each acceptance in the input that loses to a rejection of the same claim listed
+elsewhere.
+`claims inspect --check` exits 1 for these and for stale rejections.
+
+To release a rejected claim, accept it with your own value and new evidence. The value may
+stay the same, and a rejection in the input does not have to be changed:
+
+```sh
+uv run latinitas-cards claims record cases.json \
+  --fingerprint '<current fingerprint from list>' --status accepted \
+  --value nominativus --evidence evidence.json \
+  --reviewer 'Latin reviewer' --reason 'Checked again: subject of portant'
+```
+
+[Authored corrections](reviewed-claim-cli.md#authored-corrections) describes `evidence.json`.
+Without `--value` and `--evidence`, the command reports a `conflict` and changes nothing.
+A new decision replaces every stored decision on that proposal, including rejections
+of other values. You can also correct or remove a rejection in the input; a rejection in the
+decision file still counts then. Recording is blocked while the decision file has malformed or stale
+entries or two acceptances of a claim that is not rejected, or while one feature would have
+different accepted values.
+
+A stale rejection does not withhold. It is reported and counted, also if the decision file
+has an entry for the same claim.
+
 ## Stable bindings and manual reference setup
 
 Define a persistent source scope, source entry identity and object key **before**

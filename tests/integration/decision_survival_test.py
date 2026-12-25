@@ -403,3 +403,29 @@ def test_phrase_and_parsing_claims_keep_their_v0_5_0_fingerprints(tmp_path: Path
     data["profile"]["presentation"] = {"version": 1, "meaning_front": "hide"}
     parsing.write_text(json.dumps(data))
     assert claims("list", str(parsing))["claims"] == shown
+
+
+@pytest.mark.parametrize("statuses", [("accepted", "withheld"), ("withheld", "accepted"), ("withheld", "withheld")])
+def test_two_entries_for_a_phrase_claim_still_cancel_out(tmp_path: Path, statuses: tuple[str, str]) -> None:
+    shutil.copytree(CLAIM_GOLDENS / "phrases", tmp_path, dirs_exist_ok=True)
+    source, selected, recipes = (str(tmp_path / f"{name}.json") for name in ("inputs", "selected", "recipes"))
+    path = Path(f"{recipes}.claims.json")
+    exercise = (source, "--selections", selected, "--recipes", recipes)
+    assert any(card["eligible"] for card in claims("inspect", *exercise)["cards"])
+    data = json.loads(path.read_text())
+    data["decisions"] = [
+        {**entry, "decision": {**entry["decision"], "status": status}}
+        for entry in data["decisions"]
+        for status in statuses
+    ]
+    path.write_text(json.dumps(data))
+    before = path.read_bytes()
+    shown = claims("inspect", *exercise)
+    assert shown["cards"] and not any(card["eligible"] for card in shown["cards"])
+    listed = claims("list", *exercise)
+    assert {d["code"] for d in listed["diagnostics"]} == {"conflict", "unreviewed"}
+    assert {claim["review_status"] for claim in listed["claims"]} == {"open"}
+    batch = tmp_path / "batch.json"
+    batch.write_text(json.dumps([decide(listed["claims"][0])]))
+    refused = runner.invoke(app, ["claims", "record", *exercise, "--batch", str(batch), "--json"])
+    assert refused.exit_code == 1 and path.read_bytes() == before

@@ -1,12 +1,12 @@
 ---
 id: T-299-let-form-parsing-rejections-win
 title: Let form-parsing rejections win
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.1.md#verb-parsing-and-skip-reports
 dependencies:
     - T-285-record-explicitly-delegated-agent-card-review
-updated_at: "2026-12-24T13:23:04Z"
+updated_at: "2026-12-25T05:40:37Z"
 ---
 
 # T-299-let-form-parsing-rejections-win Let form-parsing rejections win
@@ -76,3 +76,71 @@ unchanged.
 The independent check of T-284 reproduced all four cases on v0.5.0 and on 0a7d94e. An
 acceptance and a rejection in the decision file also cancel each other there, after which
 an embedded acceptance counts. The second case above covers this too.
+
+### What was built
+
+- `claim_sidecar.py` finds every current rejection of a form-parsing claim, embedded or
+  stored, and lets it win over each acceptance with the same fingerprint, also one recorded
+  for another proposal. Phrase claims keep the old duplicate rule and deck claims keep D24.
+- `claims record` refuses a decision that would not count, or that would make an acceptance
+  of a still rejected claim count again. The decision file then stays unchanged.
+- `review_adapters.py` reports and counts a stale embedded rejection also if the decision
+  file has an entry for the claim.
+- The contract, its examples, the spec, `claim_review.py` and all stored formats are
+  unchanged.
+
+### Choices
+
+- Several acceptances of one claim in the decision file still cancel each other. They
+  therefore do not release an embedded rejection, even with their own value and evidence.
+- A new decision replaces every stored entry of that proposal, as before. With two merged
+  rejections of different values, releasing the shown one also removes the other. The
+  report names both beforehand.
+- A malformed second entry for a claim now stops the command, as a single malformed entry
+  always did. The message names the entry.
+
+### For the maintainer
+
+Output change 4 in the spec names only withheld cards. Three more effects follow from the
+same rule, and a single stored rejection already had them on v0.5.0. The spec was not edited:
+
+- A rejected alternative no longer conflicts with an accepted one, so a card that v0.5.0
+  withheld for "Conflicting accepted alternatives" can now be exported.
+- A rejected optional feature disappears from an answer that is still exported.
+- The hidden review data of such cards changes.
+
+### Before and after
+
+Each case ran on v0.5.0 and on the final code through `claims list`, `claims record`,
+`form-parsing preview` and `form-parsing export`. "Cards" are exported rows.
+
+| Case | Cards on v0.5.0 | Cards now | Release with value and evidence |
+| --- | --- | --- | --- |
+| Embedded rejection, stored plain acceptance | 1 | 0 | 1 card |
+| Embedded rejection, then a plain acceptance is recorded | recorded, 1 | `conflict`, 0 | 1 card |
+| Two stored rejections over an embedded acceptance | 1 | 0 | refused on v0.5.0, now 1 card |
+| Stored acceptance and rejection, either order | 1 | 0 | refused on v0.5.0, now 1 card |
+| Input lists the claim as accepted and rejected, either order | 1 | 0 | 1 card |
+| Stale embedded rejection, stored acceptance | 1, not reported | 1, reported and counted | not needed |
+| Single acceptance or rejection, embedded or stored | 1 or 0 | the same | as before |
+
+### Review and checks
+
+The independent review rated the change `high` risk and used four reviewers and two
+verifiers. It found three ways in which recording a rejection again, or the order of merged
+entries, could bring a rejected claim back, and later a fourth for merged files. All are
+fixed with tests. The last edit, which names the shown claim in two hints and corrects one
+sentence of the guide, had no further review; its test failed before the edit.
+`comment-hygiene` did not run because `uncomment` is not installed.
+
+Checks on the final code, on Python 3.14. The maintainer replaced the full local pytest run
+with the tests this change can affect. The full suite did not run locally and is left to CI
+on the pushed commit:
+
+- `ruff check`, `ruff format --check` and `mypy` passed.
+- 939 tests passed in 35 files: the changed test files, the tests of the edited modules
+  and of their direct users, golden replays, and tests that scan the source or the docs.
+  The provider import scan in `annotation_routing_test.py` passed too.
+- The two changed test files also passed with terminal colours on (83 tests).
+- 29 test cases were added and none was removed. The two files take 13 s instead of 4 s.
+- 2026-12-25T05:40:37Z: verification pass
