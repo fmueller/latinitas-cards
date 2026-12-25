@@ -63,7 +63,8 @@ principal-parts field and separates:
   `+ Akk.`, `+ Gen.`, `+ AcI`, `+ Konj.`, `+ Inf.`, `mit Dat.`, `mit Abl.`, `mit Akk.` or
   `mit Gen.`;
 - an explanation with `=`, such as `timeō, nē + Konj. = ich fürchte, dass`, on a later line or
-  after the last form;
+  after the last form. On the same line this works only if the last form is one word or `-`.
+  Put it on its own line after a deponent, whose perfect has two words;
 - in the lexical field, two words such as `(est - sunt)`.
 
 Separated text is kept with its raw source text and the rule name in the source evidence. It
@@ -92,8 +93,8 @@ any order. A three-part entry then proposes a class:
 
 | Class | Infinitive | Present | Perfect | Example |
 | --- | --- | --- | --- | --- |
-| `deponent` | `-ī` | `-or` | two words, the second `sum` | `loquī, loquor, locūtus sum` |
-| `semi_deponent` | `-re` | `-ō` | two words, the second `sum` | `audēre, audeō, ausus sum` |
+| `deponent` | `-ī` | `-or` | two words of letters, the second `sum` | `loquī, loquor, locūtus sum` |
+| `semi_deponent` | `-re` | `-ō` | two words of letters, the second `sum` | `audēre, audeō, ausus sum` |
 
 All three roles are withheld until you accept the claim with the feature `verb_class`; see
 [reviewed claims](reviewed-claim-cli.md#verb-classes). Cards then name the class, for example
@@ -105,6 +106,11 @@ cannot use a named principal-part role of an entry with a proposed class.
 Setup lists every note that makes cards without these three settings but none with them, with
 the code and the refused text. If recorded rejections would stop counting, it warns and names
 them. The same data is under `parsing_check` in the JSON output.
+
+If you create a new profile for a source that already has a decision file, setup lists every
+rejection in that file that does not count with the new profile, whatever its settings. It
+shows the position in the file, starting at 0, and the reason, because the file does not
+record the rejected form.
 
 ### Earlier decisions
 

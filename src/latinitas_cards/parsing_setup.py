@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from .claim_sidecar import sidecar_path
+from .claim_sidecar import load_sidecar, sidecar_path
 from .generation import LearningObjectGenerationResult, generate_learning_object_notes
 from .html_text import source_html_to_text
 from .preview_export import prepare_principal_part_export
@@ -44,11 +44,17 @@ class NewlySkipped:
 
 @dataclass(frozen=True, slots=True)
 class LostRejection:
-    """A recorded rejection that stops counting once the changed settings are saved."""
+    """A recorded rejection that does not count under the settings about to be saved.
 
-    form: str
-    feature: str
-    kind: str
+    A new profile has no earlier reading that could name the form.
+    """
+
+    # The zero-based position in the decision file, as in other messages about stored decisions.
+    position: int
+    reason: str
+    form: str | None = None
+    feature: str | None = None
+    kind: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,13 +121,14 @@ def _records(records: Sequence[CanonicalSourceRecord], profile: DeckProfile) -> 
 def check_parsing(
     source: Path, records: Sequence[CanonicalSourceRecord], saved: DeckProfile | None, effective: DeckProfile
 ) -> ParsingCheck | None:
-    """Compare the profile with its earlier readings, or return nothing if no parsing setting matters."""
+    """Compare the profile with its earlier readings, or return nothing if there is nothing to compare."""
     layout = effective.principal_parts
     changed = saved is not None and parsing_settings(saved.principal_parts) != parsing_settings(layout)
-    if not changed and layout == layout.without_new_parsing():
+    decided = (changed or saved is None) and sidecar_path(source).exists()
+    if not changed and not decided and layout == layout.without_new_parsing():
         return None
     skipped = _newly_skipped(records, effective)
-    if saved is None or not changed or not sidecar_path(source).exists():
+    if not decided:
         return ParsingCheck(skipped)
     try:
         return ParsingCheck(skipped, _lost_rejections(source, saved, effective))
@@ -132,6 +139,8 @@ def check_parsing(
 def _newly_skipped(records: Sequence[CanonicalSourceRecord], profile: DeckProfile) -> tuple[NewlySkipped, ...]:
     """Run the current code twice, with a temporary scope and identities that are never saved."""
     layout = profile.principal_parts.without_new_parsing()
+    if layout == profile.principal_parts:
+        return ()
     before = _generate(records, profile.model_copy(update={"principal_parts": layout}))
     after = _generate(records, profile)
     productive = {note.provenance.location for note in after.notes if note.card_keys}
@@ -160,13 +169,27 @@ def _generate(records: Sequence[CanonicalSourceRecord], profile: DeckProfile) ->
     )
 
 
-def _lost_rejections(source: Path, saved: DeckProfile, effective: DeckProfile) -> tuple[LostRejection, ...]:
-    before, after = (_review(source, profile).rejected_claims for profile in (saved, effective))
-    lost = [bound for position, bound in before.items() if position not in after]
+def _lost_rejections(source: Path, saved: DeckProfile | None, effective: DeckProfile) -> tuple[LostRejection, ...]:
+    """Rejections that count under ``saved`` but not under ``effective``; without ``saved``, all that do not count."""
+    decisions = load_sidecar(sidecar_path(source)).decisions
+    counting = _review(source, effective).rejected_claims
+    if saved is None:
+        return tuple(
+            LostRejection(position, safe_source_value(entry.decision.reason, "reason"))
+            for position, entry in enumerate(decisions)
+            if entry.decision.status == "withheld" and position not in counting
+        )
     field = saved.fields.principal_parts_field
     return tuple(
-        LostRejection(safe_source_value(bound.claim.candidate_text, field), bound.feature, bound.claim.kind)
-        for bound in lost
+        LostRejection(
+            position,
+            safe_source_value(decisions[position].decision.reason, "reason"),
+            safe_source_value(bound.claim.candidate_text, field),
+            bound.feature,
+            bound.claim.kind,
+        )
+        for position, bound in _review(source, saved).rejected_claims.items()
+        if position not in counting
     )
 
 

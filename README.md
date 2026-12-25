@@ -233,7 +233,8 @@ latinitas-cards setup --input source.csv --profile .latinitas/profile.json --rec
   after you accept their `verb_class` claim.
 
 Before saving, setup lists notes that make cards without these three settings but none with
-them, and recorded rejections that would stop counting. Interactive setup asks about a setting only if the source
+them, and recorded rejections that would stop counting. A new profile for a source with a
+decision file gets the same check. Interactive setup asks about a setting only if the source
 contains such text. The [parser guide](https://github.com/fmueller/latinitas-cards/blob/main/docs/principal-part-parsing.md)
 has the exact rules.
 
@@ -409,13 +410,16 @@ language and does not detect it from the text.
 Principal-part claim decisions stay valid when you change `morphology`, `presentation`,
 recipes, the source-tag filter or a parsing setting, unless the change alters the claimed
 form itself. If `--usage-notes`, `--compound-pipes` or `--deponent-layouts` alters it, an
-earlier rejection still withholds the role until you decide on the new form. Decisions on notes that the filter leaves out are
-reported as stale until those notes are included again. New decisions also survive another
-generated note type, deck or tags. A v0.5.0 decision survives those only if generated note
+earlier rejection usually still withholds the role until you decide on the new form. A
+rejection recorded while usage notes, compound pipes or `pipe_alternatives` was already on can
+stop counting when you change one of these three; setup warns first. See
+[earlier decisions](https://github.com/fmueller/latinitas-cards/blob/main/docs/principal-part-parsing.md#earlier-decisions).
+Decisions on notes that the filter leaves out are reported as stale until those notes are
+included again. New decisions also survive another generated note type, deck or tags. A v0.5.0 decision survives those only if generated note
 type, deck, tags, recipes, filter, `pipe_alternatives` and `trailing_poet_hint` had their
 defaults when it was recorded, and it becomes stale if its filter is replaced or removed.
-Phrase and form-parsing decisions bind the whole profile except `morphology` and
-`presentation`.
+Phrase and form-parsing decisions bind the whole profile except `morphology`,
+`presentation`, `usage_notes`, `compound_pipes` and `deponent_layouts`.
 
 All of them bind `language_tag`. Switching a profile from `de` to `en` therefore makes every
 reviewed claim of that profile stale, not only translations. Review each claim again, with

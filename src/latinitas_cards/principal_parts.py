@@ -31,6 +31,7 @@ from .usage_notes import (
     RefusalCode,
     RefusedText,
     SourceField,
+    is_word,
     read_lexical_entry,
     read_principal_parts,
     refused_pipe,
@@ -425,8 +426,9 @@ def _three_role_layout(layout: PrincipalPartLayout) -> PrincipalPartLayout:
 def _verb_class(parts: Sequence[PrincipalPartValue], layout: PrincipalPartLayout) -> VerbClass | None:
     """Propose a class if every form of the three parts fits its pattern completely."""
     forms = {part.role: [_comparison(form, layout) for form in part.forms] for part in parts}
-    if not all(forms.values()) or any(
-        len(words) != 2 or words[1] != "sum" for words in (form.split() for form in forms["perfect_1s"])
+    perfects = [form.split() for form in forms["perfect_1s"]]
+    if not all(forms.values()) or not all(
+        len(words) == 2 and is_word(words[0]) and words[1] == "sum" for words in perfects
     ):
         return None
     endings: dict[VerbClass, tuple[str, str]] = {"deponent": ("i", "or"), "semi_deponent": ("re", "o")}
@@ -652,11 +654,16 @@ def _split_value(value: str, layout: PrincipalPartLayout) -> tuple[str, ...] | P
 
 
 def _contain_separator(segments: tuple[str, ...], separators: tuple[str, ...]) -> bool:
-    return any(
-        separator in mask_parenthetical_notes(source_html_boundary_text(segment))
-        for segment in segments
-        for separator in separators
-    )
+    for segment in segments:
+        try:
+            masked = mask_parenthetical_notes(source_html_boundary_text(segment))
+        except ValueError:
+            # A separator usually matched inside ``&nbsp;`` or at a masked ``(``. Refuse the note, because its
+            # forms could be cut off.
+            return True
+        if any(separator in masked for separator in separators):
+            return True
+    return False
 
 
 def _segment_value(value: str, separators: tuple[str, ...], masked: str) -> tuple[str, ...] | None:

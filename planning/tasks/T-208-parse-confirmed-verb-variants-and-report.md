@@ -108,8 +108,10 @@ restart the full chain after failure. Follow all spec compatibility/permission r
 - T-292 owns the full skip report and `rematched_decisions`; T-210 owns `archive-stale` and
   the rule that a stale entry blocks recording.
 - `futūrum / -` can still be accepted: the contract speaks of a part that is only `-`.
-- A new profile path next to an existing decision file is saved without a rejection warning.
-  The next preview reports the stale rejections.
+- With `trailing_poet_hint` on, `dedī (selten<br>Perf.)<div>poet.</div>` still stops the whole
+  deck with `Unbalanced parenthetical note`, as in v0.5.0. Separators are not involved.
+- `; ` can still cut markup open without an error, as in v0.5.0: `amāre;<b>amō</b>; …` reads
+  `b>amō`. A fix would change the output of unchanged profiles.
 - If only the lexical field changes and the note is then skipped, its rejection is no longer
   counted as stale. The note makes no cards.
 - A rejected class of a deponent with `|` becomes stale when `pipe_alternatives` is turned
@@ -154,3 +156,33 @@ left to CI on the pushed commit:
   The only pipeline change is that a lone `-` or an entry with a proposed class is refused.
 - 101 tests were added and none removed. `verb_parsing_test.py` has 91 and takes 15 seconds.
 - 2026-12-25T10:23:43Z: verification pass
+
+### Fixes after the independent acceptance checks
+
+Two independent checks accepted 0aae815 with small findings. These are fixed:
+
+- A separator such as `; ` can match at `&nbsp;(` and cut a note open. With `deponent_layouts`
+  or position-specific separators, that stopped the whole deck. v0.5.0 already stopped with
+  position-specific separators. Now only that note is skipped, as `unmarked_omission` or
+  `extra_separator`.
+- `- sum`, `1 sum` or `locūtus- sum` no longer proposes a deponent class. The first piece of
+  the perfect must be a word as section 6 defines it.
+- Setup with a new profile path next to a decision file lists every rejection that does not
+  count under that profile, also with all parsing settings off. The file does not record the
+  form, so setup shows the position and the reason. The entries under `lost_rejections` in
+  the JSON output have the new keys `position` and `reason`.
+- The warning says that rejections "may no longer withhold cards".
+- README, changelog and parser guide name the limits of earlier rejections, the settings that
+  phrase and form-parsing decisions ignore, and when a same-line `=` is separated.
+
+The simplifier ran on these fixes. One independent reviewer rated them `high` risk and worked
+alone, because it could not start other reviewers. It found one blocker: the first fix read
+some cut-open notes with wrong forms, such as `i>dedī`. They are now refused, and the reviewer
+confirmed that on 141,323 random parses. Its two other findings exist in v0.5.0 and are listed
+under "Left open". The simplifier did not run on the small fix after the review.
+
+Checks on the final source and tests: `ruff check`, `ruff format --check` and `mypy` passed.
+1997 tests passed in 66 files, the same list as above without `phrase_evidence_test.py`
+and `meaning_evidence_test.py`. `verb_parsing_test.py` also passed with terminal colours on.
+Nine tests were added there, and none was removed. The slow files named above did not run
+again, and the full suite is left to CI.

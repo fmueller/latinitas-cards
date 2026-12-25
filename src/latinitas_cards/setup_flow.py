@@ -255,7 +255,7 @@ def setup(
         raise typer.Exit(code=2) from error
 
     if parsing_check is not None and not json_output:
-        _print_parsing_check(parsing_check)
+        _print_parsing_check(parsing_check, new_profile=saved_profile is None)
 
     save = confirm
     if not confirm and not non_interactive:
@@ -705,7 +705,7 @@ def _parsing_summary(layout: PrincipalPartLayout) -> str:
     return ", ".join(name for name, on in settings if on)
 
 
-def _print_parsing_check(check: ParsingCheck) -> None:
+def _print_parsing_check(check: ParsingCheck, *, new_profile: bool) -> None:
     typer.echo(f"Newly skipped notes: {len(check.newly_skipped)} (they make cards without the new parsing settings)")
     for note in check.newly_skipped:
         refused = f"; refused text: {note.refused_text}" if note.refused_text else ""
@@ -716,17 +716,26 @@ def _print_parsing_check(check: ParsingCheck) -> None:
             )
         )
     if check.lost_rejections:
+        if new_profile:
+            effect = "do not count with this profile"
+            remedy = "They can count again with the profile they were recorded with"
+        else:
+            effect = "stop counting with these settings"
+            remedy = "Restoring the earlier settings makes them count again"
         typer.echo(
-            f"Warning: {len(check.lost_rejections)} recorded rejection(s) stop counting with these settings and no "
-            "longer withhold cards. Restoring the earlier settings makes them count again:"
+            f"Warning: {len(check.lost_rejections)} recorded rejection(s) {effect} and may no longer withhold cards. "
+            f"{remedy}:"
         )
         for lost in check.lost_rejections:
-            typer.echo(
-                "  " + safe_source_value(f"{lost.form} ({lost.feature}, {lost.kind})", "rejected form", limit=512)
+            shown = (
+                f"stored decision {lost.position}: {lost.reason}"
+                if lost.form is None
+                else f"{lost.form} ({lost.feature}, {lost.kind})"
             )
+            typer.echo("  " + safe_source_value(shown, "rejected form", limit=512))
     if check.unchecked is not None:
         typer.echo(
-            "Warning: could not check whether recorded rejections stop counting: "
+            "Warning: could not check whether recorded rejections still count: "
             + safe_source_value(check.unchecked, "decision file", limit=512)
         )
 

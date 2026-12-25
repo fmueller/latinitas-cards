@@ -25,7 +25,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
   `loquī, loquor, locūtus sum`. They make cards once you accept their verb class.
 - `setup` also gets `--pipe-alternatives` and `--trailing-poet-hint`.
 - Before saving, `setup` lists notes that usage notes, compound pipes or deponent layouts would
-  skip, and rejections that would stop counting. See `docs/principal-part-parsing.md`.
+  skip, and rejections that would stop counting, also for a new profile next to an existing
+  decision file. See `docs/principal-part-parsing.md`.
 - `setup --reconfigure --no-include-source-tag` removes a saved source-tag filter.
 - Commands that report stale deck, phrase or form-parsing decisions now count stale
   rejections separately; such rejections do not withhold cards. `preview` and `generate`
@@ -50,7 +51,9 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - If you exported cards that show `-`, their whole note stops exporting, also with
   `--approve-fresh-import`.
 - A rejection keeps withholding its role when a new parsing setting changes the form, until
-  you decide on the new form. An acceptance of the old form becomes stale.
+  you decide on the new form. An acceptance of the old form becomes stale. A rejection
+  recorded with usage notes, compound pipes or `pipe_alternatives` on can stop counting when
+  you change one of these again; `setup` warns first.
 - If two decisions match one principal-part claim, a rejection now wins, and two
   acceptances with different values both stop counting.
 - **Form-parsing cards can be withheld after the upgrade.** A rejection in the input or the
@@ -70,6 +73,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Fixed
 
+- With position-specific separators such as `; `, one entry like `ōdī&nbsp;(Perf.)` no longer
+  stops `setup`, `preview` and `generate` for the whole deck. Only that entry is skipped.
 - `pipeline resume` reuses the matching reconciled export and its manual handoffs
   instead of writing duplicate cards or failing on the existing CSV.
 - `managed capture` keeps your own CSS and card backs, such as left alignment or a

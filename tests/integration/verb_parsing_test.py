@@ -310,7 +310,7 @@ def test_setup_warns_before_a_rejection_of_a_separated_form_stops_counting(tmp_p
     cards(source, saved, "--approve-scope")
     record(source, saved, {"iubēre": "withheld", "iubeō": "withheld"})
     output = reconfigure(source, saved, "--no-usage-notes")
-    assert "Warning: 1 recorded rejection(s) stop counting" in output
+    assert "Warning: 1 recorded rejection(s) stop counting with these settings and may no longer withhold" in output
     assert "iubēre (present_infinitive, label)" in output and "iubeō (" not in output
     assert "Stale rejections: 1" in cli("preview", "--input", source, "--profile", saved)
     assert "Warning" not in reconfigure(source, saved, "--usage-notes")
@@ -416,6 +416,75 @@ def test_a_rejection_on_a_note_that_a_setting_refuses_is_kept(tmp_path: Path) ->
     record(source, saved, {"dīcō": "accepted"})
     profile(own).save(saved)
     assert {label(source, saved, form)["review_status"] for form in ("legō", "loquor", "absūmō")} == {"withheld"}
+
+
+@pytest.mark.parametrize(
+    "settings,cut_open,code",
+    [
+        ({"separators": ["; "], "deponent_layouts": True}, "amāre; amō&nbsp;(Präs.)", "unmarked_omission"),
+        ({"separators": ["; "] * 3}, "amāre; amō&nbsp;(Präs.); -", "extra_separator"),
+    ],
+    ids=["deponents", "position-specific"],
+)
+def test_a_separator_that_cuts_a_note_open_skips_only_that_entry(
+    tmp_path: Path, settings: dict[str, Any], cut_open: str, code: str
+) -> None:
+    """The space of ``; `` also matches the parenthesis after ``&nbsp;``."""
+    source, saved = write_deck(tmp_path, [("dare", "dare; dō; dedī; datum"), ("amāre", cut_open)], settings)
+    assert set(cards(source, saved, "--approve-scope")) == {"dare"}
+    preview = cli("preview", "--input", source, "--profile", saved)
+    assert code in preview and f"Raw extraction evidence: {cut_open}" in preview
+    assert "Saved confirmed profile" in reconfigure(source, saved)
+
+
+def test_a_separator_inside_a_character_reference_never_gives_cut_off_forms() -> None:
+    """These parentheses are balanced in the piece, but ``&nbsp`` and the markup after it are cut apart."""
+    alone = {"separators": ["; "], "deponent_layouts": True}
+    assert parse("ūtī", "ūtī (Inf.)&nbsp;<i>ūtor</i>; ūsus sum", alone).code == "unmarked_omission"
+    for separators, parts in (
+        (["; "] * 3, "dare; dō (Präs.)&nbsp;<i>dedī</i>; datum"),
+        ([", ", "; ", ", "], "dare, dō (Präs.), dedī&nbsp; dedī, datum"),
+    ):
+        assert parse("dare", parts, {"separators": separators}).code == "extra_separator"
+
+
+@pytest.mark.parametrize("settings", [{"deponent_layouts": True}, ALL_ON], ids=["alone", "all-on"])
+def test_a_deponent_perfect_starts_with_a_word(settings: dict[str, Any]) -> None:
+    for perfect in ("- sum", "– sum", "1 sum", "locūtus- sum", "-locūtus sum"):
+        assert parse("loquī", f"loquī, loquor, {perfect}", settings).code == "unmarked_omission", perfect
+        assert parse("audēre", f"audēre, audeō, {perfect}", settings).code == "unmarked_omission", perfect
+    assert parse("loquī", "loquī, loquor, locu\u0304tus sum", settings).value.verb_class == "deponent"
+
+
+@pytest.mark.parametrize("option", ["--no-usage-notes", "--compound-pipes", "--pipe-alternatives", "--usage-notes"])
+def test_a_new_profile_warns_about_stored_rejections_that_do_not_count(tmp_path: Path, option: str) -> None:
+    source, saved = write_deck(
+        tmp_path, [("iubēre", "iubēre + AcI, iubeō, iussī, iussum")], {"usage_notes": "usage-notes/1"}
+    )
+    # Decisions bind the source note type, and a new profile for a CSV file gets this one.
+    profile({"usage_notes": "usage-notes/1"}, note_type="CSV source").save(saved)
+    new = tmp_path / "new.json"
+    arguments = ("--input", source, "--profile", new, "--non-interactive", "--lexical-field", "Latein", option)
+    unreviewed = cli("setup", *arguments)
+    assert "Warning" not in unreviewed and ("Newly skipped" in unreviewed) == (option in SETTINGS_ON)
+    cards(source, saved, "--approve-scope")
+    record(source, saved, {"iussum": "accepted", "iubeō": "withheld", "iubēre": "withheld"})
+
+    text, report = cli("setup", *arguments), json.loads(cli("setup", *arguments, "--json"))["parsing_check"]
+    assert not new.exists() and report["rejections_unchecked"] is None
+    if option == "--usage-notes":  # The same reading: every rejection counts.
+        assert "Warning" not in text and report["lost_rejections"] == []
+        return
+    assert "Warning: 1 recorded rejection(s) do not count with this profile and may no longer withhold cards" in text
+    assert "stored decision 2: x" in text
+    assert report["lost_rejections"] == [{"position": 2, "reason": "x", "form": None, "feature": None, "kind": None}]
+    cli("setup", *arguments, "--confirm")
+    assert "Stale rejections: 1" in cli("preview", "--input", source, "--profile", new)
+
+    source.with_name("source.csv.claims.json").write_text("{")
+    assert "Warning: could not check whether recorded rejections still count" in cli(
+        "setup", "--input", source, "--profile", tmp_path / "other.json", *arguments[4:]
+    )
 
 
 def test_setup_names_both_settings_of_a_conflict(tmp_path: Path) -> None:

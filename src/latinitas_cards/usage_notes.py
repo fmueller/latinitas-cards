@@ -277,9 +277,14 @@ def _strip_annotations(
     return rest, form
 
 
+def is_word(text: str) -> bool:
+    """Whether ``text`` is letters only, with single ``|``, ``-`` or apostrophes between letters."""
+    return _ONE_WORD.fullmatch(text) is not None
+
+
 def _is_latin_word(text: str, *, compound: bool) -> bool:
     """A macron or a confirmed compound pipe is the only sign that tells Latin from a German remark."""
-    if not _ONE_WORD.fullmatch(text):
+    if not is_word(text):
         return False
     decomposed = unicodedata.normalize("NFD", text)
     macron = re.search(rf"[aeiouyæœ](?:(?!\u0304)[{_MARKS}])*\u0304", decomposed, re.IGNORECASE)
