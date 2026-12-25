@@ -184,14 +184,21 @@ def _mentions_delegation(root: Path) -> bool:
 
 def _folder_names(root: Path, receipts: tuple[AnyExportReceipt, ...]) -> tuple[list[str], tuple[str, ...]]:
     """Every card folder, or those of the exported cards and the `decisions` folder if that cannot be listed."""
+    decisions = root / "decisions"
     try:
-        with os.scandir(root / "decisions") as entries:
-            return sorted(e.name for e in entries if e.is_symlink() or e.is_dir(follow_symlinks=False)), ()
-    except FileNotFoundError:
-        return [], ()
-    except OSError:
+        with os.scandir(decisions) as entries:
+            # A plain file with the name of a card folder took the place of that folder.
+            return sorted(
+                e.name
+                for e in entries
+                if e.is_symlink() or e.is_dir(follow_symlinks=False) or re.fullmatch(r"[0-9a-f]{64}", e.name)
+            ), ()
+    except OSError as error:
+        # A dangling link is not an empty folder.
+        if isinstance(error, FileNotFoundError) and not os.path.lexists(decisions):
+            return [], ()
         names = {card_folder_name(c.note_id, c.card_key) for r in receipts for c in r.cards}
-        return sorted(names), (str(root / "decisions"),)
+        return sorted(names), (str(decisions),)
 
 
 def _read_run(root: Path, directory: Path) -> RunDelegation:
@@ -543,8 +550,20 @@ def _objection(objection: Objection) -> dict[str, object]:
     return {"objection_sha256": digest(objection), **objection.model_dump(mode="json")}
 
 
+def split_objections(verdict: rules.Verdict) -> tuple[list[Objection], list[Objection]]:
+    """The open objections to the current wording, and those that the qualifying delegated decision closes.
+
+    A decision qualifies only while it closes every standing objection. A later objection ends that,
+    and then all of them are open again.
+    """
+    answered = {r.objection_sha256 for r in verdict.decision.resolutions} if verdict.decision else set()
+    still_open = [o for o in verdict.objections if digest(o) not in answered]
+    return still_open, [o for o in verdict.objections if digest(o) in answered]
+
+
 def card_report(delegated: DelegatedCard) -> dict[str, object]:
     verdict, decision = delegated.verdict, delegated.verdict.decision
+    still_open, closed = split_objections(verdict)
     mandate = delegated.run.store.mandates.get(decision.mandate_id) if decision else None
     refusal = verdict.human_refusal
     return {
@@ -572,7 +591,8 @@ def card_report(delegated: DelegatedCard) -> dict[str, object]:
         }
         if refusal
         else None,
-        "open_objections": [_objection(o) for o in verdict.objections],
+        "open_objections": [_objection(o) for o in still_open],
+        "closed_objections": [_objection(o) for o in closed],
         "objections_to_earlier_wordings": [_objection(o) for o in verdict.earlier_objections],
     }
 

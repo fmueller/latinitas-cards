@@ -228,7 +228,9 @@ def load_folder(path: Path) -> DecisionFolder:
         files = sorted(p for p in path.iterdir() if p.suffix == ".json")
     except OSError as error:
         # Only a folder that does not exist is empty; any other might hold a refusal or an objection.
-        if isinstance(error, FileNotFoundError) and not os.path.lexists(path):
+        # Below a dangling link, every folder seems not to exist.
+        missing = isinstance(error, FileNotFoundError) and not os.path.lexists(path)
+        if missing and (path.parent.is_dir() or not os.path.lexists(path.parent)):
             return DecisionFolder(path, (), (), ())
         return DecisionFolder(path, (), (), (UnreadableDecision(path, "human"), UnreadableDecision(path, ORIGIN)))
     for file in files:
@@ -279,8 +281,8 @@ def read_submission(data: bytes, input_kind: str, now: str) -> tuple[SubmissionI
     return items
 
 
-def next_time(records: Sequence[DelegatedAcceptance], now: str) -> str:
-    """Later than every record already stored for the card, also if the clock was set back."""
+def next_time(records: Sequence[Acceptance | DelegatedAcceptance], now: str) -> str:
+    """`now`, or a time later than every given record of the card if the clock was set back."""
     newest = max((instant(r.created_at) for r in records), default=None)
     if newest is None or instant(now) > newest:
         return now

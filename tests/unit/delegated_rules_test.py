@@ -243,14 +243,38 @@ def test_analysis_ignores_only_the_package_digest() -> None:
 
 def test_rule_module_imports_only_the_standard_library_and_record_types() -> None:
     """Its digest is the policy's `rules_sha256`, so a rule in another module would change without notice."""
-    path = Path(rules.__file__)
-    imported = set()
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+    source = Path(rules.__file__).read_text(encoding="utf-8")
+    local, others, loaders = imports(source)
+    assert local == {".acceptance_records", ".delegation_records"}
+    assert others <= set(sys.stdlib_module_names) and not loaders
+    # A computed import would hide its module from the two checks above.
+    for hidden in (
+        '__import__("latinitas_cards.profile")',
+        "load = __import__",
+        'import builtins\nbuiltins.__import__("latinitas_cards.profile")',
+        'import importlib\nimportlib.import_module(".profile", __package__)',
+        'import importlib as i\ni.import_module(".profile", __package__)',
+        'from importlib import import_module as load\nload(".profile", __package__)',
+        "import importlib.util",
+        "from builtins import __import__ as load",
+        'exec("import latinitas_cards.profile")',
+    ):
+        assert imports(source + "\n" + hidden)[2], hidden
+
+
+def imports(source: str) -> tuple[set[str], set[str], set[str]]:
+    """The relative modules, the other modules, and every use of a computed import."""
+    imported, loaders = set(), set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Name) and node.id in ("__import__", "exec", "eval"):
+            loaders.add(node.id)
+        elif isinstance(node, ast.Attribute) and node.attr in ("__import__", "import_module"):
+            loaders.add(node.attr)
         if isinstance(node, ast.Import):
             imported |= {alias.name.split(".")[0] for alias in node.names}
         elif isinstance(node, ast.ImportFrom):
             module = node.module or ""
             imported.add("." * node.level + (module if node.level else module.split(".")[0]))
+    loaders |= imported & {"builtins", "importlib", "runpy", "pkgutil"}
     local = {name for name in imported if name.startswith(".")}
-    assert local == {".acceptance_records", ".delegation_records"}
-    assert imported - local <= set(sys.stdlib_module_names)
+    return local, imported - local, loaders

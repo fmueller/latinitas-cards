@@ -1,0 +1,52 @@
+126. Possum. In its Present System
+possum is a compound of pot- (for pote, able) and
+sum; potuī is from an obsolete potēre.
+PRINCIPAL PARTS.
+possum,
+posse,
+potuī,
+to be able.
+INDICATIVE MOOD.
+SINGULAR.
+PLURAL.
+Pres.
+possum, potes, potest;
+possumus, potestis, possunt.
+Imp.
+poteram;
+poterāmus.
+Fut.
+poterō;
+poterimus.
+Perf.
+potuī;
+potuimus.
+Plup.
+potueram;
+potuerāmus.
+Fut. P.
+potuerō;
+potuerimus.
+SUBJUNCTIVE.
+SINGULAR.
+PLURAL.
+Pres.
+possim, possīs, possit;
+possīmus, possītis, possint.
+Imp.
+possem;
+possēmus.
+Perf.
+potuerim;
+potuerīmus.
+Plup.
+potuissem;
+potuissēmus.
+INFINITIVE.
+PARTICIPLE.
+Pres.
+posse.
+Pres.
+potēns (as an adjective).
+Perf.
+potuisse.

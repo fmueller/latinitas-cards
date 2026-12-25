@@ -1,0 +1,39 @@
+48. Nouns of the Fourth Declension end in
+-us Masculine, and -ū Neuter. They are declined as
+follows:—
+Frūctus, m., fruit.
+Cornū, n., horn.
+SINGULAR.
+PLURAL.
+SINGULAR.
+PLURAL.
+Nom.
+frūctus
+frūctūs
+cornū
+cornua
+Gen.
+frūctūs
+frūctuum
+cornūs
+cornuum
+Dat.
+frūctuī
+frūctibus
+cornū
+cornibus
+Acc.
+frūctum
+frūctūs
+cornū
+cornua
+Voc.
+frūctus
+frūctūs
+cornū
+cornua
+Abl.
+frūctū
+frūctibus
+cornū
+cornibus

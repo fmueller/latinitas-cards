@@ -83,6 +83,8 @@ def _delegation_lines(report: dict[str, object]) -> list[str]:
             lines.append(f"  - Refused by {inline(refusal['reviewer'] or '')}: {inline(refusal['reason'])}")
         for objection in card["open_objections"]:
             lines.append(f"  - Open objection of {inline(objection['session_id'])}: {inline(objection['text'])}")
+        for objection in card["closed_objections"]:
+            lines.append(f"  - Closed objection of {inline(objection['session_id'])}: {inline(objection['text'])}")
         for objection in card["objections_to_earlier_wordings"]:
             lines.append(f"  - Objection to an earlier wording: {inline(objection['text'])}")
     return [*lines, ""]

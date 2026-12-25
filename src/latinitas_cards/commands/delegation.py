@@ -41,10 +41,11 @@ def _confirm(mandate: Mandate, confirmed: bool) -> None:
     typer.echo(f"Scope:\n{scope}\nExpires: {mandate.expires_at or 'never'}\nStatement: {mandate.statement}", err=True)
     if confirmed:
         return
-    if not interaction._is_interactive():
+    if interaction._is_interactive():
+        if not typer.confirm("Do you make this statement?", default=False, err=True):
+            raise ValueError("cancelled: no mandate was written")
+    else:
         raise interaction.prompt_required("--confirm-statement")
-    if not typer.confirm("Do you make this statement?", default=False, err=True):
-        raise ValueError("cancelled: no mandate was written")
 
 
 def _check_expiry(value: str | None) -> str | None:

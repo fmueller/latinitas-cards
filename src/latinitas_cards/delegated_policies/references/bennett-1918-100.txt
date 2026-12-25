@@ -1,0 +1,111 @@
+100. The irregular verb sum is so
+important for the conjugation of all other verbs that its inflection is
+given at the outset.
+PRINCIPAL PARTS.
+PRES. IND.
+PRES. INF.
+PERF. IND.
+FUT. PARTIC.[29]
+sum
+esse
+fuī
+futūrus
+INDICATIVE MOOD.
+PRESENT TENSE.
+SINGULAR.
+PLURAL.
+sum, I am,
+sumus, we are,
+es, thou art,
+estis, you are,
+est, he is;
+sunt, they are.
+IMPERFECT.
+eram, I was,
+erāmus, we were,
+erās, thou wast,
+erātis, you were,
+erat, he was;
+erant, they were.
+FUTURE.
+erō, I shall be,
+erimus, we shall be,
+eris, thou wilt be,
+eritis, you will be,
+erit, he will be;
+erunt, they will be.
+PERFECT.
+fuī, I have been, I was,
+fuimus, we have been, we were,
+fuistī, thou hast been, thou wast,
+fuistis, you have been, you were,
+fuit, he has been, he was;
+fuērunt, fuēre,
+they have been,
+they were.
+PLUPERFECT.
+fueram, I had been,
+fuerāmus, we had been,
+fuerās, thou hadst been,
+fuerātis, you had been,
+fuerat, he had been;
+fuerant, they had been.
+FUTURE PERFECT.
+fuerō, I shall have been,
+fuerimus, we shall have been,
+fueris, thou wilt have been,
+fueritis, you will have been,
+fuerit, he will have been;
+fuerint, they will have been.
+SUBJUNCTIVE.[30]
+PRESENT.
+SINGULAR.
+PLURAL.
+sim, may I be,
+sīmus, let us be,
+sīs, mayst thou be,
+sītis, be ye, may you be,
+sit, let him be, may he be;
+sint, let them be.
+IMPERFECT.
+essem,[31] I
+should be,
+essēmus, we should be,
+essēs,[31] thou
+wouldst be,
+essētis, you would be,
+esset,[31] he would be;
+essent,[31] they would
+be.
+PERFECT.
+fuerim, I may have been,
+fuerīmus, we may have been,
+fuerīs, thou mayst have been,
+fuerītis, you may have been,
+fuerit, he may have been;
+fuerint, they may have been.
+PLUPERFECT.
+fuissem, I should have been,
+fuissēmus, we should have been.
+fuissēs, thou wouldst have been,
+fuissētis, you would have been,
+fuisset, he would have been;
+fuissent, they would have been.
+IMPERATIVE.
+Pres.
+es, be thou;
+este, be ye,
+Fut.
+estō, thou shalt be,
+estōte, ye shall be,
+estō, he shall be;
+suntō, they shall be.
+INFINITIVE.
+PARTICIPLE.
+Pres.
+esse, to be.
+Perf.
+fuisse, to have been.
+Fut.
+futūrus esse,[32] to be about to be.
+Fut. futūrus,[33] about to be.

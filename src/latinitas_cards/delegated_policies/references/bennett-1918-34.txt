@@ -1,0 +1,59 @@
+34. These end in -l or
+-r.
+Vigil, m., watchman.
+Victor, m., conqueror.
+Aequor, n., sea.
+SINGULAR.
+Nom.
+vigil
+victor
+aequor
+Gen.
+vigilis
+victōris
+aequoris
+Dat.
+vigilī
+victōrī
+aequorī
+Acc.
+vigilem
+victōrem
+aequor
+Voc.
+vigil
+victor
+aequor
+Abl.
+vigile
+victōre
+aequore
+PLURAL.
+Nom.
+vigilēs
+victōrēs
+aequora
+Gen.
+vigilum
+victōrum
+aequorum
+Dat.
+vigilibus
+victōribus
+aequoribus
+Acc.
+vigilēs
+victōrēs
+aequora
+Voc.
+vigilēs
+victōrēs
+aequora
+Abl.
+vigilibus
+victōribus
+aequoribus
+1. Masculine and Feminine stems ending in a liquid form the Nominative
+and Vocative Singular without termination.
+2. The termination is also lacking in the Nominative, Accusative and
+Vocative Singular of all neuters of the Third Declension.

@@ -1,0 +1,38 @@
+51. Nouns of the Fifth Declension end in
+-ēs, and are declined as follows:—
+Diēs, m., day.
+Rēs, f., thing.
+SINGULAR.
+PLURAL.
+SINGULAR.
+PLURAL.
+Nom.
+diēs
+diēs
+rēs
+rēs
+Gen.
+diēī
+diērum
+rĕī
+rērum
+Dat.
+diēī
+diēbus
+rĕī
+rēbus
+Acc.
+diem
+diēs
+rem
+rēs
+Voc.
+diēs
+diēs
+rēs
+rēs
+Abl.
+diē
+diēbus
+rē
+rēbus

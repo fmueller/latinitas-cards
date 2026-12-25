@@ -1,0 +1,83 @@
+39. These end in the Nominative Singular
+in -e, -al, and -ar. They always have -ī
+in the Ablative Singular, -ia in the Nominative, Accusative, and
+Vocative Plural, and -ium in the Genitive Plural, thus holding
+more steadfastly to the i-character than do Masculine and Feminine
+ĭ-Stems.
+Sedile, seat;
+stem,
+sedīli-.
+Animal, animal;
+stem,
+animāli-.
+Calcar, spur;
+stem,
+calcāri-.
+SINGULAR.
+TERMINATION.
+Nom.
+sedīle
+animal
+calcar
+-e or wanting
+Gen.
+sedīlis
+animālis
+calcāris
+-is
+Dat.
+sedīlī
+animālī
+calcārī
+-ī
+Acc.
+sedīle
+animal
+calcar
+-e or wanting
+Voc.
+sedīle
+animal
+calcar
+-e or wanting
+Abl.
+sedīlī
+animālī
+calcārī
+-ī
+PLURAL.
+Nom.
+sedīlia
+animālia
+calcāria
+-ia
+Gen.
+sedīlium
+animālium
+calcārium
+-ium
+Dat.
+sedīlibus
+animālibus
+calcāribus
+-ibus
+Acc.
+sedīlia
+animālia
+calcāria
+-ia
+Voc.
+sedīlia
+animālia
+calcāria
+-ia
+Abl.
+sedīlibus
+animālibus
+calcāribus
+-ibus
+1. In most words of this class the final -i of the stem is lost
+in the Nominative Singular; in others it appears as -e.
+2. Proper names in -e form the Ablative Singular in -e;
+as, Sōracte, Mt. Soracte; so also sometimes
+mare, sea.

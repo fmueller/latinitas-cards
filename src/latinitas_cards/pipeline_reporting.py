@@ -21,7 +21,7 @@ from .adaptive_report import AdaptiveChain, chain
 from .claim_review import ClaimKind
 from .cltk_resolution import ResolutionReport
 from .cltk_resolution import report as resolution_report
-from .delegated_pipeline import NOTICES, open_run, run_export_state, run_report
+from .delegated_pipeline import NOTICES, open_run, run_export_state, run_report, split_objections
 from .delegation_records import ORIGIN
 from .export_receipts import IMPORT_ACTION, Handoff
 from .pipeline_batches import Batches
@@ -696,10 +696,10 @@ def _card_outcome(
     policy_id, policy_version = card.versions.policy, card.claims.decisions[0].reader.policy_revision
     policy_sha256 = card.versions.policy_sha256
     if card.claims.delegated is not None:
-        # Agents' objections are shown beside every acceptance, also a human one.
+        # Agents' open objections are shown beside every acceptance, also a human one; `delegation` lists closed ones.
         # The digest keeps two objections apart if redaction makes their texts equal.
         objections.update(
-            f"{ORIGIN} {digest(o)} {o.session_id}: {o.text}" for o in card.claims.delegated.verdict.objections
+            f"{ORIGIN} {digest(o)} {o.session_id}: {o.text}" for o in split_objections(card.claims.delegated.verdict)[0]
         )
     delegated = _agents_accept(card)
     if delegated is not None:

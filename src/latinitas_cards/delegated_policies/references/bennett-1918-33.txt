@@ -1,0 +1,39 @@
+33. In these the final d or
+t of the stem disappears in the Nominative Singular before the
+ending -s.
+Lapis, m., stone.
+Mīles, m., soldier.
+SINGULAR.
+PLURAL.
+SINGULAR.
+PLURAL.
+Nom.
+lapis
+lapidēs
+mīles
+mīlitēs
+Gen.
+lapidis
+lapidum
+mīlitis
+mīlitum
+Dat.
+lapidī
+lapidibus
+mīlitī
+mīlitibus
+Acc.
+lapidem
+lapidēs
+mīlitem
+mīlitēs
+Voc.
+lapis
+lapidēs
+mīles
+mīlitēs
+Abl.
+lapide
+lapidibus
+mīlite
+mīlitibus

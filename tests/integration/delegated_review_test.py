@@ -3,13 +3,16 @@
 import csv
 import hashlib
 import json
+import os
+import re
 import shutil
 import sqlite3
 import zipfile
 from collections.abc import Callable
 from contextlib import closing
+from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import click
 import pytest
@@ -27,6 +30,7 @@ from latinitas_cards.acceptance_presentation import layout_digest
 from latinitas_cards.acceptance_records import digest
 from latinitas_cards.cli import app
 from latinitas_cards.cltk_library import Token, WorkerResult
+from latinitas_cards.delegation_records import instant
 from latinitas_cards.phrase_inputs import PhraseInputV2
 from latinitas_cards.pipeline_batches import Batches
 from latinitas_cards.pipeline_profile import RecipeOverrides, resolve_recipes
@@ -1237,3 +1241,180 @@ def test_decisions_that_cannot_be_listed_leave_no_manual_action_after_the_repair
         mandate.write_bytes(original)
     assert not (tmp_path / "new.csv").exists()
     assert export(run, "new.csv", *earlier)["export_receipt"]["ineligible"] == []
+
+
+@pytest.mark.parametrize("stored_as", ["review", "unanalysed", "damaged", "damaged with an old time"])
+def test_a_human_refusal_counts_although_the_clock_was_set_back(
+    reviewed: Reviewed, monkeypatch: pytest.MonkeyPatch, stored_as: str
+) -> None:
+    profile, run, (card, sibling), fresh = reviewed
+    submit(run, create(beside(profile)), fresh(), fresh(sibling))
+    acceptance = Path(record_review(run, card, "accepted", run.parent)["decision_path"])
+    if stored_as == "unanalysed":
+        acceptance = acceptance.rename(acceptance.with_name("unanalysed.json"))
+    content = acceptance.read_bytes()
+    accepted_at = json.loads(content)["created_at"]
+    if stored_as.startswith("damaged"):
+        acceptance.write_bytes(b"{")
+    if stored_as.endswith("old time"):
+        # The clock was already set back when the file was damaged.
+        yesterday = acceptance.stat().st_mtime - 86_400
+        os.utime(acceptance, (yesterday, yesterday))
+    # An upgrade makes the acceptance outdated, so the card can be reviewed again.
+    for module in (acceptance_policy, consumers, orchestration):
+        monkeypatch.setattr(module, "implementation_digest", lambda: "changed-implementation")
+
+    class SetBack(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> Self:
+            return super().now(tz) - timedelta(days=1)
+
+    monkeypatch.setattr("latinitas_cards.human_review.datetime", SetBack)
+    refusal = json.loads(Path(record_review(run, card, "withheld", run.parent)["decision_path"]).read_bytes())
+    acceptance.write_bytes(content)
+    assert instant(refusal["created_at"]) > instant(accepted_at)
+    ref, other = ((c["note_id"], c["card_key"]) for c in (card, sibling))
+    assert states(run) == {ref: ("withheld", "human_refused"), other: ("accepted", "accepted")}
+    report = next(
+        c for c in call("preview", "--run", str(run))["delegation"]["cards"] if c["note_id"] == card["note_id"]
+    )
+    assert report["human_refusal"]["decision_id"] == refusal["decision_id"]
+    assert [c["note_id"] for c in export(run, "cards.csv")["export_receipt"]["cards"]] == [sibling["note_id"]]
+
+
+def test_a_card_folder_replaced_by_a_file_stops_the_export_until_the_repair(reviewed: Reviewed) -> None:
+    profile, run, (card, sibling), fresh = reviewed
+    submit(run, create(beside(profile)), fresh())
+    folder = Path(record_review(run, sibling, "accepted", run.parent)["decision_path"]).parent
+    done = export(run, "cards.csv")
+    again = ("--run", str(run), "--output", str(run.parent / "new.csv"), "--reconcile-receipt", done["receipt_id"])
+    moved = folder.rename(run.parent / "moved")
+    folder.write_text("not a folder")
+    assert str(folder) in refused("digest_mismatch", "pipeline", "export", *again)
+    listed = call("handoff", "--run", str(run))
+    waiting = {"note_id": sibling["note_id"], "card_key": sibling["card_key"]}
+    assert (listed["ineligible"], listed["undetermined"]) == ([], [waiting])
+    folder.unlink()
+    moved.rename(folder)
+    repaired = export(run, "new.csv", "--reconcile-receipt", done["receipt_id"])
+    assert repaired["export_receipt"]["ineligible"] == []
+    assert {c["note_id"] for c in repaired["reconciliation"]["retained"]} == {card["note_id"], sibling["note_id"]}
+
+
+def test_a_dangling_decisions_link_stops_the_export_until_the_repair(reviewed: Reviewed) -> None:
+    profile, run, (card, sibling), fresh = reviewed
+    record_review(run, card, "accepted", run.parent)
+    done = export(run, "cards.csv")
+    # The only delegated record belongs to another card than the exported one.
+    submit(run, create(beside(profile)), fresh(sibling, objects_to="rendered"))
+    again = ("--run", str(run), "--output", str(run.parent / "new.csv"), "--reconcile-receipt", done["receipt_id"])
+    decisions = run / "decisions"
+    moved = decisions.rename(run.parent / "moved")
+    decisions.symlink_to(run.parent / "missing")
+    assert str(decisions) in refused("digest_mismatch", "pipeline", "export", *again)
+    listed = call("handoff", "--run", str(run))
+    waiting = {"note_id": card["note_id"], "card_key": card["card_key"]}
+    assert (listed["ineligible"], listed["undetermined"]) == ([], [waiting])
+    decisions.unlink()
+    moved.rename(decisions)
+    repaired = export(run, "new.csv", "--reconcile-receipt", done["receipt_id"])
+    assert repaired["export_receipt"]["ineligible"] == []
+    assert [c["note_id"] for c in repaired["reconciliation"]["retained"]] == [card["note_id"]]
+
+
+def test_a_recognition_card_passes_with_a_quote_from_the_packaged_grammar(tmp_path: Path) -> None:
+    profile, objectives, run = fixture(tmp_path)
+    settings = json.loads(profile.read_bytes())
+    chosen = RecipeOverrides(include=("form_recognition",), exclude=())
+    recipes = resolve_recipes(settings["preset"], chosen)
+    write(profile, {**settings, "recipe_overrides": chosen.model_dump(), "recipes": recipes})
+    inputs = ("--profile", str(profile), "--objectives", str(objectives), "--output", str(run))
+    call("adapt", "--kind", "phrase-inputs", *inputs)
+    card = next(c for c in call("preview", "--run", str(run))["cards"] if c["prompt"].startswith("puellā\nBestimme"))
+    shown = request(run, card)
+    assert (
+        "Ablativ" in shown["packet"]["projection"]["answer"] and "Femininum" in shown["packet"]["projection"]["answer"]
+    )
+    reference = "Bennett, New Latin Grammar (1918), section 20"
+    analysis = {
+        "source": reference,
+        "reference": "Porta",
+        "version": "1918",
+        "text": "Abl.\nportā\nwith, by, from, in a gate",
+    }
+    gender = {**analysis, "reference": "Rule", "text": "are of the Feminine Gender"}
+    reviews = item(shown, "a")
+    for judged in (reviews["author"], *reviews["reviews"]):
+        for judgment in judged["judgments"]:
+            if judgment["assertion_id"] != "source":
+                judgment["evidence"] = [analysis, gender]
+    mandate = create(beside(profile), scope_entry("form_recognition"))
+    assert outcome(run, mandate, reviews) == [("accepted", "delegated-review/1-accepted")]
+
+
+def test_the_example_in_the_guide_closes_its_objection(reviewed: Reviewed) -> None:
+    profile, run, (card, _), _ = reviewed
+    guide = (Path(__file__).parents[2] / "docs/delegated-review.md").read_text(encoding="utf-8")
+    section = guide.split("### Example with a closed objection", 1)[1]
+    (example,) = json.loads(section.split("```json\n", 1)[1].split("```", 1)[0])
+    blind = request(run, card)
+    example["projection"] = blind["packet"]["projection"]
+    example["reviews"][0]["input_sha256"] = blind["input_sha256"]
+    mandate = create(beside(profile))
+    first = {**example, "reviews": example["reviews"][:1], "resolutions": [], "observations": []}
+    assert outcome(run, mandate, first) == [("withheld", "escalation_missing")]
+    escalation = request(run, card, "escalation")
+    example["reviews"][1]["input_sha256"] = escalation["input_sha256"]
+    (objection,) = escalation["objections"]
+    example["resolutions"][0]["objection_sha256"] = objection["objection_sha256"]
+    assert "COPY" not in json.dumps(example)
+    assert outcome(run, mandate, example) == [("accepted", "delegated-review/1-accepted")]
+
+
+def test_only_objections_that_the_delegated_decision_closes_are_shown_as_closed(tmp_path: Path) -> None:
+    profile, objectives, _ = fixture(tmp_path)
+    raw = json.loads(objectives.read_bytes())
+    write(objectives, {**raw, "forms": [f for f in raw["forms"] if f["recipe"] == "noun_declension"]})
+    output, inputs = tmp_path / "workflow", ("--profile", str(profile), "--objectives", str(objectives))
+    call("run", *inputs, "--output", str(output), "--offline")
+    run = output / "run"
+    card, sibling = call("preview", "--run", str(run))["cards"]
+    mandate = create(beside(profile))
+    objected = item(request(run, card), "a", objects_to="rendered")
+    submit(run, mandate, objected, item(request(run, sibling), "b", objects_to="rendered"))
+
+    def sessions(objections: list[Json]) -> list[str]:
+        return [o["session_id"] for o in objections]
+
+    def shown() -> tuple[list[tuple[list[str], list[str]]], list[str], list[list[str]]]:
+        """The preview, the lines of `review.md` and the outcomes of `report.json`, in card order."""
+        listed = {c["note_id"]: c for c in call("preview", "--run", str(run))["delegation"]["cards"]}
+        call("stage", "select", "--run", str(run), "--offline")
+        report = json.loads((output / "report.json").read_bytes())
+        outcomes = {o["note_id"]: o for o in report["outcome_report"]["details"]["outcomes"] if o["card_key"]}
+        notes = [card["note_id"], sibling["note_id"]]
+        lines = (output / "review.md").read_text(encoding="utf-8").splitlines()
+        return (
+            [(sessions(listed[n]["open_objections"]), sessions(listed[n]["closed_objections"])) for n in notes],
+            sorted(re.sub(r"[-`: ]+", " ", line.split(":")[0]).strip() for line in lines if " objection of " in line),
+            [[o.split(":")[0].split()[-1] for o in outcomes[n]["objections"] if "agent-delegated" in o] for n in notes],
+        )
+
+    assert shown() == (
+        [(["a-blind"], []), (["b-blind"], [])],
+        ["Open objection of a blind", "Open objection of b blind"],
+        [["a-blind"], ["b-blind"]],
+    )
+    # A person's acceptance does not answer an agent's objection.
+    record_review(run, sibling, "accepted", tmp_path)
+    assert outcome(run, mandate, escalated(run, card, objected, "second")) == [
+        ("accepted", "delegated-review/1-accepted")
+    ]
+    assert states(run) == {(c["note_id"], c["card_key"]): ("accepted", "accepted") for c in (card, sibling)}
+    assert shown() == (
+        [([], ["a-blind"]), (["b-blind"], [])],
+        ["Closed objection of a blind", "Open objection of b blind"],
+        [[], ["b-blind"]],
+    )
+    submit(run, mandate, item(request(run, card), "late", objects_to="rendered"))
+    assert [(sorted(o), c) for o, c in shown()[0]] == [(["a-blind", "late-blind"], []), (["b-blind"], [])]

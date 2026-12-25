@@ -1,0 +1,73 @@
+69. These are declined as
+follows:—
+Fortis, strong.
+Fortior, stronger.
+SINGULAR.
+M. AND F.
+NEUT.
+M. AND F.
+NEUT.
+Nom.
+fortis
+forte
+fortior
+fortius
+Gen.
+fortis
+fortis
+fortiōris
+fortiōris
+Dat.
+fortī
+fortī
+fortiōrī
+fortiōrī
+Acc.
+fortem
+forte
+fortiōrem
+fortius
+Voc.
+fortis
+forte
+fortior
+fortius
+Abl.
+fortī
+fortī
+fortiōre
+fortiōre
+PLURAL.
+Nom.
+fortēs
+fortia
+fortiōrēs
+fortiōra
+Gen.
+fortium
+fortium
+fortiōrum
+fortiōrum
+Dat.
+fortibus
+fortibus
+fortiōribus
+fortiōribus
+Acc.
+fortēs, -īs
+fortia
+fortiōrēs, -īs
+fortiōra
+Voc.
+fortēs
+fortia
+fortiōrēs
+fortiōra
+Abl.
+fortibus
+fortibus
+fortiōribus
+fortiōribus
+1. Fortior is the Comparative of fortis. All
+Comparatives are regularly declined in the same way. The Acc. Plu. in
+-īs is rare.

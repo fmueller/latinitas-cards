@@ -1,0 +1,95 @@
+130. volō,
+nōlō, mālō.
+PRINCIPAL PARTS.
+volō,
+velle,
+voluī,
+to wish.
+nōlō,
+nōlle,
+nōluī,
+to be unwilling.
+mālō,
+mālle,
+māluī,
+to prefer.
+INDICATIVE MOOD.
+Pres.
+volō,
+nōlō,
+mālō,
+vīs,
+nōn vīs,
+māvīs,
+vult;
+nōn vult;
+māvult;
+volumus,
+nōlumus,
+mālumus,
+vultis,
+nōn vultis,
+māvultis,
+volunt.
+nōlunt.
+mālunt.
+Imp.
+volēbam.
+nōlēbam.
+mālēbam.
+Fut.
+volam.
+nōlam.
+mālam.
+Perf.
+voluī.
+nōluī.
+māluī.
+Plup.
+volueram.
+nōlueram.
+mālueram.
+Fut. P.
+voluerō.
+nōluerō.
+māluerō.
+SUBJUNCTIVE.
+Pres.
+velim, -īs, -it, etc.
+nōlim.
+mālīm.
+Inf.
+vellem, -ēs, -et, etc.
+nōllem.
+māllem.
+Perf.
+voluerim.
+nōluerim.
+māluerim.
+Pluf.
+voluissem.
+nōluissem.
+māluissem.
+IMPERATIVE.
+Pres.
+nōlī;
+nōlīte.
+Fut.
+nōlītō;
+nōlītōte.
+nōlītō;
+nōluntō.
+INFINITIVE.
+Pres.
+velle.
+nōlle.
+mālle.
+Perf.
+voluisse.
+nōluisse.
+māluisse
+PARTICIPLE.
+Pres.
+volēns
+nōlēns.
+——

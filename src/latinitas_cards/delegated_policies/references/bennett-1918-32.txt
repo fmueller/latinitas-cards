@@ -1,0 +1,39 @@
+32. In these the termination -s of
+the Nominative Singular unites with the guttural, thus producing
+-x.
+Rēmex, m., rower.
+Dux, c., leader.
+SINGULAR.
+PLURAL.
+SINGULAR.
+PLURAL.
+Nom.
+rēmex
+rēmigēs
+dux
+ducēs
+Gen.
+rēmigis
+rēmigum
+ducis
+ducum
+Dat.
+rēmigī
+rēmigibus
+ducī
+ducibus
+Acc.
+rēmigem
+rēmigēs
+ducem
+ducēs
+Voc.
+rēmex
+rēmigēs
+dux
+ducēs
+Abl.
+rēmige
+rēmigibus
+duce
+ducibus

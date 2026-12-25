@@ -1,0 +1,63 @@
+65. Masculine like ager:—
+Sacer, sacred.
+SINGULAR.
+MASCULINE.
+FEMININE.
+NEUTER.
+Nom.
+sacer
+sacra
+sacrum
+Gen.
+sacrī
+sacrae
+sacrī
+Dat.
+sacrō
+sacrae
+sacrō
+Acc.
+sacrum
+sacram
+sacrum
+Voc.
+sacer
+sacra
+sacrum
+Abl.
+sacrō
+sacrā
+sacrō
+PLURAL.
+Nom.
+sacrī
+sacrae
+sacra
+Gen.
+sacrōrum
+sacrārum
+sacrōrum
+Dat.
+sacrīs
+sacrīs
+sacrīs
+Acc.
+sacrōs
+sacrās
+sacra
+Voc.
+sacrī
+sacrae
+sacra
+Abl.
+sacrīs
+sacrīs
+sacrīs
+1. Most adjectives in -er are declined like sacer. The
+following however, are declined like tener: asper,
+rough; lacer, torn; līber, free;
+miser, wretched; prōsper, prosperous;
+compounds in -fer and -ger; sometimes dexter,
+right.
+2. Satur, full, is declined: satur,
+satura, saturum.

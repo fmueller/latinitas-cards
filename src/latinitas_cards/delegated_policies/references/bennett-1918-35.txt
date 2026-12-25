@@ -1,0 +1,38 @@
+35. These end in -n,[13] which often disappears in
+the Nom. Sing.
+Leō, m., lion.
+Nōmen, n., name
+SINGULAR.
+PLURAL.
+SINGULAR.
+PLURAL.
+Nom.
+leō
+leōnēs
+nōmen
+nōmina
+Gen.
+leōnis
+leōnum
+nōminis
+nōminum
+Dat.
+leōnī
+leōnibus
+nōminī
+nōminibus
+Acc.
+leōnem
+leōnēs
+nōmen
+nōmina
+Voc.
+leō
+leōnēs
+nōmen
+nōmina
+Abl.
+leōne
+leōnibus
+nōmine
+nōminibus

@@ -1,0 +1,24 @@
+97. Conjugation consists in appending
+certain endings to the Stem. We distinguish three different stems in a
+fully inflected verb,—
+I. Present Stem, from which are formed—
+1. Present, Imperfect, and Future Indicative,
+2. Present and Imperfect Subjunctive,
+3. The Imperative,
+4. The Present Infinitive,
+- (Active and Passive.)
+5. The Present Active Participle, the Gerund, and Gerundive.
+II. Perfect Stem, from which are formed—
+1. Perfect, Pluperfect, and Future Perfect Indicative,
+2. Perfect and Pluperfect Subjunctive,
+3. Perfect Infinitive,
+- (Active.)
+III. Participial Stem, from which are formed—
+1. Perfect Participle,
+2. Perfect, Pluperfect, and Future Perfect Indicative,
+3. Perfect and Pluperfect Subjunctive,
+4. Perfect Infinitive,
+- (Passive.)
+Apparently from the same stem, though really of different origin, are
+the Supine, the Future Active Participle, the Future Infinitive Active
+and Passive.

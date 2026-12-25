@@ -1,0 +1,113 @@
+108. Passive Voice.—Audior, I am
+heard.
+PRINCIPAL PARTS.
+PRES. IND.
+PRES. INF.
+PERF. IND.
+audior
+audīrī
+audītus sum
+INDICATIVE MOOD.
+PRESENT TENSE.
+I am heard.
+SINGULAR.
+PLURAL.
+audior
+audīmur
+audīris
+audīminī
+audītur
+audiuntur
+IMPERFECT.
+I was heard.
+audiēbar
+audiēbāmur
+audiēbāris, or -re
+audiēbāminī
+audiēbātur
+audiēbantur
+FUTURE.
+I shall be heard.
+audiar
+audiēmur
+audiēris, or -re
+audiēminī
+audiētur
+audientur
+PERFECT.
+I have been heard, or I was heard.
+audītus sum
+audītī sumus
+audītus es
+audītī estis
+audītus est
+audītī sunt
+PLUPERFECT.
+I had been heard.
+audītus eram
+audītī erāmus
+audītus erās
+audītī erātis
+audītus erat
+audītī erant
+FUTURE PERFECT.
+I shall have been heard.
+audītus erō
+audītī erimus
+audītus eris
+audītī eritis
+audītus erit
+audītī erunt
+SUBJUNCTIVE.
+PRESENT.
+May I be heard, let him be heard.
+audiar
+audiāmur
+audiāris, or -re
+audiāminī
+audiātur
+audiantur
+IMPERFECT.
+I should be heard, he would be heard.
+audīrer
+audīrēmur
+audīrēris, or -re
+audirēminī
+audīrētur
+audīrentur
+PERFECT.
+I may have been heard.
+audītus sim
+audītī sīmus
+audītus sīs
+audītī sītis
+audītus sit
+audītī sint
+PLUPERFECT.
+I should have been heard, he would have been heard.
+audītus essem
+audītī essēmus
+audītus essēs
+audītī essētis
+audītus esset
+audītī essent
+IMPERATIVE.
+Pres.
+audīre, be thou heard;
+audīminī, be ye heard.
+Fut.
+audītor, thou shalt be heard,
+audītor, he shall be heard;
+audiuntor, they shall be heard.
+INFINITIVE.
+PARTICIPLE.
+Pres.
+audīrī, to be heard.
+Perfect.
+audītus, heard, having been heard
+Perf.
+audītus esse, to have been heard.
+Gerundive.
+audiendus, to be heard, deserving to be heard
+Fut.
+audītum īrī, to be about to be heard.

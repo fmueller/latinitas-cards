@@ -23,12 +23,84 @@
   ],
   "references": [
     {
+      "name": "Bennett, New Latin Grammar (1918), section 17",
+      "file": "bennett-1918-17.txt"
+    },
+    {
       "name": "Bennett, New Latin Grammar (1918), section 20",
       "file": "bennett-1918-20.txt"
     },
     {
+      "name": "Bennett, New Latin Grammar (1918), section 21",
+      "file": "bennett-1918-21.txt"
+    },
+    {
       "name": "Bennett, New Latin Grammar (1918), section 23",
       "file": "bennett-1918-23.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 25",
+      "file": "bennett-1918-25.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 31",
+      "file": "bennett-1918-31.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 32",
+      "file": "bennett-1918-32.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 33",
+      "file": "bennett-1918-33.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 34",
+      "file": "bennett-1918-34.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 35",
+      "file": "bennett-1918-35.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 36",
+      "file": "bennett-1918-36.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 38",
+      "file": "bennett-1918-38.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 39",
+      "file": "bennett-1918-39.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 40",
+      "file": "bennett-1918-40.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 48",
+      "file": "bennett-1918-48.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 50",
+      "file": "bennett-1918-50.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 51",
+      "file": "bennett-1918-51.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 52",
+      "file": "bennett-1918-52.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 53",
+      "file": "bennett-1918-53.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 232",
+      "file": "bennett-1918-232.txt"
     }
   ]
 }

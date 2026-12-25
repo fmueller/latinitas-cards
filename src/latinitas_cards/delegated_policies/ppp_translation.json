@@ -25,5 +25,30 @@
       "text": "The card states no more than the source or a reference shows. Defective, impersonal, rare or disputed forms are objected to unless the source or a reference attests them."
     }
   ],
-  "references": []
+  "references": [
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 63",
+      "file": "bennett-1918-63.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 99",
+      "file": "bennett-1918-99.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 102",
+      "file": "bennett-1918-102.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 112",
+      "file": "bennett-1918-112.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 119",
+      "file": "bennett-1918-119.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 340",
+      "file": "bennett-1918-340.txt"
+    }
+  ]
 }

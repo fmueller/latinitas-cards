@@ -1,0 +1,80 @@
+110. Active voice.—Capiō, I
+take.
+PRINCIPAL PARTS.
+PRES. IND.
+PRES. INF.
+PERF. IND.
+PERF. PASS. PARTIC.
+capiō,
+capere,
+cēpī,
+captus.
+INDICATIVE MOOD.
+PRESENT TENSE.
+SINGULAR.
+PLURAL.
+capiō, capis, capit;
+capimus, capitis, capiunt.
+IMPERFECT.
+capiēbam, -iēbās, -iēbat;
+capiēbāmus, -iēbātis, -iēbant.
+FUTURE.
+capiam, -iēs, -iet;
+capiēmus, -iētis, -ient.
+PERFECT.
+cēpī, -istī, -it;
+cēpimus, -istis, -ērunt or -ēre.
+PLUPERFECT.
+cēperam, -erās, -erat;
+cēperāmus, -erātis, -erant.
+FUTURE PERFECT.
+cēperō, -eris, -erit;
+cēperimus, -eritis, -erint.
+SUBJUNCTIVE.
+PRESENT.
+capiam, -iās, -iat;
+capiāmus, -iātis, -iant.
+IMPERFECT.
+caperem, -erēs, -eret;
+caperēmus, -erētis, -erent.
+PERFECT.
+cēperim, -eris, -erit;
+cēperīmus, -erītis, -erint.
+PLUPERFECT.
+cēpissem, -issēs, -isset;
+cēpissēmus, -issētis, -issent.
+IMPERATIVE.
+Pres.
+cape;
+capite.
+Fut.
+capitō,
+capitōte,
+capitō;
+capiuntō.
+INFINITIVE.
+PARTICIPLE.
+Pres.
+capere
+Pres.
+capiēns.
+Perf.
+cēpisse.
+Fut.
+captūrus esse.
+Fut.
+captūrus.
+GERUND.
+SUPINE.
+Gen.
+capiendī,
+Dat.
+capiendō,
+Acc.
+capiendum,
+Acc.
+captum,
+Abl.
+capiendō.
+Abl.
+captū.

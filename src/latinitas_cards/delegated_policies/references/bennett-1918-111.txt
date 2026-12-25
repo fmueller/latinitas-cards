@@ -1,0 +1,63 @@
+111. Passive Voice.—Capior, I am
+taken.
+PRINCIPAL PARTS.
+PRES. IND.
+PRES. INF.
+PERF. IND.
+capior,
+capī,
+captus sum.
+INDICATIVE MOOD.
+PRESENT TENSE.
+SINGULAR.
+PLURAL.
+capior, caperis, capitur;
+capimur, capiminī, capiuntur.
+IMPERFECT.
+capiēbar, -iēbāris, -iēbātur;
+capiēbāmur, -iēbāminī, -iēbantur.
+FUTURE.
+capiar, -iēris, -iētur;
+capiēmur, -iēminī, -ientur.
+PERFECT.
+captus sum, es, est;
+captī sumus, estis, sunt.
+PLUPERFECT.
+captus eram, erās, erat;
+captī erāmus, erātis, erant.
+FUTURE PERFECT.
+captus erō, eris, erit;
+captī erimus, eritis, erunt.
+SUBJUNCTIVE.
+PRESENT.
+capiar, -iāris, -iātur;
+capiāmur, -iāminī, -iantur.
+IMPERFECT.
+caperer, -erēris, -erētur;
+caperēmur, -erēminī, -erentur.
+PERFECT.
+captus sim, sīs, sit;
+captī sīmus, sītis, sint.
+PLUPERFECT.
+captus essem, essēs, esset;
+captī essēmus, essētis, essent.
+IMPERATIVE.
+Pres.
+capere;
+capiminī.
+Fut.
+capitor,
+capitor;
+capiuntor.
+INFINITIVE.
+PARTICIPLE.
+Pres.
+capī.
+Perf.
+captus esse.
+Perfect.
+captus.
+Fut.
+captum īrī.
+Gerundive.
+capiendus.

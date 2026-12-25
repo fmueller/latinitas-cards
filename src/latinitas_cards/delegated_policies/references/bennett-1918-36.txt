@@ -1,0 +1,60 @@
+36.
+Mōs, m. custom.
+Genus, n., race.
+Honor, m., honor.
+SINGULAR.
+Nom.
+mōs
+genus
+honor
+Gen.
+mōris
+generis
+honōris
+Dat.
+mōrī
+generī
+honōrī
+Acc.
+mōrem
+genus
+honōrem
+Voc.
+mōs
+genus
+honor
+Abl.
+mōre
+genere
+honōre
+PLURAL.
+Nom.
+mōrēs
+genera
+honōrēs
+Gen.
+mōrum
+generum
+honōrum
+Dat.
+mōribus
+generibus
+honōribus
+Acc.
+mōrēs
+genera
+honōrēs
+Voc.
+mōrēs
+genera
+honōrēs
+Abl.
+mōribus
+generibus
+honōribus
+1. Note that the final s of the stem becomes r (between
+vowels) in the oblique cases. In many words (honor, color,
+and the like) the r of the oblique cases has, by analogy, crept
+into the Nominative, displacing the earlier s, though the forms
+honōs, colōs, etc., also occur,
+particularly in early Latin and in poetry.

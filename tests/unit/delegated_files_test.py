@@ -22,6 +22,7 @@ from latinitas_cards.delegation_records import (
     instant,
 )
 from latinitas_cards.delegation_store import (
+    POLICIES,
     DecisionFolder,
     DelegationStore,
     decide,
@@ -31,6 +32,7 @@ from latinitas_cards.delegation_store import (
     read_submission,
 )
 from latinitas_cards.export_receipts import Assessment, invalidated_cards, read_receipt
+from latinitas_cards.latin_library import bennett_sections
 from latinitas_cards.pipeline_batches import CardRef
 from latinitas_cards.pipeline_profile import RECIPES
 
@@ -137,10 +139,68 @@ def test_every_agent_recipe_has_a_packaged_policy_with_readable_references() -> 
     for recipe in recipes:
         policy, texts = load_policy(recipe)
         assert policy.recipe == recipe and policy.criteria, recipe
-        assert [r.name for r in policy.references] == [t.name for t in texts] and all(t.text.strip() for t in texts)
+        assert [r.name for r in policy.references] == [t.name for t in texts]
+        assert texts, "without a reference, only the learner's fields could support a card"
     # A path in a recipe name cannot select another file, and an unknown recipe accepts nothing.
     for unknown in ("no_such_recipe", "../delegated_policies/noun_declension", "curated/1"):
         assert load_policy(unknown)[0].criteria == ()
+
+
+# Only these headings, which lead to the next section, may be missing at the end of a packaged section.
+NEXT_HEADINGS = {
+    17: "THE FIVE DECLENSIONS.",
+    20: "Peculiarities of Nouns of the First Declension.",
+    21: "Greek Nouns.",
+    23: "Nouns in -vus, -vum, -quus.",
+    25: "Exceptions to Gender in the Second Declension.",
+    31: "2. STEMS IN A GUTTURAL MUTE (g, c).",
+    32: "3. STEMS IN A DENTAL MUTE (d, t).",
+    33: "B. Liquid Stems.",
+    34: "C. Nasal Stems.",
+    35: "D. s-Stems.",
+    36: "II. ĭ-Stems.\nA. Masculine and Feminine ĭ-Stems.",
+    38: "B. Neuter ĭ-Stems.",
+    39: "III. Consonant-Stems that have partially adapted themselves\nto the Inflection of ĭ-Stems.",
+    40: "IV. Stems in -ī, -ū, and Diphthongs.",
+    48: "Peculiarities of Nouns of the Fourth Declension.",
+    50: "FIFTH DECLENSION.\nē-Stems.",
+    51: "Peculiarities of Nouns of the Fifth Declension.",
+    52: "Gender in the Fifth Declension.",
+    53: "DEFECTIVE NOUNS.",
+    65: "Nine Irregular Adjectives.",
+    68: "Adjectives of Two Terminations.",
+    69: "Adjectives of One Termination.",
+    70: "COMPARISON OF ADJECTIVES.",
+    86: "IV. DEMONSTRATIVE PRONOUNS.",
+    96: "VERB STEMS.",
+    97: "THE FOUR CONJUGATIONS.",
+    99: "CONJUGATION OF SUM.",
+    100: "FIRST (OR Ā-) CONJUGATION.",
+    102: "SECOND (OR Ē-) CONJUGATION.",
+    104: "THIRD (OR CONSONANT-) CONJUGATION.",
+    106: "FOURTH (OR Ī-) CONJUGATION.",
+    108: "VERBS IN -IŌ OF THE THIRD CONJUGATION.",
+    111: "DEPONENT VERBS.",
+    114: "PERIPHRASTIC CONJUGATION.",
+    117: "Formation of the Perfect Stem.",
+    119: "LIST OF THE MOST IMPORTANT VERBS, WITH PRINCIPAL PARTS.\nFirst (Ā-) Conjugation.",
+    132: "DEFECTIVE VERBS.\nDefective Verbs lack certain forms. The following are the most\nimportant:—",
+    166: "PREDICATE NOUNS.",
+    168: "APPOSITIVES.",
+    187: "Dative of Reference.",
+    232: "CHAPTER III.—Syntax of Adjectives.",
+    254: "With Two or More Subjects.",
+    340: "CHAPTER VI.—Particles.\nCOÖRDINATE CONJUNCTIONS.",
+}
+
+
+def test_every_reference_is_the_unchanged_text_of_the_bundled_grammar() -> None:
+    used = {t.name: t.text for recipe in set(RECIPES) - set(CURATED_RECIPES) for t in load_policy(recipe)[1]}
+    for name, text in used.items():
+        section = int(name.removeprefix("Bennett, New Latin Grammar (1918), section "))
+        (original,) = bennett_sections(section)
+        assert text + NEXT_HEADINGS.get(section, "") == original.text, name
+    assert len(list((POLICIES / "references").glob("*"))) == len(used)
 
 
 def test_store_separates_damaged_files_from_missing_ones(tmp_path: Path) -> None:

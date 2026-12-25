@@ -1,0 +1,114 @@
+104. Passive voice.—Moneor, I am
+advised.
+PRINCIPAL PARTS.
+PRES. IND.
+PRES. INF.
+PERF. IND.
+moneor
+monērī
+monitus sum
+INDICATIVE MOOD.
+PRESENT TENSE.
+I am advised.
+SINGULAR.
+PLURAL.
+moneor
+monēmur
+monēris
+monēminī
+monētur
+monentur
+IMPERFECT.
+I was advised.
+monēbar
+monēbāmur
+monēbāris, or -re
+monēbāminī
+monēbātur
+monēbantur
+FUTURE.
+I shall be advised.
+monēbor
+monēbimur
+monēberis, or -re
+monēbiminī
+monēbitur
+monēbuntur
+PERFECT.
+I have been advised, I was advised.
+monitus sum
+monitī sumus
+monitus es
+monitī estis
+monitus est
+monitī sunt
+PLUPERFECT.
+I had been advised.
+monitus eram
+monitī erāmus
+monitus erās
+monitī erātis
+monitus erat
+monitī erant
+FUTURE PERFECT.
+I shall have been advised.
+monitus erō
+monitī erimus
+monitus eris
+monitī eritis
+monitus erit
+monitī erunt
+SUBJUNCTIVE.
+PRESENT.
+May I be advised, let him be advised.
+monear
+moneāmur
+moneāris, or -re
+moneāminī
+moneātur
+moneantur
+IMPERFECT.
+I should be advised, he would be advised.
+monērer
+monērēmur
+monērēris, or -re
+monērēminī
+monērētur
+monērentur
+PERFECT.
+I may have been advised.
+monitus sim
+monitī sīmus
+monitus sīs
+monitī sītis
+monitus sit
+monitī sint
+PLUPERFECT.
+I should have been advised, he would have been advised.
+monitus essem
+monitī essēmus
+monitus essēs
+monitī essētis
+monitus esset
+monitī essent
+IMPERATIVE.
+Pres.
+monēre, be thou advised;
+monēminī, be ye advised.
+Fut.
+monētor, thou shalt be advised,
+monētor, he shall be advised.
+monentor, they shall be advised.
+INFINITIVE.
+PARTICIPLE.
+Pres.
+monērī, to be advised.
+Perfect.
+monitus, advised, having been advised.
+Perf.
+monitus esse, to have been advised
+Fut.
+monitum īrī, to be about to be advised.
+Gerundive.
+monendus, to be advised, deserving to be
+advised.

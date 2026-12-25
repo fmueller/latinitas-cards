@@ -85,7 +85,25 @@ Each object has these keys:
 one role only. Each block has one judgment for every assertion: `assertion_id`, `verdict`
 (`pass`, `object` or `uncertain`), `reason` and `evidence`. A `pass` needs at least one
 quote, `{source, reference, version, text}`, whose `source` is the name of a source field
-or reference in the packet and whose `text` occurs in it exactly.
+or reference in the packet and whose `text` occurs in it exactly. `reference` and `version`
+are your own words for the place and the edition; the tool stores them and does not check
+them.
+
+`configuration_sha256` is a SHA-256 digest, written as 64 lowercase hexadecimal digits. Use
+the digest of the file that holds the agent's prompt and settings. The tool cannot check
+what it stands for.
+
+`completed_at` and `withdrawn_at` are UTC times such as `2026-12-24T10:00:00Z`. Fractions of
+a second are allowed, another offset is not, and no time may be later than now.
+
+An entry of `observations` has these keys:
+
+| Key | Content |
+| --- | --- |
+| `assertion_id` | The assertion that the tool looked at |
+| `tool` | Name and version of the tool |
+| `agrees` | `true` or `false` |
+| `text` | What the tool reported |
 
 The author must pass every assertion. `object` and `uncertain` both open an objection.
 
@@ -95,16 +113,142 @@ An objection stays open for this wording of the card, whichever record it came f
 votes against one do not close it, and neither do new sessions.
 
 `review-request --stage escalation` prints the input for a second reviewer and the digest
-of each objection. An objection is closed only if the resolution has `disposition`
-`refuted`, quotes evidence, names the second reviewer's session in `confirmed_by_session`,
-and contains the `withdrawal` of the reviewer who objected: `session_id`, `withdrawn_at`
-and `reason`. Record the earlier reviews again together with the escalation. If the
-reviewers still disagree, the card stays withheld.
+of each objection. Record the earlier reviews again together with the escalation, and add
+one entry to `resolutions` for every open objection:
+
+| Key | Content |
+| --- | --- |
+| `objection_sha256` | The digest that the escalation request printed for this objection |
+| `disposition` | `refuted`, `sustained` or `unresolved` |
+| `evidence` | Quotes in the same form as in a judgment; at least one must occur in the packet |
+| `confirmed_by_session` | The session of the second reviewer |
+| `withdrawal` | `session_id` of the reviewer who objected, `withdrawn_at` and `reason`; `null` if that reviewer did not withdraw |
+| `reason` | Why the objection has this result |
+
+Only `refuted` together with a withdrawal closes an objection. `withdrawn_at` must not be
+earlier than the `completed_at` of the block with the objection. If the reviewers still
+disagree, the card stays withheld.
+
+`review.md` and `preview --json` list an objection as closed (`closed_objections`) while a
+delegated decision that closes it holds. All others stay under `open_objections`, also if a
+person or a policy accepted the card. A later objection to the same wording ends the
+delegated decision, and then the closed ones are open again.
+
+### Example with a closed objection
+
+This submission is for the card that asks for the accusative singular of *puella*, from a
+CSV row `n` whose field `Parts` is `puella — puellae — puellam — puellārum — puellā`. The
+first reviewer objected to the stem and later withdrew the objection. Replace the four
+values that start with `COPY` with the output of `review-request`.
+
+```json
+[{
+  "projection": "COPY packet.projection",
+  "excerpts": [],
+  "author": {
+    "agent": {"name": "Author", "model": "example-model/1",
+     "configuration_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "session_id": "author-1"},
+    "judgments": [
+      {"assertion_id": "source", "verdict": "pass", "reason": "The field gives the noun and its genitive.",
+       "evidence": [{"source": "n/Parts", "reference": "note n", "version": "1", "text": "puella — puellae"}]},
+      {"assertion_id": "target", "verdict": "pass", "reason": "The field contains the form.",
+       "evidence": [{"source": "n/Parts", "reference": "note n", "version": "1", "text": "puellam"}]},
+      {"assertion_id": "stem", "verdict": "pass", "reason": "Nouns like porta have a stem in -ā.",
+       "evidence": [{"source": "Bennett, New Latin Grammar (1918), section 20", "reference": "Porta", "version": "1918", "text": "stem, portā-"}]},
+      {"assertion_id": "rendered", "verdict": "pass", "reason": "The accusative singular ends in -am.",
+       "evidence": [{"source": "Bennett, New Latin Grammar (1918), section 20", "reference": "Porta", "version": "1918", "text": "portam"}]}
+    ],
+    "completed_at": "2026-12-24T10:00:00Z"
+  },
+  "reviews": [
+    {
+      "stage": "blind",
+      "input_sha256": "COPY input_sha256 of the blind request",
+      "agent": {"name": "First reviewer", "model": "example-model/1",
+       "configuration_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+       "session_id": "reviewer-1"},
+      "judgments": [
+        {"assertion_id": "source", "verdict": "pass", "reason": "The field gives the noun and its genitive.",
+         "evidence": [{"source": "n/Parts", "reference": "note n", "version": "1", "text": "puella — puellae"}]},
+        {"assertion_id": "target", "verdict": "pass", "reason": "The field contains the form.",
+         "evidence": [{"source": "n/Parts", "reference": "note n", "version": "1", "text": "puellam"}]},
+        {"assertion_id": "stem", "verdict": "object", "reason": "The field does not show a stem.",
+         "evidence": [{"source": "n/Parts", "reference": "note n", "version": "1", "text": "puella — puellae"}]},
+        {"assertion_id": "rendered", "verdict": "pass", "reason": "The accusative singular ends in -am.",
+         "evidence": [{"source": "Bennett, New Latin Grammar (1918), section 20", "reference": "Porta", "version": "1918", "text": "portam"}]}
+      ],
+      "completed_at": "2026-12-24T10:10:00Z"
+    },
+    {
+      "stage": "escalation",
+      "input_sha256": "COPY input_sha256 of the escalation request",
+      "agent": {"name": "Second reviewer", "model": "example-model/1",
+       "configuration_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+       "session_id": "reviewer-2"},
+      "judgments": [
+        {"assertion_id": "source", "verdict": "pass", "reason": "The field gives the noun and its genitive.",
+         "evidence": [{"source": "n/Parts", "reference": "note n", "version": "1", "text": "puella — puellae"}]},
+        {"assertion_id": "target", "verdict": "pass", "reason": "The field contains the form.",
+         "evidence": [{"source": "n/Parts", "reference": "note n", "version": "1", "text": "puellam"}]},
+        {"assertion_id": "stem", "verdict": "pass", "reason": "Nouns like porta have a stem in -ā.",
+         "evidence": [{"source": "Bennett, New Latin Grammar (1918), section 20", "reference": "Porta", "version": "1918", "text": "stem, portā-"}]},
+        {"assertion_id": "rendered", "verdict": "pass", "reason": "The accusative singular ends in -am.",
+         "evidence": [{"source": "Bennett, New Latin Grammar (1918), section 20", "reference": "Porta", "version": "1918", "text": "portam"}]}
+      ],
+      "completed_at": "2026-12-24T10:30:00Z"
+    }
+  ],
+  "resolutions": [{
+    "objection_sha256": "COPY objections[0].objection_sha256 of the escalation request",
+    "disposition": "refuted",
+    "evidence": [{"source": "Bennett, New Latin Grammar (1918), section 20",
+                  "reference": "Porta", "version": "1918", "text": "stem, portā-"}],
+    "confirmed_by_session": "reviewer-2",
+    "withdrawal": {"session_id": "reviewer-1", "withdrawn_at": "2026-12-24T10:40:00Z",
+                   "reason": "Section 20 shows the stem of this declension."},
+    "reason": "The reference shows the stem that the source field leaves out."
+  }],
+  "observations": [{
+    "assertion_id": "rendered", "tool": "example-analyzer 1.0", "agrees": true,
+    "text": "puellam: accusative singular"
+  }]
+}]
+```
 
 Refused submissions are stored as well, so an objection in them is not lost. Only a file
 with an error of form stores nothing (`submission_invalid`). If a card cannot be written, for
 example because the disk is full, its `state` is `not_stored`, the others are stored, and the
 command exits with status 1. Record the same file again after you fix the cause.
+
+## What the references cover
+
+A packet contains the text of every reference for its recipe, taken unchanged from Bennett's
+*New Latin Grammar* (1918). Depending on the recipe, they cover the regular declensions and
+conjugations, common irregular verbs (not in phrases), the meaning of the cases, and agreement and
+government. The texts make a packet large: about 10 to 80 kB for each card.
+
+For the following, your deck needs a field that says it. Otherwise a reviewer has nothing
+to quote and the card stays withheld:
+
+| Card | What a source field must show |
+| --- | --- |
+| Every translation, cloze and phrase card | The meaning of the word. Bennett is not a dictionary, and its translations are in English |
+| Nouns | The genitive, and the gender of nouns of the third declension and of exceptions in *-us* of the second, such as *humus*, *vulgus* and names of trees and towns |
+| Verbs and participles | The principal parts, including the participle |
+| Irregular nouns and adjectives, such as *vīs*, *domus*, *locus*, *alius*, *duo*, *optimus* and Greek names | The form itself and its analysis |
+| Nouns used only in one number, or with another meaning in the plural, such as *arma*, *cōpiae* and *castra* | That the noun has this number, and its meaning there |
+| *Dō*, *ferō*, *fīō*, *edō*, impersonal verbs such as *licet* and *oportet*, and other defective verbs such as *inquam* | The form itself and its analysis |
+| Phrases with an irregular, defective or deponent verb, such as *sum*, *possum*, *eō*, *volō*, *meminī* or *sequor* | The form itself and its analysis; with a predicate noun, also that it stands in the nominative |
+| Phrases whose verb takes a genitive or ablative object | That the verb takes this case |
+| Recognition cards with a sentence that decides between several readings | The analysis of the form in this sentence. The references cover only the agreement of participles |
+| Cloze sentences with other constructions, such as an ablative without a preposition, an accusative of time or destination, an infinitive or a subordinate clause | The sentence, and a rule or analysis that explains the form in it |
+| Adjective cards that show a stem line, except those built from a participle | The stem. The default presentation of profile versions 3 and 4 has no stem line |
+| Explanations, caveats and role descriptions. Every phrase card has an explanation and role descriptions | The same statement, unless a section makes it |
+
+The text has a few misprinted vowel lengths, for example *fēlīcīs* as the genitive singular
+in section 70. Reviewers see only the packet, so compare an objection about a vowel length
+with another place in the text before you start an escalation.
 
 ## Who decides
 

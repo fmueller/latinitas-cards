@@ -7,7 +7,7 @@ spec_ref: specs/v0.5.1.md#delegated-agent-review
 dependencies:
     - T-207-approve-deck-workflow-contract-and-calibration
     - T-294-disclose-meaning-on-the-answer-side
-updated_at: "2026-12-25T00:45:03Z"
+updated_at: "2026-12-25T02:47:17Z"
 ---
 
 # T-285-record-explicitly-delegated-agent-card-review Record explicitly delegated agent card review
@@ -117,14 +117,52 @@ the whole command sequence from mandate to CSV.
 
 - T-295: authored input is refused with `unsupported_input`. It supplies the namespace,
   paths, item tags and a projection callback in `SourceFacts` and `Card`, and policies for
-  the authored kinds.
+  the authored kinds. An accepted item that later changes to an unsupported language must
+  give `projection_changed`, although `Projection.language` allows only `de` and `en`, so
+  the callback cannot build a projection for it.
 - T-213: supplies `stream_id` in `card_facts`. Until then stream mandates give
   `mandate_scope`.
 - T-216: installed Anki behaviour was not checked.
 - T-217: `docs/agent-cli-contract.md` and its acceptance row still name only version 1 of
   the export receipt.
 
+### Follow-up after the maintainer's second check
+
+- A human decision gets a time later than every stored human decision of its card. If one of
+  them is damaged, the times of its file, its folder and the stage files stand in for it.
+  This cannot help if a copy of the run lost all file times.
+- A card folder replaced by a file and a dangling `decisions` link count as damage.
+- Every recipe's policy has the sections of the bundled Bennett grammar that its cards need.
+  A policy belongs to a recipe, so packets hold the union: 12 to 77 kB for one sample card
+  of each recipe. `docs/delegated-review.md` lists what still needs a source field.
+- The new texts change every policy digest. Decisions made with the first version of this
+  task become `policy_changed`.
+- Reports list the objections that a valid delegated decision closes as closed. If a person
+  accepts the same card too, they stay closed; an objection no such decision answers stays
+  open.
+- Not fixed, because it is older behaviour of `derive_form`: it builds *fīliīs* and *deīs*,
+  where Bennett (section 21) says *-ābus* is usual, and the vocative *mee* instead of *mī*
+  (section 86). The sections are in the policies, so a reviewer can object.
+
+Checks on the final code of this follow-up, on Python 3.14 unless named otherwise; the full
+suite did not run locally and is left to CI:
+
+- `ruff check` and `mypy` passed.
+- 887 tests passed in 26 files: the changed test files, the tests of the edited modules and
+  of their direct users, and the tests that scan the source.
+- The three changed test files and `interaction_test.py` also passed with terminal colours
+  on and on Python 3.13 (207 tests each).
+- The comparison of runs without delegated review, described below, gave the same result.
+- Ten test cases were added and none was removed.
+
+Two independent reviewers checked the follow-up, one for the code and one for the Latin
+coverage, and both checked the answers to their findings. The last changes are the
+coordinator's tested patch for the file times and wording from the reviewers in the guide;
+these had no further review.
+
 ### Tests
+
+These results are for the first commit of this task.
 
 The maintainer replaced the full local pytest run with the tests this change can affect.
 The full suite did not run locally and is left to CI on the pushed commit.
@@ -153,3 +191,4 @@ the contract's; that has a test and no second reviewer. The comment-hygiene chec
 run because its tool is not installed.
 - 2026-12-25T00:45:03Z: verification pass
 - 2026-12-25T00:45:03Z: Implemented contract section 14 for pipeline cards; full suite left to CI.
+- 2026-12-25T02:47:17Z: verification pass

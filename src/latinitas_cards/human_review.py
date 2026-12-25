@@ -10,7 +10,7 @@ Other human decisions keep their own reader rules.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal, cast
 
@@ -32,6 +32,7 @@ from .acceptance_records import (
 )
 from .claim_review import Evidence
 from .cltk_resolution import reuses_analysis
+from .delegation_store import load_folder, next_time
 from .pipeline_batches import run_lock
 from .pipeline_consumers import Rendered, current_cards, load_run, review_analysis_sha256, review_path, reviewed_sha256
 from .pipeline_consumers import review_run_id as run_id
@@ -307,6 +308,15 @@ def record(
         path = review_path(root, card.claims.decisions[0].path.parent, binding, versions, assertions)
         if path.exists():
             raise ValueError("review_exists: this card content already has an immutable review in this run and version")
+        # The newest human decision counts for delegated review, so a clock that was set back must not hide this one.
+        folder = load_folder(path.parent)
+        # The time in a damaged human decision is unknown until its repair, so file times stand in for it. The
+        # damaged file itself can be too old if the clock was set back first; each review also writes its stages.
+        damaged = [u.path for u in folder.unreadable if u.origin == "human"]
+        written = [*damaged, path.parent, *(root / "stages").glob("*.json")] if damaged else []
+        changed = [datetime.fromtimestamp(p.lstat().st_mtime, UTC) + timedelta(seconds=1) for p in written]
+        now = max([datetime.now(UTC), *changed]).isoformat().replace("+00:00", "Z")
+        created_at = next_time(folder.humans, now)
         checks = review_checks(binding, versions, assertions, decision, evidence)
         provenance = ReviewProvenance(
             format="latinitas-human-review-provenance",
@@ -334,7 +344,7 @@ def record(
             human=Human(reviewer=reviewer, reason=reason, reviewed_sha256=current),
             stage_ids=(*check_ids, provenance_id),
             reason=REVIEW_REASONS[decision],
-            created_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            created_at=created_at,
         )
         for assertion, check_id in zip(assertions, check_ids, strict=True):
             save_stage(

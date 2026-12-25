@@ -1,0 +1,113 @@
+106. Passive Voice.—Regor, I am
+ruled.
+PRINCIPAL PARTS.
+PRES. IND.
+PRES. INF.
+PERF. IND.
+regor
+regī
+rēctus sum
+INDICATIVE MOOD.
+PRESENT TENSE.
+I am ruled.
+SINGULAR.
+PLURAL.
+regor
+regimur
+regeris
+regiminī
+regitur
+reguntur
+IMPERFECT.
+I was ruled.
+regēbar
+regēbāmur
+regēbāris, or -re
+regēbāminī
+regēbātur
+regēbantur
+FUTURE.
+I shall be ruled.
+regar
+regēmur
+regēris, or -re
+regēminī
+regētur
+regentur
+PERFECT.
+I have been ruled, or I was ruled.
+rēctus sum
+rēctī sumus
+rēctus es
+rēctī estis
+rēctus est
+rēctī sunt
+PLUPERFECT.
+I had been ruled.
+rēctus eram
+rēctī erāmus
+rēctus erās
+rēctī erātis
+rēctus erat
+rēctī erant
+FUTURE PERFECT.
+I shall have been ruled
+rēctus erō
+rēctī erimus
+rēctus eris
+rēctī eritis
+rēctus erit
+rēctī erunt
+SUBJUNCTIVE.
+PRESENT.
+May I be ruled, let him be ruled.
+regar
+regāmur
+regāris, or -re
+regāminī
+regātur
+regantur
+IMPERFECT.
+I should be ruled, he would be ruled.
+regerer
+regerēmur
+regerēris, or -re
+regerēminī
+regerētur
+regerentur
+PERFECT.
+I may have been ruled.
+rēctus sim
+rēctī sīmus
+rēctus sīs
+rēctī sītis
+rēctus sit
+rēctī sint
+PLUPERFECT.
+I should have been ruled, he would have been ruled.
+rēctus essem
+rēctī essēmus
+rēctus essēs
+rectī essētis
+rēctus esset
+rectī essent
+IMPERATIVE.
+Pres.
+regere, be thou ruled;
+regiminī, be ye ruled.
+Fut.
+regitor, thou shalt be ruled,
+regitor, he shall be ruled;
+reguntor, they shall be ruled.
+INFINITIVE.
+PARTICIPLE.
+Pres.
+regī, to be ruled.
+Perfect.
+rēctus, ruled, having been ruled.
+Perf.
+rēctus esse, to have been ruled.
+Gerundive.
+regendus, to be ruled, deserving to be ruled.
+Fut.
+rēctum īrī, to be about to be ruled.

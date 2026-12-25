@@ -1,0 +1,84 @@
+40. Many Consonant-Stems have so far
+adapted themselves to the inflection of ĭ-stems as to take
+-ium in the Genitive Plural, and -īs in the Accusative
+Plural. Their true character as Consonant-Stems, however, is shown by the
+fact that they never take -im in the Accusative Singular, or
+-ī in the Ablative Singular. The following words are examples
+of this class:—
+Caedēs, f., slaughter;
+stem,
+caed-.
+Arx, f., citadel;
+stem,
+arc-.
+Linter, f., skiff;
+stem,
+lintr-.
+SINGULAR.
+Nom.
+caedēs
+arx
+linter
+Gen.
+caedis
+arcis
+lintris
+Dat.
+caedī
+arcī
+lintrī
+Acc.
+caedem
+arcem
+lintrem
+Voc.
+caedēs
+arx
+linter
+Abl.
+caede
+arce
+lintre
+PLURAL.
+Nom.
+caedēs
+arcēs
+lintrēs
+Gen.
+caedium
+arcium
+lintrium
+Dat.
+caedibus
+arcibus
+lintribus
+Acc.
+caedēs, -īs
+arcēs, -īs
+lintrēs, -īs
+Voc.
+caedēs
+arcēs
+lintrēs
+Abl.
+caedibus
+arcibus
+lintribus
+1. The following classes of nouns belong here:—
+a) Nouns in -ēs, with Genitive in -is; as,
+nūbēs, aedēs, clādēs,
+etc.
+b) Many monosyllables in -s or -x preceded by one
+or more consonants; as, urbs, mōns, stirps,
+lanx.
+c) Most nouns in -ns and -rs as,
+cliēns, cohors.
+d) Ūter, venter; fūr,
+līs, mās, mūs, nix; and the
+Plurals faucēs, penātēs,
+Optimātēs, Samnitēs,
+Quirītēs.
+e) Sometimes nouns in -tās with Genitive
+-tātis; as, cīvitās, aetās.
+Cīvitās usually has
+cīvitātium.
