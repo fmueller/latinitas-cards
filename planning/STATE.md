@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-12-26T18:27:16Z"
+updated_at: "2026-12-26T19:32:16Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
@@ -9,7 +9,7 @@ status_summary: blocked
 blockers:
     - 'T-291-approve-calibration-reference-and-evaluation: maintainer-only calibration approval: accept the exact T-290 reference, rights, evaluation criteria and judges, or record calibration as not evaluable'
 next_action: Select the next eligible task
-last_verification_result: pass for T-213-retain-checkpoints-and-valid-reviews-across at 2026-12-26T18:27:16Z
+last_verification_result: pass for T-213-retain-checkpoints-and-valid-reviews-across at 2026-12-26T19:32:16Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -35,7 +35,7 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-213-retain-checkpoints-and-valid-reviews-across at 2026-12-26T18:27:16Z
+- pass for T-213-retain-checkpoints-and-valid-reviews-across at 2026-12-26T19:32:16Z
 
 ## Next Action
 

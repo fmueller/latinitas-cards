@@ -6,7 +6,7 @@ priority: medium
 spec_ref: specs/v0.5.1.md#stable-checkpoint-location
 dependencies:
     - T-212-hide-withheld-morphology-through-persisted
-updated_at: "2026-12-26T18:27:16Z"
+updated_at: "2026-12-26T19:32:16Z"
 ---
 
 # T-213-retain-checkpoints-and-valid-reviews-across Retain checkpoints and valid reviews across package renames
@@ -137,6 +137,31 @@ Tests of the follow-up, all on its final code:
 - 676 commands without streams gave the same files, output and exit codes as before T-213.
 - With a limit of one second, a child that never ends failed the test after 1.01 seconds.
 
+### Second follow-up
+
+The check of the first follow-up found no blocker. This commit fixes its small points and adds the maintainer's
+later decision:
+
+- A `*.streams` directory without its profile is also found in `.latinitas` next to the input.
+- `streams recover` checks the folders before the first change and names one that it cannot open, list or change.
+- Outputs refuse the lock file of a `*.streams` directory. A damaged state file gets one complete command for
+  each way on. The guide lists a moved profile with a link at its old place as not detected.
+
+Review at tier medium: a general reviewer and one for recovery, who also checked the fixes. Fixed: recovery
+refused a folder that only held a staged file, a full disk was reported without the folder, one guide sentence
+was wrong, and some rules had no test. Not taken, all from before this commit: raw errors for a closed stream
+directory, misleading advice for a closed `backup` folder, and hidden staged files that can stay in an output
+folder after an error or a kill.
+
+Tests on the final code:
+
+- `ruff check` and `mypy` (312 files) passed.
+- 28 affected test files and all E2E files passed (1257 tests). The slow grammar pipeline and presentation files
+  were left out, because this commit does not change what they use. The full suite is
+  left to CI.
+- `source_streams_test.py` has 116 tests now and also passed with terminal colours on. No test was removed.
+- 676 commands without streams gave the same files, output and exit codes as before T-213.
+
 ### Review
 
 Risk tier high: a coordinator, four specialists, three verifiers and a verifier of the outcome, who also
@@ -153,8 +178,9 @@ lock. No required finding is open.
   already lists them.
 - `pipeline export` and `setup` can create an absent file, such as `pending.json`, in a stream if a user names
   that path.
-- A moved profile is not detected if its streams directory does not lie next to the input, as with the
-  default `.latinitas/profile.json`. The amendment does not cover this case, and the guide says so.
+- A moved profile is not detected if its streams directory lies in none of the searched folders (that of the
+  profile, that of the input and `.latinitas` in the latter), if such a folder cannot be opened, if the original
+  profile was copied and still exists, or if a link to it stays at the old place. The guide lists these cases.
 - If a project is moved while a write is pending, `streams recover` names a CSV that this write was the first
   to create but does not remove it, because the contract counts a missing new file as removed.
 - A stream directory that was renamed by hand is not recognised if `stream.json` is lost and no command has
@@ -167,3 +193,4 @@ lock. No required finding is open.
 - Power loss, macOS and network file systems were not tested.
 - 2026-12-26T14:51:04Z: verification pass
 - 2026-12-26T18:27:16Z: verification pass
+- 2026-12-26T19:32:16Z: verification pass

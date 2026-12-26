@@ -24,6 +24,7 @@ from .source_streams import (
     KINDS,
     PENDING_FILE,
     STREAM_FILE,
+    STREAMS_LOCK,
     ConfirmedSource,
     Disposition,
     MigratedFile,
@@ -359,7 +360,7 @@ def apply_plan(request: Request, plan: Plan) -> None:
     """Write the plan if it still holds under the locks."""
     root = plan.directory.parent
     root.mkdir(exist_ok=True)
-    with file_lock(root / ".lock"), nullcontext() if plan.stream is None else plan.stream.locked():
+    with file_lock(root / STREAMS_LOCK), nullcontext() if plan.stream is None else plan.stream.locked():
         if make_plan(request) != plan:
             raise changed_meanwhile()
         if plan.stream is not None:

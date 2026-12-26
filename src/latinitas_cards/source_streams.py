@@ -44,6 +44,8 @@ type Disposition = Literal["adopted", "replaced", "ignored"]
 KINDS: tuple[StateKind, ...] = ("checkpoint", "nominal-checkpoint", "claims")
 LAYOUTS = {"checkpoint": VERB_CHECKPOINT, "nominal-checkpoint": NOMINAL_CHECKPOINT}
 STREAM_FILE, PENDING_FILE, BACKUP_DIRECTORY = "stream.json", "pending.json", "backup"
+# Lies in the ``*.streams`` directory itself, next to the streams.
+STREAMS_LOCK = ".lock"
 _SUFFIX = ".streams"
 ID_PREFIX = "stream-"
 _GENERATED_ID = re.compile(rf"{ID_PREFIX}[0-9a-f]{{32}}")
@@ -195,12 +197,25 @@ def containing_stream(path: Path) -> Path | None:
     return next((folder.resolve() for folder in _folders_on_the_way(path) if found(folder)), None)
 
 
+def _is_streams_lock(path: Path) -> bool:
+    """Whether this is the lock of a ``*.streams`` directory, which can have another name behind a link."""
+
+    def holds_streams(folder: Path) -> bool:
+        if folder.name.endswith(_SUFFIX):
+            return True
+        with suppress(OSError):
+            return any(_GENERATED_ID.fullmatch(child.name) for child in folder.iterdir())
+        return False
+
+    return any(p.name == STREAMS_LOCK and holds_streams(p.parent) for p in (path.absolute(), path.resolve()))
+
+
 def leads_to_streams(path: Path) -> bool:
     """Whether a path lies in a stream directory or is a link to one, which a writer would replace.
 
     The target of the link can be out of reach for a while, for example on a disk that is not mounted.
     """
-    if containing_stream(path) is not None:
+    if containing_stream(path) is not None or _is_streams_lock(path):
         return True
     if not os.path.islink(path) or os.path.isfile(path):
         return False
@@ -368,6 +383,14 @@ def _folder_missing(target: Path) -> StreamError:
     )
 
 
+def _folder_restricted(folder: Path, target: Path) -> StreamError:
+    return StreamError(
+        "stream_recovery_conflict",
+        f"The folder {folder} cannot be opened, listed or changed, so {target} cannot be put back or removed, and "
+        "nothing was changed. Restore the access to that folder and repeat the command.",
+    )
+
+
 def recover(directory: Path) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
     """Put back every file of an interrupted write; checks all of them before it changes one.
 
@@ -395,6 +418,8 @@ def recover(directory: Path) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
                 raise _folder_missing(target)
             not_found.append(target)
             continue
+        if not os.access(target.parent, os.X_OK):
+            raise _folder_restricted(target.parent, target)
         try:
             current = file_sha256(target)
         except OSError:
@@ -422,15 +447,29 @@ def recover(directory: Path) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
                 "Restore one of the two files from a backup of your own and repeat the command.",
             )
         restored[target], modes[target] = content, backup.stat().st_mode & 0o777
-    for target, payload in restored.items():
-        if payload is None:
-            _remove(target)
-        else:
-            _replace(stage(target, payload, modes[target]), target)
-    for entry in pending.files:
-        if entry.staged is not None:
-            (directory / entry.staged).unlink(missing_ok=True)
-    _remove(directory / PENDING_FILE)
+    left = [directory / entry.staged for entry in pending.files if entry.staged is not None]
+    # To flush a folder, it must be readable too. A folder that only has a staged file left is not flushed.
+    flushed = dict.fromkeys((*restored, directory / PENDING_FILE), os.R_OK | os.W_OK | os.X_OK)
+    for path, access in (flushed | dict.fromkeys(filter(os.path.lexists, left), os.W_OK | os.X_OK)).items():
+        if not os.access(path.parent, access):
+            raise _folder_restricted(path.parent, path)
+    path = directory
+    try:
+        for path, payload in restored.items():
+            if payload is None:
+                _remove(path)
+            else:
+                _replace(stage(path, payload, modes[path]), path)
+        for path in left:
+            path.unlink(missing_ok=True)
+        path = directory / PENDING_FILE
+        _remove(path)
+    except OSError as error:
+        raise StreamError(
+            "stream_recovery_conflict",
+            f"The recovery could not be finished in the folder {path.parent}: {error}. Make sure that this folder can "
+            "be changed and has free space, and repeat the command. It restores what is left.",
+        ) from error
     _discard_leftovers(directory)
     return tuple(restored), tuple(not_found)
 
@@ -585,22 +624,24 @@ def own_streams(profile_path: Path) -> tuple[Stream, ...]:
     return tuple(load_stream(directory) for directory in found)
 
 
-def _neighbouring_directories(*files: Path) -> tuple[Path, ...]:
-    """Every ``*.streams`` directory next to the profile or another file, also those of other profiles."""
-    folders: dict[Path, Path] = {}
-    for file in files:
-        for path in link_chain(file):
-            folders.setdefault(path.parent.resolve(), path.parent)
-    return tuple(d for folder in folders.values() for d in sorted(folder.glob(f"*{_SUFFIX}")) if os.path.isdir(d))
+def _directories_in(folders: Iterable[Path]) -> tuple[Path, ...]:
+    """Every ``*.streams`` directory in these folders, of any profile."""
+    unique: dict[Path, Path] = {}
+    for folder in folders:
+        unique.setdefault(folder.resolve(), folder)
+    return tuple(d for folder in unique.values() for d in sorted(folder.glob(f"*{_SUFFIX}")) if os.path.isdir(d))
 
 
 def orphaned_directories(profile_path: Path, *sources: Path) -> tuple[Path, ...]:
     """The ``*.streams`` directories next to the profile or an input whose own profile file no longer exists.
 
-    A profile that was moved alone leaves its directory behind, which can lie next to the input.
+    A profile that was moved alone leaves its directory behind, which can lie next to the input or, because
+    ``setup`` saves a profile there by default, in a ``.latinitas`` folder next to the input.
     """
     own = {directory.resolve() for directory in streams_directories(profile_path)}
-    found = _neighbouring_directories(profile_path, *sources)
+    folders = [path.parent for file in (profile_path, *sources) for path in link_chain(file)]
+    folders += [path.parent / ".latinitas" for source in sources for path in link_chain(source)]
+    found = _directories_in(folders)
     return tuple(d for d in found if not os.path.exists(profile_of(d)) and d.resolve() not in own)
 
 
@@ -871,12 +912,12 @@ def stored_problem(stream: Stream, kind: StateKind) -> StreamError | None:
         return None
     # Another damaged file would stop a command that names only this one.
     named = [k for k in KINDS if k == kind or (os.path.lexists(stream.file(k)) and _damage(stream, k) is not None)]
-    kinds = " ".join(named)
     combined = " The two options can be combined, each with its own files." if len(named) > 1 else ""
     return StreamError(
         problem.code,
-        f"{problem.message} Run {stream.confirm_command('FILE')} with --replace-state {kinds} to copy good files that "
-        f"lie next to FILE, usually the adopted original, or with --without-state {kinds} to continue without them."
+        f"{problem.message} To copy good files, run {stream.confirm_command('FILE', '--replace-state', *named)}. FILE "
+        "is the export that they lie next to, usually the adopted original. To continue without them, run "
+        f"{stream.confirm_command('FILE', '--without-state', *named)}. FILE is then any export of this stream."
         f"{combined}",
         problem.path,
     )
@@ -940,11 +981,11 @@ def decision_file(source: Path, stream: Stream | None) -> Path:
 def stream_files(profile_path: Path) -> Collection[Path]:
     """Every file of every stream next to the profile, also those that do not exist yet or of other profiles."""
     files: dict[Path, None] = {}
-    for directory in _neighbouring_directories(profile_path):
+    for directory in _directories_in(path.parent for path in link_chain(profile_path)):
         # The own directory was read before. One of another profile that cannot be read must not stop this run.
         with suppress(PermissionError):
             for stream in filter(_is_stream, stream_directories(directory)):
-                files[directory / ".lock"] = None
+                files[directory / STREAMS_LOCK] = None
                 files |= dict.fromkeys(path for path in stream.rglob("*") if not path.is_dir())
                 names = (STREAM_FILE, PENDING_FILE, *(f"{kind}.json" for kind in KINDS))
                 files |= dict.fromkeys(stream / f"{name}{end}" for name in names for end in ("", ".lock"))

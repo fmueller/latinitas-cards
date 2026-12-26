@@ -47,14 +47,19 @@ next to an export. `generate`, `preview --report-csv` and `claims export-review`
 write into a stream directory, also into that of another profile.
 
 **If you move the profile to another folder, move its `*.streams` directory with it.** If you
-forget it and the directory lies next to the export, commands that read the export stop with
-`stream_profile_missing` and say where to move it. **Nothing is detected in these cases, and
-rejections stored only in the streams stop counting without a message:**
+forget it and the directory lies next to the export, or in a `.latinitas` folder there, commands
+that read the export stop with `stream_profile_missing` and say where to move it. **Nothing is
+detected in these cases, and rejections stored only in the streams stop counting without a
+message:**
 
-- The directory does not lie next to the export, for example because the profile was in the
-  default place `.latinitas/profile.json`.
+- The directory lies in none of these folders: that of the profile, that of the export, and a
+  `.latinitas` folder next to the export. Or one of these folders cannot be opened.
 - You moved the export too.
 - You copied the profile, and the original still exists.
+- You left a link to the profile at its old place, and use the new path. Move the `*.streams`
+  directory next to the profile too, and match its name if you renamed the profile. Both paths then
+  find the streams. Or keep using the old path. If you already exported with the new path, commands
+  first ask what to do with the files next to the export, which lack decisions kept in the streams.
 
 If you rename the profile, rename the directory to match, before you start a new stream. Until
 then, runs with sources of its streams stop with `stream_profile_missing`, because rejections
@@ -105,9 +110,9 @@ step.
 | --- | --- |
 | `source_stream_unconfirmed` | Run `streams confirm` for this file |
 | `source_stream_conflict` | The file, scope or name already belongs to a stream, or the profile changed. The message says whether to use `--continue`, another name or `--new` |
-| `stream_profile_missing` | A `*.streams` directory next to the profile or the export has no profile. Rename or move it to match the profile, or restore the old name or place of the profile. If the profile already has a directory, move the `stream-…` directories into it; if they are links, create new links there. If several directories are named, one can be an old copy: keep the current one |
+| `stream_profile_missing` | A `*.streams` directory next to the profile or the export, or in a `.latinitas` folder next to the export, has no profile. Rename or move it to match the profile, or restore the old name or place of the profile. If the profile already has a directory, move the `stream-…` directories into it; if they are links, create new links there. If several directories are named, one can be an old copy: keep the current one |
 | `stream_incomplete` | A write was interrupted: run `streams recover`, then repeat the command |
-| `stream_recovery_conflict` | A file changed after the interruption: move the named file away, then recover again. If a folder is missing or closed, see [below](#if-the-project-was-moved-or-copied) |
+| `stream_recovery_conflict` | A file changed after the interruption: move the named file away, then recover again. If a folder is missing, closed or read-only, see [below](#if-the-project-was-moved-or-copied) |
 | `stream_corrupt` | Restore `stream.json` from a backup |
 | `stream_state_differs` | The stream already has another file: use `--replace-state` or `--ignore-adjacent-state` |
 | `checkpoint_conflict`, `review_state_conflict` | Choose what happens to the file next to the export |
@@ -149,7 +154,7 @@ An interrupted write records full paths for files outside the stream directory. 
 - **Moved or renamed:** if a file has to be restored in a folder that no longer exists,
   `streams recover` stops and names the folder. Move the project back, recover there, and then
   move it again. If you deleted only an output folder, create it again and repeat the command.
-  If a folder cannot be opened, restore the access to it.
+  If a folder is closed or read-only, restore the access to it and repeat the command.
   If the interrupted export was the first to create a CSV, recovery only says that it could not
   check that file. Do not import it from the moved project; repeat the export.
 - **Copied:** do not run `streams recover` in the copy. It changes the generated CSV files and
