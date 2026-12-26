@@ -36,6 +36,12 @@ approved source-stream authority and v0.5.0 adapters. Own export-state consumers
   profile cannot be read, or when an input covered by a `stream` mandate matches no
   stream. A temporary stream fault must not put exported notes on the permanent
   manual-action list. Do this without editing the delegated rule module.
+- Two safeguards that the maintainer, Felix Müller, added on 2026-12-26. He answered "Yes to both
+  as recommended" in the [loop thread](https://ampcode.com/threads/T-01a2a44a-a72c-759d-9d58-ce95d886744a).
+  An agent recorded this decision; it did not make it. The amendments in section 11 of the contract
+  have the rules:
+  - A `*.streams` directory without its profile is also found in the folder of the input.
+  - A warning appears when a checkpoint option names a file other than the stream's own.
 
 ## Verification Notes
 
