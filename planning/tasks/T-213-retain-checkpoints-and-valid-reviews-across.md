@@ -40,7 +40,8 @@ approved source-stream authority and v0.5.0 adapters. Own export-state consumers
   as recommended" in the [loop thread](https://ampcode.com/threads/T-01a2a44a-a72c-759d-9d58-ce95d886744a).
   An agent recorded this decision; it did not make it. The amendments in section 11 of the contract
   have the rules:
-  - A `*.streams` directory without its profile is also found in the folder of the input.
+  - A `*.streams` directory without its profile is also found in the folder of the input. Later that day he
+    answered "Yes, also look in .latinitas/ as recommended", so a `.latinitas` folder there counts too.
   - A warning appears when a checkpoint option names a file other than the stream's own.
 
 ## Verification Notes
