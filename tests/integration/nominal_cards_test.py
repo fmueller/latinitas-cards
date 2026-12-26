@@ -14,6 +14,7 @@ from skip_report_test import Note, package
 from typer.testing import CliRunner
 from verb_parsing_test import cli, record
 
+from latinitas_cards import claim_review, nominal_forms
 from latinitas_cards.checkpoint import PriorExportCheckpoint
 from latinitas_cards.cli import app
 from latinitas_cards.generation import generate_learning_object_notes
@@ -211,6 +212,66 @@ def test_without_the_new_parsing_nothing_is_separated_or_guessed(entry: str, cod
     with pytest.raises(RefusedEntry) as refused:
         read_nominal_entry(entry, "noun", profile(settings={}).principal_parts)
     assert refused.value.code == code
+
+
+@pytest.mark.parametrize(
+    ("entry", "roles"),
+    [
+        ("manus, manūs f.", ("nominative_singular", "genitive_singular", "gender")),
+        ("īnsula, īnsulæ f.", ("nominative_singular", "genitive_singular", "gender")),
+        ("mare, maria n.", ("nominative_singular", "nominative_plural", "gender")),
+        ("ars, artēs f.", ("nominative_singular", "nominative_plural", "gender")),
+        ("cīvis, cīvēs c.", ("nominative_singular", "nominative_plural", "gender")),
+        (
+            "locus, loca m. (Gen. Pl. locōrum)",
+            ("nominative_singular", "nominative_plural", "gender", "genitive_plural"),
+        ),
+        # Without a long vowel, only the shared stem shows that the second form is no genitive.
+        ("līberī, līberis m.", None),
+        ("Athenae, Athenis f.", None),
+        # A second form that is spelled like the first one shows no plural.
+        ("aedēs, aedēs f.", None),
+        ("turris, turrīs f.", None),
+        ("Samnīs, Samnītīs m.", None),
+        # A decomposed macron is the same long vowel.
+        ("locus, loci\u0304s m.", None),
+        ("lampas, lampada f.", None),
+        ("locus, locōs m.", None),
+    ],
+)
+def test_the_second_form_of_a_noun_is_named_only_if_its_ending_shows_it(
+    entry: str, roles: tuple[str, ...] | None
+) -> None:
+    layout = profile().principal_parts
+    if roles is None:
+        with pytest.raises(RefusedEntry, match="nominal_form_mismatch"):
+            read_nominal_entry(entry, "noun", layout)
+    else:
+        assert tuple(read_nominal_entry(entry, "noun", layout).by_role) == roles
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        # Each pair or triple has accepted endings, but not of one word in one number.
+        "locuplēs, locuplēta",
+        "fortior, formōsius",
+        "fortior, fortunātiōris",
+        "fortis, fortissime",
+        "fortius, fortis",
+        "bonus, bona, bonitātum",
+        "pulcher, pulchra, pulcherum",
+        "ācer, ācris, ācrius",
+        # These second forms are plurals.
+        "pauci, paucis",
+        "fēlīx, fēlīcīs",
+        "facile, facilīs",
+        "omnēs, omnīs",
+    ],
+)
+def test_adjective_forms_that_do_not_belong_together_are_refused(entry: str) -> None:
+    with pytest.raises(RefusedEntry, match="ambiguous_termination"):
+        read_nominal_entry(entry, "adjective", profile().principal_parts)
 
 
 def test_every_form_makes_its_cards_with_labels_that_never_claim_a_singular(tmp_path: Path) -> None:
@@ -552,6 +613,24 @@ def test_nominal_rejections_survive_new_class_evidence_but_not_another_class(tmp
     assert (states["partis"], stale) == ("withheld", 0)
     source.write_text(source.read_text().replace("Substantiv", "Adjektiv").replace("partis f.", "partis"))
     assert listed_claims(source, saved)[1] == 1
+
+
+def test_a_decision_for_an_old_label_never_counts_for_the_new_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source, saved = write_deck(tmp_path, [("locus, loca m.", "Substantiv"), NOUNS[0]])
+    with monkeypatch.context() as earlier:
+        # An earlier version read every second form as a genitive.
+        earlier.setattr(nominal_forms, "_noun_roles", lambda *_: ("nominative_singular", "genitive_singular"))
+        generate(source, saved, "--approve-scope", "--approve-fresh-nominal-import")
+        record(source, saved, {"loca": "accepted", "īnsulae": "accepted"})
+        assert listed_claims(source, saved)[0]["loca"] == "accepted"
+    claim_review._nominal_reading.cache_clear()
+    states, _ = listed_claims(source, saved)
+    assert (states["loca"], states["īnsulae"]) == ("open", "accepted")
+    # The exported card with the old label is lost, so the note waits.
+    assert "nominal_completion:genitive_singular" in generate(source, saved)
+    assert set(cards(source)) == {"īnsula"}
 
 
 def test_the_class_evidence_stored_in_a_label_claim_is_only_the_class(tmp_path: Path) -> None:

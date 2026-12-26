@@ -487,7 +487,7 @@ def _unblocked_dictionary_form(entry: NominalEntry, withheld: set[str]) -> str:
     shown = {role: _escape_text(form) for role, form in entry.by_role.items() if role not in withheld}
     gender = shown.pop("gender", "")
     genitive_plural = ""
-    plural_only = "nominative_plural" in entry.by_role
+    plural_only = next(iter(entry.by_role)) == "nominative_plural"
     if not plural_only and "genitive_plural" in shown:
         genitive_plural = f"(Gen. Pl. {shown.pop('genitive_plural')})"
     pieces = (", ".join(shown.values()), gender, genitive_plural, "(Pl.)" * plural_only)

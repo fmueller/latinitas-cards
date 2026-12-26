@@ -7,7 +7,8 @@ or abbreviated form refuses the whole note, because completing it would invent a
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+import unicodedata
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -139,7 +140,7 @@ def read_nominal_entry(raw: str, word_class: NominalClass, layout: PrincipalPart
             raise RefusedEntry("ambiguous_pipe", form)
         if not is_word(form) or ("|" in form and not layout.compound_pipes):
             raise RefusedEntry("nominal_form_mismatch", whole.text)
-    roles = _adjective_roles(forms) if word_class == "adjective" else _noun_roles(forms, plural_only)
+    roles = _adjective_roles(forms) if word_class == "adjective" else _noun_roles(forms, gender, plural_only)
     if roles is None:
         ambiguous = word_class == "adjective" and len(forms) in (2, 3)
         raise RefusedEntry("ambiguous_termination" if ambiguous else "nominal_form_mismatch", whole.text)
@@ -186,27 +187,74 @@ def _refuse_abbreviations(forms: list[str]) -> None:
             raise RefusedEntry("abbreviated_form", form)
 
 
-def _noun_roles(forms: list[str], plural_only: bool) -> tuple[str, ...] | None:
-    if len(forms) != 2 or _comparable(forms[1]).endswith("um") is not plural_only:
+def _noun_roles(forms: list[str], gender: str | None, plural_only: bool) -> tuple[str, ...] | None:
+    if len(forms) != 2:
         return None
-    return ("nominative_plural", "genitive_plural") if plural_only else ("nominative_singular", "genitive_singular")
+    first, second = (_comparable(form).replace("æ", "ae") for form in forms)
+    if plural_only:
+        return ("nominative_plural", "genitive_plural") if second.endswith("um") else None
+    # A dative or ablative plural, which has no role: castra, castrīs.
+    written = _with_macrons(forms[1])
+    if (written.endswith("īs") and written != _with_macrons(forms[0])) or any(
+        _share_stem((first, second), (ending, "is")) for ending in ("a", "ae", "i")
+    ):
+        return None
+    if second.endswith(("ae", "i", "is", "us")) or (first.endswith("e") and second.endswith("es")):
+        return "nominative_singular", "genitive_singular"
+    plural = (second.endswith("a") and gender in ("m.", "n.")) or (
+        second.endswith("es") and gender in ("m.", "f.", "c.")
+    )
+    return ("nominative_singular", "nominative_plural") if plural and first != second else None
 
 
 def _adjective_roles(forms: list[str]) -> tuple[str, ...] | None:
-    texts = [_comparable(form) for form in forms]
+    texts = [_comparable(form).replace("æ", "ae") for form in forms]
     if len(texts) == 3:
-        first, second, third = texts
-        if (first.endswith(("us", "er")) and second.endswith("a") and third.endswith("um")) or (
-            first.endswith("er") and second.endswith("is") and third.endswith("e")
+        first = texts[0]
+        regular = _share_stem(texts, ("us", "a", "um")) or _share_stem(texts, ("i", "ae", "a"))
+        # The stem of the other two forms may drop the e: miser, misera and pulcher, pulchra.
+        if regular or (
+            first.endswith("er")
+            and any(
+                texts[1:] in ([f"{stem}a", f"{stem}um"], [f"{stem}is", f"{stem}e"])
+                for stem in (first, f"{first[:-2]}r")
+            )
         ):
             return "masculine", "feminine", "neuter"
-    if len(texts) == 2:
+    if len(texts) == 2 and not _with_macrons(forms[1]).endswith("īs"):
         first, second = texts
-        if first.endswith("is") and second.endswith("e"):
+        if first.endswith(("ior", "ius")) or first in ("minor", "minus"):
+            stem = first[:-2]
+            gender = "masculine_feminine" if first.endswith("or") else "neuter"
+            if second == f"{stem}oris":
+                return gender, "genitive_singular"
+            if gender == "masculine_feminine" and second == f"{stem}us":
+                return gender, "neuter"
+            return None
+        if any(_share_stem(texts, endings) for endings in (("is", "e"), ("es", "ia"), ("es", "a"))):
             return "masculine_feminine", "neuter"
-        if not first.endswith(("er", "is", "ior")) and first not in ("minor", "plus") and second.endswith("is"):
+        if _share_stem(texts, ("e", "is")):
+            return "neuter", "genitive_singular"
+        if (
+            second.endswith("is")
+            and not first.endswith(("a", "e", "i", "o", "u", "y", "er", "is"))
+            and first != "plus"
+            and not _share_stem(texts, ("es", "is"))
+        ):
             return "all_genders", "genitive_singular"
     return None
+
+
+def _share_stem(texts: Sequence[str], endings: Sequence[str]) -> bool:
+    """Whether the forms have these endings and are equal without them."""
+    pairs = tuple(zip(texts, endings, strict=True))
+    return all(text.endswith(ending) for text, ending in pairs) and (
+        len({text.removesuffix(ending) for text, ending in pairs}) == 1
+    )
+
+
+def _with_macrons(form: str) -> str:
+    return unicodedata.normalize("NFC", form.replace("|", "")).casefold()
 
 
 def _comparable(form: str) -> str:

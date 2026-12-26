@@ -1,12 +1,12 @@
 ---
 id: T-305-read-more-noun-and-adjective-entries
 title: Read more noun and adjective entries correctly
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.1.md#nominal-lexical-forms
 dependencies:
     - T-213-retain-checkpoints-and-valid-reviews-across
-updated_at: "2026-12-26T12:58:25Z"
+updated_at: "2026-12-26T20:54:50Z"
 ---
 
 # T-305-read-more-noun-and-adjective-entries Read more noun and adjective entries correctly
@@ -82,3 +82,74 @@ to CI, as the loop does.
   agent recorded this decision; it did not make it.
 - The loop wrote the ending rules above from the examples he approved. He has not seen the rules
   themselves. If one of them contradicts an example or refuses a common correct entry, report it.
+
+### What changed
+
+- `_noun_roles` and `_adjective_roles` in `nominal_forms.py` follow the rules above. All entries of
+  the first table are read, and all of the second are refused.
+- `Dictionary Form` adds `(Pl.)` only if the first form is the nominative plural.
+- Section 5 of the contract follows the rules. In `nominal-layout.json`, `maior, maiōris`,
+  `minor, minōris` and `paucī, paucae, pauca` left the withheld cases; 23 valid and 9 withheld
+  cases are new. Nothing else in the contract or its examples changed.
+
+### Choices where the rules leave room
+
+- `æ` counts as `ae`. Otherwise `īnsula, īnsulæ f.`, which T-209 reads correctly, would be refused.
+- Two adjective forms are refused whenever the second is written with `-īs`, not only after a consonant.
+- `-is, -e` needs the same stem, so `fortis, fortissime` is refused. T-209 called it a neuter.
+- A first form in `-ius` is never "all genders", and `plūs, plūris` stays refused.
+- `(Gen. Pl. …)` may stand next to a nominative plural.
+
+### For the maintainer
+
+The rules were followed, not bent, in these cases:
+
+- **T-209 read these correctly, and they are now refused:** `Iēsūs, Iēsū m.`, `cornū, cornū n.`,
+  Greek genitives such as `Orpheus, Orpheos m.` and `poēsis, poēseōs f.`, `sināpi, sināpis n.`,
+  `impūbēs, impūbis`, `vis, vīs f.` and `dexter, dextera, dextrum`. "Every other second form is
+  refused" and the rules on equal stems contradict "all entries that T-209 labels correctly keep
+  their roles".
+- **Still labelled wrongly, as before:** `major, majōris` and `majus, majōris` (the rules name only
+  `i`), `dux, ducibus m.`, `locus, locis m.`, `mōrēs, mōris m.`, `locī, loca m.` and `bonus, bonis`.
+  `āēr, āera m.` was a genitive and is now a nominative plural; both are wrong.
+- Decision D5 in section 1 of the contract still says that comparatives and plural adjectives stay
+  withheld. That section is frozen.
+
+### A deck that was already exported
+
+- A note such as `locus, loca m.` waits, because its genitive cards are gone. `generate` lists it
+  under "Card eligibility reviews" as `withheld` with the lost card keys.
+  `--approve-fresh-nominal-import` does not release it while the checkpoint is valid. A note that is
+  now refused is listed as `absent`.
+- Decisions on the changed label never count for the new one. On a plain entry, decisions on its
+  other roles lapse too, also rejections. They are reported as stale.
+- The stale message advises to restore the earlier setting, which does not help after an upgrade.
+  The text is older than this task and was left alone.
+
+### Checks
+
+- T-209, a separate reader of the rules and the final code were compared on 48,014 entries, 450 of
+  them real words with hand-written labels. The reader and the code never differ. The review wrote
+  another reader and found no difference on 534,750 generated entries.
+- 284 entries whose roles stay, with 268 recorded decisions, gave the same files and claims with
+  both versions, and so did a profile without `nominal`.
+- Tests on the final code of the commit that completes this task: `ruff check` and `mypy` (312
+  files), and 44 targets (1586 tests): the changed files, tests of the edited modules and their
+  users, `interaction_test.py`, `corpus_output_test.py` and all E2E tests with the golden replays.
+  The two changed test files also passed with terminal colours on (173 tests). After the last
+  documentation edits, the contract and guide tests passed again (177 tests).
+- The full suite is left to CI and has not passed locally. Left out as slow and not expected to be
+  affected: adaptive preparation, recipes and runtime, grammar pipeline, delegated review, hosted
+  agent and correction, providers and CLTK resolution.
+- Cards were rendered in German and English, front and back: `locus, loca m.`,
+  `fortior, fortius` and `paucī, paucae, pauca`, and `locus` with its plural withheld in `neutral`
+  and `hide`. The captures were inspected. Import into Anki was not tested.
+- `comment-hygiene` did not run, because `uncomment` is not installed.
+
+### Review
+
+Risk tier high: a coordinator, four specialists and one independent challenge. No finding was
+blocking. Fixed: `æ`, three unclear sentences in the guide and the contract, missing tests, and two
+tests that could not fail for their reason. Twelve deliberate errors in the rules now each fail a
+test. The entries under "For the maintainer" were reported and not changed.
+- 2026-12-26T20:54:50Z: verification pass

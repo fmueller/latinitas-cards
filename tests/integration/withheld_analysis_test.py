@@ -98,15 +98,19 @@ ROWS = [
     ("urbs, urbis f. (Gen. Pl. urbium)", "Substantiv"),
     ("īnsula, īnsulae f.", "Substantiv"),
     ("castra, castrōrum n. (Pl.)", "Substantiv"),
+    ("locus, loca m.", "Substantiv"),
+    ("mōs, mōrēs m.", "Substantiv"),
     ("ācer, ācris, ācre", "Adjektiv"),
     ("fēlīx, fēlīcis", "Adjektiv"),
 ]
-REJECTED = ("partis", "urbium", "īnsula", "n.", "ācris")
+REJECTED = ("partis", "urbium", "īnsula", "n.", "loca", "mōs", "ācris")
 WITHOUT_BLOCKED = {
     "pars": "pars f. (Gen. Pl. partium)",
     "urbs": "urbs, urbis f.",
     "īnsula": "īnsulae f.",
     "castra": "castra, castrōrum (Pl.)",
+    "locus": "locus m.",
+    "mōs": "mōrēs m.",
     "ācer": "ācer, ācre",
     "fēlīx": "fēlīx, fēlīcis",
 }
@@ -150,7 +154,10 @@ def test_the_mode_changes_only_what_answers_and_forms_say(tmp_path: Path, langua
 
     for name, registry in REGISTRIES.items():
         default = exports["placeholders"][name]
-        assert len(default) == (2 if name == "verbs.csv" else 6)
+        assert len(default) == (2 if name == "verbs.csv" else 8)
+        if name == "verbs.nominal.csv":
+            marked = {lemma for lemma, row in default.items() if "(Pl.)" in " ".join(visible(row["Dictionary Form"]))}
+            assert marked == {"castra"}
         for mode in ("neutral", "hide"):
             assert exports[mode][name].keys() == default.keys()
             for lemma, row in exports[mode][name].items():

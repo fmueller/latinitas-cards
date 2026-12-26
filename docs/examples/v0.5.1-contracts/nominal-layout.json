@@ -441,6 +441,269 @@
     "all_genders": "memor",
     "genitive_singular": "memoris"
    }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "locus, loca m.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "locus",
+    "nominative_plural": "loca",
+    "gender": "m."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "vās, vāsa n.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "vās",
+    "nominative_plural": "vāsa",
+    "gender": "n."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "mōs, mōrēs m.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "mōs",
+    "nominative_plural": "mōrēs",
+    "gender": "m."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "Circē, Circēs f.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "Circē",
+    "genitive_singular": "Circēs",
+    "gender": "f."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "poēma, poēmatis n.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "poēma",
+    "genitive_singular": "poēmatis",
+    "gender": "n."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "turris, turris f.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "turris",
+    "genitive_singular": "turris",
+    "gender": "f."
+   },
+   "recognition": []
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "maius, maiōris",
+   "class": "adjective",
+   "roles": {
+    "neuter": "maius",
+    "genitive_singular": "maiōris"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "minus, minōris",
+   "class": "adjective",
+   "roles": {
+    "neuter": "minus",
+    "genitive_singular": "minōris"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "facile, facilis",
+   "class": "adjective",
+   "roles": {
+    "neuter": "facile",
+    "genitive_singular": "facilis"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "fortior, fortius",
+   "class": "adjective",
+   "roles": {
+    "masculine_feminine": "fortior",
+    "neuter": "fortius"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "maior, maius",
+   "class": "adjective",
+   "roles": {
+    "masculine_feminine": "maior",
+    "neuter": "maius"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "minor, minus",
+   "class": "adjective",
+   "roles": {
+    "masculine_feminine": "minor",
+    "neuter": "minus"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "maior, maiōris",
+   "class": "adjective",
+   "roles": {
+    "masculine_feminine": "maior",
+    "genitive_singular": "maiōris"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "minor, minōris",
+   "class": "adjective",
+   "roles": {
+    "masculine_feminine": "minor",
+    "genitive_singular": "minōris"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "paucī, paucae, pauca",
+   "class": "adjective",
+   "roles": {
+    "masculine": "paucī",
+    "feminine": "paucae",
+    "neuter": "pauca"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "omnēs, omnia",
+   "class": "adjective",
+   "roles": {
+    "masculine_feminine": "omnēs",
+    "neuter": "omnia"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "trēs, tria",
+   "class": "adjective",
+   "roles": {
+    "masculine_feminine": "trēs",
+    "neuter": "tria"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "plūrēs, plūra",
+   "class": "adjective",
+   "roles": {
+    "masculine_feminine": "plūrēs",
+    "neuter": "plūra"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "miser, misera, miserum",
+   "class": "adjective",
+   "roles": {
+    "masculine": "miser",
+    "feminine": "misera",
+    "neuter": "miserum"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "pulcher, pulchra, pulchrum",
+   "class": "adjective",
+   "roles": {
+    "masculine": "pulcher",
+    "feminine": "pulchra",
+    "neuter": "pulchrum"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "vetus, veteris",
+   "class": "adjective",
+   "roles": {
+    "all_genders": "vetus",
+    "genitive_singular": "veteris"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "dīves, dīvitis",
+   "class": "adjective",
+   "roles": {
+    "all_genders": "dīves",
+    "genitive_singular": "dīvitis"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "locuplēs, locuplētis",
+   "class": "adjective",
+   "roles": {
+    "all_genders": "locuplēs",
+    "genitive_singular": "locuplētis"
+   }
   }
  ],
  "note_scope": [
@@ -618,14 +881,6 @@
    "text": "pars, partis f. (Gen. Pl. ium)"
   },
   {
-   "name": "comparative without its neuter",
-   "breaks": "ambiguous_termination",
-   "tags": [
-    "Adjektiv"
-   ],
-   "text": "maior, maiōris"
-  },
-  {
    "name": "plural-only noun without its mark",
    "breaks": "nominal_form_mismatch",
    "tags": [
@@ -664,14 +919,6 @@
     "Substantiv"
    ],
    "text": "deus, deī m. (dīvus)"
-  },
-  {
-   "name": "irregular comparative",
-   "breaks": "ambiguous_termination",
-   "tags": [
-    "Adjektiv"
-   ],
-   "text": "minor, minōris"
   },
   {
    "name": "neuter-only comparative",
@@ -730,14 +977,6 @@
    "text": "prūdēns, prūdentis, prūdenter"
   },
   {
-   "name": "plural adjective",
-   "breaks": "ambiguous_termination",
-   "tags": [
-    "Adjektiv"
-   ],
-   "text": "paucī, paucae, pauca"
-  },
-  {
    "name": "two words in one form",
    "breaks": "nominal_form_mismatch",
    "tags": [
@@ -752,6 +991,78 @@
     "Substantiv"
    ],
    "text": "īnsula, īnsulae"
+  },
+  {
+   "name": "accusative in second place",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "vīs, vim f."
+  },
+  {
+   "name": "accusative of an i-stem",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "sitis, sitim f."
+  },
+  {
+   "name": "dative or ablative of a plural-only noun",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "castra, castrīs n."
+  },
+  {
+   "name": "the same without macrons",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "castra, castris n."
+  },
+  {
+   "name": "dative or ablative of a masculine plural",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "līberī, līberīs m."
+  },
+  {
+   "name": "dative or ablative of a plural adjective",
+   "breaks": "ambiguous_termination",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "paucī, paucīs"
+  },
+  {
+   "name": "plural next to a singular",
+   "breaks": "ambiguous_termination",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "omnēs, omnis"
+  },
+  {
+   "name": "neuter plural next to a singular",
+   "breaks": "ambiguous_termination",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "omnia, omnis"
+  },
+  {
+   "name": "mixed cases and numbers",
+   "breaks": "ambiguous_termination",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "vetus, vetera, veterum"
   }
  ]
 }

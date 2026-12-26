@@ -45,8 +45,11 @@ verbs use. The gender stands on the same line as the last form.
 | `īnsula, īnsulae f.` | nominative singular, genitive singular, gender |
 | `pars, partis f. (Gen. Pl. partium)` | also the genitive plural |
 | `castra, castrōrum n. (Pl.)` | nominative plural, genitive plural, gender |
-| `aliēnus, aliēna, aliēnum` or `ācer, ācris, ācre` | masculine, feminine, neuter |
-| `fortis, forte` | masculine/feminine, neuter |
+| `locus, loca m.` or `mōs, mōrēs m.` | nominative singular, nominative plural, gender |
+| `aliēnus, aliēna, aliēnum`, `ācer, ācris, ācre` or `paucī, paucae, pauca` | masculine, feminine, neuter |
+| `fortis, forte`, `fortior, fortius` or `omnēs, omnia` | masculine/feminine, neuter |
+| `maior, maiōris` | masculine/feminine, genitive singular |
+| `maius, maiōris` or `facile, facilis` | neuter, genitive singular |
 | `fēlīx, fēlīcis` | all genders, genitive singular |
 
 Gender is `m.`, `f.`, `n.` or `c.`. Nothing is completed or guessed, so these entries are skipped:
@@ -54,17 +57,32 @@ Gender is `m.`, `f.`, `n.` or `c.`. Nothing is completed or guessed, so these en
 | Code | Example | What to do |
 | --- | --- | --- |
 | `abbreviated_form` | `bonus, -a, -um`, `īnsula, ae f.` | Write every form in full. |
-| `ambiguous_termination` | `ācer, ācris` | Add the third form, as in `ācer, ācris, ācre`. |
+| `ambiguous_termination` | `ācer, ācris`, `paucī, paucīs` | Write the forms of one row above, as in `ācer, ācris, ācre`. |
 | `nominal_form_mismatch` | `īnsula, īnsulae`, `castra, castrōrum n.` | Add the gender or the mark `(Pl.)`, and remove any other remark. |
+| `nominal_form_mismatch` | `vīs, vim f.`, `castra, castrīs n.` | Write the genitive or the nominative plural as the second form, and for a plural-only noun the genitive with `(Pl.)`. |
 | `ambiguous_annotation` (only with usage notes on) | `deus, deī m. (dīvus)` | Remove the remark or write it as a usage note. |
 | `unbalanced_parenthetical_note` (only with usage notes on) | `pars, partis f. (Gen. Pl. partium` | Add the missing parenthesis. |
 | `ambiguous_pipe` (only with compound pipes on) | `in \| sula, in \| sulae f.` | Write the pipe between two letters, or remove it. |
 | `missing_principal_parts` | an empty field | Write the entry into the principal-parts field. |
 
-Some correct entries are skipped too, such as `Iuppiter, Iovis m.`, `ōs, ōris n.`, `rēs pūblica`, the
-comparative `maior, maiōris` or the plural `paucī, paucae, pauca`. No setting releases them. With
+Some correct entries are skipped too, such as `Iuppiter, Iovis m.`, `ōs, ōris n.`, `rēs pūblica`,
+`pauper, pauperis`, `satur, satura, saturum`, `sināpi, sināpis n.`, `impūbēs, impūbis` or a genitive with
+another ending, as in `Iēsūs, Iēsū m.` and `Orpheus, Orpheos m.`. No setting releases them. With
 [usage notes](principal-part-parsing.md#usage-notes) on, markers such as `+ Gen.` are separated; without
 them, any remark other than `(Pl.)` and `(Gen. Pl. …)` skips the note.
+
+**Endings cannot show everything.** Check these entries yourself, because they get cards with a wrong label:
+
+| Entry | Read as | Why |
+| --- | --- | --- |
+| `dux, ducibus m.`, `locus, locis m.`, `urbs, urbī f.` | genitive singular | A dative or ablative can end like a genitive. `locīs` with its macron is skipped. |
+| `mōrēs, mōris m.` | nominative and genitive singular | `nūbēs, nūbis f.` looks the same and is correct. |
+| `locī, loca m.` | nominative singular and plural | The first form is not checked for its number. |
+| `āēr, āera m.` | nominative singular and plural | A Greek accusative can end like the plural in `locus, loca m.`. |
+| `major, majōris`, `majus, majōris` | all genders, genitive singular | Comparatives are known only with `i`. Write `maior`, `maius`. |
+| `bonus, bonis` | all genders, genitive singular | `vetus, veteris` has the same endings. `bonīs` is skipped. |
+| `pauper, paupera, pauperum` | masculine, feminine, neuter | The last two forms are plurals, but `miser, misera, miserum` looks the same. |
+| `ācris, ācre` | masculine/feminine, neuter | `ācris` is only feminine, but `fortis, forte` looks the same. |
 
 ## The cards
 
@@ -92,7 +110,9 @@ two terminations. See [withheld analysis](../README.md#withheld-analysis-on-answ
 
 If you already exported the note, the whole note leaves the CSV, and `--approve-fresh-nominal-import` does
 not release it while the checkpoint is valid. The same happens if you correct a noun to an adjective or the
-reverse. The meaning settings and the terminology apply as for verbs.
+reverse, or if a newer version gives an exported form another role or skips the entry. The cards in Anki
+then keep the old labels. Decisions on the changed roles no longer count, and you may have to repeat others
+on that note. The meaning settings and the terminology apply as for verbs.
 
 ## Export
 
