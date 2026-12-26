@@ -24,7 +24,7 @@ from .cards import (
 from .identity import derive_card_semantic_key
 from .nominal_forms import NOMINAL_ROLES, NominalEntry
 from .principal_relationships import PrincipalPartComparison
-from .profile import MorphologySettings
+from .profile import MorphologySettings, WithheldAnalysis
 from .terminology import card_text, gender_answer, role_label
 
 NOMINAL_LAYOUT = "nominal-v1"
@@ -111,6 +111,7 @@ def render_nominal_cards(
     meaning: str,
     morphology: MorphologySettings,
     language_tag: str,
+    withheld_analysis: WithheldAnalysis,
 ) -> tuple[RenderedCard, ...]:
     """Render every slot in registry order; a card that must not exist has no content at all."""
     withheld = {role.role for role in comparison.roles if role.status == "withheld"}
@@ -138,6 +139,7 @@ def render_nominal_cards(
             language_tag,
             lemma=entry.lemma,
             shown=shown,
+            withheld_analysis=withheld_analysis,
             heading="compare_nominal_forms",
         )
         prompt = "<br>".join((*lines, *gloss))

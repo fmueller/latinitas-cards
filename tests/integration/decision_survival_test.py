@@ -21,37 +21,22 @@ from latinitas_cards.claim_sidecar import (
 )
 from latinitas_cards.cli import app
 from latinitas_cards.principal_parts import parse_principal_part_value
-from latinitas_cards.profile import DeckProfile, PresentationSettings, PrincipalPartLayout
+from latinitas_cards.profile import DeckProfile
 from latinitas_cards.source_extraction import SourceExtraction, SourceHint
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "docs/examples/v0.5.1-contracts"
 CLAIM_GOLDENS = ROOT / "tests/fixtures/goldens/claims-v1"
-BASE: dict[str, Any] = json.loads((CONTRACT / "profile-settings.json").read_text())["base"]
+PROFILES: dict[str, Any] = json.loads((CONTRACT / "profile-settings.json").read_text())
+BASE, ALL_NEW = PROFILES["base"], PROFILES["all_new_settings"]
 VECTORS: dict[str, Any] = json.loads((CONTRACT / "decision-survival.json").read_text())
-# Keys of later tasks. A fingerprint ignores them, so the expected values hold without them.
-# Once a key has landed it is no longer left out, and the vectors then check that rule.
-LANDED = {*DeckProfile.model_fields, *PresentationSettings.model_fields, *PrincipalPartLayout.model_fields}
-LATER_KEYS = {
-    "usage_notes",
-    "compound_pipes",
-    "deponent_layouts",
-    "meaning_back",
-    "withheld_analysis",
-    "nominal",
-} - LANDED
 PARTS = {**BASE["principal_parts"], "pipe_alternatives": True, "trailing_poet_hint": True}
 EVIDENCE = (Evidence("grammar", "section 1", "1", "Checked"),)
 runner = CliRunner()
 
 
 def profile(changes: dict[str, Any]) -> DeckProfile:
-    def landed(value: Any) -> Any:
-        if not isinstance(value, dict):
-            return value
-        return {key: landed(item) for key, item in value.items() if key not in LATER_KEYS}
-
-    return DeckProfile.from_mapping({**BASE, **landed(changes)})
+    return DeckProfile.from_mapping({**BASE, **changes})
 
 
 def claim(data: dict[str, Any], deck: DeckProfile) -> Claim:
@@ -322,7 +307,7 @@ def test_rejection_survives_settings_and_a_lost_one_is_counted(tmp_path: Path) -
         {"target_deck": "Schule::Latein"},
         {"target_deck": "Latein::Neu", "tags": ["neu"], "generated_note_type": "Neu"},
         {"selected_recipes": ["principal_part_recognition"], "principal_parts": PARTS},
-        {"presentation": {"version": 1, "meaning_front": "hide", "meaning_back": "disclosure"}},
+        {"presentation": ALL_NEW["presentation"]},
     ):
         text = preview(**changes)
         assert "RecognitionInfinitiveAnswer" not in text

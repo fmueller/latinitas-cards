@@ -566,6 +566,15 @@ def test_resolution_and_presentation_require_new_approval() -> None:
         verify_approval(changed, approval, snapshot, state)
     changed = compose_plan(snapshot, state, [proposal], {"theme": "monochrome"})
     assert changed["plan_id"] != plan["plan_id"]
+    # The mode alone needs a new approval, also if no proposed field differs.
+    neutral, hide = (
+        compose_plan(snapshot, state, [proposal], {"presentation": {"version": 1, "withheld_analysis": mode}})
+        for mode in ("neutral", "hide")
+    )
+    neutral_approval = approve_plan(neutral, [neutral["notes"][0]["operations"][0]["id"]], "apply review")
+    verify_approval(neutral, neutral_approval, snapshot, state)
+    with pytest.raises(ReconciliationRequired, match="changed"):
+        verify_approval(hide, neutral_approval, snapshot, state)
     from latinitas_cards.cards import render_cards
     from latinitas_cards.principal_parts import ParsedPrincipalParts, PrincipalPartValue
     from latinitas_cards.profile import MorphologySettings, TerminologySettings

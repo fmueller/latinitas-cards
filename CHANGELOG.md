@@ -16,6 +16,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
   out of completion and recognition fronts. Answers still show it.
 - `--meaning-back disclosure` in the same commands asks for card backs that hide the meaning
   behind a control. Replace the ten backs in Anki by hand; see `docs/reference-note-type.md`.
+- `setup --withheld-analysis neutral` or `hide` shortens cards whose analysis still waits for
+  review, and leaves withheld forms out of the forms field. It accepts nothing and adds no card.
 - `managed capture` names the card backs it found on stderr, and `managed plan` reports
   backs that differ from the profile. Content updates work with any backs.
 - `setup --usage-notes` separates usage text such as `+ Dat.` from the forms, so these notes

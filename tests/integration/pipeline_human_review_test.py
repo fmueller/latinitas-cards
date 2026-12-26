@@ -101,6 +101,8 @@ def test_reviewed_card_alone_exports_from_llm_off_run(tmp_path: Path) -> None:
         ("meaning_front", "hide", False),
         ("meaning_back", "inline", True),
         ("meaning_back", "disclosure", False),
+        ("withheld_analysis", "placeholders", True),
+        ("withheld_analysis", "neutral", False),
     ):
         changed = deck.apply_overrides({"presentation": {setting: value}})
         assert (consumers.input_binding(data, changed, b"", "scope").mapping_sha256 == mapping) is same

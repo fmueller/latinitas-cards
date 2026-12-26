@@ -53,7 +53,7 @@ from .principal_parts import (
     parse_principal_parts,
 )
 from .principal_relationships import PrincipalPartComparison, compare_nominal_forms, compare_principal_parts
-from .profile import DeckProfile, tag_character_violation
+from .profile import DeckProfile, WithheldAnalysis, tag_character_violation
 from .profile_setup import encode_unsafe_controls
 from .source_extraction import SourceExtraction, mask_parenthetical_notes
 from .sources import CanonicalSourceRecord
@@ -448,7 +448,13 @@ def _nominal_note(
     language_tag = profile.language_tag
     review = f" <em>{card_text('part_review_required', language_tag)}</em>"
     withheld = {role.role for role in comparison.roles if role.status == "withheld"}
-    shown = {role: _escape_text(form) + review * (role in withheld) for role, form in entry.by_role.items()}
+    withheld_analysis = profile.presentation.withheld_analysis
+    if withheld and withheld_analysis != "placeholders":
+        forms = _unblocked_dictionary_form(entry, withheld)
+    else:
+        forms = entry.dictionary_form(
+            {role: _escape_text(form) + review * (role in withheld) for role, form in entry.by_role.items()}
+        )
     meaning = source_html_to_text(_meaning(record, profile))
     note = GeneratedNote[NominalNoteContent].create(
         source_identity=source_identity.value,
@@ -458,9 +464,7 @@ def _nominal_note(
         metadata=GenerationMetadata(profile_digest(profile), note_schema=NOMINAL_LAYOUT),
         content=NominalNoteContent(
             lemma=_escape_text(entry.lemma),
-            dictionary_form=_hidden_extraction(entry.evidence)
-            + entry.dictionary_form(shown)
-            + _hidden_review(comparison),
+            dictionary_form=_hidden_extraction(entry.evidence) + forms + _hidden_review(comparison, withheld_analysis),
             word_class=entry.word_class,
             meaning=_escape_normalized_lines(meaning),
             tags=_combined_tags(record, profile),
@@ -472,9 +476,22 @@ def _nominal_note(
             meaning="" if profile.presentation.meaning_front == "hide" else meaning,
             morphology=profile.morphology,
             language_tag=language_tag,
+            withheld_analysis=withheld_analysis,
         ),
     )
     return note, comparison
+
+
+def _unblocked_dictionary_form(entry: NominalEntry, withheld: set[str]) -> str:
+    """The dictionary form without its blocked roles, which would look confirmed without a marker."""
+    shown = {role: _escape_text(form) for role, form in entry.by_role.items() if role not in withheld}
+    gender = shown.pop("gender", "")
+    genitive_plural = ""
+    plural_only = "nominative_plural" in entry.by_role
+    if not plural_only and "genitive_plural" in shown:
+        genitive_plural = f"(Gen. Pl. {shown.pop('genitive_plural')})"
+    pieces = (", ".join(shown.values()), gender, genitive_plural, "(Pl.)" * plural_only)
+    return " ".join(piece for piece in pieces if piece)
 
 
 def entry_refusals(
@@ -647,11 +664,17 @@ def _render_note(
     meaning_text = source_html_to_text(meaning)
     tags = _combined_tags(record, profile)
     withheld = {role.role for role in comparison.roles if role.status == "withheld"}
+    withheld_analysis = profile.presentation.withheld_analysis
+    parts = (
+        parsed.parts
+        if withheld_analysis == "placeholders"
+        else [part for part in parsed.parts if not part.unresolved and part.role not in withheld]
+    )
     content = ManagedNoteContent(
         lemma=_escape_normalized_lines(parsed.full_lexical_entry),
         principal_parts=("" if parsed.evidence is None else _hidden_extraction(parsed.evidence))
-        + _render_parts(parsed.parts, withheld, profile.language_tag, comparison.accepted_class)
-        + _hidden_review(comparison),
+        + _render_parts(parts, withheld, profile.language_tag, comparison.accepted_class)
+        + _hidden_review(comparison, withheld_analysis),
         meaning=_escape_normalized_lines(meaning_text),
         tags=tags,
     )
@@ -662,6 +685,7 @@ def _render_note(
         comparison=comparison,
         morphology=profile.morphology,
         language_tag=profile.language_tag,
+        withheld_analysis=withheld_analysis,
     )
     return GeneratedNote.create(
         source_identity=source_identity.value,
@@ -687,11 +711,16 @@ def _hidden_extraction(evidence: SourceExtraction) -> str:
     return f'<span hidden class="source-extraction">{data}</span>'
 
 
-def _hidden_review(comparison: PrincipalPartComparison) -> str:
+def _hidden_review(comparison: PrincipalPartComparison, withheld_analysis: WithheldAnalysis) -> str:
+    review = comparison.to_review_data()
+    if withheld_analysis != "placeholders":
+        for role in review["roles"]:
+            if role["status"] != "absent":
+                role["reason"] = ""
     data = json.dumps(
-        comparison.to_review_data(),
+        review,
         ensure_ascii=False,
-        # Neither is part of a claim, so changing them must not change this field.
+        # Neither is part of a claim, so changing them must not change the stored claims.
         default=lambda value: value.model_dump(mode="json", exclude={"presentation", "nominal"}),
     )
     return f'<span hidden class="principal-part-review">{_escape_text(data)}</span>'

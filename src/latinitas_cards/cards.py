@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from .identity import derive_card_semantic_key
 from .principal_parts import ParsedPrincipalParts, PrincipalPartValue
 from .principal_relationships import PrincipalPartComparison
-from .profile import DEFAULT_LANGUAGE_TAG, MorphologySettings, TerminologySettings
+from .profile import DEFAULT_LANGUAGE_TAG, MorphologySettings, TerminologySettings, WithheldAnalysis
 from .profile_setup import encode_unsafe_controls
 from .terminology import card_text, role_label
 
@@ -203,6 +203,7 @@ def render_cards(
     comparison: PrincipalPartComparison | None = None,
     morphology: MorphologySettings | None = None,
     language_tag: str = DEFAULT_LANGUAGE_TAG,
+    withheld_analysis: WithheldAnalysis = "placeholders",
 ) -> tuple[RenderedCard, ...]:
     """Render every registry slot of one learning object in registry order.
 
@@ -238,6 +239,7 @@ def render_cards(
                 language_tag,
                 lemma=parsed.full_lexical_entry,
                 shown={part.role: part.with_kept_parentheses(part.display or "") for part in parsed.parts},
+                withheld_analysis=withheld_analysis,
             )
         cards.append(RenderedCard(slot=slot, eligible=True, guard=GUARD_VALUE, prompt=prompt, answer=answer))
     return tuple(cards)
@@ -263,13 +265,23 @@ def render_comparison(
     *,
     lemma: str,
     shown: Mapping[str, str],
+    withheld_analysis: WithheldAnalysis,
     heading: str = "compare_principal_parts",
 ) -> str:
-    """Render the panel after an answer; ``shown`` is the text of each role that may be shown."""
+    """Render the panel after an answer; ``shown`` is the text of each role that may be shown.
+
+    Except with ``placeholders``, everything that only says that analysis is withheld is left out,
+    also a blocked role. ``neutral`` then says so once.
+    """
+    placeholders = withheld_analysis == "placeholders"
+    left_out = False
     lines = []
     related = []
-    focused = card_text("analysis_withheld", language_tag)
+    focused = ""
     for role in comparison.roles:
+        if role.status == "withheld" and not placeholders:
+            left_out = True
+            continue
         available = role.status == "present"
         label = escape_text(role_label(role.role, settings.terminology, language_tag, comparison.accepted_class))
         value = (
@@ -287,11 +299,28 @@ def render_comparison(
             if text
         )
         if role.role == tested_role:
-            focused = analysis or card_text("analysis_withheld", language_tag)
+            focused = analysis
         elif available and role.segmentation:
             related.append(f"{label}: {_render_segmentation(role.segmentation)}")
-        detail = f" · {analysis}" if analysis else f" · {escape_text(role.reason)}"
+        if analysis:
+            detail = f" · {analysis}"
+        elif placeholders or role.status == "absent":
+            detail = f" · {escape_text(role.reason)}"
+        else:
+            detail = ""
+            left_out = True
         lines.append(f'<div class="morphology-role"><strong>{label}:</strong> {value}{detail}</div>')
+    stems = card_text("related_stems", language_tag) + " · ".join(related) if related else ""
+    if placeholders:
+        focused = focused or card_text("analysis_withheld", language_tag)
+        stems = stems or card_text("other_stems_withheld", language_tag)
+    summary = ""
+    if focused:
+        summary += f'<div class="tested-form-explanation">{focused}</div>'
+    if stems:
+        summary += f'<div class="related-stems">{stems}</div>'
+    if withheld_analysis == "neutral" and (left_out or not stems):
+        summary += f'<div class="tested-form-explanation">{card_text("analysis_withheld", language_tag)}</div>'
     body = "".join(lines)
     compare = card_text(heading, language_tag)
     further = (
@@ -303,14 +332,7 @@ def render_comparison(
     return (
         f'<section class="morphology-v1 morphology-{settings.theme}{appearance_class}">'
         + f'<div>Lemma: <span class="morphology-lemma">{escape_text(lemma)}</span></div>'
-        + f'<div class="tested-form-explanation">{focused}</div>'
-        + '<div class="related-stems">'
-        + (
-            card_text("related_stems", language_tag) + " · ".join(related)
-            if related
-            else card_text("other_stems_withheld", language_tag)
-        )
-        + "</div>"
+        + summary
         + further
         + "</section>"
     )

@@ -95,6 +95,10 @@ def setup(
             help="Meaning on card backs: inline or disclosure; disclosure needs other backs, replaced in Anki by hand"
         ),
     ] = None,
+    withheld_analysis: Annotated[
+        str | None,
+        typer.Option(help="Withheld analysis on answers: placeholders, neutral (one line) or hide"),
+    ] = None,
     separator: Annotated[
         list[str] | None,
         typer.Option("--separator", help="Principal-part separator; repeat for position-specific separators"),
@@ -227,6 +231,7 @@ def setup(
             without_meaning_field=without_meaning_field,
             meaning_front=meaning_front,
             meaning_back=meaning_back,
+            withheld_analysis=withheld_analysis,
             separator=separator,
             role=role,
             usage_notes=usage_notes,
@@ -396,6 +401,7 @@ def _build_overrides(
     without_meaning_field: bool,
     meaning_front: str | None,
     meaning_back: str | None,
+    withheld_analysis: str | None,
     separator: list[str] | None,
     role: list[str] | None,
     usage_notes: bool | None,
@@ -462,8 +468,13 @@ def _build_overrides(
         if nominal:
             raise ProfileSetupError("--no-nominal cannot be combined with other options for nominal cards.")
         values["nominal"] = None
-    if meaning_front is not None or meaning_back is not None:
-        values["presentation"] = {"meaning_front": meaning_front, "meaning_back": meaning_back}
+    presentation = {
+        "meaning_front": meaning_front,
+        "meaning_back": meaning_back,
+        "withheld_analysis": withheld_analysis,
+    }
+    if any(value is not None for value in presentation.values()):
+        values["presentation"] = presentation
     if tag:
         values["tags"] = tuple(tag)
     if recipe:
@@ -693,6 +704,11 @@ def _prompt_for_corrections(
             ("inline", "disclosure"),
             meaning_back,
         )
+    withheld_analysis = _prompt_for_choice(
+        "Withheld analysis on answers (placeholders, neutral for one line, or hide)",
+        ("placeholders", "neutral", "hide"),
+        current.presentation.withheld_analysis,
+    )
     overrides = {
         "note_type": note_type,
         "fields": {
@@ -711,7 +727,11 @@ def _prompt_for_corrections(
         "tags": tags,
         "selected_recipes": recipes,
         "nominal": nominal,
-        "presentation": {"meaning_front": meaning_front, "meaning_back": meaning_back},
+        "presentation": {
+            "meaning_front": meaning_front,
+            "meaning_back": meaning_back,
+            "withheld_analysis": withheld_analysis,
+        },
     }
     return apply_profile_overrides(proposal, overrides)
 
@@ -762,6 +782,7 @@ def _print_proposal(proposal: ProfileSetupProposal, *, status: str) -> None:
         back = profile.presentation.meaning_back
         manual_step = manual_back_step(back, profile.language_tag, nominal=profile.nominal is not None)
         typer.echo(f"Meaning on card backs: {back}{manual_step}")
+    typer.echo(f"Withheld analysis on answers: {profile.presentation.withheld_analysis}")
     typer.echo(f"Separators: {list(profile.principal_parts.separators)!r}")
     typer.echo(f"Named role order: {', '.join(profile.principal_parts.roles)}")
     if parsing := _parsing_summary(profile.principal_parts):
@@ -842,12 +863,8 @@ def _print_parsing_check(check: ParsingCheck, *, new_profile: bool) -> None:
             f"{remedy}:"
         )
         for lost in check.lost_rejections:
-            shown = (
-                f"stored decision {lost.position}: {lost.reason}"
-                if lost.form is None
-                else f"{lost.form} ({lost.feature}, {lost.kind})"
-            )
-            typer.echo("  " + safe_source_value(shown, "rejected form", limit=512))
+            shown = lost.reason if lost.form is None else f"{lost.form} ({lost.feature}, {lost.kind})"
+            typer.echo("  " + safe_source_value(f"{shown} (entry {lost.entry_sha256})", "rejected form", limit=512))
     if check.unchecked is not None:
         typer.echo(
             "Warning: could not check whether recorded rejections still count: "

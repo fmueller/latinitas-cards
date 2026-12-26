@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from .claim_sidecar import load_sidecar, sidecar_path
+from .claim_sidecar import entry_sha256, load_sidecar, sidecar_path
 from .generation import LearningObjectGenerationResult, generate_learning_object_notes
 from .html_text import source_html_to_text
 from .preview_export import prepare_principal_part_export
@@ -49,8 +49,8 @@ class LostRejection:
     A new profile has no earlier reading that could name the form.
     """
 
-    # The zero-based position in the decision file, as in other messages about stored decisions.
-    position: int
+    # The digest of the whole stored entry, as in every report; a position would move with the file.
+    entry_sha256: str
     reason: str
     form: str | None = None
     feature: str | None = None
@@ -175,14 +175,14 @@ def _lost_rejections(source: Path, saved: DeckProfile | None, effective: DeckPro
     counting = _review(source, effective).rejected_claims
     if saved is None:
         return tuple(
-            LostRejection(position, safe_source_value(entry.decision.reason, "reason"))
+            LostRejection(entry_sha256(entry), safe_source_value(entry.decision.reason, "reason"))
             for position, entry in enumerate(decisions)
             if entry.decision.status == "withheld" and position not in counting
         )
     field = saved.fields.principal_parts_field
     return tuple(
         LostRejection(
-            position,
+            entry_sha256(decisions[position]),
             safe_source_value(decisions[position].decision.reason, "reason"),
             safe_source_value(bound.claim.candidate_text, field),
             bound.feature,

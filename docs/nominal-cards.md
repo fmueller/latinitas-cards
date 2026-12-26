@@ -86,6 +86,10 @@ completion fronts show a marker in its place. If only one role is left, it loses
 because the front would show nothing else: rejecting `forte` in `fortis, forte` leaves one card, the
 recognition of `fortis`. The first form stays visible as the lemma on recognition fronts.
 
+`Dictionary Form` marks a rejected role. With `setup --withheld-analysis neutral` or `hide`, it leaves the
+role out instead: `ācer, ācris, ācre` without `ācris` reads `ācer, ācre`, which looks like an adjective of
+two terminations. See [withheld analysis](../README.md#withheld-analysis-on-answers).
+
 If you already exported the note, the whole note leaves the CSV, and `--approve-fresh-nominal-import` does
 not release it while the checkpoint is valid. The same happens if you correct a noun to an adjective or the
 reverse. The meaning settings and the terminology apply as for verbs.

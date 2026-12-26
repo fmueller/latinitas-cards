@@ -326,6 +326,8 @@ def render_principal_part_preview(
             presentation.meaning_back, result.profile.language_tag, nominal=result.profile.nominal is not None
         )
     typer.echo(f"Meaning on card backs: {presentation.meaning_back}; source: {back_source}{manual_step}")
+    if presentation.withheld_analysis != "placeholders":
+        typer.echo(f"Withheld analysis on answers: {presentation.withheld_analysis}; source: saved profile")
     typer.echo(
         "Presentation changes require renewed payload approval, not linguistic review; "
         "linguistic changes also require renewed claim review. Use individually approved retained-slot updates "

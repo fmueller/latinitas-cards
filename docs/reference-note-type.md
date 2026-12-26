@@ -36,6 +36,7 @@ Absent and withheld roles are explicit and their proposed explanations are not f
 The core explanation and compact comparison remain on the revealed answer.
 `Stammformen vergleichen` contains the complete four-role handoff and accepted
 further explanation, either as a readable static section or native details/summary.
+If `presentation.withheld_analysis` is `neutral` or `hide`, roles whose form is withheld are left out.
 There is no script dependency. **Static is the unverified-client default.**
 
 CSV installs neither CSS nor templates. Paste the versioned reference CSS below

@@ -681,7 +681,7 @@ def test_setup_asks_about_typical_tags_and_turns_nothing_on_by_itself(
     source, saved = package(tmp_path, deck_notes, deck)
 
     def answer(*answers: str) -> str:
-        lines = [*[""] * 11, *answers, "", "", "y", ""]
+        lines = [*[""] * 11, *answers, "", "", "", "y", ""]
         arguments = ["setup", "--input", str(source), "--profile", str(saved), "--reconfigure"]
         result = CliRunner().invoke(app, arguments, input="\n".join(lines))
         assert result.exit_code == 0, result.output

@@ -153,8 +153,12 @@ them. The same data is under `parsing_check` in the JSON output.
 
 If you create a new profile for a source that already has a decision file, setup lists every
 rejection in that file that does not count with the new profile, whatever its settings. It
-shows the position in the file, starting at 0, and the reason, because the file does not
-record the rejected form.
+shows the reason, because the file does not record the rejected form.
+
+Both warnings name each entry by its digest. `claims archive-stale` lists a stale entry under
+the same digest. It leaves out an entry that only the tag filter, a word class or nominal cards
+being off hides, except that it can list a v0.5.0 decision made with another tag filter. Such a
+decision counts again with that filter, so do not archive a rejection you may still need.
 
 ### Earlier decisions
 

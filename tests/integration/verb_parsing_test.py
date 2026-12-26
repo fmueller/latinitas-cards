@@ -311,10 +311,12 @@ def test_setup_warns_before_a_rejection_of_a_separated_form_stops_counting(tmp_p
         tmp_path, [("iubēre", "iubēre + AcI, iubeō, iussī, iussum")], {"usage_notes": "usage-notes/1"}
     )
     cards(source, saved, "--approve-scope")
-    record(source, saved, {"iubēre": "withheld", "iubeō": "withheld"})
+    # The lost rejection is not the first entry of the file.
+    record(source, saved, {"iubeō": "withheld", "iubēre": "withheld"})
     output = reconfigure(source, saved, "--no-usage-notes")
     assert "Warning: 1 recorded rejection(s) stop counting with these settings and may no longer withhold" in output
-    assert "iubēre (present_infinitive, label)" in output and "iubeō (" not in output
+    (stale,) = json.loads(cli("claims", "archive-stale", source, "--profile", saved, "--json"))["entries"]
+    assert f"iubēre (present_infinitive, label) (entry {stale['entry_sha256']})" in output and "iubeō (" not in output
     assert "Stale rejections: 1" in cli("preview", "--input", source, "--profile", saved)
     assert "Warning" not in reconfigure(source, saved, "--usage-notes")
     assert label(source, saved, "iubēre")["review_status"] == "withheld"
@@ -370,7 +372,7 @@ def test_setup_asks_only_about_what_the_source_contains(tmp_path: Path, monkeypa
     source, saved = write_deck(tmp_path, rows, {})
 
     def answer(*answers: str) -> str:
-        lines = [*[""] * 6, *answers, *[""] * 7, "y", ""]
+        lines = [*[""] * 6, *answers, *[""] * 8, "y", ""]
         arguments = ["setup", "--input", str(source), "--profile", str(saved), "--reconfigure"]
         result = CliRunner().invoke(app, arguments, input="\n".join(lines))
         assert result.exit_code == 0, result.output
@@ -479,9 +481,14 @@ def test_a_new_profile_warns_about_stored_rejections_that_do_not_count(tmp_path:
         assert "Warning" not in text and report["lost_rejections"] == []
         return
     assert "Warning: 1 recorded rejection(s) do not count with this profile and may no longer withhold cards" in text
-    assert "stored decision 2: x" in text
-    assert report["lost_rejections"] == [{"position": 2, "reason": "x", "form": None, "feature": None, "kind": None}]
+    (lost,) = report["lost_rejections"]
+    entry = lost.pop("entry_sha256")
+    assert lost == {"reason": "x", "form": None, "feature": None, "kind": None}
     cli("setup", *arguments, "--confirm")
+    # The warning names the entry as `claims archive-stale` does.
+    listing = json.loads(cli("claims", "archive-stale", source, "--profile", new, "--json"))
+    assert [item["entry_sha256"] for item in listing["entries"] if item["status"] == "withheld"] == [entry]
+    assert f"x (entry {entry})" in text
     assert "Stale rejections: 1" in cli("preview", "--input", source, "--profile", new)
 
     source.with_name("source.csv.claims.json").write_text("{")

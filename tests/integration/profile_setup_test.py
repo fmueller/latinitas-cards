@@ -166,7 +166,7 @@ def test_setup_interactive_flow_shows_examples_uncertainty_and_requires_confirma
     source = tmp_path / "source.csv"
     profile_path = tmp_path / "interactive.json"
     _write_csv(source)
-    prompts = "\n" * 11 + "y\n"
+    prompts = "\n" * 12 + "y\n"
 
     result = CliRunner().invoke(
         cast(click.Command, _typer_get_command(app)),
@@ -622,7 +622,7 @@ def test_interactive_tied_setup_requires_typing_an_explicit_field_choice(
     saved = CliRunner().invoke(
         cast(click.Command, _typer_get_command(app)),
         ["setup", "--input", str(source), "--profile", str(profile_path)],
-        input="Wort A\n" + "\n" * 11 + "y\n",
+        input="Wort A\n" + "\n" * 12 + "y\n",
     )
 
     assert saved.exit_code == 0
@@ -633,7 +633,7 @@ def test_interactive_tied_setup_requires_typing_an_explicit_field_choice(
     rejected = CliRunner().invoke(
         cast(click.Command, _typer_get_command(app)),
         ["setup", "--input", str(source), "--profile", str(empty_choice_path)],
-        input="\n" + "\n" * 11 + "y\n",
+        input="\n" + "\n" * 12 + "y\n",
     )
 
     assert rejected.exit_code != 0
@@ -652,7 +652,7 @@ def test_interactive_rejected_final_confirmation_writes_nothing(
     result = CliRunner().invoke(
         cast(click.Command, _typer_get_command(app)),
         ["setup", "--input", str(source), "--profile", str(profile_path)],
-        input="\n" * 11 + "n\n",
+        input="\n" * 12 + "n\n",
     )
 
     assert result.exit_code == 0
@@ -751,7 +751,7 @@ def test_interactive_principal_choice_prompt_rejects_empty_and_unknown_answers(
     saved = CliRunner().invoke(
         cast(click.Command, _typer_get_command(app)),
         ["setup", "--input", str(source), "--profile", str(profile_path)],
-        input="FormenA\nFormen A\n" + "\n" * 11 + "y\n",
+        input="FormenA\nFormen A\n" + "\n" * 12 + "y\n",
     )
 
     assert saved.exit_code == 0
@@ -762,7 +762,7 @@ def test_interactive_principal_choice_prompt_rejects_empty_and_unknown_answers(
     rejected = CliRunner().invoke(
         cast(click.Command, _typer_get_command(app)),
         ["setup", "--input", str(source), "--profile", str(rejected_path)],
-        input="\n" + "\n" * 11 + "y\n",
+        input="\n" + "\n" * 12 + "y\n",
     )
 
     assert rejected.exit_code != 0
@@ -975,13 +975,13 @@ def test_reconfigure_keeps_every_saved_value_and_shows_other_proposals(tmp_path:
     changed = _reconfigure(
         source,
         profile_path,
-        *("--meaning-front", "hide", "--meaning-back", "disclosure"),
+        *("--meaning-front", "hide", "--meaning-back", "disclosure", "--withheld-analysis", "hide"),
         *("--language-tag", "de", "--no-include-source-tag", "--json"),
     )
     assert changed.exit_code == 0, changed.output
     expected = saved.apply_overrides(
         {
-            "presentation": {"meaning_front": "hide", "meaning_back": "disclosure"},
+            "presentation": {"meaning_front": "hide", "meaning_back": "disclosure", "withheld_analysis": "hide"},
             "language_tag": "de",
             "include_source_tag": None,
         }
@@ -995,14 +995,18 @@ def test_reconfigure_keeps_every_saved_value_and_shows_other_proposals(tmp_path:
         "proposed": "de",
         "effective": "de",
     }
-    # One meaning setting changes without the other.
+    # One presentation setting changes without the others.
     front = _reconfigure(source, profile_path, "--meaning-front", "show")
     assert front.exit_code == 0, front.output
+    assert "Withheld analysis on answers: hide" in front.output
     assert "Meaning on card backs: disclosure" in front.output and "by hand with disclosure-de-1" in front.output
     assert load_profile(profile_path) == expected.apply_overrides({"presentation": {"meaning_front": "show"}})
     # Turning only the new settings off again restores the rest, byte for byte.
     restored = _reconfigure(
-        source, profile_path, "--meaning-back", "inline", "--language-tag", "en", "--include-source-tag", "Verb"
+        source,
+        profile_path,
+        *("--meaning-back", "inline", "--withheld-analysis", "placeholders"),
+        *("--language-tag", "en", "--include-source-tag", "Verb"),
     )
     assert restored.exit_code == 0, restored.output
     assert profile_path.read_bytes() == before
@@ -1100,27 +1104,28 @@ def test_interactive_reconfigure_defaults_to_saved_values(tmp_path: Path, monkey
     saved = _customised(source).apply_overrides({"presentation": {"meaning_front": "hide"}, "tags": ("a,b", "c")})
     saved.save(profile_path)
     before = profile_path.read_bytes()
-    # Eleven settings and the meaning on front and back: Enter keeps each of them.
-    kept = _reconfigure(source, profile_path, answers="\n" * 13 + "y\n")
+    # Eleven settings, the meaning on front and back, and withheld analysis: Enter keeps each of them.
+    kept = _reconfigure(source, profile_path, answers="\n" * 14 + "y\n")
     assert kept.exit_code == 0, kept.output
     assert profile_path.read_bytes() == before
-    shown = _reconfigure(source, profile_path, answers="\n" * 11 + "maybe\nshow\nshow\ndisclosure\ny\n")
+    shown = _reconfigure(source, profile_path, answers="\n" * 11 + "maybe\nshow\nshow\ndisclosure\nno\nneutral\ny\n")
     assert shown.exit_code == 0, shown.output
     assert "by hand" in next(line for line in shown.output.splitlines() if "(inline or disclosure" in line)
-    disclosed = saved.apply_overrides({"presentation": {"meaning_front": "show", "meaning_back": "disclosure"}})
+    answered = {"meaning_front": "show", "meaning_back": "disclosure", "withheld_analysis": "neutral"}
+    disclosed = saved.apply_overrides({"presentation": answered})
     assert load_profile(profile_path) == disclosed
-    # Enter also keeps a saved disclosure.
-    assert _reconfigure(source, profile_path, answers="\n" * 13 + "y\n").exit_code == 0
+    # Enter also keeps these answers.
+    assert _reconfigure(source, profile_path, answers="\n" * 14 + "y\n").exit_code == 0
     assert load_profile(profile_path) == disclosed
     # A column answered for another field is no longer offered as the meaning, and setup says why.
-    moved = _reconfigure(source, profile_path, answers="\nGerman gloss\n" + "\n" * 9 + "y\n")
+    moved = _reconfigure(source, profile_path, answers="\nGerman gloss\n" + "\n" * 10 + "y\n")
     assert moved.exit_code == 0, moved.output
     fields = load_profile(profile_path).fields
     assert (fields.lexical_entry_field, fields.meaning_field) == ("German gloss", None)
     assert "The meaning field German gloss is now used for another field" in moved.output
     saved.save(profile_path)
     # Without a meaning field there is nothing to hide, so setup does not ask.
-    cleared = _reconfigure(source, profile_path, answers="\n" * 3 + "-\n" + "\n" * 7 + "y\n")
+    cleared = _reconfigure(source, profile_path, answers="\n" * 3 + "-\n" + "\n" * 8 + "y\n")
     assert cleared.exit_code == 0, cleared.output
     assert load_profile(profile_path).fields.meaning_field is None
 
@@ -1129,7 +1134,7 @@ def test_interactive_reconfigure_defaults_to_saved_values(tmp_path: Path, monkey
     propose_profile(source).profile.apply_overrides(
         {"fields": {"lexical_entry_field": "Gone", "meaning_field": "German gloss"}}
     ).save(profile_path)
-    chosen = _reconfigure(source, profile_path, answers="German gloss\n" + "\n" * 11 + "y\n")
+    chosen = _reconfigure(source, profile_path, answers="German gloss\n" + "\n" * 12 + "y\n")
     assert chosen.exit_code == 0, chosen.output
     assert "The meaning field German gloss is now used for another field" in chosen.output
 

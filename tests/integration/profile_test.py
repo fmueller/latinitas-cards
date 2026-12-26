@@ -1,5 +1,6 @@
 import json
 import os
+from itertools import product
 from pathlib import Path
 from typing import Any
 
@@ -257,25 +258,25 @@ def test_presentation_is_saved_only_when_it_differs_from_the_default(tmp_path: P
     assert hidden.apply_overrides({"target_deck": "Latin::New"}).presentation.meaning_front == "hide"
 
 
-def test_front_and_back_meaning_settings_are_saved_and_overridden_independently(tmp_path: Path) -> None:
+def test_presentation_settings_are_saved_and_overridden_independently(tmp_path: Path) -> None:
     base = CONTRACT_PROFILES["base"]
     path = tmp_path / "profile.json"
-    non_default = {"meaning_front": "hide", "meaning_back": "disclosure"}
-    for front in ("show", "hide"):
-        for back in ("inline", "disclosure"):
-            settings = {"meaning_front": front, "meaning_back": back}
-            saved = DeckProfile.from_mapping({**base, "presentation": {"version": 1, **settings}})
-            saved.save(path)
-            stored = {name: value for name, value in settings.items() if non_default[name] == value}
-            expected = {**base, "presentation": {"version": 1, **stored}} if stored else base
-            assert path.read_text() == json.dumps(expected, ensure_ascii=False, indent=2) + "\n"
-            assert DeckProfile.from_json(path.read_text()) == saved
-            for name, value in (("meaning_front", "hide"), ("meaning_front", "show"), ("meaning_back", "inline")):
-                changed = saved.apply_overrides({"presentation": {name: value}}).presentation
-                assert {key: getattr(changed, key) for key in settings} == {**settings, name: value}
+    defaults = {"meaning_front": "show", "meaning_back": "inline", "withheld_analysis": "placeholders"}
+    values = (("show", "hide"), ("inline", "disclosure"), ("placeholders", "neutral", "hide"))
+    for combination in product(*values):
+        settings = dict(zip(defaults, combination, strict=True))
+        saved = DeckProfile.from_mapping({**base, "presentation": {"version": 1, **settings}})
+        saved.save(path)
+        stored = {name: value for name, value in settings.items() if defaults[name] != value}
+        expected = {**base, "presentation": {"version": 1, **stored}} if stored else base
+        assert path.read_text() == json.dumps(expected, ensure_ascii=False, indent=2) + "\n"
+        assert DeckProfile.from_json(path.read_text()) == saved
+        for name, value in (("meaning_front", "hide"), *defaults.items()):
+            changed = saved.apply_overrides({"presentation": {name: value}}).presentation
+            assert {key: getattr(changed, key) for key in settings} == {**settings, name: value}
 
 
-def test_presentation_refuses_invalid_values_and_settings_of_later_tasks() -> None:
+def test_presentation_refuses_invalid_values() -> None:
     base = CONTRACT_PROFILES["base"]
     valid = {"version": 1, "meaning_front": "hide"}
     invalid = [
@@ -289,7 +290,7 @@ def test_presentation_refuses_invalid_values_and_settings_of_later_tasks() -> No
         {**valid, "version": True},
         {"meaning_front": "hide"},
         {**valid, "meaning_back": "hidden"},
-        {**valid, "withheld_analysis": "placeholders"},
+        {**valid, "withheld_analysis": "hidden"},
         None,
     ):
         with pytest.raises(ProfileValidationError, match="presentation"):
@@ -326,7 +327,6 @@ def test_nominal_settings_are_saved_only_when_present_and_can_be_changed_and_rem
 )
 def test_nominal_settings_refuse_invalid_evidence(case: dict[str, Any]) -> None:
     values = json.loads(json.dumps(CONTRACT_PROFILES["all_new_settings"]))
-    del values["presentation"]
     DeckProfile.from_mapping(values)
     target = values
     for key in case["path"][:-1]:

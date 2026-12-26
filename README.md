@@ -394,6 +394,33 @@ not depend on each other. A CSV cannot change card backs:
 [replace the ten backs in Anki by hand](https://github.com/fmueller/latinitas-cards/blob/main/docs/reference-note-type.md#switching-to-other-card-backs).
 Saving `disclosure` affects `pipeline` decisions as described above.
 
+### Withheld analysis on answers
+
+Answers show translations, stem splits and explanations only after you accept them. By default,
+texts say where analysis is withheld, for example after each form without any accepted analysis.
+To shorten the answers, save another mode:
+
+```sh
+latinitas-cards setup --input source.csv --profile profile.json --reconfigure --withheld-analysis hide
+```
+
+| Mode | Answers | `Principal Parts` or `Dictionary Form` field |
+| --- | --- | --- |
+| `placeholders` (default) | All these texts | A blocked form has a marker |
+| `neutral` | One line in place of these texts | Blocked forms are left out |
+| `hide` | None of these texts | Blocked forms are left out |
+
+A form is blocked if it is unresolved, rejected or still needs its review, such as a PPP. It has no
+card in any mode. Other source forms, their accepted analysis and rows for absent forms always stay, and
+completion fronts keep their review marker. The lemma stays visible without a marker in every
+mode, even if it is a blocked form. **No mode accepts a claim or adds a card.** Your
+decisions, `claims inspect`, note identities and the export checkpoint work as before.
+
+With another mode, answers, the field in the table and the hidden `Profile` digest change at the next
+import; card templates and CSS do not. Managed updates of imported notes need renewed payload approval, and `pipeline`
+decisions are affected as described above. The mode is a saved setting without an option for
+a single run.
+
 ### Grammatical terminology
 
 Principal-part answers and contextual form-parsing answers default to Latin terminology.

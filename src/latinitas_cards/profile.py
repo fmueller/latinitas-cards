@@ -35,6 +35,7 @@ ProfileSchemaVersion = Literal[1, 2]
 SourceIdentityStrategy = Literal["note_guid", "source_id_field", "manifest"]
 MeaningFront = Literal["show", "hide"]
 MeaningBack = Literal["inline", "disclosure"]
+WithheldAnalysis = Literal["placeholders", "neutral", "hide"]
 UsageNoteRules = Literal["usage-notes/1"]
 RecipeName = Literal["principal_part_completion", "principal_part_recognition"]
 NominalRecipe = Literal["nominal_completion", "nominal_recognition"]
@@ -376,6 +377,9 @@ class PresentationSettings(_ProfileModel):
     version: Literal[1] = 1
     meaning_front: MeaningFront = Field(default="show", exclude_if=lambda value: value == "show")
     meaning_back: MeaningBack = Field(default="inline", exclude_if=lambda value: value == "inline")
+    withheld_analysis: WithheldAnalysis = Field(
+        default="placeholders", exclude_if=lambda value: value == "placeholders"
+    )
 
     @field_validator("version", mode="before")
     @classmethod
@@ -388,6 +392,7 @@ class PresentationSettings(_ProfileModel):
 class PresentationOverrides(_ProfileModel):
     meaning_front: MeaningFront | None = None
     meaning_back: MeaningBack | None = None
+    withheld_analysis: WithheldAnalysis | None = None
 
 
 class NominalClassSource(_ProfileModel):
