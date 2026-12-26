@@ -9,11 +9,13 @@ from __future__ import annotations
 import csv
 import io
 from collections.abc import Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
 from .claim_sidecar import (
     BoundClaim,
+    HeldWriter,
     Resolution,
     claim_report,
     decisions_lock,
@@ -104,6 +106,8 @@ def import_sheet(
     refused: Sequence[BoundClaim],
     notes: Mapping[str, SheetNote],
     data: bytes,
+    *,
+    held: HeldWriter | None = None,
 ) -> SheetImport:
     """Record every decision of the sheet in the decision file at ``path``, or none and every problem."""
     limit = csv.field_size_limit()
@@ -113,7 +117,7 @@ def import_sheet(
         rows, problems = _read(data)
     finally:
         csv.field_size_limit(limit)
-    with decisions_lock(path):
+    with decisions_lock(path) if held is None else nullcontext():
         sidecar = load_decisions(path, claims)
         resolution = resolve_decisions(claims, sidecar, refused)
         items, lines, found = _decisions(rows, claims, resolution, notes)
@@ -123,7 +127,7 @@ def import_sheet(
         if problems:
             return SheetImport(tuple(sorted(problems, key=lambda p: p.line or 0)), 0, 0, 0)
         if updated != sidecar:
-            write_sidecar(path, updated)
+            write_sidecar(path, updated, held)
     accepted = sum(item["status"] == "accepted" for item in items)
     return SheetImport((), accepted, len(items) - accepted, len(rows) - len(items))
 

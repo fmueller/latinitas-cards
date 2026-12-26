@@ -30,6 +30,8 @@ from .notes import NOTE_SCHEMA_VERSION, GeneratedNote, NominalNote
 
 CHECKPOINT_SCHEMA_VERSION = 1
 NOTE_FAMILY = "latinitas-note-family-v1"
+CHECKPOINT_SUFFIX = ".latinitas-cards.json"
+NOMINAL_CHECKPOINT_SUFFIX = ".latinitas-nominal-cards.json"
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +87,8 @@ class PriorExportCheckpoint:
     export_fingerprint: str = ""
     checkpoint_version: int = CHECKPOINT_SCHEMA_VERSION
     template_registry_version: int = TEMPLATE_REGISTRY_VERSION
+    # The ID of the source stream that this checkpoint belongs to; v0.5.0 ignores the key.
+    source_stream: str | None = None
 
     def __post_init__(self) -> None:
         if self.checkpoint_version != CHECKPOINT_SCHEMA_VERSION:
@@ -119,6 +123,7 @@ class PriorExportCheckpoint:
         layout: CheckpointLayout = VERB_CHECKPOINT,
         objects: Sequence[tuple[str, tuple[str, ...]]] = (),
         export_fingerprint: str = "",
+        source_stream: str | None = None,
     ) -> PriorExportCheckpoint:
         return cls(
             source_scope=source_scope,
@@ -128,6 +133,7 @@ class PriorExportCheckpoint:
             note_family=layout.note_family,
             objects=tuple(objects),
             export_fingerprint=export_fingerprint,
+            source_stream=source_stream,
         )
 
     def incompatibility(self, *, source_scope: str, layout: CheckpointLayout = VERB_CHECKPOINT) -> str | None:
@@ -155,6 +161,7 @@ class PriorExportCheckpoint:
         family = value.get("note_family", NOTE_FAMILY)
         raw_objects = value.get("objects")
         version = value.get("checkpoint_version", CHECKPOINT_SCHEMA_VERSION)
+        stream = value.get("source_stream")
         if not isinstance(scope, str) or not isinstance(note_schema, str) or not isinstance(registry, str):
             raise CheckpointError("checkpoint requires source_scope, note_schema and template_registry_digest strings")
         if not isinstance(fingerprint, str):
@@ -163,6 +170,8 @@ class PriorExportCheckpoint:
             raise CheckpointError("checkpoint note_family must be a string")
         if not isinstance(version, int) or isinstance(version, bool):
             raise CheckpointError("checkpoint_version must be an integer")
+        if stream is not None and not isinstance(stream, str):
+            raise CheckpointError("checkpoint source_stream must be a string")
         if not isinstance(raw_objects, list):
             raise CheckpointError("checkpoint objects must be a list")
         objects: list[tuple[str, tuple[str, ...]]] = []
@@ -184,6 +193,7 @@ class PriorExportCheckpoint:
             objects=tuple(objects),
             export_fingerprint=fingerprint,
             checkpoint_version=version,
+            source_stream=stream,
         )
 
     @classmethod
@@ -216,6 +226,7 @@ class PriorExportCheckpoint:
             "template_registry_version": self.template_registry_version,
             "export_fingerprint": self.export_fingerprint,
             "objects": [{"latinitas_id": object_id, "card_keys": list(keys)} for object_id, keys in self.objects],
+            **({} if self.source_stream is None else {"source_stream": self.source_stream}),
         }
 
     def to_json(self) -> str:
@@ -286,6 +297,7 @@ def advance_checkpoint(
     exported_notes: Sequence[GeneratedNote] | Sequence[NominalNote],
     export_fingerprint: str,
     layout: CheckpointLayout = VERB_CHECKPOINT,
+    source_stream: str | None = None,
 ) -> PriorExportCheckpoint:
     """Build the next checkpoint, retaining last-safe evidence for untouched rows.
 
@@ -302,6 +314,7 @@ def advance_checkpoint(
         layout=layout,
         objects=ordered,
         export_fingerprint=export_fingerprint,
+        source_stream=source_stream,
     )
 
 
@@ -313,11 +326,13 @@ def export_fingerprint(payload: bytes) -> str:
 
 __all__ = [
     "CHECKPOINT_SCHEMA_VERSION",
+    "CHECKPOINT_SUFFIX",
     "CardEligibilityReview",
     "CheckpointError",
     "CheckpointLayout",
     "GLOBAL_SOURCE_SCOPE",
     "NOMINAL_CHECKPOINT",
+    "NOMINAL_CHECKPOINT_SUFFIX",
     "NOTE_FAMILY",
     "PriorExportCheckpoint",
     "VERB_CHECKPOINT",

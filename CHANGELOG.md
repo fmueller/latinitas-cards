@@ -40,6 +40,11 @@ Notable user-facing changes to Latinitas Cards are documented here.
   records all your decisions or, if a row has a problem, none. See `docs/reviewed-claim-cli.md`.
 - `claims archive-stale` lists stale and duplicate deck decisions and archives those you choose. Stale
   rejections must be named one by one. v0.5.0 cannot read a decision file with archived entries.
+- **Keep your checkpoint and decisions when you export a collection under a new name.** `streams
+  confirm` records that several files are one collection; `streams list` and `streams recover`
+  show the stored files and undo an interrupted write. See `docs/source-streams.md`.
+- `preview` and `generate` accept `--checkpoint` and `--nominal-checkpoint` for a checkpoint
+  stored elsewhere. A package needs a source stream for them.
 - `setup --reconfigure --no-include-source-tag` removes a saved source-tag filter.
 - Commands that report stale deck, phrase or form-parsing decisions now count stale
   rejections separately; such rejections do not withhold cards. `preview` and `generate`

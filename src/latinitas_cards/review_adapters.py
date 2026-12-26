@@ -69,8 +69,8 @@ class ReviewState:
         return report
 
 
-def review_state(bases: tuple[BoundClaim, ...], source: Path, refused: tuple[BoundClaim, ...] = ()) -> ReviewState:
-    resolution = resolve_decisions(bases, load_decisions(sidecar_path(source), bases), refused)
+def review_state(bases: tuple[BoundClaim, ...], decisions: Path, refused: tuple[BoundClaim, ...] = ()) -> ReviewState:
+    resolution = resolve_decisions(bases, load_decisions(decisions, bases), refused)
     # A decision file may replace a stale embedded decision, but must not hide that a rejection was lost.
     inline_stale = tuple(
         base.decision
@@ -98,7 +98,7 @@ def parsing_review(source: Path) -> tuple[ParsingInput, ReviewState]:
         for case in data.cases
         for p in case.proposals
     )
-    state = review_state(bases, source)
+    state = review_state(bases, sidecar_path(source))
     iterator = iter(state.claims)
     cases = []
     for case in data.cases:
@@ -174,7 +174,7 @@ def principal_review(result: PrincipalPartExportResult) -> ReviewState:
                 same = (claim.candidate_text, claim.alternatives, claim.supported, bound.authorable)
                 form = (claim.candidate_id, claim.kind, *same)
                 refused.setdefault(form, bound)
-    return review_state(tuple(bases), result.source_path, tuple(refused.values()))
+    return review_state(tuple(bases), result.decisions_path, tuple(refused.values()))
 
 
 def nominal_readings(result: PrincipalPartExportResult) -> ReviewState:

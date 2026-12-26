@@ -357,7 +357,7 @@ def build_report(
     delegated = open_run(root, path)
     cards, skipped = current_cards(path, profile, run.objectives, root, delegation=delegated)
     # As in an export, whose selection does not contain notes that wait for a repair.
-    kept_out = run_export_state(delegated, cards).kept_out if delegated is not None else frozenset()
+    kept_out = run_export_state(delegated, cards, source).kept_out if delegated is not None else frozenset()
     selected, suppressed = _selected(tuple(c for c in cards if c.claims.note_id not in kept_out))
     handoffs, _, undetermined = installed_handoff(
         Batches(root, digest(str(root.resolve()))), cards, source, profile, delegated
@@ -639,7 +639,7 @@ def build_report(
             if delegated is None
             else {
                 "undetermined": [ref.model_dump() for ref in undetermined],
-                "delegation": run_report(delegated, cards),
+                "delegation": run_report(delegated, cards, source),
             }
         ),
         "outcome_report": Reporting(schema_version=REPORT_SCHEMA, record=report, details=details).model_dump(

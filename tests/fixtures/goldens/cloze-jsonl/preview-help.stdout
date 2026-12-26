@@ -20,6 +20,10 @@
 │                                             USFX path                                                                │
 │    --manifest                       <path>  CSV identity manifest path; defaults to <input>.latinitas.json for       │
 │                                             manifest profiles                                                        │
+│    --checkpoint                     <path>  Card-evidence checkpoint to use instead of <input>.latinitas-cards.json  │
+│                                             or the one of the source stream                                          │
+│    --nominal-checkpoint             <path>  Nominal checkpoint to use instead of                                     │
+│                                             <input>.latinitas-nominal-cards.json or the one of the stream            │
 │    --target-deck                    <str>   Explicit target deck/subdeck override                                    │
 │    --generated-note-type            <str>   Explicit generated note type override                                    │
 │    --tag                            <str>   Explicit generated tag override; repeatable                              │

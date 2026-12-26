@@ -5,8 +5,8 @@ from __future__ import annotations
 import fcntl
 import json
 from collections import Counter
-from collections.abc import Collection, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, dataclass, replace
 from itertools import zip_longest
 from pathlib import Path
@@ -598,19 +598,32 @@ def decisions_lock(path: Path) -> Iterator[None]:
         yield
 
 
-def write_sidecar(path: Path, sidecar: DeckSidecar) -> None:
-    atomic_replace(path, (sidecar.model_dump_json(indent=2) + "\n").encode("utf-8"))
+# Replaces the decision file for a caller that already holds its lock and gives this instead of taking it again.
+type HeldWriter = Callable[[bytes], None]
+
+
+def write_sidecar(path: Path, sidecar: DeckSidecar, held: HeldWriter | None = None) -> None:
+    payload = (sidecar.model_dump_json(indent=2) + "\n").encode("utf-8")
+    if held is None:
+        atomic_replace(path, payload)
+    else:
+        held(payload)
 
 
 def record_batch(
-    path: Path, claims: Sequence[BoundClaim], items: Sequence[object], refused: Sequence[BoundClaim] = ()
+    path: Path,
+    claims: Sequence[BoundClaim],
+    items: Sequence[object],
+    refused: Sequence[BoundClaim] = (),
+    *,
+    held: HeldWriter | None = None,
 ) -> tuple[Diagnostic, ...]:
     """Validate every item before one atomic replacement; serialize concurrent writers."""
-    with decisions_lock(path):
+    with decisions_lock(path) if held is None else nullcontext():
         sidecar = load_decisions(path, claims)
         updated, errors = plan_decisions(claims, sidecar, resolve_decisions(claims, sidecar, refused), items)
         if not errors and updated != sidecar:
-            write_sidecar(path, updated)
+            write_sidecar(path, updated, held)
         return errors
 
 

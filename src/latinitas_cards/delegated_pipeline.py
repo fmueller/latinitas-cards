@@ -20,6 +20,7 @@ import typer
 from . import delegated_rules as rules
 from .acceptance import Eligibility
 from .acceptance_records import Binding, digest
+from .checkpoint import GLOBAL_SOURCE_SCOPE
 from .delegated_export import (
     DAMAGE_CODES,
     DamagedDecision,
@@ -34,6 +35,7 @@ from .delegation_records import (
     NamedText,
     Objection,
     Projection,
+    SourceStream,
     instant,
 )
 from .delegation_store import (
@@ -53,6 +55,7 @@ from .delegation_store import (
 )
 from .export_receipts import AnyExportCard, AnyExportReceipt, Assessment, ExportCardV2, as_v2, read_receipt
 from .pipeline_batches import CardRef, Index, Receipt, run_lock
+from .source_streams import StreamError, find_stream
 
 if TYPE_CHECKING:
     from .pipeline_consumers import Rendered, Source
@@ -251,6 +254,29 @@ def _entries(card: Rendered) -> tuple[str, ...]:
     return tuple(dict.fromkeys(b.entry for b in card.objective.selection.bindings))
 
 
+def _adjacent_scope(source: Source) -> str | None:
+    """The scope in the identity file directly next to a CSV, if the phrase input uses that file."""
+    adjacent = Path(f"{source.path}.latinitas.json")
+    if source.path.suffix.lower() != ".csv" or source.identity_file is None:
+        return None
+    return source.scope if source.identity_file.resolve() == adjacent.resolve() else None
+
+
+def _source_stream(source: Source) -> tuple[str | None, StreamError | None]:
+    """The confirmed stream of the source file, and why it has none if the streams themselves are the reason."""
+    is_csv = source.path.suffix.lower() == ".csv"
+    try:
+        found = find_stream(
+            source.deck_path,
+            source.deck,
+            source.path,
+            lambda: _adjacent_scope(source) if is_csv else GLOBAL_SOURCE_SCOPE,
+        )
+    except StreamError as error:
+        return None, error
+    return (None if found is None else found.record.stream_id), None
+
+
 def card_facts(run: RunDelegation, card: Rendered, source: Source) -> rules.Card:
     deck = source.deck
     projection = Projection(
@@ -275,18 +301,15 @@ def card_facts(run: RunDelegation, card: Rendered, source: Source) -> rules.Card
         return name.replace("~", "~0").replace("/", "~1")
 
     policy, references = load_policy(card.recipe)
-    adjacent = Path(f"{source.path}.latinitas.json")
-    uses_adjacent = source.identity_file is not None and source.identity_file.resolve() == adjacent.resolve()
-    is_csv = source.path.suffix.lower() == ".csv"
+    adjacent_scope = _adjacent_scope(source)
     return rules.Card(
         source=rules.SourceFacts(
             run_id=run.run_id,
-            source_type="csv" if is_csv else "package",
+            source_type="csv" if source.path.suffix.lower() == ".csv" else "package",
             file_sha256=hashlib.sha256(source.path.read_bytes()).hexdigest(),
-            adjacent_scope=source.scope if is_csv and uses_adjacent else None,
-            uses_adjacent_identity_file=uses_adjacent,
-            # T-213 supplies the confirmed stream of the current files here.
-            stream_id=None,
+            adjacent_scope=adjacent_scope,
+            uses_adjacent_identity_file=adjacent_scope is not None,
+            stream_id=_source_stream(source)[0],
         ),
         project=lambda _: projection,
         policy=policy,
@@ -361,17 +384,64 @@ def _damaged(run: RunDelegation, cards: tuple[Rendered, ...]) -> tuple[DamagedDe
     )
 
 
-def run_export_state(run: RunDelegation, cards: tuple[Rendered, ...]) -> ExportState:
+def _needed_streams(run: RunDelegation, facts: rules.Card, record: DelegatedAcceptance) -> tuple[str, ...]:
+    """The mandate of this record with each stream that alone would let it cover the card."""
+    code, mandate = rules.mandate_code(record.mandate_id, run.authority)
+    if facts.source.stream_id is not None or record.state != "accepted" or code is not None or mandate is None:
+        return ()
+    if any(rules.covers(entry, facts.source, record.projection) for entry in mandate.scope):
+        return ()
+    return tuple(
+        f"{mandate.mandate_id} (stream {entry.inventory.stream_id})"
+        for entry in mandate.scope
+        if isinstance(entry.inventory, SourceStream)
+        and rules.covers(entry, replace(facts.source, stream_id=entry.inventory.stream_id), record.projection)
+    )
+
+
+def _waits_for_stream(run: RunDelegation, card: Rendered) -> tuple[str, ...]:
+    """What would cover this card if its source file were found in the named stream."""
+    delegated = card.claims.delegated
+    if delegated is None or delegated.verdict.human_refusal is not None:
+        return ()
+    today = card.claims.assess()
+    if today.eligible and today.origin != ORIGIN:
+        return ()
+    return tuple(need for r in delegated.folder.records for need in _needed_streams(run, delegated.facts, r))
+
+
+def _stream_refusal(run: RunDelegation, cards: tuple[Rendered, ...], source: Source) -> ExportState | None:
+    """Refuse while a stream cannot be read or found: a receipt would make that fault permanent."""
+    _, problem = _source_stream(source)
+    causes = [*dict.fromkeys(need for card in cards for need in _waits_for_stream(run, card))]
+    if problem is not None and problem.code in ("stream_corrupt", "stream_incomplete"):
+        # The full advice includes a new stream, which would lose the cards that wait for this one.
+        lost = causes and problem.code == "stream_corrupt" and problem.path is not None
+        advice = f"{problem.path} cannot be read; restore it from a backup" if lost else str(problem)
+        return ExportState(problem.code, (*causes, advice))
+    if not causes:
+        return None
+    return ExportState("source_stream_unconfirmed", (*causes, *([] if problem is None else [str(problem)])))
+
+
+def run_export_state(run: RunDelegation, cards: tuple[Rendered, ...], source: Source | None) -> ExportState:
+    """What keeps the run from exporting; without ``source``, its streams are not checked."""
     records = [r for folder in run.folders.values() for r in folder.records]
     state = export_state(run.receipts, records, _damaged(run, cards), run.authority, run.store.damaged)
     if not run.unlisted:
-        return state
+        if state.code is not None or source is None:
+            return state
+        return _stream_refusal(run, cards, source) or state
     # Any card might have a record there, so no part of the run can be exported.
     causes = state.causes if state.code == "digest_mismatch" else ()
     return ExportState("digest_mismatch", (*run.unlisted, *causes))
 
 
 def _refusal_text(run: RunDelegation, state: ExportState) -> str:
+    other_stream = (
+        "Do not start a new stream with --new instead: these mandates do not cover it, and unless you extend them to "
+        "it first, the next export removes the exported notes from this run for good."
+    )
     steps = {
         "digest_mismatch": "Restore the named decision files from a backup, or the permissions of a named folder. "
         "If only a damaged delegated file "
@@ -383,6 +453,14 @@ def _refusal_text(run: RunDelegation, state: ExportState) -> str:
         "revocations/ into one of them; without the revocations a revoked card could be accepted again.",
         "mandate_conflict": "These mandates were extended twice, for example because two copies of the directory "
         "were merged. Restore the directory from before the merge.",
+        "stream_corrupt": "Exported notes keep their state until then."
+        # The first causes name what waits for a stream, if anything does.
+        + (f" {other_stream}" if len(state.causes) > 1 else ""),
+        "stream_incomplete": "Exported notes keep their state until then.",
+        "source_stream_unconfirmed": "These mandates cover only files of the named source streams, and the source file "
+        "was found in none. Restore the *.streams directory next to the deck profile, or add the file to that same "
+        f"stream with streams confirm --continue. {other_stream} If the file should no longer be covered, revoke these "
+        "mandates.",
     }
     return (
         f"nothing was exported and no receipt was written. Cause: {', '.join(state.causes)}. "
@@ -409,13 +487,13 @@ def _export_refused(run: RunDelegation, state: ExportState) -> dict[str, object]
     return {"code": state.code, "causes": list(state.causes), "next_step": _refusal_text(run, state)}
 
 
-def check_export(run: RunDelegation | None, cards: tuple[Rendered, ...]) -> frozenset[str]:
+def check_export(run: RunDelegation | None, cards: tuple[Rendered, ...], source: Source) -> frozenset[str]:
     """Refuse a run whose damage would become permanent; otherwise give the notes that wait for a repair."""
     if run is None:
         return frozenset()
     if run.unreadable_receipts:
         raise ValueError(_receipt_text(run))
-    state = run_export_state(run, cards)
+    state = run_export_state(run, cards, source)
     if state.code is not None:
         raise DelegationError(state.code, _refusal_text(run, state))
     return state.kept_out
@@ -426,6 +504,7 @@ def settle(
     current: Mapping[CardRef, Assessment],
     cards: tuple[Rendered, ...],
     renderings: Mapping[CardRef, str],
+    source: Source,
 ) -> tuple[dict[CardRef, Assessment], frozenset[CardRef]]:
     """Separate exported cards that only damage changed from those with a cause of their own.
 
@@ -433,8 +512,9 @@ def settle(
     cards. Without a reason to refuse an export there is nothing to separate.
     """
     result = dict(current)
-    if run_export_state(run, cards).code is None:
+    if run_export_state(run, cards, source).code is None:
         return result, frozenset()
+
     by_ref = {CardRef(note_id=c.claims.note_id, card_key=c.claims.card_key): c for c in cards}
     blocked: dict[str, list[DamagedDecision]] = {}
     for damage in _damaged(run, cards):
@@ -475,7 +555,10 @@ def settle(
         ref.note_id
         for ref, card in by_ref.items()
         if card_folder_name(ref.note_id, ref.card_key) in blocked
-        or (card.claims.assess().reason in DAMAGE_CODES and not _surely_refused(run, ref, card))
+        or (
+            (card.claims.assess().reason in DAMAGE_CODES or _waits_for_stream(run, card))
+            and not _surely_refused(run, ref, card)
+        )
     }
     changed_notes = {ref.note_id for ref in definite}
     undetermined |= {ref for ref in tag_only if ref.note_id in affected - changed_notes}
@@ -516,9 +599,11 @@ def _own_cause(
     if record is None:
         is_damaged = any(u.decision_id in old.decision_ids for u in folder.unreadable)
         return changed if reworded or (is_damaged and now.card is not None) else None
-    if now.card is not None:
-        return changed
     delegated = card.claims.delegated
+    waits = delegated is not None and bool(_needed_streams(run, delegated.facts, record))
+    if now.card is not None:
+        # An acceptance by a person stands whether or not the stream comes back.
+        return None if waits and not reworded and as_v2(now.card).mandate_id is not None else changed
     if delegated is None:
         return now.reason
     stored = replace(folder.stored, damaged=False)
@@ -529,6 +614,8 @@ def _own_cause(
     # A damaged file could be the missing extension, the human acceptance that lifts a refusal, or
     # the record that first held an answered objection or a copied review.
     unknown = set(DAMAGE_CODES)
+    if waits:
+        unknown.add("mandate_scope")
     if run.authority.damaged:
         unknown |= {"mandate_extension_invalid", "mandate_expired", "mandate_scope"}
     if any(d.origin == "human" for d in damaged):
@@ -597,9 +684,9 @@ def card_report(delegated: DelegatedCard) -> dict[str, object]:
     }
 
 
-def run_report(run: RunDelegation, cards: tuple[Rendered, ...]) -> dict[str, object]:
+def run_report(run: RunDelegation, cards: tuple[Rendered, ...], source: Source | None) -> dict[str, object]:
     """What every report of a run with delegated review adds, whatever today's state is."""
-    state = run_export_state(run, cards)
+    state = run_export_state(run, cards, source)
     return {
         "directory": str(run.store.directory),
         "notice": NOTICES["en"],

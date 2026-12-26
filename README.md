@@ -183,7 +183,8 @@ latinitas-cards preview \
 
 # Write deterministic UTF-8 Anki text-import CSV. The first export needs
 # --approve-fresh-import; later exports reuse the checkpoint state that is
-# saved next to the source as <source>.latinitas-cards.json.
+# saved next to the source as <source>.latinitas-cards.json. To keep
+# it across renamed exports, see docs/source-streams.md.
 latinitas-cards generate \
   --input "$source" \
   --profile "$profile" \
@@ -545,6 +546,7 @@ re-extraction preserves keys and skip decisions and reports new/changed/missing 
 - [Noun and adjective cards](https://github.com/fmueller/latinitas-cards/blob/main/docs/nominal-cards.md)
 - [Sanitized representative-deck validation](https://github.com/fmueller/latinitas-cards/blob/main/docs/representative-deck-validation.md)
 - [Deterministic CSV export and Anki import](https://github.com/fmueller/latinitas-cards/blob/main/docs/deterministic-csv-export.md)
+- [Several exports of one collection](https://github.com/fmueller/latinitas-cards/blob/main/docs/source-streams.md)
 - [Reference note type and safe import](https://github.com/fmueller/latinitas-cards/blob/main/docs/reference-note-type.md)
 - [Legacy note-model transitions](https://github.com/fmueller/latinitas-cards/blob/main/docs/legacy-transition.md)
 - [Destination snapshots and file transport](https://github.com/fmueller/latinitas-cards/blob/main/docs/destination-snapshots-and-file-transport.md)

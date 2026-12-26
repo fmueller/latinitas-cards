@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +16,7 @@ from .claim_sidecar import (
     ArchivedSidecar,
     BoundClaim,
     DeckSidecar,
+    HeldWriter,
     PreviousFile,
     Sidecar,
     StoredDecision,
@@ -99,6 +101,7 @@ def readings(result: PrincipalPartExportResult) -> tuple[ReviewState, ...]:
         profile.model_copy(update=dict.fromkeys(settings)),
         profile_path=result.profile_path,
         read_review_sidecar=False,
+        require_checkpoint=False,
     )
     unreadable = [
         f"{skip.source_location} ({skip.code})" for skip in verbs.generation.skips if skip.code in _UNREADABLE
@@ -172,13 +175,14 @@ def archive_entries(
     every_stale: bool,
     named: Collection[str],
     announce: Callable[[Sequence[ListedEntry]], None],
+    held: HeldWriter | None = None,
 ) -> Archived:
     """Move entries to ``archived`` after ``announce`` has shown every entry that could be.
 
     ``every_stale`` leaves rejections and duplicates out; these must be named by their digest. ``inputs``
     are the ``input_digests`` from before ``states`` were read; nothing is written if they have changed.
     """
-    with decisions_lock(path):
+    with decisions_lock(path) if held is None else nullcontext():
         payload = path.read_bytes() if path.exists() else None
         sidecar = Sidecar() if payload is None else parse_sidecar(payload)
         listed = list_entries(sidecar, states)
@@ -214,5 +218,5 @@ def archive_entries(
             archived=(*earlier, *moved),
             previous_file=previous,
         )
-        write_sidecar(path, updated)
+        write_sidecar(path, updated, held)
         return Archived(listed, entries, previous)

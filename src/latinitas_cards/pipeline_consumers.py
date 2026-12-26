@@ -168,6 +168,8 @@ class Source:
     # The resolved source file, and the identity file that the phrase input uses for a CSV.
     path: Path
     identity_file: Path | None
+    # The source streams of the deck lie next to its profile.
+    deck_path: Path
 
 
 @dataclass(frozen=True)
@@ -233,7 +235,14 @@ def load_source(profile_path: Path, profile: PipelineProfile) -> Source:
     if supplied != expected:
         raise ValueError("stale phrase input binding")
     return Source(
-        data, deck, by_id, {i.value: i for i in identities}, expected.source_scope, source_path, manifest_path
+        data,
+        deck,
+        by_id,
+        {i.value: i for i in identities},
+        expected.source_scope,
+        source_path,
+        manifest_path,
+        deck_path,
     )
 
 
@@ -1544,7 +1553,7 @@ def preview(
 def _preview_delegation(
     delegation: RunDelegation, cards: tuple[Rendered, ...], source: Source, profile: PipelineProfile
 ) -> dict[str, object]:
-    report = run_report(delegation, cards)
+    report = run_report(delegation, cards, source)
     kept = {action.note_id for receipt in delegation.receipts for action in receipt.ineligible}
     actions = invalidated_cards(delegation.receipts, _assessments(cards, source, profile))
     # While an export is refused, nothing leaves the run, and a repair can still change the list.
@@ -1837,7 +1846,7 @@ def installed_handoff(
                 for c in cards
             }
         )
-        current, undetermined = settle(delegation, current, cards, renderings)
+        current, undetermined = settle(delegation, current, cards, renderings, source)
     previous: list[AnyExportReceipt] = []
     legacy: dict[CardRef, Handoff] = {}
     for receipt_id in sorted(set(batches.index.requests.values())):
@@ -1901,7 +1910,7 @@ def handoff(root: Path, profile_path: Path | None = None, delegation: Path | Non
                 if delegated is None
                 else {
                     "undetermined": [ref.model_dump() for ref in undetermined],
-                    "delegation": run_report(delegated, cards),
+                    "delegation": run_report(delegated, cards, source),
                 }
             ),
         }
@@ -1941,8 +1950,8 @@ def _export(
         """Read everything again; refuse damage, and leave out new notes that wait for a repair."""
         delegated = open_run(root, path, delegation)
         found, skipped = current_cards(path, profile, run.objectives, root, delegation=delegated)
-        kept_out = check_export(delegated, found)
-        report: dict[str, object] = {} if delegated is None else {"delegation": run_report(delegated, found)}
+        kept_out = check_export(delegated, found, source)
+        report: dict[str, object] = {} if delegated is None else {"delegation": run_report(delegated, found, source)}
         return tuple(c for c in found if c.claims.note_id not in kept_out), skipped, delegated, report
 
     # Before anything is written, also before an interrupted earlier export is completed.

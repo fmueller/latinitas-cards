@@ -1018,7 +1018,7 @@ def execute(
         cards, skipped = current_cards(path, profile, saved.objectives, root)
         if only in (None, "export"):
             # A run that must not export is refused before this command writes anything.
-            check_export(open_run(root, path), cards)
+            check_export(open_run(root, path), cards, source)
         provider = _provider(root, state, profile)
         offline = offline or state.offline
         local_only = local_only or state.local_only

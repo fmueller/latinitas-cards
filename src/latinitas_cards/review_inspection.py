@@ -106,9 +106,11 @@ def workspace(source: Path, profile: Path | None) -> ReviewWorkspace:
         )
         return ReviewWorkspace(state, fields, (PARSING_SLOT,), cards, data.profile)
     effective = load_profile(profile)
-    baseline = prepare_principal_part_export(source, effective, profile_path=profile, read_review_sidecar=False)
+    baseline = prepare_principal_part_export(
+        source, effective, profile_path=profile, read_review_sidecar=False, require_checkpoint=False
+    )
     state = principal_review(baseline)
-    result = prepare_principal_part_export(source, effective, profile_path=profile)
+    result = prepare_principal_part_export(source, effective, profile_path=profile, require_checkpoint=False)
     generation = result.generation
     fields = tuple(dict(note.to_anki_fields()) for note in generation.all_notes)
     slots = TEMPLATE_REGISTRY if effective.nominal is None else (*TEMPLATE_REGISTRY, *NOMINAL_REGISTRY)

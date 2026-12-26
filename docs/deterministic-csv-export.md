@@ -146,7 +146,9 @@ checkpoint next to one is never read as an empty prior card set: the first packa
 like every recovery from missing, corrupt, or incompatible state, requires the same
 explicit fresh-import confirmation below. Renaming or re-downloading a package source does
 not carry the sidecar along, so the confirmation is asked for again rather than silently
-exporting against assumed-empty evidence.
+exporting against assumed-empty evidence. To keep the checkpoint and your decisions across
+renamed exports, confirm the files for one [source stream](source-streams.md). Its checkpoint
+is then stored next to the profile.
 
 Regeneration compares current eligibility against this retained evidence. When a previously
 exported card key is no longer eligible — through data loss, recipe deselection, or a

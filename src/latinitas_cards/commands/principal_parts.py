@@ -14,14 +14,17 @@ import typer
 from ..generation import GenerationSkip
 from ..notes import GeneratedNote, NominalNote
 from ..preview_export import (
+    NotedExportError,
     PrincipalPartExportResult,
     prepare_principal_part_export,
+    stream_of,
     write_principal_part_csv,
 )
 from ..profile import DeckProfile, load_profile, resolve_profile
 from ..profile_setup import safe_source_value
 from ..reference_templates import REFERENCE_STYLE_VERSION, manual_back_step
 from ..skip_report import build_skip_report, write_report_csv
+from ..source_streams import StreamError, changed_meanwhile, held_stream
 from ..terminology import terminology_report
 
 _MAX_DIAGNOSTIC_ROWS = 50
@@ -80,6 +83,20 @@ ManifestOption = Annotated[
     Path | None,
     typer.Option(help="CSV identity manifest path; defaults to <input>.latinitas.json for manifest profiles"),
 ]
+CheckpointOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--checkpoint",
+        help="Card-evidence checkpoint to use instead of <input>.latinitas-cards.json or the one of the source stream",
+    ),
+]
+NominalCheckpointOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--nominal-checkpoint",
+        help="Nominal checkpoint to use instead of <input>.latinitas-nominal-cards.json or the one of the stream",
+    ),
+]
 TargetDeckOption = Annotated[str | None, typer.Option(help="Explicit target deck/subdeck override")]
 GeneratedNoteTypeOption = Annotated[str | None, typer.Option(help="Explicit generated note type override")]
 TagOption = Annotated[list[str] | None, typer.Option("--tag", help="Explicit generated tag override; repeatable")]
@@ -131,6 +148,8 @@ def run_principal_part_preview(
     source_path: Path,
     profile_path: Path,
     manifest_path: Path | None,
+    checkpoint_path: Path | None = None,
+    nominal_checkpoint_path: Path | None = None,
     target_deck: str | None,
     generated_note_type: str | None,
     tags: Sequence[str] | None,
@@ -156,6 +175,8 @@ def run_principal_part_preview(
         source_path=source_path,
         profile_path=profile_path,
         manifest_path=manifest_path,
+        checkpoint_path=checkpoint_path,
+        nominal_checkpoint_path=nominal_checkpoint_path,
         target_deck=target_deck,
         generated_note_type=generated_note_type,
         tags=tags,
@@ -211,6 +232,8 @@ def _emit_skip_report(
         typer.echo(json.dumps(report.to_machine_readable(), indent=2))
     else:
         typer.echo(report.to_table() if as_table else report.summary())
+    for stream_note in result.stream_notes:
+        typer.echo("Source stream: " + safe_source_value(stream_note, "stream", limit=4096), err=True)
     if csv_path is not None:
         typer.echo(f"Skip report: {safe_source_value(str(csv_path), 'report path', limit=4096)}", err=as_json)
 
@@ -221,6 +244,8 @@ def run_principal_part_export(
     profile_path: Path,
     output_path: Path,
     manifest_path: Path | None,
+    checkpoint_path: Path | None = None,
+    nominal_checkpoint_path: Path | None = None,
     target_deck: str | None,
     generated_note_type: str | None,
     tags: Sequence[str] | None,
@@ -243,39 +268,54 @@ def run_principal_part_export(
 
     if limit < 0:
         raise ValueError("preview limit must not be negative")
-    result = _prepare(
-        source_path=source_path,
-        profile_path=profile_path,
-        manifest_path=manifest_path,
-        target_deck=target_deck,
-        generated_note_type=generated_note_type,
-        tags=tags,
-        recipes=recipes,
-        nominal_recipes=nominal_recipes,
-        approved_reuse=approved_reuse,
-        approved_allocations=approved_allocations,
-        approved_removals=approved_removals,
-        approve_new_scope=approve_new_scope,
-        approve_fresh_import=approve_fresh_import,
-        approve_fresh_nominal_import=approve_fresh_nominal_import,
-        legacy_note_types=legacy_note_types,
-        terminology=terminology,
-        meaning_front=meaning_front,
-        meaning_back=meaning_back,
-    )
-    render_principal_part_preview(
-        result,
-        limit=limit,
-        terminology_override=terminology,
-        meaning_front_override=meaning_front,
-        meaning_back_override=meaning_back,
-    )
-    nominal_path = write_principal_part_csv(
-        result, output_path, profile_path=profile_path, nominal_output_path=nominal_output_path
-    )
+    saved = load_profile(profile_path)
+    with held_stream(lambda: stream_of(source_path, saved, profile_path, manifest_path)) as stream:
+        result = _prepare(
+            source_path=source_path,
+            profile_path=profile_path,
+            manifest_path=manifest_path,
+            checkpoint_path=checkpoint_path,
+            nominal_checkpoint_path=nominal_checkpoint_path,
+            target_deck=target_deck,
+            generated_note_type=generated_note_type,
+            tags=tags,
+            recipes=recipes,
+            nominal_recipes=nominal_recipes,
+            approved_reuse=approved_reuse,
+            approved_allocations=approved_allocations,
+            approved_removals=approved_removals,
+            approve_new_scope=approve_new_scope,
+            approve_fresh_import=approve_fresh_import,
+            approve_fresh_nominal_import=approve_fresh_nominal_import,
+            legacy_note_types=legacy_note_types,
+            terminology=terminology,
+            meaning_front=meaning_front,
+            meaning_back=meaning_back,
+        )
+        if result.stream != stream:
+            raise changed_meanwhile()
+        render_principal_part_preview(
+            result,
+            limit=limit,
+            terminology_override=terminology,
+            meaning_front_override=meaning_front,
+            meaning_back_override=meaning_back,
+        )
+        nominal_path = write_principal_part_csv(
+            result,
+            output_path,
+            profile_path=profile_path,
+            nominal_output_path=nominal_output_path,
+            stream_locked=True,
+        )
     typer.echo(f"Output: {safe_source_value(str(output_path), 'output path')}")
     if nominal_path is not None:
         typer.echo(f"Nominal output: {safe_source_value(str(nominal_path), 'output path')}")
+    elif result.nominal is not None and result.nominal.refusal is not None:
+        typer.echo(
+            "Nominal output: withheld, no file was written or changed. "
+            + safe_source_value(result.nominal.refusal, "error", limit=4096)
+        )
     elif result.nominal is not None:
         typer.echo(
             "Nominal output: withheld, no file was written or changed. Recover the nominal checkpoint named "
@@ -453,6 +493,8 @@ def render_principal_part_preview(
                 )
             )
         _render_omitted_count("card eligibility reviews", len(card_reviews))
+    for stream_note in result.stream_notes:
+        typer.echo("Source stream: " + safe_source_value(stream_note, "stream", limit=4096))
 
 
 def _class_counts(result: PrincipalPartExportResult) -> list[str]:
@@ -485,6 +527,8 @@ def _prepare(
     source_path: Path,
     profile_path: Path,
     manifest_path: Path | None,
+    checkpoint_path: Path | None = None,
+    nominal_checkpoint_path: Path | None = None,
     target_deck: str | None,
     generated_note_type: str | None,
     tags: Sequence[str] | None,
@@ -517,6 +561,8 @@ def _prepare(
         recipes=recipes,
         profile_path=profile_path,
         manifest_path=manifest_path,
+        checkpoint_path=checkpoint_path,
+        nominal_checkpoint_path=nominal_checkpoint_path,
         approve_new_scope=approve_new_scope,
         approved_reuse=_parse_reuse_approvals(approved_reuse),
         approved_allocations=tuple(approved_allocations),
@@ -555,6 +601,13 @@ def _effective_profile(
             raise ValueError("--nominal-recipe needs a profile with nominal cards.")
         overrides["nominal"] = {"recipes": tuple(nominal_recipes)}
     return resolve_profile(profile, overrides or None)
+
+
+def _error_text(error: Exception) -> str:
+    # A refusal of a source stream names the expected file and the next step, which must not be cut off.
+    return safe_source_value(
+        str(error), "error", limit=4096 if isinstance(error, (StreamError, NotedExportError)) else 160
+    )
 
 
 def _presentation_source(profile: DeckProfile, setting: str, override: str | None) -> str:
@@ -640,6 +693,8 @@ def generate_impl(
         ),
     ] = None,
     manifest: ManifestOption = None,
+    checkpoint: CheckpointOption = None,
+    nominal_checkpoint: NominalCheckpointOption = None,
     target_deck: TargetDeckOption = None,
     generated_note_type: GeneratedNoteTypeOption = None,
     tag: TagOption = None,
@@ -710,6 +765,8 @@ def generate_impl(
                 profile_path=profile,
                 output_path=output,
                 manifest_path=manifest,
+                checkpoint_path=checkpoint,
+                nominal_checkpoint_path=nominal_checkpoint,
                 target_deck=target_deck,
                 generated_note_type=generated_note_type,
                 tags=tag,
@@ -729,7 +786,7 @@ def generate_impl(
                 meaning_back=meaning_back,
             )
         except (OSError, ValueError) as error:
-            typer.echo(f"Error: {safe_source_value(str(error), 'error')}", err=True)
+            typer.echo(f"Error: {_error_text(error)}", err=True)
             raise typer.Exit(code=2) from error
         return
 
@@ -737,6 +794,8 @@ def generate_impl(
         value
         for value in (
             manifest,
+            checkpoint,
+            nominal_checkpoint,
             target_deck,
             generated_note_type,
             tag,
@@ -798,6 +857,8 @@ def preview_impl(
         ),
     ] = None,
     manifest: ManifestOption = None,
+    checkpoint: CheckpointOption = None,
+    nominal_checkpoint: NominalCheckpointOption = None,
     target_deck: TargetDeckOption = None,
     generated_note_type: GeneratedNoteTypeOption = None,
     tag: TagOption = None,
@@ -859,6 +920,8 @@ def preview_impl(
                 source_path=input,
                 profile_path=profile,
                 manifest_path=manifest,
+                checkpoint_path=checkpoint,
+                nominal_checkpoint_path=nominal_checkpoint,
                 target_deck=target_deck,
                 generated_note_type=generated_note_type,
                 tags=tag,
@@ -877,7 +940,7 @@ def preview_impl(
                 table_report=report_table,
             )
         except (OSError, ValueError) as error:
-            typer.echo(f"Error: {safe_source_value(str(error), 'error')}", err=True)
+            typer.echo(f"Error: {_error_text(error)}", err=True)
             raise typer.Exit(code=2) from error
         return
 
@@ -885,6 +948,8 @@ def preview_impl(
         value
         for value in (
             manifest,
+            checkpoint,
+            nominal_checkpoint,
             target_deck,
             generated_note_type,
             tag,

@@ -1,0 +1,846 @@
+"""Source streams: the learner's recorded statement that several files are exports of one collection.
+
+A stream keeps one verb checkpoint, one nominal checkpoint and one decision file for all of its
+exports, in ``<profile>.streams/<stream-id>/``. Only a confirmation puts a file into a stream: equal
+note GUIDs, file names and the profile path never do. This module finds the stream of a run, decides
+which state files count, and writes them so that an interrupted write can be undone.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import hashlib
+import json
+import os
+import shlex
+import shutil
+import tempfile
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from .atomic_io import atomic_replace
+from .canonical import digest
+from .checkpoint import (
+    CHECKPOINT_SUFFIX,
+    GLOBAL_SOURCE_SCOPE,
+    NOMINAL_CHECKPOINT,
+    NOMINAL_CHECKPOINT_SUFFIX,
+    VERB_CHECKPOINT,
+    CheckpointError,
+    PriorExportCheckpoint,
+)
+from .claim_sidecar import decisions_lock, load_sidecar, sidecar_path
+from .profile import DeckProfile
+
+type CheckpointKind = Literal["checkpoint", "nominal-checkpoint"]
+type StateKind = Literal["checkpoint", "nominal-checkpoint", "claims"]
+type Disposition = Literal["adopted", "replaced", "ignored"]
+KINDS: tuple[StateKind, ...] = ("checkpoint", "nominal-checkpoint", "claims")
+LAYOUTS = {"checkpoint": VERB_CHECKPOINT, "nominal-checkpoint": NOMINAL_CHECKPOINT}
+STREAM_FILE, PENDING_FILE, BACKUP_DIRECTORY = "stream.json", "pending.json", "backup"
+_SUFFIX = ".streams"
+ID_PREFIX = "stream-"
+_STAGED = ".staged"
+_Text = Annotated[str, Field(min_length=1)]
+_Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class StreamError(ValueError):
+    """A refusal that names the file it is about and the next step."""
+
+    def __init__(self, code: str, message: str, path: Path | None = None) -> None:
+        super().__init__(f"{code}: {message}")
+        self.code = code
+        self.message = message
+        self.path = path
+
+
+class _Record(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    def to_json(self) -> str:
+        return json.dumps(self.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n"
+
+
+class ConfirmedSource(_Record):
+    sha256: _Sha256
+    name: _Text
+    confirmed_at: _Text
+
+
+class MigratedFile(_Record):
+    """What the learner chose for a state file next to an input; the newest entry of a hash counts."""
+
+    name: _Text
+    sha256: _Sha256
+    kind: StateKind
+    disposition: Disposition
+
+
+class StreamRecord(_Record):
+    format: Literal["latinitas-source-stream"] = "latinitas-source-stream"
+    version: Literal[1] = 1
+    stream_id: _Text
+    name: _Text
+    source_scope: _Text
+    identity_config_sha256: _Sha256
+    confirmed_by: _Text
+    # The confirmed packages. A CSV belongs to a stream by its scope alone.
+    sources: tuple[ConfirmedSource, ...] = ()
+    migrated_from: tuple[MigratedFile, ...] = ()
+    # Kinds of files that the stream has had, so that a lost one is noticed.
+    holds: tuple[StateKind, ...] = ()
+
+
+class PendingFile(_Record):
+    """One file of an interrupted write; paths inside the stream directory are relative to it."""
+
+    path: _Text
+    old_sha256: _Sha256 | None
+    new_sha256: _Sha256 | None
+    backup: _Text | None
+    staged: _Text | None
+
+
+class Pending(_Record):
+    stream_id: _Text
+    name: _Text
+    files: tuple[PendingFile, ...]
+
+
+def link_chain(path: Path) -> tuple[Path, ...]:
+    """The path and every path that it leads through as a symbolic link."""
+    paths = [path]
+    while paths[-1].is_symlink():
+        paths.append(paths[-1].parent / paths[-1].readlink())
+    return tuple(paths)
+
+
+def content_sha256(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def file_sha256(path: Path) -> str | None:
+    """The hash of the content, or None if there is no file."""
+    try:
+        return content_sha256(path.read_bytes())
+    except FileNotFoundError:
+        return None
+
+
+def identity_config_sha256(profile: DeckProfile) -> str:
+    value = {"note_type": profile.note_type, "source_identity": profile.source_identity.model_dump(mode="json")}
+    return digest(value).removeprefix("sha256:")
+
+
+def adjacent_file(source: Path, kind: StateKind) -> Path:
+    """Where a state file lies without a stream."""
+    if kind == "claims":
+        return sidecar_path(source)
+    return Path(f"{source}{CHECKPOINT_SUFFIX if kind == 'checkpoint' else NOMINAL_CHECKPOINT_SUFFIX}")
+
+
+def streams_command(*arguments: object) -> str:
+    """A command for a message, quoted so that it can be pasted."""
+    return f"`streams {shlex.join(map(str, arguments))}`"
+
+
+def containing_stream(path: Path) -> Path | None:
+    """The stream directory, of any profile, that a path leads into."""
+    folders = (p for p in path.resolve().parents if p.name.startswith(ID_PREFIX))
+    # A link can lead to a ``*.streams`` directory that has another name.
+    return next((p for p in folders if p.parent.name.endswith(_SUFFIX) or (p / STREAM_FILE).exists()), None)
+
+
+# Writing ---------------------------------------------------------------------------------------------
+
+
+@contextmanager
+def file_lock(path: Path) -> Iterator[None]:
+    with path.open("a+b") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def flush_directory(directory: Path) -> None:
+    descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def stage(target: Path, payload: bytes, mode: int | None = None) -> Path:
+    """Write and flush a hidden file beside ``target``."""
+    descriptor, name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=_STAGED, dir=target.parent)
+    staged = Path(name)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if mode is not None:
+            staged.chmod(mode)
+    except BaseException:
+        staged.unlink(missing_ok=True)
+        raise
+    return staged
+
+
+def _replace(staged: Path, target: Path) -> None:
+    os.replace(staged, target)
+    flush_directory(target.parent)
+
+
+def _remove(path: Path) -> None:
+    path.unlink(missing_ok=True)
+    flush_directory(path.parent)
+
+
+def _discard_leftovers(directory: Path) -> None:
+    """Remove what an interruption can leave behind while nothing is pending."""
+    shutil.rmtree(directory / BACKUP_DIRECTORY, ignore_errors=True)
+    for staged in directory.glob(f".*{_STAGED}"):
+        staged.unlink(missing_ok=True)
+
+
+def write_files(directory: Path, stream_id: str, name: str, files: Mapping[Path, bytes | None]) -> None:
+    """Replace or remove several files so that ``recover`` can undo an interrupted write.
+
+    The caller holds the lock of the stream. ``commit_csv_artifacts`` cannot do this: it undoes its work
+    after an error, but not after the process was killed.
+    """
+    if (directory / PENDING_FILE).exists():
+        raise _incomplete(directory, name)
+    _discard_leftovers(directory)
+    backups = directory / BACKUP_DIRECTORY
+    entries: list[PendingFile] = []
+    try:
+        backups.mkdir()
+        for index, (path, payload) in enumerate(files.items()):
+            # A link stays a link: the file it leads to is replaced, and its old content can come back.
+            target = path.resolve()
+            old = target.read_bytes() if target.exists() else None
+            staged = None if payload is None else stage(target, payload)
+            backup = None if old is None else backups / f"{index}.old"
+            entries.append(
+                PendingFile(
+                    path=_recorded(target, directory),
+                    old_sha256=None if old is None else content_sha256(old),
+                    new_sha256=None if payload is None else content_sha256(payload),
+                    backup=None if backup is None else _recorded(backup.resolve(), directory),
+                    staged=None if staged is None else _recorded(staged, directory),
+                )
+            )
+            if backup is not None and old is not None:
+                _replace(stage(backup, old, target.stat().st_mode & 0o777), backup)
+        flush_directory(directory)
+        pending = Pending(stream_id=stream_id, name=name, files=tuple(entries))
+        _replace(stage(directory / PENDING_FILE, pending.to_json().encode()), directory / PENDING_FILE)
+        for entry in entries:
+            if entry.staged is None:
+                _remove(directory / entry.path)
+            else:
+                _replace(directory / entry.staged, directory / entry.path)
+        (directory / PENDING_FILE).unlink()
+    except BaseException as error:
+        _undo_failed_write(directory, name, entries, error)
+        if isinstance(error, OSError):
+            message = f"No output or state was changed, because a file could not be written: {error}"
+            raise StreamError("stream_write_failed", message) from error
+        raise
+    # The write is complete; what is left cannot count any more.
+    with suppress(OSError):
+        flush_directory(directory)
+        _discard_leftovers(directory)
+
+
+def _undo_failed_write(directory: Path, name: str, entries: Iterable[PendingFile], error: BaseException) -> None:
+    try:
+        if (directory / PENDING_FILE).exists():
+            recover(directory)
+        for entry in entries:
+            if entry.staged is not None:
+                (directory / entry.staged).unlink(missing_ok=True)
+        _discard_leftovers(directory)
+    except (OSError, ValueError):
+        if (directory / PENDING_FILE).exists():
+            raise _incomplete(directory, name) from error
+
+
+def _recorded(path: Path, directory: Path) -> str:
+    inside = directory.resolve()
+    return str(path.relative_to(inside) if path.is_relative_to(inside) else path)
+
+
+def _check_pending(directory: Path, pending: Pending) -> None:
+    """Accept only the staged files and backups that ``write_files`` makes, because recovery deletes them."""
+    if pending.stream_id != directory.name:
+        raise ValueError("it belongs to another stream")
+    for entry in pending.files:
+        target = directory / entry.path
+        if entry.backup is not None and (directory / entry.backup).parent != directory / BACKUP_DIRECTORY:
+            raise ValueError("a backup lies elsewhere")
+        if entry.staged is not None:
+            staged = directory / entry.staged
+            if staged.parent != target.parent or not (
+                staged.name.startswith(f".{target.name}.") and staged.name.endswith(_STAGED)
+            ):
+                raise ValueError("a staged file lies elsewhere")
+
+
+def recover(directory: Path) -> tuple[Path, ...]:
+    """Put back every file of an interrupted write; checks all of them before it changes one.
+
+    The caller holds the lock of the stream. Returns the files that were restored or removed.
+    """
+    try:
+        pending = Pending.model_validate_json((directory / PENDING_FILE).read_bytes())
+        _check_pending(directory, pending)
+    except (OSError, ValueError) as error:
+        raise StreamError(
+            "stream_recovery_conflict",
+            f"{directory / PENDING_FILE} cannot be read or does not describe a write into this stream, so nothing "
+            "was changed. Restore it from a backup.",
+        ) from error
+    restored: dict[Path, bytes | None] = {}
+    modes: dict[Path, int] = {}
+    for entry in pending.files:
+        target = directory / entry.path
+        try:
+            current = file_sha256(target)
+        except OSError:
+            current = "unreadable"
+        if current not in (entry.old_sha256, entry.new_sha256, None):
+            raise StreamError(
+                "stream_recovery_conflict",
+                f"{target} was changed after the interrupted write, so nothing was changed. "
+                "Move that file away and repeat the command.",
+            )
+        if current == entry.old_sha256:
+            continue
+        if entry.old_sha256 is None:
+            restored[target] = None
+            continue
+        backup = directory / (entry.backup or "")
+        try:
+            content = backup.read_bytes()
+        except OSError:
+            content = b""
+        if entry.backup is None or content_sha256(content) != entry.old_sha256:
+            raise StreamError(
+                "stream_recovery_conflict",
+                f"The backup {backup} of {target} is missing or damaged, so nothing was changed. "
+                "Restore one of the two files from a backup of your own and repeat the command.",
+            )
+        restored[target], modes[target] = content, backup.stat().st_mode & 0o777
+    for target, payload in restored.items():
+        if payload is None:
+            _remove(target)
+        else:
+            _replace(stage(target, payload, modes[target]), target)
+    for entry in pending.files:
+        if entry.staged is not None:
+            (directory / entry.staged).unlink(missing_ok=True)
+    _remove(directory / PENDING_FILE)
+    _discard_leftovers(directory)
+    return tuple(restored)
+
+
+# Streams of a profile --------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Stream:
+    directory: Path
+    record: StreamRecord
+
+    @classmethod
+    def load(cls, directory: Path) -> Stream:
+        record = StreamRecord.model_validate_json((directory / STREAM_FILE).read_bytes())
+        if record.stream_id != directory.name:
+            raise ValueError(f"it belongs to the directory {record.stream_id}")
+        return cls(directory, record)
+
+    def file(self, kind: StateKind) -> Path:
+        return self.directory / f"{kind}.json"
+
+    def confirm_command(self, source: Path | str, *options: str) -> str:
+        """The command that adds or changes something for a file of this stream."""
+        profile = profile_of(self.directory.parent)
+        return streams_command(
+            "confirm", "--input", source, "--profile", profile, "--continue", self.record.name, *options
+        )
+
+    def choice(self, kind: StateKind, sha256: str) -> Disposition | None:
+        """What the learner chose last for a file with this content."""
+        entries = (e for e in reversed(self.record.migrated_from) if (e.kind, e.sha256) == (kind, sha256))
+        return next((entry.disposition for entry in entries), None)
+
+    @contextmanager
+    def locked(self) -> Iterator[None]:
+        with file_lock(self.directory / f"{STREAM_FILE}.lock"), decisions_lock(self.file("claims")):
+            yield
+
+    def write(self, files: Mapping[Path, bytes | None], record: StreamRecord | None = None) -> None:
+        """Write files together and record which kinds the stream holds now; the caller holds the lock."""
+        if Stream.load(self.directory) != self:
+            raise changed_meanwhile()
+        record = record or self.record
+        written = {kind for kind in KINDS if files.get(self.file(kind)) is not None}
+        holds = tuple(kind for kind in KINDS if kind in written or kind in record.holds)
+        record = record.model_copy(update={"holds": holds})
+        extra = {} if record == self.record else {self.directory / STREAM_FILE: record.to_json().encode()}
+        write_files(self.directory, record.stream_id, record.name, {**files, **extra})
+
+    def write_decisions(self, payload: bytes) -> None:
+        """Replace the decision file; the first one also changes ``stream.json``. The caller holds the lock."""
+        if "claims" in self.record.holds:
+            atomic_replace(self.file("claims"), payload)
+        else:
+            self.write({self.file("claims"): payload})
+
+
+def changed_meanwhile() -> StreamError:
+    return StreamError("stream_changed", "The stream changed meanwhile, so nothing was written; run the command again")
+
+
+@contextmanager
+def held_stream(find: Callable[[], Stream | None]) -> Iterator[Stream | None]:
+    """Hold the locks of the stream of a run; read any of its state only inside this block."""
+    try:
+        stream = find()
+    except StreamError as error:
+        if error.code != "stream_incomplete" or error.path is None:
+            raise
+        # Another command may still be writing. Once its lock is free, a pending file means an interruption.
+        with file_lock(error.path.with_name(f"{STREAM_FILE}.lock")):
+            stream = find()
+    if stream is None:
+        yield None
+        return
+    with stream.locked():
+        current = find()
+        if current is None or current.directory != stream.directory:
+            raise changed_meanwhile()
+        yield current
+
+
+def streams_directories(profile_path: Path) -> tuple[Path, ...]:
+    """The existing directory of the profile file; a linked profile also has that of the file it leads to."""
+    return tuple(d for p in link_chain(profile_path) if (d := Path(f"{p}{_SUFFIX}")).is_dir())
+
+
+def new_streams_directory(profile_path: Path) -> Path:
+    existing = streams_directories(profile_path)
+    return existing[0] if existing else Path(f"{link_chain(profile_path)[-1]}{_SUFFIX}")
+
+
+def stream_directories(directory: Path) -> tuple[Path, ...]:
+    """The streams in a ``*.streams`` directory, readable or not; hidden ones are unfinished."""
+    return tuple(sorted(p for p in directory.iterdir() if p.is_dir() and not p.name.startswith(".")))
+
+
+def own_stream_directories(profile_path: Path) -> tuple[Path, ...]:
+    """The streams of the profile, readable or not."""
+    return tuple(stream for d in streams_directories(profile_path) for stream in stream_directories(d))
+
+
+def profile_of(streams: Path) -> Path:
+    """The profile file of a ``*.streams`` directory, which may no longer exist."""
+    return streams.parent / streams.name.removesuffix(_SUFFIX)
+
+
+def _incomplete(directory: Path, name: str) -> StreamError:
+    command = streams_command("recover", "--profile", profile_of(directory.parent), "--name", name)
+    return StreamError(
+        "stream_incomplete",
+        f'A write into the stream "{name}" was interrupted, or is still running ({directory / PENDING_FILE}). Undo '
+        f"it with {command} and repeat your command.",
+        directory / PENDING_FILE,
+    )
+
+
+def pending_name(directory: Path) -> str:
+    """The name of a stream with an interrupted write."""
+    with suppress(OSError, ValueError):
+        return Stream.load(directory).record.name
+    with suppress(OSError, ValueError):
+        return Pending.model_validate_json((directory / PENDING_FILE).read_bytes()).name
+    return directory.name
+
+
+def load_stream(directory: Path) -> Stream:
+    if os.path.lexists(directory / PENDING_FILE):
+        raise _incomplete(directory, pending_name(directory))
+    try:
+        return Stream.load(directory)
+    except (OSError, ValueError) as error:
+        raise StreamError(
+            "stream_corrupt",
+            f"{directory / STREAM_FILE} cannot be read. Restore that file from a backup, or move the directory "
+            f"{directory} out of the folder and start a new stream. Decisions stored only there, also rejections, "
+            "then no longer count.",
+            directory / STREAM_FILE,
+        ) from error
+
+
+def own_streams(profile_path: Path) -> tuple[Stream, ...]:
+    """Every stream of the profile; refuses while one is damaged or half-written."""
+    try:
+        found = own_stream_directories(profile_path)
+    except OSError as error:
+        raise StreamError(
+            "stream_corrupt",
+            f"The streams of {profile_path} cannot be listed: {error}. Restore the access to that directory.",
+        ) from error
+    return tuple(load_stream(directory) for directory in found)
+
+
+def _neighbouring_directories(profile_path: Path) -> tuple[Path, ...]:
+    """Every ``*.streams`` directory next to the profile, also those of other profiles."""
+    folders = dict.fromkeys(path.parent for path in link_chain(profile_path))
+    return tuple(d for folder in folders for d in sorted(folder.glob(f"*{_SUFFIX}")) if d.is_dir())
+
+
+def orphaned_directories(profile_path: Path) -> tuple[Path, ...]:
+    """The ``*.streams`` directories next to the profile whose own profile file no longer exists."""
+    return tuple(d for d in _neighbouring_directories(profile_path) if not profile_of(d).exists())
+
+
+def way_back(profile_path: Path, orphan: Path) -> str:
+    """How a directory without a profile file and this profile come together again."""
+    expected = Path(f"{link_chain(profile_path)[-1]}{_SUFFIX}")
+    if expected.exists():
+        return f"Move the stream directories in {orphan} into {expected}, which already exists, and delete {orphan}"
+    return f"Rename {orphan} to {expected}, or give the profile its earlier name {profile_of(orphan).name}"
+
+
+@dataclass(frozen=True)
+class SourceKey:
+    """What ties an input to a stream: the committed scope of a CSV, or the exact file of a package."""
+
+    scope: str
+    sha256: str
+
+    def belongs_to(self, record: StreamRecord) -> bool:
+        if record.source_scope != self.scope:
+            return False
+        return self.scope != GLOBAL_SOURCE_SCOPE or self.sha256 in {source.sha256 for source in record.sources}
+
+
+def check_orphans(
+    profile_path: Path, key: SourceKey, identity_config: str, *, has_stream: bool, separate: bool = False
+) -> tuple[Path, ...]:
+    """Refuse an input that streams of a missing profile may belong to.
+
+    Returns the directories that only have the same identity settings, once ``separate`` allows them.
+    ``has_stream`` says whether the profile already has a stream with these settings.
+    """
+    similar: dict[Path, None] = {}
+    for orphan in orphaned_directories(profile_path):
+        for directory in _orphaned_streams(orphan):
+            try:
+                record = Stream.load(directory).record
+            except (OSError, ValueError):
+                raise StreamError(
+                    "stream_profile_missing",
+                    f"The profile of {orphan} no longer exists, and {directory / STREAM_FILE} cannot be read, so it "
+                    "may contain this input. Restore that file, or move the directory out of the folder.",
+                    orphan,
+                ) from None
+            if key.belongs_to(record):
+                raise StreamError(
+                    "stream_profile_missing",
+                    f'This input belongs to the stream "{record.name}" in {orphan}, whose profile no longer exists. '
+                    f"{way_back(profile_path, orphan)}.",
+                    orphan,
+                )
+            if key.scope == GLOBAL_SOURCE_SCOPE and not has_stream and record.identity_config_sha256 == identity_config:
+                similar[orphan] = None
+    if similar and not separate:
+        orphan = next(iter(similar))
+        raise StreamError(
+            "stream_profile_missing",
+            f"{orphan} holds streams with the same identity settings, but its profile no longer exists. "
+            f"{way_back(profile_path, orphan)}. If this file is another collection, run `streams confirm --new NAME` "
+            "with --separate-collection.",
+            orphan,
+        )
+    return tuple(similar)
+
+
+def _is_stream(directory: Path) -> bool:
+    """Whether this is a stream, also a damaged one, and not a folder that only lies in such a place."""
+    names = (STREAM_FILE, PENDING_FILE)
+    return directory.name.startswith(ID_PREFIX) or any(os.path.lexists(directory / name) for name in names)
+
+
+def may_hold_streams(orphan: Path) -> bool:
+    try:
+        return bool(_orphaned_streams(orphan))
+    except StreamError:
+        return True
+
+
+def _orphaned_streams(orphan: Path) -> tuple[Path, ...]:
+    """The streams of a missing profile; other folders can lie in a directory that only has such a name."""
+    try:
+        return tuple(d for d in stream_directories(orphan) if _is_stream(d))
+    except OSError as error:
+        raise StreamError(
+            "stream_profile_missing",
+            f"The profile of {orphan} no longer exists, and that directory cannot be listed, so it may contain this "
+            f"input: {error}. Restore the access to it, or move it out of the folder.",
+            orphan,
+        ) from error
+
+
+def source_key(source: Path, scope: str | None) -> SourceKey | None:
+    """None for a CSV whose scope is not confirmed."""
+    return None if scope is None else SourceKey(scope, file_sha256(source) or "")
+
+
+def find_stream(
+    profile_path: Path, profile: DeckProfile, source: Path, scope: Callable[[], str | None]
+) -> Stream | None:
+    """The stream of this input, or None if the files next to the input count; steps 1 to 5 of the contract."""
+    own = own_streams(profile_path)
+    if not own and not orphaned_directories(profile_path):
+        return None
+    key = source_key(source, scope())
+    if key is None:
+        return None
+    config = identity_config_sha256(profile)
+    same = [stream for stream in own if stream.record.identity_config_sha256 == config]
+    matches = [stream for stream in same if key.belongs_to(stream.record)]
+    if len(matches) > 1:
+        named = " and ".join(str(stream.directory) for stream in matches)
+        raise StreamError(
+            "source_stream_conflict",
+            f"{source} belongs to two streams: {named}. Move the wrong directory out of the folder; decisions stored "
+            "only there then no longer count.",
+        )
+    if matches:
+        return matches[0]
+    check_orphans(profile_path, key, config, has_stream=bool(same))
+    if own:
+        named = ", ".join(f'"{stream.record.name}"' for stream in own)
+        command = streams_command("confirm", "--input", source, "--profile", profile_path, "--continue", "NAME")
+        raise StreamError(
+            "source_stream_unconfirmed",
+            f"{source} is not confirmed for any stream of this profile ({named}). If it is a later export of one of "
+            f"them, run {command}. Use --new NAME for another collection, or after the note type or the source "
+            "identity of the profile changed.",
+        )
+    return None
+
+
+# Which files count -----------------------------------------------------------------------------------
+
+
+def _reject_unlisted(stream: Stream, source: Path, kind: StateKind, code: str) -> None:
+    """Step 8: a file next to the input must not be passed over in silence."""
+    adjacent = adjacent_file(source, kind)
+    found = file_sha256(adjacent)
+    if found is None or stream.choice(kind, found) is not None:
+        return
+    raise StreamError(
+        code,
+        f'{adjacent} lies next to the input, but the stream "{stream.record.name}" expects its file at '
+        f"{stream.file(kind)}, and you have not chosen between them. Run {stream.confirm_command(source)} with "
+        f"--adopt-state, --replace-state or --ignore-adjacent-state {kind}.",
+        stream.file(kind),
+    )
+
+
+def check_checkpoint(kind: StateKind, payload: bytes, scope: str, path: Path) -> PriorExportCheckpoint:
+    """Read a whole checkpoint that must fit this scope and layout."""
+    try:
+        checkpoint = PriorExportCheckpoint.from_json(payload.decode("utf-8"))
+    except (UnicodeDecodeError, CheckpointError) as error:
+        raise StreamError("checkpoint_corrupt", f"{path} cannot be read: {error}.", path) from error
+    problem = checkpoint.incompatibility(source_scope=scope, layout=LAYOUTS[kind])
+    if problem is not None:
+        raise StreamError("checkpoint_incompatible", f"{path} does not fit this export: {problem}.", path)
+    return checkpoint
+
+
+def _read(path: Path, code: str) -> bytes:
+    try:
+        return path.read_bytes()
+    except OSError as error:
+        raise StreamError(code, f"{path} cannot be read: {error}.", path) from error
+
+
+def checkpoint_file(
+    kind: CheckpointKind,
+    source: Path,
+    option: Path | None,
+    stream: Stream | None,
+    scope: str,
+) -> Path:
+    """The checkpoint that counts, which may not exist yet; steps 5 to 13 of the contract."""
+    if stream is None:
+        if option is None:
+            return adjacent_file(source, kind)
+        if scope == GLOBAL_SOURCE_SCOPE:
+            new = ("confirm", "--input", source, "--profile", "PROFILE", "--new", "NAME")
+            command = streams_command(*new, f"--{kind}", option, "--adopt-state")
+            raise StreamError(
+                "source_stream_unconfirmed",
+                f"--{kind} needs a source stream for a package. To take over that file into one, run {command}.",
+                option,
+            )
+        if os.path.lexists(option):
+            _check_scope(kind, option, scope)
+        return option
+    _reject_unlisted(stream, source, kind, "checkpoint_conflict")
+    if option is not None:
+        _check_stream_name(kind, source, option, stream)
+        try:
+            check_checkpoint(kind, _read(option, "checkpoint_corrupt"), scope, option)
+        except StreamError as error:
+            hint = f"Leave out --{kind} to use the stream's own file {stream.file(kind)}."
+            raise StreamError(error.code, f"{error.message} {hint}", option) from error
+        return option
+    if (problem := stored_problem(stream, kind)) is not None:
+        raise problem
+    return stream.file(kind)
+
+
+def _damage(stream: Stream, kind: StateKind) -> StreamError | None:
+    """Steps 10 and 12: the stream's file must be readable, fit, and not be lost."""
+    path = stream.file(kind)
+    if not os.path.lexists(path):
+        if kind not in stream.record.holds:
+            return None
+        return StreamError(
+            "review_state_lost" if kind == "claims" else "checkpoint_lost",
+            f'The stream "{stream.record.name}" had a file at {path}, which is gone. Restore it from a backup.',
+            path,
+        )
+    try:
+        if kind == "claims":
+            check_decisions(path)
+        else:
+            check_checkpoint(kind, _read(path, "checkpoint_corrupt"), stream.record.source_scope, path)
+    except StreamError as error:
+        return error
+    return None
+
+
+def stored_problem(stream: Stream, kind: StateKind) -> StreamError | None:
+    """Why the stream's file cannot be used, and the ways on."""
+    problem = _damage(stream, kind)
+    if problem is None:
+        return None
+    # Another damaged file would stop a command that names only this one.
+    named = [k for k in KINDS if k == kind or (os.path.lexists(stream.file(k)) and _damage(stream, k) is not None)]
+    kinds = " ".join(named)
+    combined = " The two options can be combined, each with its own files." if len(named) > 1 else ""
+    return StreamError(
+        problem.code,
+        f"{problem.message} Run {stream.confirm_command('FILE')} with --replace-state {kinds} to copy good files that "
+        f"lie next to FILE, usually the adopted original, or with --without-state {kinds} to continue without them."
+        f"{combined}",
+        problem.path,
+    )
+
+
+def check_decisions(path: Path) -> None:
+    try:
+        load_sidecar(path)
+    except (OSError, ValueError) as error:
+        raise StreamError("review_state_corrupt", f"{path} cannot be read as a decision file.", path) from error
+
+
+def _check_scope(kind: str, option: Path, scope: str) -> None:
+    try:
+        found = PriorExportCheckpoint.load(option).source_scope
+    except (OSError, CheckpointError) as error:
+        problem = f"cannot be read, so its scope is unknown ({error})"
+    else:
+        if found == scope:
+            return
+        problem = "belongs to another source scope"
+    raise StreamError(
+        "checkpoint_scope_mismatch",
+        f"The file {option} {problem}. Name the checkpoint of this source, or leave out --{kind}.",
+        option,
+    )
+
+
+def _check_stream_name(kind: StateKind, source: Path, option: Path, stream: Stream) -> None:
+    """Step 9: a named file counts only if it names this stream."""
+    leave_out = f"Leave out --{kind} to use the stream's own file {stream.file(kind)}."
+    try:
+        found = PriorExportCheckpoint.load(option).source_stream
+    except (OSError, CheckpointError):
+        problem = "cannot be read as a checkpoint"
+    else:
+        if found == stream.record.stream_id:
+            return
+        problem = "names no stream" if found is None else f"belongs to another stream ({found})"
+        # An adopted file has nothing to add, and a file in another stream cannot be taken over.
+        listed = stream.choice(kind, file_sha256(option) or "")
+        if found is None and listed in (None, "ignored") and containing_stream(option) is None:
+            command = stream.confirm_command(source, f"--{kind}", str(option), "--replace-state", kind)
+            leave_out += f" To take over this file instead, run {command}."
+    raise StreamError("checkpoint_stream_mismatch", f"The file {option} {problem}. {leave_out}", option)
+
+
+def decision_file(source: Path, stream: Stream | None) -> Path:
+    """The decisions that count for this input, checked separately from the checkpoints."""
+    if stream is None:
+        return sidecar_path(source)
+    _reject_unlisted(stream, source, "claims", "review_state_conflict")
+    problem = stored_problem(stream, "claims")
+    if problem is not None:
+        raise problem
+    return stream.file("claims")
+
+
+def stream_files(profile_path: Path) -> Collection[Path]:
+    """Every file of every stream next to the profile, also those that do not exist yet or of other profiles."""
+    files: dict[Path, None] = {}
+    for directory in _neighbouring_directories(profile_path):
+        # The own directory was read before. One of another profile that cannot be read must not stop this run.
+        with suppress(PermissionError):
+            for stream in filter(_is_stream, stream_directories(directory)):
+                files[directory / ".lock"] = None
+                files |= dict.fromkeys(path for path in stream.rglob("*") if not path.is_dir())
+                names = (STREAM_FILE, PENDING_FILE, *(f"{kind}.json" for kind in KINDS))
+                files |= dict.fromkeys(stream / f"{name}{end}" for name in names for end in ("", ".lock"))
+    return tuple(files)
+
+
+__all__ = [
+    "KINDS",
+    "ConfirmedSource",
+    "MigratedFile",
+    "Pending",
+    "SourceKey",
+    "StateKind",
+    "Stream",
+    "StreamError",
+    "StreamRecord",
+    "adjacent_file",
+    "check_orphans",
+    "checkpoint_file",
+    "decision_file",
+    "find_stream",
+    "held_stream",
+    "identity_config_sha256",
+    "link_chain",
+    "orphaned_directories",
+    "own_streams",
+    "recover",
+    "stream_files",
+    "stored_problem",
+]

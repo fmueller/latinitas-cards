@@ -4,18 +4,19 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from .claim_sidecar import entry_sha256, load_sidecar, sidecar_path
+from .claim_sidecar import entry_sha256, load_sidecar
 from .generation import LearningObjectGenerationResult, generate_learning_object_notes
 from .html_text import source_html_to_text
-from .preview_export import prepare_principal_part_export
+from .preview_export import prepare_principal_part_export, stream_of
 from .principal_parts import PrincipalPartParseSuccess, parse_principal_parts
 from .profile import DeckProfile, PrincipalPartLayout
 from .profile_setup import safe_source_value
 from .review_adapters import ReviewState, principal_review
+from .source_streams import Stream, decision_file
 from .sources import CanonicalSourceRecord
 from .usage_notes import POET_LINE, contains_usage_note
 
@@ -119,19 +120,31 @@ def _records(records: Sequence[CanonicalSourceRecord], profile: DeckProfile) -> 
 
 
 def check_parsing(
-    source: Path, records: Sequence[CanonicalSourceRecord], saved: DeckProfile | None, effective: DeckProfile
+    source: Path,
+    records: Sequence[CanonicalSourceRecord],
+    saved: DeckProfile | None,
+    effective: DeckProfile,
+    profile_path: Path,
 ) -> ParsingCheck | None:
     """Compare the profile with its earlier readings, or return nothing if there is nothing to compare."""
     layout = effective.principal_parts
     changed = saved is not None and parsing_settings(saved.principal_parts) != parsing_settings(layout)
-    decided = (changed or saved is None) and sidecar_path(source).exists()
+    stream: Stream | None = None
+    decisions: Path | None = None
+    if changed or saved is None:
+        try:
+            stream = stream_of(source, saved or effective, profile_path)
+            decisions = decision_file(source, stream)
+        except (OSError, ValueError) as error:
+            return ParsingCheck(_newly_skipped(records, effective), unchecked=str(error))
+    decided = decisions is not None and decisions.exists()
     if not changed and not decided and layout == layout.without_new_parsing():
         return None
     skipped = _newly_skipped(records, effective)
-    if not decided:
+    if decisions is None or not decided:
         return ParsingCheck(skipped)
     try:
-        return ParsingCheck(skipped, _lost_rejections(source, saved, effective))
+        return ParsingCheck(skipped, _lost_rejections(source, stream, decisions, saved, effective))
     except (OSError, ValueError) as error:
         return ParsingCheck(skipped, unchecked=str(error))
 
@@ -169,10 +182,12 @@ def _generate(records: Sequence[CanonicalSourceRecord], profile: DeckProfile) ->
     )
 
 
-def _lost_rejections(source: Path, saved: DeckProfile | None, effective: DeckProfile) -> tuple[LostRejection, ...]:
+def _lost_rejections(
+    source: Path, stream: Stream | None, path: Path, saved: DeckProfile | None, effective: DeckProfile
+) -> tuple[LostRejection, ...]:
     """Rejections that count under ``saved`` but not under ``effective``; without ``saved``, all that do not count."""
-    decisions = load_sidecar(sidecar_path(source)).decisions
-    counting = _review(source, effective).rejected_claims
+    decisions = load_sidecar(path).decisions
+    counting = _review(source, stream, effective).rejected_claims
     if saved is None:
         return tuple(
             LostRejection(entry_sha256(entry), safe_source_value(entry.decision.reason, "reason"))
@@ -188,10 +203,12 @@ def _lost_rejections(source: Path, saved: DeckProfile | None, effective: DeckPro
             bound.feature,
             bound.claim.kind,
         )
-        for position, bound in _review(source, saved).rejected_claims.items()
+        for position, bound in _review(source, stream, saved).rejected_claims.items()
         if position not in counting
     )
 
 
-def _review(source: Path, profile: DeckProfile) -> ReviewState:
-    return principal_review(prepare_principal_part_export(source, profile, read_review_sidecar=False))
+def _review(source: Path, stream: Stream | None, profile: DeckProfile) -> ReviewState:
+    # The settings are not saved yet, so the decisions of the stream are read under both profiles.
+    result = prepare_principal_part_export(source, profile, read_review_sidecar=False)
+    return principal_review(replace(result, stream=stream))

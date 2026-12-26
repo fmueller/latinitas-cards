@@ -380,6 +380,10 @@ def test_command_callbacks_are_split_into_command_modules() -> None:
     assert set(annotations.commands) == {"segment", "inspect", "plan", "approve", "apply", "import-translations"}
     commands.remove(annotations)
     commands.extend(annotations.commands.values())
+    streams = cast(click.Group, click_app.commands["streams"])
+    assert set(streams.commands) == {"confirm", "list", "recover"}
+    commands.remove(streams)
+    commands.extend(streams.commands.values())
     policy = cast(click.Group, click_app.commands["policy"])
     assert set(policy.commands) == {"validate"}
     commands.remove(policy)

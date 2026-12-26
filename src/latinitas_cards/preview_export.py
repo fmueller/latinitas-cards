@@ -24,8 +24,10 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .checkpoint import (
+    CHECKPOINT_SUFFIX,
     GLOBAL_SOURCE_SCOPE,
     NOMINAL_CHECKPOINT,
+    NOMINAL_CHECKPOINT_SUFFIX,
     VERB_CHECKPOINT,
     CardEligibilityReview,
     CheckpointError,
@@ -49,14 +51,32 @@ from .nominal_cards import NOMINAL_COLUMNS
 from .notes import CSV_EXPORT_FIELD_NAMES, GENERATED_NOTE_FIELD_NAMES, GeneratedNote, NominalNote
 from .profile import DeckProfile
 from .profile_setup import encode_unsafe_controls
+from .source_streams import (
+    CheckpointKind,
+    Stream,
+    StreamError,
+    adjacent_file,
+    changed_meanwhile,
+    checkpoint_file,
+    containing_stream,
+    decision_file,
+    find_stream,
+    link_chain,
+    may_hold_streams,
+    orphaned_directories,
+    own_streams,
+    stream_files,
+    way_back,
+)
 from .sources import CanonicalSourceRecord, read_source_records
-
-CHECKPOINT_SUFFIX = ".latinitas-cards.json"
-NOMINAL_CHECKPOINT_SUFFIX = ".latinitas-nominal-cards.json"
 
 
 class PrincipalPartExportError(ValueError):
     """Raised when a generated CSV cannot be prepared or written safely."""
+
+
+class NotedExportError(PrincipalPartExportError):
+    """An export error that names files of source streams and must not be shortened."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +91,8 @@ class NominalExportState:
     approved_prior_checkpoint: PriorExportCheckpoint | None = None
     # Whether this run must not write the nominal CSV.
     withheld: bool = False
+    # Why no approval can change that: the source stream refuses the checkpoint.
+    refusal: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +124,15 @@ class PrincipalPartExportResult:
     approved_prior_checkpoint: PriorExportCheckpoint | None = None
     # Absent without nominal cards, and while the source scope is not confirmed.
     nominal: NominalExportState | None = None
+    # The confirmed source stream that holds the state of this input; None if it lies next to the input.
+    stream: Stream | None = None
+    # What the learner must know about streams before going on; empty without any.
+    stream_notes: tuple[str, ...] = ()
+
+    @property
+    def decisions_path(self) -> Path:
+        """The decision file of this input, which may not exist."""
+        return sidecar_path(self.source_path) if self.stream is None else self.stream.file("claims")
 
     @property
     def generated_count(self) -> int:
@@ -191,72 +222,156 @@ def prepare_principal_part_export(
     approved_allocations: Mapping[int, str | None] | Iterable[int] | None = None,
     approved_removals: Iterable[str] | None = None,
     checkpoint_path: str | Path | None = None,
+    nominal_checkpoint_path: str | Path | None = None,
     approve_fresh_import: bool = False,
     approve_fresh_nominal_import: bool = False,
     legacy_note_types: Iterable[str] = (),
     claim_assessments: Sequence[ClaimAssessment] = (),
     read_review_sidecar: bool = True,
+    require_checkpoint: bool = True,
     recipes: Sequence[str] | None = None,
 ) -> PrincipalPartExportResult:
-    """Read immutable input and build a typed generation result without writing files."""
+    """Read immutable input and build a typed generation result without writing files.
 
-    if read_review_sidecar:
-        from .review_adapters import principal_assessments, principal_review
+    Streams are found through ``profile_path``. Claim review passes ``require_checkpoint=False``, because a
+    checkpoint that a stream refuses must not stop it.
+    """
 
-        if sidecar_path(Path(source_path)).exists():
+    source = Path(source_path)
+    stream = None if profile_path is None else stream_of(source, profile, Path(profile_path), manifest_path)
+    decisions = decision_file(source, stream)
+    legacy_types = tuple(legacy_note_types)
+    state_files = _StateFiles(
+        stream,
+        None if checkpoint_path is None else Path(checkpoint_path),
+        None if nominal_checkpoint_path is None else Path(nominal_checkpoint_path),
+        require_checkpoint,
+    )
 
-            def prepare(assessments: Sequence[ClaimAssessment]) -> PrincipalPartExportResult:
-                return prepare_principal_part_export(
-                    source_path,
-                    profile,
-                    profile_path=profile_path,
-                    manifest_path=manifest_path,
-                    approve_new_scope=approve_new_scope,
-                    approved_reuse=approved_reuse,
-                    approved_allocations=approved_allocations,
-                    approved_removals=approved_removals,
-                    checkpoint_path=checkpoint_path,
-                    approve_fresh_import=approve_fresh_import,
-                    approve_fresh_nominal_import=approve_fresh_nominal_import,
-                    legacy_note_types=legacy_note_types,
-                    claim_assessments=assessments,
-                    read_review_sidecar=False,
-                    recipes=recipes,
-                )
+    def prepare(assessments: Sequence[ClaimAssessment]) -> PrincipalPartExportResult:
+        return _prepare_result(
+            source,
+            profile,
+            state=state_files,
+            profile_path=profile_path,
+            manifest_path=manifest_path,
+            approve_new_scope=approve_new_scope,
+            approved_reuse=approved_reuse,
+            approved_allocations=approved_allocations,
+            approved_removals=approved_removals,
+            approve_fresh_import=approve_fresh_import,
+            approve_fresh_nominal_import=approve_fresh_nominal_import,
+            legacy_note_types=legacy_types,
+            claim_assessments=assessments,
+            recipes=recipes,
+        )
 
-            state = principal_review(prepare(()))
-            return replace(
-                prepare((*claim_assessments, *principal_assessments(state))),
-                claim_review_diagnostics=tuple(d.message for d in state.diagnostics),
-                rematched_decisions=state.rematched,
-                stale_rejections=state.stale_rejections,
-                rejected_before_separation=state.rejected_before_separation,
-            )
+    if not read_review_sidecar or not decisions.exists():
+        return _with_stream_notes(prepare(claim_assessments), state_files)
+    from .review_adapters import principal_assessments, principal_review
 
-    legacy_note_types = tuple(legacy_note_types)
+    state = principal_review(prepare(()))
+    return _with_stream_notes(
+        replace(
+            prepare((*claim_assessments, *principal_assessments(state))),
+            claim_review_diagnostics=tuple(d.message for d in state.diagnostics),
+            rematched_decisions=state.rematched,
+            stale_rejections=state.stale_rejections,
+            rejected_before_separation=state.rejected_before_separation,
+        ),
+        state_files,
+    )
+
+
+def stream_of(
+    source: Path, profile: DeckProfile, profile_path: Path, manifest_path: str | Path | None = None
+) -> Stream | None:
+    """The confirmed source stream of this input, or None if its state lies next to it."""
+    return find_stream(profile_path, profile, source, lambda: committed_scope(source, manifest_path))
+
+
+def committed_scope(source: Path, manifest_path: str | Path | None = None) -> str | None:
+    """The scope that ties state to this source; None for a CSV without a confirmed one."""
+    if source.suffix.lower() != ".csv":
+        return GLOBAL_SOURCE_SCOPE
+    saved = _load_identity_state(Path(manifest_path or f"{source}.latinitas.json"))
+    return saved.source_scope if saved is not None and saved.is_scoped else None
+
+
+def _with_stream_notes(result: PrincipalPartExportResult, state: _StateFiles) -> PrincipalPartExportResult:
+    """Say what a new scope leaves behind, and which files an approval would replace or pass over."""
+    if result.profile_path is None:
+        return result
+    notes: list[str] = []
+    new_scope = result.manifest_path is not None and not (result.loaded_manifest and result.loaded_manifest.is_scoped)
+    if new_scope and (own := own_streams(result.profile_path)):
+        named = ", ".join(f'"{stream.record.name}"' for stream in own)
+        notes.append(
+            f"This CSV has no confirmed source scope, and its profile has source streams ({named}). With a new scope, "
+            "no decision or checkpoint of a stream counts for it, also no rejection. If it belongs to a stream, "
+            f"restore its identity file {result.manifest_path} instead."
+        )
+    nominal = result.nominal
+    expected: list[Path | None] = []
+    if result.checkpoint_pending and not result.fresh_import_approved:
+        expected.append(result.checkpoint_path if state.stream or state.checkpoint else None)
+    if nominal is not None and nominal.withheld and nominal.refusal is None:
+        expected.append(nominal.checkpoint_path if state.stream or state.nominal_checkpoint else None)
+    if new_scope or expected:
+        notes += (
+            f"{orphan} has the name of a profile file that no longer exists, but holds no source stream."
+            if not may_hold_streams(orphan)
+            else f"{orphan} holds source streams of a profile file that no longer exists. If this source belongs to "
+            "one of them, its decisions and checkpoints do not count here, also no rejection. Then do this before you "
+            f"approve anything: {way_back(result.profile_path, orphan)}."
+            for orphan in orphaned_directories(result.profile_path)
+        )
+    notes += (f"There is no usable checkpoint at {path}." for path in expected if path is not None)
+    return replace(result, stream_notes=tuple(notes))
+
+
+def _prepare_result(
+    source: Path,
+    profile: DeckProfile,
+    *,
+    state: _StateFiles,
+    profile_path: str | Path | None,
+    manifest_path: str | Path | None,
+    approve_new_scope: bool,
+    approved_reuse: Mapping[int, str] | None,
+    approved_allocations: Mapping[int, str | None] | Iterable[int] | None,
+    approved_removals: Iterable[str] | None,
+    approve_fresh_import: bool,
+    approve_fresh_nominal_import: bool,
+    legacy_note_types: tuple[str, ...],
+    claim_assessments: Sequence[ClaimAssessment],
+    recipes: Sequence[str] | None,
+) -> PrincipalPartExportResult:
     plan_legacy_transition(profile, (), legacy_note_types=legacy_note_types)
     if profile.nominal is not None:
         nominal_type = {"generated_note_type": profile.nominal.generated_note_type}
         plan_legacy_transition(profile.model_copy(update=nominal_type), (), legacy_note_types=legacy_note_types)
     elif approve_fresh_nominal_import:
         raise PrincipalPartExportError("--approve-fresh-nominal-import needs a profile with nominal cards.")
-    source = Path(source_path)
+    elif state.nominal_checkpoint is not None:
+        raise PrincipalPartExportError("--nominal-checkpoint needs a profile with nominal cards.")
     profile_file = None if profile_path is None else Path(profile_path)
     manifest_file = None if manifest_path is None else Path(manifest_path)
+    if manifest_file is not None:
+        _reject_stream_path("--manifest", manifest_file)
 
     strategy = profile.source_identity.strategy
     if strategy == "manifest":
         if source.suffix.lower() != ".csv":
             raise PrincipalPartExportError("manifest source identity is supported only for CSV input")
         manifest_file = manifest_file or Path(f"{source}.latinitas.json")
-        checkpoint_file = _resolve_checkpoint_path(source, checkpoint_path)
-        _reject_input_aliases(source, profile_file, manifest_file, checkpoint_file)
+        _reject_input_aliases(source, profile_file, manifest_file, state)
         return _prepare_scoped_csv(
             source,
             profile,
             profile_file=profile_file,
             state_file=manifest_file,
-            checkpoint_file=checkpoint_file,
+            state=state,
             reconcile_rows=True,
             approve_new_scope=approve_new_scope,
             approved_reuse=approved_reuse,
@@ -268,16 +383,10 @@ def prepare_principal_part_export(
             recipes=recipes,
         )
 
-    package_checkpoint_file = Path(f"{source}{CHECKPOINT_SUFFIX}")
-    _reject_input_aliases(source, profile_file, manifest_file, package_checkpoint_file)
+    _reject_input_aliases(source, profile_file, manifest_file, state)
     uses_csv_state = source.suffix.lower() == ".csv" and strategy == "source_id_field"
     if not uses_csv_state and (
-        manifest_file is not None
-        or checkpoint_path is not None
-        or approve_new_scope
-        or approved_reuse
-        or approved_allocations
-        or approved_removals
+        manifest_file is not None or approve_new_scope or approved_reuse or approved_allocations or approved_removals
     ):
         raise PrincipalPartExportError(
             "identity state and approvals are valid only for a CSV source using the manifest "
@@ -290,14 +399,13 @@ def prepare_principal_part_export(
                 "using the explicit source-ID identity strategy."
             )
         manifest_file = manifest_file or Path(f"{source}.latinitas.json")
-        checkpoint_file = _resolve_checkpoint_path(source, checkpoint_path)
-        _reject_input_aliases(source, profile_file, manifest_file, checkpoint_file)
+        _reject_input_aliases(source, profile_file, manifest_file, state)
         return _prepare_scoped_csv(
             source,
             profile,
             profile_file=profile_file,
             state_file=manifest_file,
-            checkpoint_file=checkpoint_file,
+            state=state,
             reconcile_rows=False,
             approve_new_scope=approve_new_scope,
             approve_fresh_import=approve_fresh_import,
@@ -315,10 +423,11 @@ def prepare_principal_part_export(
         generation=generation,
         profile_path=profile_file,
         source_entry_count=len(records),
+        stream=state.stream,
     )
     return _apply_prior_export_evidence(
         package_result,
-        checkpoint_file=package_checkpoint_file,
+        state=state,
         approve_fresh_import=approve_fresh_import,
         approve_fresh_nominal_import=approve_fresh_nominal_import,
         missing_checkpoint_reason=(
@@ -332,25 +441,31 @@ def prepare_principal_part_export(
 def protected_files(result: PrincipalPartExportResult) -> tuple[Path, ...]:
     """The source, the profile and every state file, which a report or export file must never replace.
 
-    State files count at their default names and where an option puts them. Every path that a symlinked
-    source leads through counts, because each can have state files beside it. The copies that
-    ``claims archive-stale`` keeps of a decision file count too.
+    State files count at their default names, in every source stream next to the profile and where an option
+    puts them. Every path that a symlinked source leads through counts, because each can have state files
+    beside it. The copies that ``claims archive-stale`` keeps of a decision file count too.
     """
-    paths = [result.source_path]
-    while paths[-1].is_symlink():
-        paths.append(paths[-1].parent / paths[-1].readlink())
+    paths = link_chain(result.source_path)
     ends = ("", ".latinitas.json", CHECKPOINT_SUFFIX, NOMINAL_CHECKPOINT_SUFFIX)
     files = [Path(f"{path}{end}") for path in paths for end in ends]
     decisions = [sidecar_path(path) for path in paths]
-    named = (result.profile_path, result.manifest_path, result.checkpoint_path)
+    nominal = None if result.nominal is None else result.nominal.checkpoint_path
+    named = (result.profile_path, result.manifest_path, result.checkpoint_path, nominal)
+    streams = () if result.profile_path is None else stream_files(result.profile_path)
     locks = (Path(f"{path}.lock") for path in decisions)
     digest = "[0-9a-f]" * 64
     copies = (copy for path in decisions for copy in path.parent.glob(f"{glob.escape(path.name)}.{digest}.json"))
-    return (*files, *decisions, *locks, *copies, *(path for path in named if path is not None))
+    return (*files, *decisions, *locks, *copies, *streams, *(path for path in named if path is not None))
 
 
-def _resolve_checkpoint_path(source: Path, override: str | Path | None) -> Path:
-    return Path(override) if override is not None else Path(f"{source}{CHECKPOINT_SUFFIX}")
+@dataclass(frozen=True, slots=True)
+class _StateFiles:
+    """What decides where the checkpoints of a run lie."""
+
+    stream: Stream | None
+    checkpoint: Path | None
+    nominal_checkpoint: Path | None
+    required: bool
 
 
 def _prepare_scoped_csv(
@@ -359,7 +474,7 @@ def _prepare_scoped_csv(
     *,
     profile_file: Path | None,
     state_file: Path,
-    checkpoint_file: Path,
+    state: _StateFiles,
     reconcile_rows: bool,
     approve_new_scope: bool,
     approve_fresh_import: bool,
@@ -440,10 +555,11 @@ def _prepare_scoped_csv(
         loaded_manifest=saved_state,
         source_scope=scope,
         source_entry_count=len(records),
+        stream=state.stream,
     )
     return _apply_prior_export_evidence(
         prepared,
-        checkpoint_file=checkpoint_file,
+        state=state,
         approve_fresh_import=approve_fresh_import,
         approve_fresh_nominal_import=approve_fresh_nominal_import,
         missing_checkpoint_reason=(
@@ -455,10 +571,38 @@ def _prepare_scoped_csv(
     )
 
 
+def _find_checkpoint(
+    kind: CheckpointKind, source: Path, option: Path | None, stream: Stream | None, scope: str | None
+) -> tuple[Path, StreamError | None]:
+    """The checkpoint of this run and why it is refused, if so; without a ``scope`` it can only be a new file."""
+    found = option or adjacent_file(source, kind)
+    if scope is not None:
+        try:
+            found = checkpoint_file(kind, source, option, stream, scope)
+        except StreamError as error:
+            return error.path or found, error
+    elif option is not None and os.path.lexists(option):
+        message = (
+            f"The file {option} already exists, but this CSV gets its source scope only now, so the file belongs to "
+            f"another source. Name a new file, or leave out --{kind}."
+        )
+        return option, StreamError("checkpoint_scope_mismatch", message, option)
+    own = None if stream is None else stream.file(kind).resolve()
+    if option is not None and option.resolve() != own:
+        _reject_stream_path(f"--{kind}", option)
+    return found, None
+
+
+def _reject_stream_path(name: str, path: Path) -> None:
+    """Files in a stream directory are written only under the lock of that stream."""
+    if containing_stream(path) is not None:
+        raise NotedExportError(f"{name} {path} lies in a source stream. Name a file outside of it.")
+
+
 def _apply_prior_export_evidence(
     result: PrincipalPartExportResult,
     *,
-    checkpoint_file: Path,
+    state: _StateFiles,
     approve_fresh_import: bool,
     approve_fresh_nominal_import: bool,
     missing_checkpoint_reason: str | None,
@@ -474,16 +618,35 @@ def _apply_prior_export_evidence(
     no local record that could prove one at all.  Compatible evidence withholds
     whole note rows that lost previously exported card keys.  The nominal CSV
     has a checkpoint of its own, whose state never blocks the verb CSV.
+
+    In a source stream the approval covers only a file that the stream never had; the stream refuses
+    everything else itself.
     """
 
+    # Without a scope from an earlier export, no checkpoint can belong to this source yet.
+    earlier_scope = None if missing_checkpoint_reason is None else scope_binding
     if result.profile.nominal is not None:
+        nominal_file, nominal_refusal = _find_checkpoint(
+            "nominal-checkpoint", result.source_path, state.nominal_checkpoint, state.stream, earlier_scope
+        )
         result = replace(
             result,
-            nominal=_nominal_export_state(result, approve_fresh_nominal_import, scope_binding=scope_binding),
+            nominal=_nominal_export_state(
+                result, nominal_file, nominal_refusal, approve_fresh_nominal_import, scope_binding=scope_binding
+            ),
         )
-    prior, pending_reason = _load_checkpoint(
-        checkpoint_file, VERB_CHECKPOINT, scope_binding, missing_reason=missing_checkpoint_reason
+    verb_file, refusal = _find_checkpoint(
+        "checkpoint", result.source_path, state.checkpoint, state.stream, earlier_scope
     )
+    if refusal is not None and state.required:
+        raise refusal
+    prior: PriorExportCheckpoint | None = None
+    if refusal is not None:
+        pending_reason: str | None = str(refusal)
+    else:
+        prior, pending_reason = _load_checkpoint(
+            verb_file, VERB_CHECKPOINT, scope_binding, missing_reason=missing_checkpoint_reason
+        )
     if pending_reason is not None:
         if not approve_fresh_import:
             review = _checkpoint_confirmation(
@@ -491,14 +654,14 @@ def _apply_prior_export_evidence(
             )
             return replace(
                 result,
-                checkpoint_path=checkpoint_file,
+                checkpoint_path=verb_file,
                 checkpoint_scope_binding=scope_binding,
                 checkpoint_pending=True,
                 card_eligibility_reviews=(review,),
             )
         return replace(
             result,
-            checkpoint_path=checkpoint_file,
+            checkpoint_path=verb_file,
             checkpoint_scope_binding=scope_binding,
             checkpoint_pending=True,
             loaded_checkpoint=None,
@@ -508,7 +671,7 @@ def _apply_prior_export_evidence(
     withheld_ids, reviews = compare_export_with_checkpoint(prior, result.generation.notes)
     return replace(
         result,
-        checkpoint_path=checkpoint_file,
+        checkpoint_path=verb_file,
         checkpoint_scope_binding=scope_binding,
         loaded_checkpoint=prior,
         withheld_note_ids=withheld_ids,
@@ -541,11 +704,23 @@ def _checkpoint_confirmation(message: str) -> CardEligibilityReview:
 
 
 def _nominal_export_state(
-    result: PrincipalPartExportResult, approve_fresh_import: bool, *, scope_binding: str
+    result: PrincipalPartExportResult,
+    path: Path,
+    refusal: StreamError | None,
+    approve_fresh_import: bool,
+    *,
+    scope_binding: str,
 ) -> NominalExportState:
-    """Compare the nominal notes with their own checkpoint; without one, only an approval permits the CSV."""
+    """Compare the nominal notes with their own checkpoint; without one, only an approval permits the CSV.
 
-    path = Path(f"{result.source_path}{NOMINAL_CHECKPOINT_SUFFIX}")
+    No approval overrides a ``refusal`` of the source stream.
+    """
+
+    if refusal is not None:
+        review = _checkpoint_confirmation(f"Nominal CSV withheld. {refusal}")
+        return NominalExportState(
+            path, scope_binding, card_eligibility_reviews=(review,), withheld=True, refusal=str(refusal)
+        )
     prior, pending_reason = _load_checkpoint(
         path,
         NOMINAL_CHECKPOINT,
@@ -631,9 +806,11 @@ def deterministic_csv_bytes(result: PrincipalPartExportResult) -> bytes:
             "Cannot export before explicit identity review resolves all manifest review items."
         )
     if result.checkpoint_pending and not result.fresh_import_approved:
-        raise PrincipalPartExportError(
+        error = NotedExportError if result.stream_notes else PrincipalPartExportError
+        raise error(
             "Checkpoint unusable. Recover/review or --approve-fresh-import: fresh import, "
             "new scheduling, not a scheduling migration; replaces retained card-evidence state."
+            + "".join(f" {note}" for note in result.stream_notes)
         )
 
     notes = result.exportable_notes
@@ -714,6 +891,7 @@ def _candidate_checkpoint(result: PrincipalPartExportResult, payload: bytes) -> 
         source_scope=result.checkpoint_scope_binding,
         exported_notes=result.exportable_notes,
         export_fingerprint=export_fingerprint(payload),
+        source_stream=None if result.stream is None else result.stream.record.stream_id,
     )
 
 
@@ -723,12 +901,23 @@ def write_principal_part_csv(
     *,
     profile_path: str | Path | None = None,
     nominal_output_path: str | Path | None = None,
+    stream_locked: bool = False,
 ) -> Path | None:
     """Commit every generated CSV, the identity state and the checkpoints as one recoverable unit.
 
-    Returns where the nominal CSV was written, if this run may write one.
+    Returns where the nominal CSV was written, if this run may write one. ``stream_locked`` says that the
+    caller has held the locks of the source stream since before it prepared the result.
     """
 
+    if result.stream is not None and not stream_locked:
+        with result.stream.locked():
+            return write_principal_part_csv(
+                result,
+                output_path,
+                profile_path=profile_path,
+                nominal_output_path=nominal_output_path,
+                stream_locked=True,
+            )
     destination = Path(output_path)
     nominal = result.nominal
     if nominal_output_path is not None and result.profile.nominal is None:
@@ -808,12 +997,21 @@ def write_principal_part_csv(
             exported_notes=result.exportable_nominal_notes,
             export_fingerprint=export_fingerprint(nominal_payload),
             layout=NOMINAL_CHECKPOINT,
+            source_stream=None if result.stream is None else result.stream.record.stream_id,
         )
         artifacts += (
             _CommitArtifact(nominal_destination, nominal_payload),
             _CommitArtifact(nominal.checkpoint_path, nominal_checkpoint.to_json().encode("utf-8")),
         )
-    commit_csv_artifacts(tuple((artifact.destination, artifact.payload) for artifact in artifacts))
+    if result.stream is None:
+        commit_csv_artifacts(tuple((artifact.destination, artifact.payload) for artifact in artifacts))
+        return written_nominal
+    if (
+        result.profile_path is None
+        or stream_of(result.source_path, result.profile, result.profile_path, result.manifest_path) != result.stream
+    ):
+        raise changed_meanwhile()
+    result.stream.write({artifact.destination: artifact.payload for artifact in artifacts})
     return written_nominal
 
 
@@ -974,9 +1172,13 @@ def _reject_input_aliases(
     source: Path,
     profile: Path | None,
     manifest: Path | None,
-    checkpoint: Path | None = None,
+    state: _StateFiles,
 ) -> None:
-    paths = (source, profile, manifest, checkpoint, Path(f"{source}{NOMINAL_CHECKPOINT_SUFFIX}"))
+    checkpoint = state.checkpoint or adjacent_file(source, "checkpoint")
+    nominal = state.nominal_checkpoint or adjacent_file(source, "nominal-checkpoint")
+    # Only an option can name the decision file, which then would be replaced by a checkpoint.
+    decisions = sidecar_path(source) if state.checkpoint or state.nominal_checkpoint else None
+    paths = (source, profile, manifest, checkpoint, nominal, decisions)
     existing = [path for path in paths if path is not None]
     for index, first in enumerate(existing):
         for second in existing[index + 1 :]:
@@ -1116,9 +1318,11 @@ __all__ = [
     "PrincipalPartExportError",
     "PrincipalPartExportResult",
     "default_nominal_output",
+    "committed_scope",
     "deterministic_csv_bytes",
     "nominal_csv_bytes",
     "prepare_principal_part_export",
     "protected_files",
+    "stream_of",
     "write_principal_part_csv",
 ]

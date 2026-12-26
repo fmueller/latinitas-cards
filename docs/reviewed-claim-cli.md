@@ -55,6 +55,8 @@ serialize writers; inspection and listing acquire no locks and write nothing.
 
 Decisions live in `<source>.claims.json`, a human-readable sidecar. It has version 1, or
 version 3 once a deck file has [archived entries](#stale-and-duplicate-entries).
+If the source belongs to a [source stream](source-streams.md), all deck commands use the
+`claims.json` of that stream instead, so decisions survive a renamed export.
 Principal-part preview/export and form-parsing preview/export load it automatically.
 Do not treat it as destination state or put it in a managed approval file.
 Stale/unmatched decisions are reported and ignored. They stay in the file and do not block

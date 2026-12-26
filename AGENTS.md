@@ -20,6 +20,7 @@ Current command set:
 - `managed {plan,approve,emit,observe,reconcile}`: offline managed CSV update handoff
 - `delegation {create,extend,revoke,show,reauthorize}`: mandates for delegated agent review
 - `form-parsing {preview,export}`: reviewed contextual form-parsing exercises
+- `streams {confirm,list,recover}`: one checkpoint and decision file for several exports of a collection
 - `corpus-cards profile validate`: validate a corpus-generation profile
 
 ## Architecture

@@ -19,7 +19,7 @@ from typing import Any, Literal
 
 from .atomic_io import atomic_replace, reject_aliases
 from .cards import SUPPORTED_RECIPES, card_is_eligible
-from .claim_sidecar import RematchedDecision, entry_sha256, sidecar_path
+from .claim_sidecar import RematchedDecision, entry_sha256
 from .cli_contract import ContractError
 from .generation import (
     GenerationSkip,
@@ -436,7 +436,7 @@ def _without_new_parsing(
         )
 
     generation = generate()
-    if not sidecar_path(result.source_path).exists():
+    if not result.decisions_path.exists():
         return generation
     state = principal_review(replace(result, profile=earlier, generation=generation))
     return generate(claim_assessments=principal_assessments(state))

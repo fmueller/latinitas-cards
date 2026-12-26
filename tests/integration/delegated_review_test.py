@@ -263,7 +263,7 @@ def test_mandate_refusals_beside_an_eligible_control(reviewed: Reviewed) -> None
         (revoked, "mandate_revoked"),
         (create(store, scope_entry("verb_production")), "mandate_scope"),
         (create(store, scope_entry("noun_declension", scope="Synthetic-Scope")), "mandate_scope"),
-        # T-213 supplies the confirmed stream; until then no stream mandate covers a card.
+        # This CSV belongs to no stream.
         (create(store, stream), "mandate_scope"),
         (create(store, package), "mandate_scope"),
     ):
@@ -1418,3 +1418,127 @@ def test_only_objections_that_the_delegated_decision_closes_are_shown_as_closed(
     )
     submit(run, mandate, item(request(run, card), "late", objects_to="rendered"))
     assert [(sorted(o), c) for o, c in shown()[0]] == [(["a-blind", "late-blind"], []), (["b-blind"], [])]
+
+
+def test_a_stream_mandate_survives_every_temporary_fault_of_the_stream(reviewed: Reviewed, tmp_path: Path) -> None:
+    profile, run, (card, _), fresh = reviewed
+    deck = ("--profile", str(tmp_path / "deck-profile.json"))
+    confirmed = ("--input", str(tmp_path / "deck.csv"), *deck, "--new", "Schule", "--confirmed-by", "S", "--confirm")
+    made = runner.invoke(app, ["streams", "confirm", *confirmed, "--json"])
+    assert made.exit_code == 0, made.output
+    shown = json.loads(made.stdout)
+    stream = Path(shown["directory"])
+    entry = {**scope_entry(), "inventory": {"kind": "stream", "stream_id": shown["stream_id"]}}
+    mandate = create(beside(profile), entry)
+    other = create(beside(profile), {**entry, "inventory": {"kind": "stream", "stream_id": "stream-other"}})
+    assert outcome(run, other, fresh()) == [("withheld", "mandate_scope")]
+    assert outcome(run, mandate, fresh()) == [("accepted", "delegated-review/1-accepted")]
+    first = export(run, "first.csv")
+    assert [c["mandate_id"] for c in first["export_receipt"]["cards"]] == [mandate]
+    ref = {"note_id": card["note_id"], "card_key": card["card_key"]}
+    again = ("--run", str(run), "--output", str(tmp_path / "again.csv"), "--reconcile-receipt", first["receipt_id"])
+
+    def faulty(code: str) -> str:
+        before = files(run)
+        message = refused(code, "pipeline", "export", *again)
+        assert "no receipt was written" in message
+        listed = call("handoff", "--run", str(run))
+        assert (listed["ineligible"], listed["undetermined"]) == ([], [ref])
+        assert listed["delegation"]["export_refused"]["code"] == code
+        assert files(run) == before and not (tmp_path / "again.csv").exists()
+        return message
+
+    record = stream / "stream.json"
+    kept = record.read_bytes()
+    record.write_text("{")
+    message = faulty("stream_corrupt")
+    assert "for good" in message and "and start a new stream" not in message
+    record.write_bytes(kept)
+    stream.parent.chmod(0)
+    message = faulty("stream_corrupt")
+    stream.parent.chmod(0o700)
+    assert str(tmp_path / "deck-profile.json") in message and "None" not in message
+    (stream / "pending.json").write_text("{}")
+    faulty("stream_incomplete")
+    (stream / "pending.json").unlink()
+    moved = stream.parent.rename(tmp_path / "elsewhere")
+    faulty("source_stream_unconfirmed")
+    # Another stream of the profile does not help either: this file still matches none.
+    (tmp_path / "deck-profile.json.streams" / "stream-x").mkdir(parents=True)
+    write(
+        tmp_path / "deck-profile.json.streams" / "stream-x" / "stream.json",
+        {**json.loads(kept), "stream_id": "stream-x", "source_scope": "another-scope"},
+    )
+    faulty("source_stream_unconfirmed")
+    shutil.rmtree(tmp_path / "deck-profile.json.streams")
+    moved.rename(stream.parent)
+    repaired = export(run, "repaired.csv", "--reconcile-receipt", first["receipt_id"])
+    assert repaired["export_receipt"] is None or repaired["export_receipt"]["ineligible"] == []
+    assert call("handoff", "--run", str(run))["ineligible"] == []
+    # A deliberate end of the mandate is no fault, also while the stream is away.
+    delegation(
+        *("revoke", mandate, "--revoked-by", "Synthetic person", "--reason", "Test"),
+        *("--delegation", str(beside(profile))),
+    )
+    stream.parent.rename(tmp_path / "elsewhere")
+    assert [a["reason"] for a in call("handoff", "--run", str(run))["ineligible"]] == ["mandate_revoked"]
+    export(run, "revoked.csv", "--reconcile-receipt", first["receipt_id"])
+
+
+def test_a_damaged_stream_stops_only_runs_with_delegated_review(reviewed: Reviewed, tmp_path: Path) -> None:
+    profile, run, _, fresh = reviewed
+    record = tmp_path / "deck-profile.json.streams" / "stream-x" / "stream.json"
+    record.parent.mkdir(parents=True)
+    write(record, {"format": "unknown"})
+    empty = export(run, "empty.csv")
+    assert outcome(run, create(beside(profile)), fresh()) == [("accepted", "delegated-review/1-accepted")]
+    again = ("--run", str(run), "--output", str(tmp_path / "x.csv"), "--reconcile-receipt", empty["receipt_id"])
+    # No card needs a stream, so nothing is said against a new one.
+    assert "for good" not in refused("stream_corrupt", "pipeline", "export", *again)
+    shutil.rmtree(record.parent)
+    assert len(export(run, "x.csv", "--reconcile-receipt", empty["receipt_id"])["export_receipt"]["cards"]) == 1
+
+
+def test_a_stream_fault_hides_no_other_cause_and_a_new_stream_is_no_repair(reviewed: Reviewed, tmp_path: Path) -> None:
+    profile, run, (card, other), fresh = reviewed
+    store = beside(profile)
+    deck = ("--input", str(tmp_path / "deck.csv"), "--profile", str(tmp_path / "deck-profile.json"))
+    made = runner.invoke(app, ["streams", "confirm", *deck, "--new", "S", "--confirmed-by", "S", "--confirm", "--json"])
+    shown = json.loads(made.stdout)
+    entry = {**scope_entry(), "inventory": {"kind": "stream", "stream_id": shown["stream_id"]}}
+    mandate, narrowed, unrelated = create(store, entry), create(store), create(store, scope_entry("noun_declension"))
+    assert outcome(run, mandate, fresh()) == [("accepted", "delegated-review/1-accepted")]
+    assert outcome(run, narrowed, fresh(other)) == [("accepted", "delegated-review/1-accepted")]
+    export(run, "first.csv")
+    Path(shown["directory"]).parent.rename(tmp_path / "elsewhere")
+    message = refused(
+        "source_stream_unconfirmed", "pipeline", "export", "--run", str(run), "--output", str(tmp_path / "x.csv")
+    )
+    assert shown["stream_id"] in message and "--new" in message and unrelated not in message
+    waiting = {"note_id": card["note_id"], "card_key": card["card_key"]}
+
+    def listed() -> tuple[list[tuple[str, str]], list[Json]]:
+        now = call("handoff", "--run", str(run))
+        return [(a["card_key"], a["reason"]) for a in now["ineligible"]], now["undetermined"]
+
+    assert listed() == ([], [waiting])
+    # Another mandate accepts the same card now, but the exported decision can still come back.
+    assert outcome(run, unrelated, fresh()) == [("accepted", "delegated-review/1-accepted")]
+    assert listed() == ([], [waiting])
+    scope = tmp_path / "narrow.json"
+    write(scope, [scope_entry("verb_production")])
+    delegation(
+        *("extend", narrowed, "--reference", "x", "--scope", str(scope)),
+        *("--delegation", str(store), "--confirm-statement"),
+    )
+    assert listed() == ([(other["card_key"], "mandate_scope")], [waiting])
+    # A later record under the lost stream changes nothing about the exported one.
+    assert outcome(run, mandate, fresh(other))[0][1] == "mandate_scope"
+    assert listed() == ([(other["card_key"], "mandate_scope")], [waiting])
+    # A missing mandate is reported first, but the stream is still away.
+    (used,) = [p for p in (store / "mandates").iterdir() if narrowed.removeprefix("sha256:") in p.name]
+    used.unlink()
+    assert waiting in listed()[1]
+    # A person's acceptance replaces the exported decision, whether or not the stream comes back.
+    record_review(run, card, "accepted", tmp_path)
+    assert (card["card_key"], "acceptance_or_rendering_changed") in listed()[0]

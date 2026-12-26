@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from .claim_review import assess_claim
-from .claim_sidecar import BoundClaim, Diagnostic, claim_report
+from .claim_sidecar import BoundClaim, Diagnostic, claim_report, sidecar_path
 from .destination_state import validate_managed_controls
 from .identity import derive_latinitas_id
 from .phrase_generation import load_saved_selections
@@ -63,7 +63,7 @@ def phrase_workspace(source: Path, selections: Path, recipes: Path) -> tuple[dic
         if not any(b.claim.fingerprint == combination_claim.fingerprint for b in bases):
             bases.append(BoundClaim(exercise.candidate_key, "combination", combination_claim, authorable=False))
         bases.append(BoundClaim(exercise.semantic_key, "answer", answer_claim, value_model=Reference))
-    state = review_state(tuple(bases), recipes)
+    state = review_state(tuple(bases), sidecar_path(recipes))
     claims_by_identity = {(bound.identity, bound.feature): bound for bound in state.claims}
     diagnostics = [*work.state.diagnostics, *state.diagnostics]
     rendered = []

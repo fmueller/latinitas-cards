@@ -115,6 +115,9 @@ cannot be read, only the nominal CSV is held back** and the files of the verbs a
 so for the first nominal export: approve it with `--approve-fresh-nominal-import`. If you exported nominal
 cards before, restore the file instead, because without it the run cannot see which cards would be lost.
 
+In a [source stream](source-streams.md) the evidence is `nominal-checkpoint.json` of that stream and survives a
+renamed export. `--nominal-checkpoint PATH` names another file.
+
 ## The note type in Anki
 
 Create the note type `Latinitas Nominal Forms` by hand before the first import, with the fields and

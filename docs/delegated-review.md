@@ -27,8 +27,9 @@ Authored files (`authored ...`) are not supported yet.
 
    `csv-scope` needs the identity file directly next to the CSV
    (`deck.csv.latinitas.json`) and the same `source_scope`. For an Anki package, use
-   `{"kind": "files", "sha256s": ["..."]}` with the digest of each package file. `stream`
-   entries are accepted here but cover no card yet.
+   `{"kind": "files", "sha256s": ["..."]}` with the digest of each package file, or
+   `{"kind": "stream", "stream_id": "..."}` for all files that you confirmed for one
+   [source stream](source-streams.md). `streams list` shows the ID.
 
 2. Create the mandate. The command prints the scope and a fixed statement and asks you to
    confirm it. Only the person named in `--commissioned-by` may confirm.
@@ -309,12 +310,19 @@ receipt:
 | `digest_mismatch` | A decision file of an exported note cannot be read, or the delegated record that a receipt names is missing |
 | `delegation_store_damaged` | A mandate or revocation file cannot be read |
 | `mandate_missing` | The directory lacks a mandate that this run needs, for example because `--delegation` was left out |
+| `source_stream_unconfirmed` | The source was found in no stream, but mandates cover it only through the named one |
+| `stream_incomplete` | A write into the stream was interrupted; run `streams recover` |
+| `stream_corrupt` | A `stream.json` cannot be read |
 | `mandate_conflict` | A mandate was extended twice, for example after two copies of the directory were merged |
 
-Restore the named file from a backup, or name the right directory. **Do not delete a
-damaged file.** That can bring back a revoked card or lose an objection, and the tool
-cannot notice it. If mandates of one run are in several directories, copy the files of
-both `mandates/` and `revocations/`.
+Restore the named file from a backup, or name the right directory. For a lost stream, restore
+its directory or add the file to that same stream. **Do not start a new stream instead**: the
+mandates do not cover it, and unless you extend them to it first, the next export removes the
+exported notes from the run for good.
+
+**Do not delete a damaged file.** That can bring back a revoked card or lose an objection, and
+the tool cannot notice it. If mandates of one run are in several directories, copy the files
+of both `mandates/` and `revocations/`.
 
 A damaged export receipt also stops exports; `preview` shows this as
 `export_receipt_unreadable`. Reviews and refusals can still be recorded.

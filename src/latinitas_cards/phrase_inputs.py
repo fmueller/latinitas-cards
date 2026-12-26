@@ -275,7 +275,7 @@ def load_inputs(path: Path) -> PhraseWorkspace:
         proposal(f"pattern:{pattern.key}", "pattern", value, pattern.evidence, value)
     return PhraseWorkspace(
         data,
-        review_state(tuple(bases), path),
+        review_state(tuple(bases), sidecar_path(path)),
         identities,
         (path, source, profile_path, manifest_path, sidecar_path(path), Path(f"{sidecar_path(path)}.lock")),
     )

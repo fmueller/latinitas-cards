@@ -13,11 +13,11 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
+from latinitas_cards.checkpoint import CHECKPOINT_SUFFIX
 from latinitas_cards.cli import app
 from latinitas_cards.generation import LearningObjectGenerationResult, generate_learning_object_notes
 from latinitas_cards.html_text import generated_html_to_text
 from latinitas_cards.parsing_setup import detect_parsing
-from latinitas_cards.preview_export import CHECKPOINT_SUFFIX
 from latinitas_cards.principal_parts import (
     PrincipalPartParseFailure,
     PrincipalPartParseSuccess,

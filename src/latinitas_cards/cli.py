@@ -2050,6 +2050,7 @@ def _register_commands() -> None:
     from .commands.preview import preview
     from .commands.setup import setup
     from .commands.split import split
+    from .commands.streams import app as streams_app
     from .commands.terminology import app as terminology_app
     from .commands.validate import validate
     from .commands.version import root
@@ -2075,6 +2076,7 @@ def _register_commands() -> None:
     app.add_typer(phrases_app, name="phrases")
     app.add_typer(pipeline_app, name="pipeline")
     app.add_typer(delegation_app, name="delegation")
+    app.add_typer(streams_app, name="streams")
     app.add_typer(terminology_app, name="terminology")
 
 

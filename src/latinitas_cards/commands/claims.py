@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
@@ -12,7 +13,7 @@ import typer
 
 from ..atomic_io import reject_aliases
 from ..claim_archive import ListedEntry, archive_entries, input_digests, list_entries, readings
-from ..claim_sidecar import claim_report, load_sidecar, record_batch, sidecar_path
+from ..claim_sidecar import HeldWriter, claim_report, load_sidecar, record_batch, sidecar_path
 from ..cli_contract import ContractError
 from ..corpus_claims import corpus_claim_report, record_corpus_batch
 from ..phrase_inputs import load_inputs
@@ -22,11 +23,13 @@ from ..preview_export import (
     commit_csv_artifacts,
     prepare_principal_part_export,
     protected_files,
+    stream_of,
 )
 from ..profile import load_profile
 from ..review_adapters import ReviewState, principal_review
 from ..review_inspection import inspect_artifact, inspect_workspace, workspace
 from ..review_sheet import import_sheet, sheet_bytes, sheet_notes
+from ..source_streams import Stream, changed_meanwhile, held_stream
 
 app = typer.Typer(help="List, individually attest and inspect claims; not destination/export approval.")
 JsonOption = Annotated[bool, typer.Option("--json", help="Machine-readable output and item diagnostics.")]
@@ -97,10 +100,24 @@ def _listing(entries: Sequence[ListedEntry]) -> dict[str, object]:
     return {"entries": [asdict(entry) for entry in entries], "stale_rejections": rejections}
 
 
+@contextmanager
+def _held(source: Path, profile: Path) -> Iterator[Stream | None]:
+    """Hold the locks of the source stream, if the deck has one; without one, the writer takes today's lock."""
+    saved = load_profile(profile)
+    with held_stream(lambda: stream_of(source, saved, profile)) as stream:
+        yield stream
+
+
+def _writer(stream: Stream | None, result: PrincipalPartExportResult) -> HeldWriter | None:
+    if result.stream != stream:
+        raise changed_meanwhile()
+    return None if stream is None else stream.write_decisions
+
+
 def _deck(source: Path, profile: Path) -> PrincipalPartExportResult:
     """Read a deck without its decisions; claims have no identity before the source scope is confirmed."""
     result = prepare_principal_part_export(
-        source, load_profile(profile), profile_path=profile, read_review_sidecar=False
+        source, load_profile(profile), profile_path=profile, read_review_sidecar=False, require_checkpoint=False
     )
     if result.scope_pending:
         raise ValueError("The source scope is not confirmed; run generate with --approve-scope first")
@@ -181,6 +198,19 @@ def record(
         report: dict[str, object] = {}
         if annotations is not None:
             diagnostics = record_corpus_batch(source, annotations, items)
+        elif profile is not None and not phrase_input and selections is None and recipes is None:
+            with _held(source, profile) as stream:
+                work = workspace(source, profile)
+                if work.principal is None:
+                    raise ValueError("the deck cannot be read")
+                diagnostics = record_batch(
+                    work.principal.decisions_path,
+                    work.state.bases,
+                    items,
+                    work.state.refused,
+                    held=_writer(stream, work.principal),
+                )
+            report |= _stale(work.state)
         else:
             state = _state(source, profile, phrase_input, selections, recipes)
             path = sidecar_path(recipes if recipes is not None else source)
@@ -232,9 +262,17 @@ def import_review(
     """Record every decision of a review sheet, or none if any row has a problem; empty decisions stay open."""
     try:
         data = sheet.read_bytes()
-        result = _deck(source, profile)
-        state = principal_review(result)
-        imported = import_sheet(sidecar_path(source), state.bases, state.refused, sheet_notes(result), data)
+        with _held(source, profile) as stream:
+            result = _deck(source, profile)
+            state = principal_review(result)
+            imported = import_sheet(
+                result.decisions_path,
+                state.bases,
+                state.refused,
+                sheet_notes(result),
+                data,
+                held=_writer(stream, result),
+            )
         _emit(
             {
                 "diagnostics": [asdict(problem) for problem in imported.problems],
@@ -269,18 +307,26 @@ def archive_stale(
         if every_stale and entry:
             raise ValueError("Use either --all or --entry")
         inputs = input_digests((source, profile, Path(f"{source}.latinitas.json")))
-        path, states = sidecar_path(source), readings(_deck(source, profile))
         if not every_stale and not entry:
-            _emit(_listing(list_entries(load_sidecar(path), states)), machine)
+            result = _deck(source, profile)
+            _emit(_listing(list_entries(load_sidecar(result.decisions_path), readings(result))), machine)
             return
 
         def announce(entries: Sequence[ListedEntry]) -> None:
             # Standard output holds one JSON document, which repeats the list and says what was archived.
             _emit(_listing(entries), machine, err=machine)
 
-        done = archive_entries(
-            path, states, inputs=inputs, every_stale=every_stale, named=entry or (), announce=announce
-        )
+        with _held(source, profile) as stream:
+            result = _deck(source, profile)
+            done = archive_entries(
+                result.decisions_path,
+                readings(result),
+                inputs=inputs,
+                every_stale=every_stale,
+                named=entry or (),
+                announce=announce,
+                held=_writer(stream, result),
+            )
         report = _listing(done.listed) if machine else {}
         previous = done.previous_file and done.previous_file.model_dump()
         _emit({**report, "archived": [i.entry_sha256 for i in done.entries], "previous_file": previous}, machine)

@@ -292,7 +292,7 @@ def setup(
         issues = profile_source_issues(proposal.profile, inspection)
         if issues:
             raise ProfileSetupError("Profile is not compatible with the inspected source: " + "; ".join(issues))
-        parsing_check = check_parsing(input, inspection.records, saved_profile, proposal.profile)
+        parsing_check = check_parsing(input, inspection.records, saved_profile, proposal.profile, profile)
     except (OSError, CanonicalSourceError, ProfileSetupError, ProfileValidationError, ValueError) as error:
         _error(str(error), json_output)
         raise typer.Exit(code=2) from error
