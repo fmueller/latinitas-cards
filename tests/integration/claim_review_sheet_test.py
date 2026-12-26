@@ -278,6 +278,22 @@ def test_a_sheet_unlocks_only_the_roles_it_accepts(tmp_path: Path) -> None:
     assert (len(decided), decided.count("accepted")) == (len(sheet), 2)
 
 
+def test_lemma_cells_are_plain_text(tmp_path: Path) -> None:
+    # ``&amp;amp;`` shows ``&amp;``, which a second conversion would turn into ``&``.
+    lexical = ("dare<br>(veraltet)", "dare &amp; dōnāre", "dare (d'or)", "dare (&amp;amp;)")
+    verbs = [(f"n{i}", "Verb", text, DARE[1]) for i, text in enumerate(lexical)]
+    noun = ("n4", "Substantiv", "", "īnsul'a, īnsul'ae f.")
+    source, saved = package(tmp_path, [*verbs, noun], profile({}, **GUID, nominal=NOMINAL))
+    sheet = export(source, saved)
+    shown = {row["location"]: row["lemma"] for row in sheet}
+    plain = ["dare\n(veraltet)", "dare & dōnāre", "dare (d'or)", "dare (&amp;)", "īnsul'a"]
+    assert shown == {f"note {i}": lemma for i, lemma in enumerate(plain, start=2)}
+    report = json.loads(cli("preview", "--input", source, "--profile", saved, "--json"))["notes"]
+    assert [note["lemma"] for note in report][:4] == plain[:4]
+    typed = [row | {"decision": "accept", "reviewer": "R"} if row["kind"] == "label" else row for row in sheet]
+    assert fill(source, saved, typed)["recorded"] == sum(row["kind"] == "label" for row in sheet)
+
+
 def test_a_value_written_by_a_reviewer_is_the_claim_of_its_row(tmp_path: Path) -> None:
     source, saved = write_deck(tmp_path, [AMARE], {})
     cards(source, saved, "--approve-scope")

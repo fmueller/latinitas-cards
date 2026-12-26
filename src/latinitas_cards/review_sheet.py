@@ -23,6 +23,7 @@ from .claim_sidecar import (
     resolve_decisions,
     write_sidecar,
 )
+from .html_text import generated_html_to_text
 from .preview_export import PrincipalPartExportResult
 from .skip_report import escape_cell, unescape_cell
 
@@ -71,8 +72,9 @@ class _Row:
 
 
 def sheet_notes(result: PrincipalPartExportResult) -> dict[str, SheetNote]:
+    # The lemma of a generated note is escaped for its card.
     return {
-        note.latinitas_id: SheetNote(note.provenance.location, note.content.lemma)
+        note.latinitas_id: SheetNote(note.provenance.location, generated_html_to_text(note.content.lemma))
         for note in result.generation.all_notes
     }
 

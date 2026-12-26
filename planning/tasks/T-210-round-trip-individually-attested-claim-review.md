@@ -58,7 +58,9 @@ has answered the first point under "Left open".
 - `claims archive-stale` lists stale and duplicate entries. `--all` moves stale acceptances;
   rejections and duplicates need `--entry`. The old file is copied before version 3 replaces it.
 - Before it calls an entry stale, it reads every note as a verb, as a noun and as an adjective,
-  without the source-tag filter. It refuses while a note or a row identity cannot be read, and if
+  without the source-tag filter and also if nominal cards are off. It undoes no other setting:
+  `--all` also archives an acceptance that would count again if an earlier parsing setting,
+  language, note type or note returned, as section 9 says. It refuses while a note or a row identity cannot be read, and if
   the deck, the profile or the identity file changes before it writes.
 
 ### Decisions where the contract is silent
@@ -98,10 +100,29 @@ Risk tier high: a coordinator, five specialists, four independent challenges and
 the fixes. Blocking findings, all fixed: a test with the old command list, stale entries that still
 stopped phrase selection, and a crash of `archive-stale` on packages with a second note type. The
 crash came from a fix during the review; its own fix was tested but not reviewed again, as agreed.
-Also fixed: `--all` archived decisions that a bad tag, a missing ID, a word class, a setting or a
-change during the run only hid; conflicts hidden by another problem of the row; the missing count
+Also fixed: `--all` archived decisions that a bad tag, a missing ID, a word class, nominal
+cards being off or a change during the run only hid; conflicts hidden by another problem of the row; the missing count
 of stale rejections; cells over 131,072 characters; misleading notes and guide sentences; and
 behaviour that no test covered.
+
+### Follow-up after the independent check
+
+The check of the first commit found no lost, changed or misassigned decision, and its build passed.
+Two defects were fixed:
+
+- The `lemma` cell showed card HTML, such as `dare<br>(veraltet)`. It is now plain text. Noun and
+  adjective lemmas were escaped too, visible in `īnsul'a`, so both kinds are decoded once. A sheet
+  exported by the first commit with such a lemma fails with `bound_cell_changed`; export it again.
+- The texts of `archive-stale` said that an entry hidden by a setting stays in place. Only the tag
+  filter, a word class and nominal cards being off keep it. The behaviour is unchanged.
+
+The loop, not the maintainer, also accepted the edits in `phrase_inputs.py`, `commands/phrases.py`
+and `commands/principal_parts.py`.
+
+On the final code of this follow-up, `ruff check` and `mypy` passed, and so did 15 test files (698
+tests): the changed one, the users of the two edited modules and the scans of the source tree. The
+changed file also passed with terminal colours on (41 tests). The new test failed before the fix.
+The full suite is again left to CI. The follow-up had no further independent review.
 
 ### Left open
 

@@ -125,8 +125,10 @@ cuts cells apart, and this protection then no longer holds.
 match no current claim, and those that share a claim with another entry. Messages about stale or
 ignored entries show the same digest. Nothing changes until you choose:
 
-- `--all` archives every stale acceptance. Stale rejections stay, because they withhold their cards
-  again if the earlier note or setting returns, and so do duplicates.
+- `--all` archives every stale acceptance, **also one that would count again if an earlier setting or
+  note returned**, for example after you turn `compound_pipes` off. Run the command without `--all`
+  first to see them. Stale rejections stay, because they withhold their cards again if the earlier
+  note or setting returns, and so do duplicates.
 - `--entry DIGEST` archives one listed entry, also a rejection or a duplicate. You can repeat it, but
   one entry of each claim must stay.
 
@@ -135,9 +137,10 @@ same source may still need it. It stays in the file under `archived`, which then
 cannot be read by v0.5.0. The replaced file is kept as `<source>.claims.json.<sha256>.json`.
 
 The command reads every note of the note type as a verb, as a noun and as an adjective, whatever the
-source-tag filter and the word classes say. It therefore does not list a decision that only one of these
-hides, although other commands call it stale. An acceptance that v0.5.0 recorded under another tag filter
-can still be listed.
+source-tag filter and the word classes say and also if nominal cards are off. It therefore does not list
+a decision that only one of these hides, although other commands call it stale. No other setting is
+undone: an acceptance that a changed parsing setting, language or note type hides is listed. An
+acceptance that v0.5.0 recorded under another tag filter can be listed too.
 
 The command refuses to list or archive anything while the source scope or the identity of a row is
 unconfirmed, or while a note has an invalid tag or no ID. It names such notes, so you can repair them. It

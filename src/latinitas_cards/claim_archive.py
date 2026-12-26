@@ -28,7 +28,10 @@ from .preview_export import PrincipalPartExportResult, prepare_principal_part_ex
 from .review_adapters import ReviewState, nominal_readings, principal_review
 
 _NOTES = {
-    "acceptance": "Stale: matches no current claim. --all archives it.",
+    "acceptance": (
+        "Stale acceptance: --all archives it, also if it would count again once an earlier setting or note "
+        "returned. An archived one never does."
+    ),
     "rejection": (
         "Stale rejection: --all leaves it in place, because it withholds cards again if its note or setting "
         "returns, and an archived one never does. Archive it with --entry."
@@ -185,8 +188,9 @@ def archive_entries(
             matching = [entry for entry in listed if entry.entry_sha256 == name]
             if not matching:
                 raise ValueError(
-                    f"No stale or duplicate entry has the digest {name}. An entry that alone decides its claim, that "
-                    "is archived already, or that only the tag filter, a word class or a setting hides stays in place"
+                    f"No stale or duplicate entry has the digest {name}. An entry stays in place if it alone decides "
+                    "its claim, is archived already, or is hidden only by the tag filter, by its word class or because "
+                    "nominal cards are off"
                 )
             if matching[0].why == "duplicate" and len(matching) > 1:
                 del matching[-1]  # One of several identical entries stays.
