@@ -65,6 +65,21 @@ means that the forms are equal once the named endings are removed.
   nothing else in them changes. The guide lists what cannot be told apart by endings, such as
   `pauper, paupera, pauperum` next to `miser, misera, miserum`, and `ācris, ācre`, whose first form is only feminine.
 
+### Refined rules
+
+These replace the rules above where they differ:
+
+1. In adjectives with two forms, `j` counts as `i` in `-jor`, `-jus` and `-jōris`. Three forms such as
+   `cujus, cuja, cujum` stay as they are.
+2. A noun's second form in `-bus` is refused unless the first form also ends in `-bus` (`tribus, tribūs f.`).
+3. The same stem before `-us` or `-um` and `-is` is refused for nouns and adjectives (`locus, locis m.`,
+   `bonus, bonis`). `lepus, leporis m.` and `vetus, veteris` stay.
+4. A noun's genitive in `-i` needs a first form in `-us`, `-um`, `-r`, `-os`, `-on`, `-om` or `-es`.
+5. With `m.`, a nominative plural in `-a` needs the same stem with `-us` in the first form.
+6. The same stem before `-i` and `-is` is not refused with `n.` (`sināpi, sināpis n.`). `-īs` still is.
+7. `Iēsūs, Iēsū m.` is read as nominative and genitive singular. This is the only exception for one
+   word. Macrons, capitals and `J` for `I` make no difference.
+
 ## Verification Notes
 
 Compare T-209's rules, an independent reader of the rules above and the final code on many real
@@ -82,6 +97,9 @@ to CI, as the loop does.
   agent recorded this decision; it did not make it.
 - The loop wrote the ending rules above from the examples he approved. He has not seen the rules
   themselves. If one of them contradicts an example or refuses a common correct entry, report it.
+- After the independent check, the loop explained the refined rules to him one by one. On 2026-12-26 he
+  answered in the same thread: "Yes, the six rules and the Iēsūs exception". An agent recorded this
+  decision; it did not make it.
 
 ### What changed
 
