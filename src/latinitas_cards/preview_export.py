@@ -23,6 +23,7 @@ from contextlib import suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from .atomic_io import reject_aliases
 from .checkpoint import (
     CHECKPOINT_SUFFIX,
     GLOBAL_SOURCE_SCOPE,
@@ -39,6 +40,7 @@ from .checkpoint import (
 )
 from .claim_review import ClaimAssessment
 from .claim_sidecar import RematchedDecision, sidecar_path
+from .cli_contract import Code, ContractError
 from .generation import LearningObjectGenerationResult, generate_learning_object_notes
 from .legacy_transition import plan_legacy_transition
 from .manifest import (
@@ -58,9 +60,9 @@ from .source_streams import (
     adjacent_file,
     changed_meanwhile,
     checkpoint_file,
-    containing_stream,
     decision_file,
     find_stream,
+    leads_to_streams,
     link_chain,
     may_hold_streams,
     orphaned_directories,
@@ -324,10 +326,45 @@ def _with_stream_notes(result: PrincipalPartExportResult, state: _StateFiles) ->
             else f"{orphan} holds source streams of a profile file that no longer exists. If this source belongs to "
             "one of them, its decisions and checkpoints do not count here, also no rejection. Then do this before you "
             f"approve anything: {way_back(result.profile_path, orphan)}."
-            for orphan in orphaned_directories(result.profile_path)
+            for orphan in orphaned_directories(result.profile_path, result.source_path)
         )
     notes += (f"There is no usable checkpoint at {path}." for path in expected if path is not None)
+    if state.stream is not None:
+        notes += _other_checkpoint_notes(result, state.stream, state)
     return replace(result, stream_notes=tuple(notes))
+
+
+def _other_checkpoint_notes(result: PrincipalPartExportResult, stream: Stream, state: _StateFiles) -> list[str]:
+    """Warn if an accepted option names a file other than the stream's own, which then misses this export."""
+    options: dict[CheckpointKind, Path | None] = {"checkpoint": state.checkpoint}
+    if result.nominal is not None and result.nominal.refusal is None:
+        options["nominal-checkpoint"] = state.nominal_checkpoint
+    identity = result.manifest_path
+    uses_default = identity is None or identity == Path(f"{result.source_path}.latinitas.json")
+    manifest = () if uses_default else ("--manifest", str(identity))
+    notes = []
+    for kind, option in options.items():
+        own = stream.file(kind)
+        if option is None or option.resolve() == own.resolve():
+            continue
+        command = stream.confirm_command(
+            result.source_path, *manifest, f"--{kind}", str(option), "--replace-state", kind
+        )
+        if not os.path.lexists(own):
+            missed = f"The stream has no file {own}, so a later run without the option lacks a checkpoint."
+            replaced = ""
+        else:
+            missed = (
+                f"The stream's own file {own} does not learn of it, so a later run without the option does not know "
+                "these cards and cannot report that one of them is missing."
+            )
+            replaced = f" This replaces {own.name}: exports that only the stream's own file knows are then missing."
+        notes.append(
+            f"An export with --{kind} {option} is recorded only in that file. {missed} To copy the named file into "
+            f"the stream after the export, run {command}. If another state file stops that command, settle that one "
+            f"first.{replaced}"
+        )
+    return notes
 
 
 def _prepare_result(
@@ -443,7 +480,8 @@ def protected_files(result: PrincipalPartExportResult) -> tuple[Path, ...]:
 
     State files count at their default names, in every source stream next to the profile and where an option
     puts them. Every path that a symlinked source leads through counts, because each can have state files
-    beside it. The copies that ``claims archive-stale`` keeps of a decision file count too.
+    beside it. The copies that ``claims archive-stale`` keeps of a decision file count too. A path inside a
+    stream directory of any profile is refused in addition, see ``reject_protected``.
     """
     paths = link_chain(result.source_path)
     ends = ("", ".latinitas.json", CHECKPOINT_SUFFIX, NOMINAL_CHECKPOINT_SUFFIX)
@@ -456,6 +494,13 @@ def protected_files(result: PrincipalPartExportResult) -> tuple[Path, ...]:
     digest = "[0-9a-f]" * 64
     copies = (copy for path in decisions for copy in path.parent.glob(f"{glob.escape(path.name)}.{digest}.json"))
     return (*files, *decisions, *locks, *copies, *streams, *(path for path in named if path is not None))
+
+
+def reject_protected(output: Path, result: PrincipalPartExportResult) -> None:
+    """Refuse a report path that is protected or leads to a stream, also for a file that does not exist."""
+    if leads_to_streams(output):
+        raise ContractError(Code.ALIAS, "Output lies in a source stream; name a file outside of it", path=str(output))
+    reject_aliases(output, protected_files(result))
 
 
 @dataclass(frozen=True, slots=True)
@@ -595,7 +640,7 @@ def _find_checkpoint(
 
 def _reject_stream_path(name: str, path: Path) -> None:
     """Files in a stream directory are written only under the lock of that stream."""
-    if containing_stream(path) is not None:
+    if leads_to_streams(path):
         raise NotedExportError(f"{name} {path} lies in a source stream. Name a file outside of it.")
 
 
@@ -932,12 +977,14 @@ def write_principal_part_csv(
         and not _same_path(profile_override, result.profile_path)
     ):
         raise PrincipalPartExportError("The profile path override must match the prepared profile path.")
+    _reject_stream_path("The output path", destination)
     protected_paths = (*protected_files(result), profile_override)
     if any(path is not None and _same_path(destination, path) for path in protected_paths):
         raise PrincipalPartExportError("The output path must not overwrite the input, profile, or state.")
     _validate_regular_file_destination("output", destination)
     if nominal is not None:
         # Checked also while the nominal CSV is withheld, so that a wrong path shows at once.
+        _reject_stream_path("The nominal output path", nominal_destination)
         # Only the two outputs are compared without case: on some file systems both names are one file.
         folded = {unicodedata.normalize("NFC", str(p.resolve())).casefold() for p in (nominal_destination, destination)}
         if len(folded) == 1 or any(
@@ -1323,6 +1370,7 @@ __all__ = [
     "nominal_csv_bytes",
     "prepare_principal_part_export",
     "protected_files",
+    "reject_protected",
     "stream_of",
     "write_principal_part_csv",
 ]

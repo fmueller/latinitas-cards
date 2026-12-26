@@ -10,6 +10,7 @@ import shlex
 import shutil
 import signal
 import threading
+import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
@@ -329,6 +330,8 @@ def test_the_approved_shapes_are_read_and_written_unchanged() -> None:
 # An interruption -------------------------------------------------------------------------------------
 
 _STEPS = ("replace", "unlink", "rename", "link", "fsync", "mkdir")
+# A child needs about a second. It can deadlock, because other tests can leave threads in this process.
+_CHILD_LIMIT_SECONDS = 60.0
 
 
 def _killed_after(steps: int, action: Callable[..., object], *arguments: object) -> bool:
@@ -353,7 +356,15 @@ def _killed_after(steps: int, action: Callable[..., object], *arguments: object)
             os._exit(0)
         finally:
             os._exit(4)
-    _, status = os.waitpid(child, 0)
+    deadline = time.monotonic() + _CHILD_LIMIT_SECONDS
+    while (ended := os.waitpid(child, os.WNOHANG))[0] == 0:
+        if time.monotonic() > deadline:
+            os.kill(child, signal.SIGKILL)
+            os.waitpid(child, 0)
+            command = " ".join(map(str, arguments))
+            pytest.fail(f"The child process hung for {_CHILD_LIMIT_SECONDS:g} s at step {steps} of: {command}")
+        time.sleep(0.005)
+    status = ended[1]
     if os.WIFSIGNALED(status):
         return True
     assert os.waitstatus_to_exitcode(status) == 0
@@ -534,6 +545,76 @@ def test_recovery_changes_nothing_if_another_program_wrote_a_file_meanwhile(
     generate(b)
 
 
+def test_recovery_after_a_move_names_the_missing_folder_and_changes_nothing(tmp_path: Path) -> None:
+    work, moved = _work(tmp_path), tmp_path / "moved"
+    source = deck(work, "b.apkg", (AMARE,))
+    generate(source, "--approve-fresh-import")
+    confirm(source, "--new", "Schule", "--adopt-state")
+    before = _visible(work)
+    arguments = ("--input", source, "--profile", work / "profile.json", "--output", work / "out.csv")
+    checkpoint = stream_directory(work) / "checkpoint.json"
+    recovery = ("streams", "recover", "--profile", work / "profile.json", "--name", "Schule")
+    step, old = 0, checkpoint.read_bytes()
+    # The checkpoint is written after the CSV, so a recovery that starts to restore files would show.
+    while checkpoint.read_bytes() == old:
+        cli(*recovery)
+        assert _killed_after(step, cli, "generate", *arguments, "--target-deck", "Other")
+        step += 1
+    work.rename(moved)
+    half = files(moved)
+    shown = cli("streams", "recover", "--profile", moved / "profile.json", "--name", "Schule", exit_code=1)
+    assert "stream_recovery_conflict" in shown and f"{work} no longer exists" in shown and "Errno" not in shown
+    assert files(moved) == half and not work.exists()
+    moved.rename(work)
+    cli(*recovery)
+    assert _visible(work) == before
+
+
+def test_recovery_after_a_move_names_a_new_file_that_it_cannot_check(tmp_path: Path) -> None:
+    work, moved = _work(tmp_path), tmp_path / "moved"
+    source = deck(work, "b.apkg", (AMARE,))
+    confirm(source, "--new", "Schule")
+    before = _visible(work)
+    arguments = ("--input", source, "--profile", work / "profile.json", "--output", work / "out.csv")
+    step = 0
+    while not (stream_directory(work) / "pending.json").exists():
+        assert _killed_after(step, cli, "generate", *arguments, "--approve-fresh-import")
+        step += 1
+    work.rename(moved)
+    shown = cli("streams", "recover", "--profile", moved / "profile.json", "--name", "Schule")
+    assert f"{work / 'out.csv'} was not checked" in shown and "do not import" in shown
+    assert _visible(moved) == before
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can open every folder")
+def test_recovery_changes_nothing_while_the_folder_of_a_new_file_is_closed(tmp_path: Path) -> None:
+    work = _work(tmp_path)
+    source, outer = deck(work, "b.apkg", (AMARE,)), work / "outer"
+    output = outer / "inner" / "out.csv"
+    output.parent.mkdir(parents=True)
+    confirm(source, "--new", "Schule")
+    before = _visible(work)
+    arguments = ("--input", source, "--profile", work / "profile.json", "--output", output, "--approve-fresh-import")
+    step = 0
+    while not output.exists():
+        cli("streams", "recover", "--profile", work / "profile.json", "--name", "Schule")
+        assert _killed_after(step, cli, "generate", *arguments)
+        step += 1
+    half = files(work)
+    recovery = ("streams", "recover", "--profile", work / "profile.json", "--name", "Schule")
+    # The CSV is still there, so it must not count as removed.
+    for closed in (output.parent, outer):
+        closed.chmod(0)
+        try:
+            shown = cli(*recovery, exit_code=1)
+        finally:
+            closed.chmod(0o700)
+        assert "nothing was changed" in shown and files(work) == half
+    assert "cannot be opened" in shown
+    cli(*recovery)
+    assert _visible(work) == before
+
+
 def test_recovery_touches_only_files_of_an_interrupted_write_into_this_stream(
     adopted: tuple[Path, Path, Path], tmp_path: Path
 ) -> None:
@@ -668,6 +749,90 @@ def test_an_option_never_replaces_the_state_of_another_source(kind: str, tmp_pat
     stream.parent.rename(tmp_path / "synced")
     (tmp_path / "profile.json.streams").symlink_to(tmp_path / "synced")
     refused("lies in a source stream", f"--{kind}", stream / f"{kind}.json")
+    # Without stream.json, only the ID tells that this is a stream.
+    (stream / "stream.json").unlink()
+    synced = tmp_path / "synced" / stream.name
+    refused("lies in a source stream", f"--{kind}", synced / f"{kind}.json")
+    for option in (f"--{kind}", "--manifest"):
+        identity.unlink()
+        refused("lies in a source stream", "--approve-scope", option, synced / "pending.json")
+
+
+def test_no_output_leads_into_a_stream_of_any_profile(adopted: tuple[Path, Path, Path], tmp_path: Path) -> None:
+    *_, stream = adopted
+    school = tmp_path / "school"
+    school.mkdir()
+    source = deck(school, "b.apkg", (AMARE,), profile(**GUID, nominal=NOMINAL))
+    common = ("--input", source, "--profile", school / "profile.json")
+    approved = ("--approve-fresh-import", "--approve-fresh-nominal-import")
+
+    def refused(folder: Path) -> None:
+        before = files(tmp_path)
+        for name in ("claims.json", "new.csv"):
+            path = folder / name
+            for command in (
+                ("claims", "export-review", source, "--profile", school / "profile.json", "--out", path),
+                ("preview", *common, "--report-csv", path),
+                ("generate", *common, *approved, "--output", path),
+                ("generate", *common, *approved, "--output", school / "out.csv", "--nominal-output", path),
+            ):
+                result = CliRunner().invoke(app, [str(argument) for argument in command])
+                assert result.exit_code in (1, 2) and "source stream" in result.output, command
+        assert files(tmp_path) == before
+
+    refused(stream)
+    # A file of the stream can itself be a link that leads out of it.
+    (stream / "claims.json").rename(tmp_path / "kept.json")
+    (stream / "claims.json").symlink_to(tmp_path / "kept.json")
+    refused(stream)
+    (school / "link").symlink_to(stream)
+    refused(school / "link")
+    # The stream directory can be a link to a folder with any name.
+    stream.rename(tmp_path / "elsewhere")
+    stream.symlink_to(tmp_path / "elsewhere")
+    for folder in (stream, school / "link", tmp_path / "elsewhere"):
+        refused(folder)
+    stream.unlink()
+    (tmp_path / "elsewhere").rename(stream)
+    # This path leaves the stream directory again.
+    cli("preview", *common, "--report-csv", stream / ".." / ".." / "report.csv")
+    assert (tmp_path / "report.csv").exists()
+    # The other profile may be out of reach for this user, except for writing.
+    stream.parent.chmod(0o300)
+    try:
+        refused(stream)
+    finally:
+        stream.parent.chmod(0o700)
+    # A report replaces the link that it is written to.
+    shutil.copy(school / "profile.json", school / "work.json")
+    for name, target in (("stream-link", stream), ("work.json.streams", stream.parent)):
+        link = school / name
+        link.symlink_to(target)
+        for command in (
+            ("claims", "export-review", source, "--profile", school / "profile.json", "--out", link),
+            ("preview", *common, "--report-csv", link),
+        ):
+            result = CliRunner().invoke(app, [str(argument) for argument in command])
+            assert result.exit_code in (1, 2) and "source stream" in result.output and link.is_symlink(), command
+    # The disk that holds the streams can be missing for a while.
+    link.unlink()
+    link.symlink_to(tmp_path / "not-mounted")
+    for output in (("--output", link), ("--output", school / "out.csv", "--nominal-output", link)):
+        assert "source stream" in cli("generate", *common, *approved, *output, exit_code=2) and link.is_symlink()
+    assert "source stream" in cli("preview", *common, "--report-csv", link, exit_code=2) and link.is_symlink()
+    link.unlink()
+    # A stream that was renamed by hand and lost its stream.json still holds decisions.
+    (stream / "claims.json").unlink()
+    (tmp_path / "kept.json").rename(stream / "claims.json")
+    record_of_stream = (stream / "stream.json").read_bytes()
+    (stream / "stream.json").unlink()
+    refused(stream.rename(stream.parent / "mine"))
+    (stream.parent / "mine").rename(stream)
+    (stream / "stream.json").write_bytes(record_of_stream)
+    stream.parent.rename(tmp_path / "synced")
+    (tmp_path / "profile.json.streams").symlink_to(tmp_path / "synced")
+    (stream / "stream.json").unlink()
+    refused(tmp_path / "synced" / stream.name)
 
 
 # Decisions -------------------------------------------------------------------------------------------
@@ -715,8 +880,10 @@ def test_a_folder_that_is_only_named_like_streams_changes_nothing(tmp_path: Path
     folder = tmp_path / "latin.streams" / "first"
     folder.mkdir(parents=True)
     source, _ = write_deck(folder, [("amāre, amō, amāvī, amātum", "Verb")])
-    generate(source, "--approve-scope", "--checkpoint", folder / "kept.json")
-    generate(source, "--checkpoint", folder / "kept.json")
+    generate(source, "--approve-scope", "--checkpoint", folder / "checkpoint.json")
+    generate(source, "--checkpoint", folder / "checkpoint.json")
+    # Next to an input, such a folder is no stream without a profile either.
+    generate(deck(tmp_path, "a.apkg", (AMARE,)), "--approve-fresh-import")
 
 
 def test_archived_decisions_can_be_adopted(tmp_path: Path) -> None:
@@ -864,6 +1031,20 @@ def test_an_unreadable_export_is_not_confirmed(adopted: tuple[Path, Path, Path],
     assert "no earlier export" in confirm(changed, "--continue", "Schule")
 
 
+def test_preview_shows_in_full_why_the_nominal_export_waits(tmp_path: Path) -> None:
+    source = deck(tmp_path, "a.apkg", (AMARE,), profile(**GUID, nominal=NOMINAL))
+    generate(source, "--approve-fresh-import", "--approve-fresh-nominal-import")
+    confirm(source, "--new", "Schule", "--adopt-state")
+    adjacent(source, "nominal-checkpoint").write_bytes(_checkpoint("global", "dd", nominal=True))
+    report = tmp_path / "report.csv"
+    for options in ((), ("--json",), ("--report-table",), ("--report-csv", report)):
+        arguments = ("preview", "--input", source, "--profile", tmp_path / "profile.json", *options)
+        result = CliRunner().invoke(app, [str(argument) for argument in arguments])
+        assert result.exit_code == 0 and result.output.count("--ignore-adjacent-state nominal-checkpoint") == 1
+        assert options != ("--json",) or json.loads(result.stdout)
+    assert "checkpoint_conflict" not in report.read_text()
+
+
 def test_two_confirmations_at_once_never_put_a_file_into_two_streams(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -913,14 +1094,57 @@ def test_a_checkpoint_of_an_earlier_option_is_adopted_like_the_one_next_to_the_i
     stream = stream_directory(tmp_path)
     assert (stream / "checkpoint.json").read_bytes() == elsewhere.read_bytes()
     assert "checkpoint_stream_mismatch" in generate(source, "--checkpoint", elsewhere, exit_code=2)
+    own = ("--checkpoint", stream / "checkpoint.json")
+    assert "after an export into the stream has written it" in generate(source, *own, exit_code=2)
     (tmp_path / "junk.json").write_text("junk")
     assert "take over" not in generate(source, "--checkpoint", tmp_path / "junk.json", exit_code=2)
     generate(source)
+    generate(source, *own)
     # A copy of the stream's own file names the stream, so the option accepts it and writes there.
     shutil.copy(stream / "checkpoint.json", elsewhere)
     kept = (stream / "checkpoint.json").read_bytes()
     generate(source, "--checkpoint", elsewhere, "--target-deck", "Other")
     assert (stream / "checkpoint.json").read_bytes() == kept != elsewhere.read_bytes()
+
+
+@pytest.mark.parametrize("kind", ["checkpoint", "nominal-checkpoint"])
+def test_a_run_with_another_checkpoint_says_what_the_stream_does_not_learn(kind: str, tmp_path: Path) -> None:
+    folder = tmp_path / "Anna's Übungen"
+    folder.mkdir()
+    rows = [("amāre, amō, amāvī, amātum", "Verb"), ("īnsula, īnsulae f.", "Substantiv")]
+    source, saved = write_deck(folder, rows)
+    # The claims commands know only the default identity file.
+    identity = () if kind == "checkpoint" else ("--manifest", folder / "identity.json")
+    generate(source, "--approve-scope", "--approve-fresh-nominal-import", *identity)
+    confirm(source, "--new", "Schule", "--adopt-state", *identity)
+    generate(source, *identity)
+    own, copy, link = stream_directory(folder) / f"{kind}.json", folder / "copy.json", folder / "link.json"
+    shutil.copy(own, copy)
+    link.symlink_to(own)
+    assert "does not learn" not in generate(source, *identity, f"--{kind}", link)
+
+    write_deck(folder, [*rows, ("dare, dō, dedī, datum", "Verb"), ("stēlla, stēllae f.", "Substantiv")])
+    known = own.read_bytes()
+    option = (*identity, f"--{kind}", copy)
+    preview = ("preview", "--input", source, "--profile", saved, *option)
+    result = CliRunner().invoke(app, [str(argument) for argument in (*preview, "--json")])
+    assert json.loads(result.stdout) and result.exit_code == 0
+    generate(source, *identity)
+    expected = (folder / "out.csv").read_bytes()
+    own.write_bytes(known)
+    shown = generate(source, *option)
+    assert (folder / "out.csv").read_bytes() == expected and own.read_bytes() == known != copy.read_bytes()
+    for text in (result.stderr, shown, cli(*preview)):
+        (note,) = [line for line in text.splitlines() if "does not learn" in line]
+        assert str(copy) in note and str(own) in note and "exports that only the stream's own file knows" in note
+
+    cli(*shlex.split(note.split("`")[1]), *SAID)
+    assert own.read_bytes() == copy.read_bytes()
+    if kind == "checkpoint":
+        # The stream now knows the cards of dare, so the row that would lose one of them waits.
+        record(source, saved, {"dedī": "withheld"})
+        assert "does not learn" not in generate(source)
+        assert len(ready(folder / "out.csv")) == 1
 
 
 def test_an_edited_csv_stays_in_its_stream_and_a_lost_scope_is_announced(tmp_path: Path) -> None:
@@ -947,7 +1171,13 @@ def test_new_identity_settings_need_a_new_stream(adopted: tuple[Path, Path, Path
     saved.write_text(json.dumps(changed))
     assert "source_stream_unconfirmed" in generate(b, "--approve-fresh-import", exit_code=2)
     assert "--new" in confirm(b, "--continue", "Schule", exit_code=1)
-    shown = confirm(b, "--new", "Zweite")
+    # A profile in another folder can link to its streams, which then have a profile.
+    kept = tmp_path / "kept"
+    kept.mkdir()
+    saved.rename(kept / "profile.json")
+    (kept / "profile.json.streams").symlink_to(tmp_path / "profile.json.streams")
+    arguments = ("--input", b, "--profile", kept / "profile.json", "--new", "Zweite")
+    shown = cli("streams", "confirm", *arguments, *SAID)
     assert "Schule" in shown and "older" in shown
 
 
@@ -969,6 +1199,115 @@ def test_a_renamed_profile_names_its_directory_and_the_way_back(
     generate(b, saved="link.json")
 
 
+def test_a_moved_profile_stops_every_command_until_its_streams_follow(tmp_path: Path) -> None:
+    folder, kept, links = (tmp_path / name for name in ("decks", "profiles", "links"))
+    for path in (folder, kept, links):
+        path.mkdir()
+    source = deck(folder, "a.apkg", (AMARE,))
+    confirm(source, "--new", "Schule")
+    record(source, folder / "profile.json", {"amō": "withheld"})
+    saved, output = kept / "work.json", tmp_path / "out.csv"
+
+    def export(given: Path = source, profile_path: Path = saved, exit_code: int = 0) -> str:
+        arguments = ("--input", given, "--profile", profile_path, "--output", output, "--approve-fresh-import")
+        return cli("generate", *arguments, exit_code=exit_code)
+
+    export(profile_path=folder / "profile.json")
+    expected = output.read_bytes()
+    # While the original exists, the copy is a profile of its own, and its cards come back.
+    shutil.copy(folder / "profile.json", saved)
+    export()
+    assert output.read_bytes() != expected
+    adjacent(source, "checkpoint").unlink()
+    (folder / "profile.json").unlink()
+
+    link = links / "link.apkg"
+    link.symlink_to(source)
+    before = files(tmp_path)
+    message = export(exit_code=2)
+    common = ("--profile", saved)
+    new = ("streams", "confirm", "--input", source, *common, "--new", "Neu", *SAID)
+    for shown in (
+        message,
+        export(link, exit_code=2),
+        cli("preview", "--input", source, *common, exit_code=2),
+        cli("claims", "list", source, *common, exit_code=1),
+        cli(*new[:6], "--continue", "Schule", *SAID, exit_code=1),
+        # An input of the old stream never gets another one.
+        cli(*new, "--separate-collection", exit_code=1),
+    ):
+        assert "stream_profile_missing" in shown and str(folder / "profile.json.streams") in shown
+    assert files(tmp_path) == before
+    other = deck(folder, "other.apkg", (DARE,)).rename(folder / "c.apkg")
+    (folder / "profile.json").unlink()
+    arguments = ("streams", "confirm", "--input", other, *common, "--new", "Neu", *SAID)
+    advice = cli(*arguments, exit_code=1)
+
+    # Both ways that the messages name work literally. A mistyped name says so while the input has a stream.
+    (kept / "backup.json.streams").mkdir()
+    shutil.copytree(folder / "profile.json.streams", kept / "work.json.streams")
+    shutil.copytree(folder / "profile.json.streams", kept / "backup.json.streams", dirs_exist_ok=True)
+    assert "source_stream_unknown" in cli(*new[:6], "--continue", "Schul", *SAID, exit_code=1)
+    shutil.rmtree(kept / "backup.json.streams")
+    shutil.rmtree(kept / "work.json.streams")
+    for shown in (message, advice):
+        words = shown.replace(". If this", " . If this").replace(".\n", " .\n").split()
+        where = words.index("Move")
+        assert words[where + 2] == "to" and words[where + 4 : where + 9] == ["or", "move", "the", "profile", "back"]
+        streams, target, earlier = (Path(words[where + n].rstrip(",")) for n in (1, 3, 10))
+        saved.rename(earlier)
+        export(profile_path=earlier)
+        assert output.read_bytes() == expected
+        earlier.rename(saved)
+        streams.rename(target)
+        export()
+        assert output.read_bytes() == expected
+        target.rename(streams)
+    cli(*arguments, "--separate-collection")
+    # Now both directories hold streams, so the old ones move into the new one.
+    assert "Move the stream directories" in export(exit_code=2)
+
+
+def test_an_old_copy_of_the_streams_is_never_chosen_without_a_question(
+    adopted: tuple[Path, Path, Path], tmp_path: Path
+) -> None:
+    _, b, _ = adopted
+    generate(b)
+    expected = (tmp_path / "out.csv").read_bytes()
+    streams, copy = tmp_path / "profile.json.streams", tmp_path / "old.json.streams"
+    shutil.copytree(streams, copy)
+    # The rejection of dedī is missing from the copy, which sorts first.
+    (copy / next(streams.glob("stream-*")).name / "claims.json").unlink()
+    (tmp_path / "profile.json").rename(tmp_path / "work.json")
+    before = files(tmp_path)
+    shown = generate(b, exit_code=2, saved="work.json")
+    assert str(streams) in shown and str(copy) in shown and "keep the current one" in shown
+    assert "Rename" not in shown and files(tmp_path) == before
+    (tmp_path / "away").mkdir()
+    copy.rename(tmp_path / "away" / copy.name)
+    assert "Rename" in generate(b, exit_code=2, saved="work.json")
+    streams.rename(tmp_path / "work.json.streams")
+    generate(b, saved="work.json")
+    assert (tmp_path / "out.csv").read_bytes() == expected
+
+
+def test_a_link_and_its_target_are_not_two_copies(adopted: tuple[Path, Path, Path], tmp_path: Path) -> None:
+    _, b, _ = adopted
+    generate(b)
+    expected = (tmp_path / "out.csv").read_bytes()
+    kept, output = tmp_path / "kept", tmp_path / "out.csv"
+    kept.mkdir()
+    (tmp_path / "profile.json").rename(kept / "renamed.json")
+    (kept / "old.json.streams").symlink_to(tmp_path / "profile.json.streams")
+    arguments = ("generate", "--input", b, "--profile", kept / "renamed.json", "--output", output)
+    shown = cli(*arguments, exit_code=2)
+    # To move the target away would break the link, and nothing would find the streams then.
+    assert "Rename" in shown and "old.json.streams" in shown and "keep the current one" not in shown
+    (kept / "old.json.streams").rename(kept / "renamed.json.streams")
+    cli(*arguments)
+    assert output.read_bytes() == expected
+
+
 def test_the_advice_for_a_missing_profile_fits_what_lies_in_the_folder(
     adopted: tuple[Path, Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -986,7 +1325,13 @@ def test_the_advice_for_a_missing_profile_fits_what_lies_in_the_folder(
     arguments = ("streams", "confirm", "--input", new, "--profile", tmp_path / "renamed.json", "--new", "Schule", *SAID)
     refusal = CliRunner().invoke(app, [str(a) for a in arguments], input="n\n")
     assert refusal.exit_code == 1 and not (tmp_path / "renamed.json.streams").exists()
-    confirm(new, "--new", "Schule", "--separate-collection", saved="renamed.json")
+    # The question names each directory with its own way back.
+    assert refusal.output.count("Rename ") == 2
+    shutil.move(tmp_path / "profile.json.streams", tmp_path / "away")
+    advice = shlex.split(generate(new, exit_code=2, saved="renamed.json").split("`")[1])
+    shutil.move(tmp_path / "away", tmp_path / "profile.json.streams")
+    assert advice[-1] == "--separate-collection"
+    cli(*("Schule" if part == "NAME" else part for part in advice), *SAID)
     # Renaming onto an existing directory would nest the two.
     assert "Move the stream directories" in generate(b, exit_code=2, saved="renamed.json")
     old = stream_directory(tmp_path)
@@ -1024,7 +1369,7 @@ def test_the_missing_path_of_an_option_is_named(tmp_path: Path) -> None:
 
 
 def test_the_commands_in_messages_can_be_pasted(tmp_path: Path) -> None:
-    folder = tmp_path / "my decks"
+    folder = tmp_path / "Anna's Übungen"
     folder.mkdir()
     a = deck(folder, "Coll A.apkg", (AMARE,))
     confirm(a, "--new", 'Schule "Latein" $x')
@@ -1035,13 +1380,46 @@ def test_the_commands_in_messages_can_be_pasted(tmp_path: Path) -> None:
         command = command.replace(" NAME", " " + shlex.quote('Schule "Latein" $x'))
         return cli(*shlex.split(command), *more, exit_code=exit_code)
 
-    pasted(generate(b, exit_code=2), *SAID)
+    def listed(source: Path) -> str:
+        return cli("claims", "list", source, "--profile", folder / "profile.json", exit_code=1)
+
+    pasted(listed(b), *SAID)
+    c = deck(folder, "Coll C.apkg", (AMARE, MONERE))
+    pasted(generate(c, exit_code=2), *SAID)
     record(b, folder / "profile.json", {"amātum": "accepted"})
     adjacent(b, "claims").write_bytes(_claims("a"))
     pasted(generate(b, exit_code=2), *SAID, "--ignore-adjacent-state")
+    decisions = stream_directory(folder) / "claims.json"
+    kept = decisions.read_bytes()
+    decisions.write_text("{")
+    damaged = confirm(c, "--continue", 'Schule "Latein" $x', exit_code=1)
+    assert f"--profile {shlex.quote(str(folder / 'profile.json'))}" in damaged
+    decisions.write_bytes(kept)
     (stream_directory(folder) / "pending.json").write_text("{")
     message = generate(b, "--approve-fresh-import", exit_code=2)
-    assert "`streams recover " in message and "stream_recovery_conflict" in pasted(message, exit_code=1)
+    streams = cli("streams", "list", "--profile", folder / "profile.json", exit_code=1)
+    for shown in (message, listed(b), streams):
+        assert "`streams recover " in shown and "stream_recovery_conflict" in pasted(shown, exit_code=1)
+
+
+def test_a_name_in_a_stream_cannot_control_the_terminal(tmp_path: Path) -> None:
+    a, b = deck(tmp_path, "a.apkg", (AMARE,)), deck(tmp_path, "b.apkg", (AMARE, DARE))
+    confirm(a, "--new", "Schule")
+    file, saved = stream_directory(tmp_path) / "stream.json", tmp_path / "profile.json"
+    file.write_text(json.dumps({**json.loads(file.read_text()), "name": "S\u202e"}))
+
+    def shown(*arguments: object) -> None:
+        output = CliRunner().invoke(app, [str(argument) for argument in arguments]).output
+        plain = output.partition("status:")[0].rpartition("]\n")[2]
+        assert "S\\u202e" in plain and "\u202e" not in output, output
+
+    shown("claims", "list", b, "--profile", saved)
+    (file.parent / "pending.json").write_text("{")
+    shown("streams", "list", "--profile", saved)
+    (file.parent / "pending.json").unlink()
+    # With other identity settings, the summary of a new stream names the old one.
+    saved.write_text(saved.read_text().replace('"Vokabel"', '"Grammatik"'))
+    shown("streams", "confirm", "--input", b, "--profile", saved, "--new", "Neu", *SAID)
 
 
 def test_a_fresh_import_request_names_a_directory_without_its_profile(tmp_path: Path) -> None:
@@ -1050,6 +1428,11 @@ def test_a_fresh_import_request_names_a_directory_without_its_profile(tmp_path: 
     generate(source, "--approve-scope")
     adjacent(source, "checkpoint").unlink()
     assert "gone.json.streams" in generate(source, exit_code=2)
+    # The same holds for a profile in another folder.
+    (tmp_path / "other").mkdir()
+    shutil.copy(tmp_path / "profile.json", tmp_path / "other")
+    elsewhere = ("--profile", tmp_path / "other" / "profile.json", "--output", tmp_path / "out.csv")
+    assert "gone.json.streams" in cli("generate", "--input", source, *elsewhere, exit_code=2)
     # What cannot be read may contain this input, so no approval passes over it.
     (tmp_path / "gone.json.streams").chmod(0)
     refused = generate(source, "--approve-fresh-import", exit_code=2)

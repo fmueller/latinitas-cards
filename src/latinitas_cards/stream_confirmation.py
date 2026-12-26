@@ -144,6 +144,10 @@ def _target(request: Request, own: tuple[Stream, ...], key: SourceKey, config: s
         raise StreamError(
             "source_stream_conflict", f'This profile already has a stream "{request.name}"; choose another name'
         )
+    same = [stream for stream in own if stream.record.identity_config_sha256 == config]
+    if not request.new and not named and not any(key.belongs_to(stream.record) for stream in same):
+        # The stream can lie in a directory that a moved or renamed profile left behind.
+        check_orphans(request.profile_path, request.source, key, config, has_stream=bool(same))
     if not request.new and len(named) != 1:
         raise _unknown(request.name, [(stream.record.name, stream.directory) for stream in own])
     target = None if request.new else named[0]
@@ -228,7 +232,7 @@ def make_plan(request: Request) -> Plan:
     similar: tuple[Path, ...] = ()
     if target is None or not key.belongs_to(target.record):
         same = any(stream.record.identity_config_sha256 == config for stream in own)
-        similar = check_orphans(request.profile_path, key, config, has_stream=same, separate=True)
+        similar = check_orphans(request.profile_path, request.source, key, config, has_stream=same, separate=True)
     stream_id = request.stream_id if target is None else target.record.stream_id
     root = new_streams_directory(request.profile_path)
     directory = root / stream_id if target is None else target.directory
@@ -237,8 +241,9 @@ def make_plan(request: Request) -> Plan:
     for kind in request.checkpoints:
         if not paths[kind].is_file():
             raise StreamError("state_file_missing", f"{paths[kind]} does not exist")
-        owner = containing_stream(paths[kind])
-        if owner is not None and owner != directory.resolve():
+        # A link in this stream can lead into another one.
+        owners = (containing_stream(paths[kind]), containing_stream(paths[kind].resolve()))
+        if owner := next((found for found in owners if found not in (None, directory.resolve())), None):
             raise StreamError("checkpoint_stream_mismatch", f"{paths[kind]} belongs to another stream ({owner.name}).")
     adjacent = {kind: path.read_bytes() for kind, path in paths.items() if path.exists()}
     stored = {k: p.read_bytes() for k in KINDS if target is not None and (p := target.file(k)).exists()}
@@ -469,15 +474,16 @@ def list_streams(profile_path: Path) -> tuple[list[dict[str, object]], list[str]
     return listed, [str(directory) for directory in orphaned_directories(profile_path)]
 
 
-def recover_stream(profile_path: Path, name: str) -> tuple[Path, tuple[Path, ...]]:
-    """Undo the interrupted write of the stream with this name."""
+def recover_stream(profile_path: Path, name: str) -> tuple[Path, tuple[Path, ...], tuple[Path, ...]]:
+    """Undo the interrupted write of the stream with this name; returns its directory and what ``recover`` does."""
     known = [(pending_name(directory), directory) for directory in own_stream_directories(profile_path)]
     found = [directory for known_name, directory in known if name in (known_name, directory.name)]
     if len(found) != 1:
         raise _unknown(name, known)
     (directory,) = found
     with file_lock(directory / f"{STREAM_FILE}.lock"), file_lock(directory / "claims.json.lock"):
-        return directory, recover(directory) if os.path.lexists(directory / PENDING_FILE) else ()
+        restored, not_found = recover(directory) if os.path.lexists(directory / PENDING_FILE) else ((), ())
+        return directory, restored, not_found
 
 
 __all__ = [

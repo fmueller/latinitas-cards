@@ -26,6 +26,7 @@ from ..reference_templates import REFERENCE_STYLE_VERSION, manual_back_step
 from ..skip_report import build_skip_report, write_report_csv
 from ..source_streams import StreamError, changed_meanwhile, held_stream
 from ..terminology import terminology_report
+from .claims import _plain
 
 _MAX_DIAGNOSTIC_ROWS = 50
 
@@ -200,11 +201,18 @@ def run_principal_part_preview(
         meaning_front_override=meaning_front,
         meaning_back_override=meaning_back,
     )
+    _show_nominal_refusal(result)
     left_out = result.source_entry_count - _notes_shown(result, limit)
     typer.echo(
         f"Source notes not shown above: {left_out} of {result.source_entry_count}. "
         "For one row per note, use --json, --report-csv PATH or --report-table."
     )
+
+
+def _show_nominal_refusal(result: PrincipalPartExportResult, *, err: bool = False) -> None:
+    """Say in full why no export would write the nominal CSV; the review list cuts the reason off."""
+    if result.nominal is not None and result.nominal.refusal is not None:
+        typer.echo("Nominal output: an export would withhold it. " + _plain(result.nominal.refusal), err=err)
 
 
 def _notes_shown(result: PrincipalPartExportResult, limit: int) -> int:
@@ -233,7 +241,8 @@ def _emit_skip_report(
     else:
         typer.echo(report.to_table() if as_table else report.summary())
     for stream_note in result.stream_notes:
-        typer.echo("Source stream: " + safe_source_value(stream_note, "stream", limit=4096), err=True)
+        typer.echo("Source stream: " + _plain(stream_note), err=True)
+    _show_nominal_refusal(result, err=True)
     if csv_path is not None:
         typer.echo(f"Skip report: {safe_source_value(str(csv_path), 'report path', limit=4096)}", err=as_json)
 
@@ -312,10 +321,7 @@ def run_principal_part_export(
     if nominal_path is not None:
         typer.echo(f"Nominal output: {safe_source_value(str(nominal_path), 'output path')}")
     elif result.nominal is not None and result.nominal.refusal is not None:
-        typer.echo(
-            "Nominal output: withheld, no file was written or changed. "
-            + safe_source_value(result.nominal.refusal, "error", limit=4096)
-        )
+        typer.echo("Nominal output: withheld, no file was written or changed. " + _plain(result.nominal.refusal))
     elif result.nominal is not None:
         typer.echo(
             "Nominal output: withheld, no file was written or changed. Recover the nominal checkpoint named "
@@ -494,7 +500,7 @@ def render_principal_part_preview(
             )
         _render_omitted_count("card eligibility reviews", len(card_reviews))
     for stream_note in result.stream_notes:
-        typer.echo("Source stream: " + safe_source_value(stream_note, "stream", limit=4096))
+        typer.echo("Source stream: " + _plain(stream_note))
 
 
 def _class_counts(result: PrincipalPartExportResult) -> list[str]:

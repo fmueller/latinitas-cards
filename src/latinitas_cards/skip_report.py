@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 from typing import Any, Literal
 
-from .atomic_io import atomic_replace, reject_aliases
+from .atomic_io import atomic_replace
 from .cards import SUPPORTED_RECIPES, card_is_eligible
 from .claim_sidecar import RematchedDecision, entry_sha256
 from .cli_contract import ContractError
@@ -34,7 +34,7 @@ from .generation import (
 from .html_text import source_html_to_text
 from .nominal_cards import NOMINAL_REGISTRY, nominal_card_is_possible
 from .nominal_forms import ClassEvidence, NominalEntry, route
-from .preview_export import PrincipalPartExportResult, protected_files
+from .preview_export import PrincipalPartExportResult, reject_protected
 from .principal_parts import (
     ParsedPrincipalParts,
     PrincipalPartParseFailure,
@@ -266,7 +266,7 @@ def unescape_cell(text: str) -> str:
 def write_report_csv(report: SkipReport, target: Path, result: PrincipalPartExportResult) -> None:
     """Write or replace the CSV report, but none of the files that belong to the source."""
     try:
-        reject_aliases(target, protected_files(result))
+        reject_protected(target, result)
         atomic_replace(target, report.to_csv())
     except ContractError as error:
         raise ValueError(f"The skip report was not written: {error}") from error

@@ -12,6 +12,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import tempfile
@@ -45,7 +46,9 @@ LAYOUTS = {"checkpoint": VERB_CHECKPOINT, "nominal-checkpoint": NOMINAL_CHECKPOI
 STREAM_FILE, PENDING_FILE, BACKUP_DIRECTORY = "stream.json", "pending.json", "backup"
 _SUFFIX = ".streams"
 ID_PREFIX = "stream-"
+_GENERATED_ID = re.compile(rf"{ID_PREFIX}[0-9a-f]{{32}}")
 _STAGED = ".staged"
+_MAX_LINKS = 40  # Linux follows no more either, so a loop ends here.
 _Text = Annotated[str, Field(min_length=1)]
 _Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
@@ -116,7 +119,7 @@ class Pending(_Record):
 def link_chain(path: Path) -> tuple[Path, ...]:
     """The path and every path that it leads through as a symbolic link."""
     paths = [path]
-    while paths[-1].is_symlink():
+    while paths[-1].is_symlink() and len(paths) <= _MAX_LINKS:
         paths.append(paths[-1].parent / paths[-1].readlink())
     return tuple(paths)
 
@@ -150,11 +153,58 @@ def streams_command(*arguments: object) -> str:
     return f"`streams {shlex.join(map(str, arguments))}`"
 
 
+def _folders_on_the_way(path: Path) -> list[Path]:
+    """Every folder that a path leads through, also as a symbolic link to another one."""
+    current, rest, links = Path("/"), list(path.absolute().parts[1:]), 0
+    folders: list[Path] = []
+    while rest:
+        part = rest.pop(0)
+        if part == "..":
+            if not links:
+                # The path itself leaves this folder again. After a link, a writer could still replace that link.
+                del folders[-1:]
+            current = current.parent
+            continue
+        step = current / part
+        if rest:
+            folders.append(step)
+        if os.path.islink(step) and links < _MAX_LINKS:
+            links += 1
+            rest[:0] = step.readlink().parts
+        else:
+            current = step
+    # Python resolves more links than Linux does.
+    return [*folders, *path.resolve().parents]
+
+
 def containing_stream(path: Path) -> Path | None:
-    """The stream directory, of any profile, that a path leads into."""
-    folders = (p for p in path.resolve().parents if p.name.startswith(ID_PREFIX))
-    # A link can lead to a ``*.streams`` directory that has another name.
-    return next((p for p in folders if p.parent.name.endswith(_SUFFIX) or (p / STREAM_FILE).exists()), None)
+    """The stream directory, of any profile, that a path leads into or through."""
+
+    def found(folder: Path) -> bool:
+        if folder.parent.name.endswith(_SUFFIX) and _is_stream(folder):
+            return True
+        # Links can give a ``*.streams`` directory or a stream in it another name.
+        if _GENERATED_ID.fullmatch(folder.name):
+            return True
+        try:
+            content = json.loads((folder / STREAM_FILE).read_bytes())
+        except (OSError, ValueError, RecursionError):
+            return False
+        return isinstance(content, dict) and content.get("format") == StreamRecord.model_fields["format"].default
+
+    return next((folder.resolve() for folder in _folders_on_the_way(path) if found(folder)), None)
+
+
+def leads_to_streams(path: Path) -> bool:
+    """Whether a path lies in a stream directory or is a link to one, which a writer would replace.
+
+    The target of the link can be out of reach for a while, for example on a disk that is not mounted.
+    """
+    if containing_stream(path) is not None:
+        return True
+    if not os.path.islink(path) or os.path.isfile(path):
+        return False
+    return path.name.endswith(_SUFFIX) or containing_stream(path / STREAM_FILE) is not None
 
 
 # Writing ---------------------------------------------------------------------------------------------
@@ -294,10 +344,35 @@ def _check_pending(directory: Path, pending: Pending) -> None:
                 raise ValueError("a staged file lies elsewhere")
 
 
-def recover(directory: Path) -> tuple[Path, ...]:
+def _is_gone(path: Path) -> bool:
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return True
+    except OSError:
+        pass
+    return False
+
+
+def _folder_missing(target: Path) -> StreamError:
+    """``pending.json`` holds absolute paths, so a moved project no longer has its files where they are recorded."""
+    missing = target.parent
+    while not os.path.isdir(missing.parent):
+        missing = missing.parent
+    return StreamError(
+        "stream_recovery_conflict",
+        f"The folder {missing} no longer exists or cannot be opened, so {target} cannot be restored and nothing was "
+        "changed. If you moved or renamed the project, move it back, run this command there, and then move it again. "
+        f"If you deleted the folder, create {target.parent} again and repeat the command. If it cannot be opened, "
+        "restore the access to it.",
+    )
+
+
+def recover(directory: Path) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
     """Put back every file of an interrupted write; checks all of them before it changes one.
 
-    The caller holds the lock of the stream. Returns the files that were restored or removed.
+    The caller holds the lock of the stream. Returns the files that were restored or removed, and the new files
+    whose folder no longer exists. The contract counts those as removed, but a moved project can still have them.
     """
     try:
         pending = Pending.model_validate_json((directory / PENDING_FILE).read_bytes())
@@ -310,8 +385,16 @@ def recover(directory: Path) -> tuple[Path, ...]:
         ) from error
     restored: dict[Path, bytes | None] = {}
     modes: dict[Path, int] = {}
+    not_found: list[Path] = []
     for entry in pending.files:
         target = directory / entry.path
+        # Unlike ``Path.is_dir`` of Python 3.13, this never raises for a folder that cannot be entered.
+        if not os.path.isdir(target.parent):
+            # A folder that only cannot be opened can still hold the file.
+            if entry.old_sha256 is not None or not _is_gone(target.parent):
+                raise _folder_missing(target)
+            not_found.append(target)
+            continue
         try:
             current = file_sha256(target)
         except OSError:
@@ -349,7 +432,7 @@ def recover(directory: Path) -> tuple[Path, ...]:
             (directory / entry.staged).unlink(missing_ok=True)
     _remove(directory / PENDING_FILE)
     _discard_leftovers(directory)
-    return tuple(restored)
+    return tuple(restored), tuple(not_found)
 
 
 # Streams of a profile --------------------------------------------------------------------------------
@@ -502,23 +585,51 @@ def own_streams(profile_path: Path) -> tuple[Stream, ...]:
     return tuple(load_stream(directory) for directory in found)
 
 
-def _neighbouring_directories(profile_path: Path) -> tuple[Path, ...]:
-    """Every ``*.streams`` directory next to the profile, also those of other profiles."""
-    folders = dict.fromkeys(path.parent for path in link_chain(profile_path))
-    return tuple(d for folder in folders for d in sorted(folder.glob(f"*{_SUFFIX}")) if d.is_dir())
+def _neighbouring_directories(*files: Path) -> tuple[Path, ...]:
+    """Every ``*.streams`` directory next to the profile or another file, also those of other profiles."""
+    folders: dict[Path, Path] = {}
+    for file in files:
+        for path in link_chain(file):
+            folders.setdefault(path.parent.resolve(), path.parent)
+    return tuple(d for folder in folders.values() for d in sorted(folder.glob(f"*{_SUFFIX}")) if os.path.isdir(d))
 
 
-def orphaned_directories(profile_path: Path) -> tuple[Path, ...]:
-    """The ``*.streams`` directories next to the profile whose own profile file no longer exists."""
-    return tuple(d for d in _neighbouring_directories(profile_path) if not profile_of(d).exists())
+def orphaned_directories(profile_path: Path, *sources: Path) -> tuple[Path, ...]:
+    """The ``*.streams`` directories next to the profile or an input whose own profile file no longer exists.
+
+    A profile that was moved alone leaves its directory behind, which can lie next to the input.
+    """
+    own = {directory.resolve() for directory in streams_directories(profile_path)}
+    found = _neighbouring_directories(profile_path, *sources)
+    return tuple(d for d in found if not os.path.exists(profile_of(d)) and d.resolve() not in own)
 
 
 def way_back(profile_path: Path, orphan: Path) -> str:
     """How a directory without a profile file and this profile come together again."""
-    expected = Path(f"{link_chain(profile_path)[-1]}{_SUFFIX}")
+    profile = link_chain(profile_path)[-1]
+    expected = Path(f"{profile}{_SUFFIX}")
+    # A relative link would lead nowhere from another folder.
+    linked = orphan.is_symlink() or any(stream.is_symlink() for stream in orphan.glob("*"))
     if expected.exists():
-        return f"Move the stream directories in {orphan} into {expected}, which already exists, and delete {orphan}"
+        if linked:
+            return f"Create a link in {expected}, which already exists, to each stream directory in {orphan.resolve()}"
+        return (
+            f"Move the stream directories in {orphan} into {expected}, which already exists, and delete {orphan} "
+            "once no stream directory is left in it. If a stream directory with the same name is already there, one "
+            "of the two is an old copy: keep the current one"
+        )
+    if orphan.parent.resolve() != profile.parent.resolve():
+        move = f"Create the link {expected} to {orphan.resolve()}" if linked else f"Move {orphan} to {expected}"
+        return f"{move}, or move the profile back to {profile_of(orphan)}"
     return f"Rename {orphan} to {expected}, or give the profile its earlier name {profile_of(orphan).name}"
+
+
+def similar_streams(profile_path: Path, orphans: Collection[Path]) -> str:
+    """What to do about directories that may hold this collection."""
+    named = " and ".join(map(str, orphans))
+    ways = ". Or, if the other one belongs to this profile: ".join(way_back(profile_path, d) for d in orphans)
+    copies = "" if len(orphans) == 1 else "If one of them is an old copy, its decisions can be out of date. "
+    return f"There are streams with the same identity settings in {named}, but no profile for them. {copies}{ways}."
 
 
 @dataclass(frozen=True)
@@ -535,7 +646,7 @@ class SourceKey:
 
 
 def check_orphans(
-    profile_path: Path, key: SourceKey, identity_config: str, *, has_stream: bool, separate: bool = False
+    profile_path: Path, source: Path, key: SourceKey, identity_config: str, *, has_stream: bool, separate: bool = False
 ) -> tuple[Path, ...]:
     """Refuse an input that streams of a missing profile may belong to.
 
@@ -543,41 +654,59 @@ def check_orphans(
     ``has_stream`` says whether the profile already has a stream with these settings.
     """
     similar: dict[Path, None] = {}
-    for orphan in orphaned_directories(profile_path):
+    holding: dict[Path, str] = {}
+    seen: set[Path] = set()
+    for orphan in orphaned_directories(profile_path, source):
         for directory in _orphaned_streams(orphan):
+            # A link and its target are not two copies.
+            if directory.resolve() in seen:
+                continue
+            seen.add(directory.resolve())
             try:
                 record = Stream.load(directory).record
             except (OSError, ValueError):
                 raise StreamError(
                     "stream_profile_missing",
                     f"The profile of {orphan} no longer exists, and {directory / STREAM_FILE} cannot be read, so it "
-                    "may contain this input. Restore that file, or move the directory out of the folder.",
+                    "may contain this input. Restore that file, or move the directory out of the folder. Decisions "
+                    "stored only there, also rejections, then no longer count.",
                     orphan,
                 ) from None
             if key.belongs_to(record):
-                raise StreamError(
-                    "stream_profile_missing",
-                    f'This input belongs to the stream "{record.name}" in {orphan}, whose profile no longer exists. '
-                    f"{way_back(profile_path, orphan)}.",
-                    orphan,
-                )
+                holding[orphan] = record.name
             if key.scope == GLOBAL_SOURCE_SCOPE and not has_stream and record.identity_config_sha256 == identity_config:
                 similar[orphan] = None
-    if similar and not separate:
-        orphan = next(iter(similar))
+    if len(holding) > 1:
         raise StreamError(
             "stream_profile_missing",
-            f"{orphan} holds streams with the same identity settings, but its profile no longer exists. "
-            f"{way_back(profile_path, orphan)}. If this file is another collection, run `streams confirm --new NAME` "
-            "with --separate-collection.",
+            f"This input belongs to streams in {' and '.join(map(str, holding))}, whose profiles no longer exist. If "
+            "one of them is an old copy, its decisions can be out of date: keep the current one, move the others out "
+            "of the folder, and repeat the command. If one of them belongs to another profile, move it next to that "
+            "profile and give it the name of that profile with .streams at the end.",
+            next(iter(holding)),
+        )
+    for orphan, name in holding.items():
+        raise StreamError(
+            "stream_profile_missing",
+            f'This input belongs to the stream "{name}" in {orphan}, whose profile no longer exists. '
+            f"{way_back(profile_path, orphan)}.",
             orphan,
+        )
+    if similar and not separate:
+        new = ("--new", "NAME", "--separate-collection")
+        command = streams_command("confirm", "--input", source, "--profile", profile_path, *new)
+        raise StreamError(
+            "stream_profile_missing",
+            f"{similar_streams(profile_path, similar)} If this file is another collection, run {command}.",
+            next(iter(similar)),
         )
     return tuple(similar)
 
 
 def _is_stream(directory: Path) -> bool:
     """Whether this is a stream, also a damaged one, and not a folder that only lies in such a place."""
-    names = (STREAM_FILE, PENDING_FILE)
+    # The names of the other files say too little: an unrelated folder can hold a checkpoint.json.
+    names = (STREAM_FILE, PENDING_FILE, f"{STREAM_FILE}.lock")
     return directory.name.startswith(ID_PREFIX) or any(os.path.lexists(directory / name) for name in names)
 
 
@@ -611,7 +740,7 @@ def find_stream(
 ) -> Stream | None:
     """The stream of this input, or None if the files next to the input count; steps 1 to 5 of the contract."""
     own = own_streams(profile_path)
-    if not own and not orphaned_directories(profile_path):
+    if not own and not orphaned_directories(profile_path, source):
         return None
     key = source_key(source, scope())
     if key is None:
@@ -628,7 +757,7 @@ def find_stream(
         )
     if matches:
         return matches[0]
-    check_orphans(profile_path, key, config, has_stream=bool(same))
+    check_orphans(profile_path, source, key, config, has_stream=bool(same))
     if own:
         named = ", ".join(f'"{stream.record.name}"' for stream in own)
         command = streams_command("confirm", "--input", source, "--profile", profile_path, "--continue", "NAME")
@@ -787,6 +916,8 @@ def _check_stream_name(kind: StateKind, source: Path, option: Path, stream: Stre
         if found == stream.record.stream_id:
             return
         problem = "names no stream" if found is None else f"belongs to another stream ({found})"
+        if found is None and option.resolve() == stream.file(kind).resolve():
+            leave_out += f" --{kind} accepts that file after an export into the stream has written it."
         # An adopted file has nothing to add, and a file in another stream cannot be taken over.
         listed = stream.choice(kind, file_sha256(option) or "")
         if found is None and listed in (None, "ignored") and containing_stream(option) is None:

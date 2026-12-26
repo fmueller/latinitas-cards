@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict
@@ -11,7 +12,6 @@ from typing import Annotated
 
 import typer
 
-from ..atomic_io import reject_aliases
 from ..claim_archive import ListedEntry, archive_entries, input_digests, list_entries, readings
 from ..claim_sidecar import HeldWriter, claim_report, load_sidecar, record_batch, sidecar_path
 from ..cli_contract import ContractError
@@ -22,14 +22,15 @@ from ..preview_export import (
     PrincipalPartExportResult,
     commit_csv_artifacts,
     prepare_principal_part_export,
-    protected_files,
+    reject_protected,
     stream_of,
 )
 from ..profile import load_profile
+from ..profile_setup import safe_source_value
 from ..review_adapters import ReviewState, principal_review
 from ..review_inspection import inspect_artifact, inspect_workspace, workspace
 from ..review_sheet import import_sheet, sheet_bytes, sheet_notes
-from ..source_streams import Stream, changed_meanwhile, held_stream
+from ..source_streams import Stream, StreamError, changed_meanwhile, held_stream
 
 app = typer.Typer(help="List, individually attest and inspect claims; not destination/export approval.")
 JsonOption = Annotated[bool, typer.Option("--json", help="Machine-readable output and item diagnostics.")]
@@ -46,7 +47,17 @@ def _emit(report: dict[str, object], machine: bool, *, err: bool = False) -> Non
             typer.echo(json.dumps(value, indent=2, ensure_ascii=True))
 
 
+def _plain(text: str) -> str:
+    """Text for people: the commands in it can be pasted, and it cannot control the terminal."""
+    # Names can hold characters that the encoding of the output does not have.
+    encoding = sys.stdout.encoding or "utf-8"
+    return safe_source_value(text, "stream", limit=4096).encode(encoding, "backslashreplace").decode(encoding)
+
+
 def _error(error: Exception, machine: bool, *, exit_code: int = 1) -> None:
+    if isinstance(error, StreamError) and not machine:
+        typer.echo(f"Error: {_plain(str(error))}")
+        raise typer.Exit(exit_code)
     code = getattr(error, "code", "invalid")
     _emit({"diagnostics": [{"code": code, "item": None, "message": str(error)}]}, machine)
     raise typer.Exit(exit_code)
@@ -241,7 +252,7 @@ def export_review(
     """Write the open claims of a deck as a CSV review sheet with empty decision cells."""
     try:
         result = _deck(source, profile)
-        reject_aliases(out, protected_files(result))
+        reject_protected(out, result)
         data, rows = sheet_bytes(principal_review(result).claims, sheet_notes(result), decided=decided)
         try:
             commit_csv_artifacts(((out, data),), create_only=True)

@@ -13,7 +13,7 @@ from typer.core import TyperCommand
 
 from .. import interaction
 from ..cli_contract import ContractError
-from ..source_streams import ID_PREFIX, KINDS, Disposition, StateKind, StreamError
+from ..source_streams import ID_PREFIX, KINDS, Disposition, StateKind, StreamError, similar_streams
 from ..stream_confirmation import (
     Choices,
     Plan,
@@ -24,7 +24,7 @@ from ..stream_confirmation import (
     make_plan,
     recover_stream,
 )
-from .claims import JsonOption, _emit, _error
+from .claims import JsonOption, _emit, _error, _plain
 
 app = typer.Typer(
     help="Keep one checkpoint and one decision file for several exports of a collection. Only you can say that two "
@@ -90,20 +90,18 @@ def _show(request: Request, plan: Plan) -> None:
     lines += [f"State next to the input, {kind}: {effect}" for kind, effect in plan.effects.items()]
     if not plan.effects:
         lines.append("State next to the input: none")
-    typer.echo("\n".join((*lines, *plan.notices)), err=True)
+    typer.echo("\n".join(map(_plain, (*lines, *plan.notices))), err=True)
 
 
-def _ask_whether_separate(plan: Plan) -> None:
-    named = ", ".join(str(directory) for directory in plan.similar)
-    question = f"{named} holds streams with the same identity settings, but its profile no longer exists"
+def _ask_whether_separate(profile: Path, plan: Plan) -> None:
+    advice = similar_streams(profile, plan.similar)
     if interaction._is_interactive():
-        if not typer.confirm(f"{question}. Is this file a separate collection?", default=False, err=True):
+        if not typer.confirm(f"{_plain(advice)} Is this file a separate collection?", default=False, err=True):
             raise ValueError("cancelled: nothing was written")
     else:
         raise StreamError(
             "stream_profile_missing",
-            f"{question}. If the profile was renamed, rename the directory to match. If this file really is another "
-            "collection, add --separate-collection.",
+            f"{advice} If this file really is another collection, add --separate-collection.",
         )
 
 
@@ -186,7 +184,7 @@ def confirm_command(
         )
         plan = make_plan(request)
         if plan.similar and not separate_collection:
-            _ask_whether_separate(plan)
+            _ask_whether_separate(profile, plan)
         if plan.changes_anything:
             _show(request, plan)
             if not confirm:
@@ -217,7 +215,11 @@ def list_command(profile: ProfileOption, machine: JsonOption = False) -> None:
     """Show the streams of a profile, their confirmed files and the state of each stored file."""
     try:
         streams, orphans = list_streams(profile)
+        # JSON escaping would break the commands in these texts.
+        steps = [] if machine else [str(stream.pop("next_step")) for stream in streams if "next_step" in stream]
         _emit({"streams": streams, "directories_without_profile": orphans}, machine)
+        for step in steps:
+            typer.echo(f"Next step: {_plain(step)}")
         if any(stream["problem"] for stream in streams):
             raise typer.Exit(1)
     except (OSError, ValueError) as error:
@@ -232,7 +234,13 @@ def recover_command(
 ) -> None:
     """Undo an interrupted write into a stream; then repeat the command that was interrupted."""
     try:
-        directory, restored = recover_stream(profile, name)
+        directory, restored, not_found = recover_stream(profile, name)
+        for path in not_found:
+            text = (
+                f"{path} was not checked, because its folder no longer exists. If you moved the project, an incomplete "
+                "export can still lie in it: do not import that file, and repeat the export."
+            )
+            typer.echo(_plain(text), err=True)
         _emit(
             {"stream": name, "directory": str(directory), "restored": [str(path) for path in restored]},
             machine,

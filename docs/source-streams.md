@@ -43,7 +43,18 @@ belongs to it by its committed source scope, so you can edit it freely. Export i
 Streams are stored next to the profile, in `profile.json.streams/<stream-id>/`: `stream.json`,
 `checkpoint.json`, `nominal-checkpoint.json` and `claims.json`. **Back up this directory
 together with the profile.** `streams` commands never change the checkpoints and decisions
-next to an export.
+next to an export. `generate`, `preview --report-csv` and `claims export-review` refuse to
+write into a stream directory, also into that of another profile.
+
+**If you move the profile to another folder, move its `*.streams` directory with it.** If you
+forget it and the directory lies next to the export, commands that read the export stop with
+`stream_profile_missing` and say where to move it. **Nothing is detected in these cases, and
+rejections stored only in the streams stop counting without a message:**
+
+- The directory does not lie next to the export, for example because the profile was in the
+  default place `.latinitas/profile.json`.
+- You moved the export too.
+- You copied the profile, and the original still exists.
 
 If you rename the profile, rename the directory to match, before you start a new stream. Until
 then, runs with sources of its streams stop with `stream_profile_missing`, because rejections
@@ -74,9 +85,16 @@ until you run `streams confirm` again and choose.
 `preview` and `generate` accept `--checkpoint PATH` and, for nouns and adjectives,
 `--nominal-checkpoint PATH`. For a CSV without a stream, the file must have the source scope
 of the CSV; for the first export of a CSV, it must not exist yet. In a stream, it must name
-that stream. A package needs a stream for these options. The path must not lie in a
-`*.streams` directory, except for the stream's own file. To take over a checkpoint from
+that stream. A package needs a stream for these options. The path must not lie in a stream
+directory, except for the stream's own file, which works after an export into the stream has
+written it. Directly after `--adopt-state`, leave the option out. To take over a checkpoint from
 another path, give the same option to `streams confirm`.
+
+In a stream, an export with such an option is recorded **only in the named file**. The stream's
+own file does not learn of it, so a later run without the option cannot report that one of
+these cards is missing. `preview` and `generate` warn about this and show the command that
+copies the named file into the stream. That command replaces the stream's own file, so exports
+that only this file knows are then missing. The old file is kept under its hash.
 
 ## When a command stops
 
@@ -87,9 +105,9 @@ step.
 | --- | --- |
 | `source_stream_unconfirmed` | Run `streams confirm` for this file |
 | `source_stream_conflict` | The file, scope or name already belongs to a stream, or the profile changed. The message says whether to use `--continue`, another name or `--new` |
-| `stream_profile_missing` | Rename the `*.streams` directory to match the profile, or restore the profile name. If the profile already has a directory, move the `stream-…` directories into it |
+| `stream_profile_missing` | A `*.streams` directory next to the profile or the export has no profile. Rename or move it to match the profile, or restore the old name or place of the profile. If the profile already has a directory, move the `stream-…` directories into it; if they are links, create new links there. If several directories are named, one can be an old copy: keep the current one |
 | `stream_incomplete` | A write was interrupted: run `streams recover`, then repeat the command |
-| `stream_recovery_conflict` | A file changed after the interruption: move the named file away, then recover again |
+| `stream_recovery_conflict` | A file changed after the interruption: move the named file away, then recover again. If a folder is missing or closed, see [below](#if-the-project-was-moved-or-copied) |
 | `stream_corrupt` | Restore `stream.json` from a backup |
 | `stream_state_differs` | The stream already has another file: use `--replace-state` or `--ignore-adjacent-state` |
 | `checkpoint_conflict`, `review_state_conflict` | Choose what happens to the file next to the export |
@@ -122,3 +140,18 @@ latinitas-cards streams recover --profile profile.json --name "School Latin"
 This restores the files from before the interrupted command, including the generated CSV files
 and the identity file of a CSV source. Then repeat the command. You can also repeat an
 interrupted recovery.
+
+### If the project was moved or copied
+
+An interrupted write records full paths for files outside the stream directory. Run
+`streams recover` before you move, rename or copy the project.
+
+- **Moved or renamed:** if a file has to be restored in a folder that no longer exists,
+  `streams recover` stops and names the folder. Move the project back, recover there, and then
+  move it again. If you deleted only an output folder, create it again and repeat the command.
+  If a folder cannot be opened, restore the access to it.
+  If the interrupted export was the first to create a CSV, recovery only says that it could not
+  check that file. Do not import it from the moved project; repeat the export.
+- **Copied:** do not run `streams recover` in the copy. It changes the generated CSV files and
+  the identity file of the **original** project, even if you have finished that export there
+  since. Recover the original and copy it again.

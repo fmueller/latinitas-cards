@@ -6,7 +6,7 @@ priority: medium
 spec_ref: specs/v0.5.1.md#stable-checkpoint-location
 dependencies:
     - T-212-hide-withheld-morphology-through-persisted
-updated_at: "2026-12-26T14:51:04Z"
+updated_at: "2026-12-26T18:27:16Z"
 ---
 
 # T-213-retain-checkpoints-and-valid-reviews-across Retain checkpoints and valid reviews across package renames
@@ -62,6 +62,10 @@ mypy → pytest chain; follow full spec compatibility/evidence/permission requir
 - Every `claims` command, `setup`, the skip report and `claims inspect` read the decision file of the
   stream. `record_batch`, `import_sheet` and `archive_entries` accept a lock that is already held.
 - `protected_files` covers every file of the streams next to the profile, also those of other profiles.
+  `containing_stream` refuses every other output path in a stream directory of any profile, also through
+  links. `reject_protected` applies both rules to reports.
+- A `*.streams` directory whose profile is gone also stops a run if it lies next to the input. A checkpoint
+  option that names a file other than the stream's own gives a warning. Both are the amendments of 2026-12-26.
 - Delegated runs supply `stream_id`. Exports refuse with `stream_corrupt`, `stream_incomplete` or
   `source_stream_unconfirmed` and write no receipt. The affected cards are `undetermined` in `handoff`.
 - Without a stream, exports still use `commit_csv_artifacts`. Writes into a stream use the staged files,
@@ -104,6 +108,34 @@ suite is left to CI on the pushed commit and has not passed locally.
 - 676 commands without streams gave the same files, output and exit codes as the base commit.
 - `comment-hygiene` did not run, because `uncomment` is not installed.
 
+### Follow-up after two independent checks
+
+The checks found no blocker. The follow-up commit closes the gaps they found and adds the two amendments:
+
+- Outputs of `generate`, `preview --report-csv` and `claims export-review` could replace files in the stream
+  of a profile in another folder, and options could do so through links.
+- `claims` and `streams` printed the suggested commands with JSON escapes. They are plain text now.
+- `preview` cut off why a stream refuses the nominal checkpoint, and its report modes did not say it.
+- `streams recover` in a moved project ended with a raw system error. It now names the missing folder.
+- `_killed_after` in the tests stops a child that hangs after 60 seconds and names the step.
+
+The simplifier and a review at tier high (a coordinator, five reviewers and two challengers, who also checked
+the fixes twice) followed. Their main findings, all fixed: a linked streams directory counted as one without a
+profile, and the advice then deleted it; a loop of links as input never ended; a stream directory that is itself
+a link was not recognised; recovery with a closed folder changed the checkpoint before it failed; with an old
+copy of the streams, or with a link and its target, the advice could lose rejections; an unrelated folder named
+`*.streams` with a `checkpoint.json` counted as a stream.
+
+Tests of the follow-up, all on its final code:
+
+- `ruff check` and `mypy` (312 files) passed.
+- 47 affected test files and all E2E files passed (1860 tests, in three overlapping runs that
+  together cover every selected test). The full suite is left to CI on the pushed commit.
+- `source_streams_test.py` has 114 tests now, 87 seconds, and also passed with terminal colours on. No test
+  was removed. Each new test for a fix of the last review round failed without that fix.
+- 676 commands without streams gave the same files, output and exit codes as before T-213.
+- With a limit of one second, a child that never ends failed the test after 1.01 seconds.
+
 ### Review
 
 Risk tier high: a coordinator, four specialists, three verifiers and a verifier of the outcome, who also
@@ -120,8 +152,17 @@ lock. No required finding is open.
   already lists them.
 - `pipeline export` and `setup` can create an absent file, such as `pending.json`, in a stream if a user names
   that path.
-- An output can replace a file in the directory of another profile that is writable but not listable.
+- A moved profile is not detected if its streams directory does not lie next to the input, as with the
+  default `.latinitas/profile.json`. The amendment does not cover this case, and the guide says so.
+- If a project is moved while a write is pending, `streams recover` names a CSV that this write was the first
+  to create but does not remove it, because the contract counts a missing new file as removed.
+- A stream directory that was renamed by hand is not recognised if `stream.json` is lost and no command has
+  locked it yet, or if `stream.json` is damaged and it lies below a linked directory.
+- A report or a CSV refuses to replace a link named `*.streams` and a link to a stream. `preview --report-csv`
+  still replaces a link further up the way, for example to the folder that holds the streams directory. The
+  streams stay intact, but the profile no longer finds them. The follow-up did not change this.
 - `pending.json` holds absolute paths, as the contract says. `streams recover` in a copy of an interrupted
   project therefore restores the CSV of the original.
 - Power loss, macOS and network file systems were not tested.
 - 2026-12-26T14:51:04Z: verification pass
+- 2026-12-26T18:27:16Z: verification pass
