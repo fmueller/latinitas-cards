@@ -29,6 +29,7 @@ DEFAULT_TAGS = ("latinitas",)
 DEFAULT_PRINCIPAL_PART_ROLES = ("present_1s", "present_infinitive", "perfect_1s", "supine")
 DEFAULT_SEPARATORS = (" — ",)
 DEFAULT_SELECTED_RECIPES = ("principal_part_completion", "principal_part_recognition")
+DEFAULT_NOMINAL_NOTE_TYPE = "Latinitas Nominal Forms"
 
 ProfileSchemaVersion = Literal[1, 2]
 SourceIdentityStrategy = Literal["note_guid", "source_id_field", "manifest"]
@@ -36,6 +37,8 @@ MeaningFront = Literal["show", "hide"]
 MeaningBack = Literal["inline", "disclosure"]
 UsageNoteRules = Literal["usage-notes/1"]
 RecipeName = Literal["principal_part_completion", "principal_part_recognition"]
+NominalRecipe = Literal["nominal_completion", "nominal_recognition"]
+DEFAULT_NOMINAL_RECIPES: tuple[NominalRecipe, ...] = ("nominal_completion", "nominal_recognition")
 
 _LANGUAGE_TAG_RE = re.compile(r"^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$")
 _CREDENTIAL_KEY_PARTS = (
@@ -387,6 +390,80 @@ class PresentationOverrides(_ProfileModel):
     meaning_back: MeaningBack | None = None
 
 
+class NominalClassSource(_ProfileModel):
+    """Which tags, or which exact values of one field, name the word class of a source note."""
+
+    kind: Literal["tags", "field"]
+    field: str | None = Field(default=None, min_length=1, exclude_if=lambda value: value is None)
+    noun: tuple[str, ...] = ()
+    adjective: tuple[str, ...] = ()
+    verb: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def _validate_evidence(self) -> NominalClassSource:
+        if (self.kind == "field") != (self.field is not None):
+            raise ValueError("nominal_class_evidence: name the class field exactly when kind is field")
+        lists = (self.noun, self.adjective, self.verb)
+        if not self.verb or not (self.noun or self.adjective):
+            raise ValueError("nominal_class_evidence: name evidence for verbs and for nouns or adjectives")
+        for values in lists:
+            if self.kind == "tags":
+                _validated_tags(values)
+            elif not all(values) or len(set(values)) != len(values):
+                raise ValueError("nominal_class_evidence: class values must be distinct and not empty")
+        if len({value for values in lists for value in values}) != sum(map(len, lists)):
+            raise ValueError("nominal_class_overlap: one tag or value cannot name two word classes")
+        return self
+
+
+class NominalSettings(_ProfileModel):
+    """Noun and adjective cards from the same source note type as the verbs."""
+
+    version: Literal[1]
+    class_source: NominalClassSource
+    generated_note_type: str = Field(default=DEFAULT_NOMINAL_NOTE_TYPE, min_length=1)
+    recipes: tuple[NominalRecipe, ...] = Field(default=DEFAULT_NOMINAL_RECIPES, min_length=1)
+
+    @field_validator("version", mode="before")
+    @classmethod
+    def _integer_version(cls, value: object) -> object:
+        if type(value) is not int:
+            raise ValueError("nominal version must be an integer")
+        return value
+
+    @field_validator("recipes")
+    @classmethod
+    def _distinct_recipes(cls, value: tuple[NominalRecipe, ...]) -> tuple[NominalRecipe, ...]:
+        if len(set(value)) != len(value):
+            raise ValueError("nominal recipes must be distinct")
+        return value
+
+
+class NominalClassOverrides(_ProfileModel):
+    # Set explicitly to ``None``, this reads the class from tags again.
+    field: str | None = Field(default=None, min_length=1)
+    noun: tuple[str, ...] | None = None
+    adjective: tuple[str, ...] | None = None
+    verb: tuple[str, ...] | None = None
+
+
+class NominalOverrides(_ProfileModel):
+    """Changes to the nominal settings; the first ones for a profile turn nominal cards on."""
+
+    class_source: NominalClassOverrides | None = None
+    generated_note_type: str | None = Field(default=None, min_length=1)
+    recipes: tuple[NominalRecipe, ...] | None = Field(default=None, min_length=1)
+
+    def apply(self, current: NominalSettings | None) -> dict[str, Any]:
+        values: dict[str, Any] = {"version": 1} if current is None else current.model_dump(mode="python")
+        changes = self.model_dump(exclude_none=True, mode="python")
+        source = {**values.get("class_source", {}), **changes.pop("class_source", {})}
+        if self.class_source is not None and "field" in self.class_source.model_fields_set:
+            source["field"] = self.class_source.field
+        source["kind"] = "field" if source.get("field") is not None else "tags"
+        return {**values, **changes, "class_source": source}
+
+
 class ProfileOverrides(_ProfileModel):
     """Explicit, optional values that replace profile values for one run."""
 
@@ -402,6 +479,8 @@ class ProfileOverrides(_ProfileModel):
     selected_recipes: tuple[str, ...] | None = Field(default=None, min_length=1)
     morphology: MorphologyOverrides | None = None
     presentation: PresentationOverrides | None = None
+    # Set explicitly to ``None``, this turns nominal cards off.
+    nominal: NominalOverrides | None = None
 
     @field_validator("language_tag")
     @classmethod
@@ -450,6 +529,7 @@ class DeckProfile(_ProfileModel):
     presentation: PresentationSettings = Field(
         default_factory=PresentationSettings, exclude_if=lambda value: value == PresentationSettings()
     )
+    nominal: NominalSettings | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @field_validator("presentation", mode="before")
     @classmethod
@@ -517,6 +597,17 @@ class DeckProfile(_ProfileModel):
             }
             if self.source_identity.field in mapped_fields:
                 raise ValueError("source identity field must be distinct from mapped content fields")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_nominal(self) -> DeckProfile:
+        if self.nominal is None:
+            return self
+        source = self.nominal.class_source
+        if self.include_source_tag is not None and source.kind == "tags" and self.include_source_tag not in source.verb:
+            raise ValueError("nominal_verb_filter: include_source_tag must be one of the tags that name verbs")
+        if self.nominal.generated_note_type == self.generated_note_type:
+            raise ValueError("nominal_note_type: nominal notes need a generated note type of their own")
         return self
 
     @classmethod
@@ -645,7 +736,9 @@ class DeckProfile(_ProfileModel):
         parsed = overrides if isinstance(overrides, ProfileOverrides) else ProfileOverrides.from_mapping(overrides)
         values = self.model_dump(mode="python")
         values["presentation"] = {"version": self.presentation.version, **values.get("presentation", {})}
-        changes = parsed.model_dump(exclude_none=True, mode="python")
+        changes = parsed.model_dump(exclude_none=True, exclude={"nominal"}, mode="python")
+        if "nominal" in parsed.model_fields_set:
+            values["nominal"] = None if parsed.nominal is None else parsed.nominal.apply(self.nominal)
         for nested in ("source_identity", "fields", "principal_parts", "morphology", "presentation"):
             nested_changes = changes.pop(nested, None)
             if nested_changes is not None:

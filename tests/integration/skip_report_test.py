@@ -28,6 +28,7 @@ BASE: dict[str, Any] = json.loads((CONTRACT / "profile-settings.json").read_text
 CASES: dict[str, Any] = json.loads((CONTRACT / "parsing-cases.json").read_text())
 EXAMPLE: dict[str, Any] = json.loads((CONTRACT / "skip-report.json").read_text())
 ALL_ON = {"usage_notes": "usage-notes/1", "compound_pipes": True, "deponent_layouts": True}
+NOMINAL: dict[str, Any] = json.loads((CONTRACT / "profile-settings.json").read_text())["all_new_settings"]["nominal"]
 FIELDS = ("Latein", "Konstruktion_Hinweise", "Deutsch")
 GUID: dict[str, Any] = {"source_identity": {"strategy": "note_guid"}}
 AMARE = ("amāre", "amāre, amō, amāvī, amātum")
@@ -89,7 +90,13 @@ def codes(data: dict[str, Any]) -> dict[str, tuple[str, str | None, list[str]]]:
 def test_the_example_rows_are_reproduced_with_equal_totals_in_every_format(tmp_path: Path) -> None:
     cases = [case for group in ("required", "deponents", "refused") for case in CASES[group]]
     verbs = [(f"n{i}", "Verb", case["lexical"], case["principal_parts"]) for i, case in enumerate(cases, start=1)]
-    source, saved = package(tmp_path, [*verbs, ("n99", "Grammatik", "Ablativ", "")])
+    nominals = [
+        ("n95", "Substantiv", "nāvis", "nāvis, nāvis f."),
+        ("n97", "Substantiv", "īnsula", "īnsula, īnsulae f."),
+        ("n98", "", "et", "et"),
+    ]
+    deck = profile(**GUID, include_source_tag="Verb", nominal=NOMINAL)
+    source, saved = package(tmp_path, [*verbs, ("n99", "Grammatik", "Ablativ", ""), *nominals], deck)
     before = source.read_bytes()
     target = tmp_path / "report.csv"
     data = report(source, saved, "--report-csv", target)
@@ -97,34 +104,35 @@ def test_the_example_rows_are_reproduced_with_equal_totals_in_every_format(tmp_p
     order = [n["source_note"] for n in data["notes"]]
     data["notes"].sort(key=lambda n: int(n["location"].split()[1]))
 
-    # The example's remaining four rows need nominal cards or a row that waits for its identity.
-    wanted = [n for n in EXAMPLE["notes"] if n["source_note"] not in {"n95", "n97", "n98", "row 97"}]
+    # A package always has identities, so the example's row that waits for one is left out.
+    wanted = [n for n in EXAMPLE["notes"] if n["source_note"] != "row 97"]
     places = {n["source_note"]: n["location"].replace("row", "note") for n in wanted}
-    places["n99"] = "note 53"
+    places |= {"n99": "note 53", "n95": "note 54", "n97": "note 55", "n98": "note 56"}
+    wanted.sort(key=lambda n: int(places[n["source_note"]].split()[1]))
     assert data["notes"] == [{**n, "location": places[n["source_note"]]} for n in wanted]
     assert list(data) == list(EXAMPLE) and list(data["notes"][0]) == list(EXAMPLE["notes"][0])
-    assert data["scope"] == {**EXAMPLE["scope"], "nominal": False}
+    assert data["scope"] == EXAMPLE["scope"]
     assert data["compared_with"] == EXAMPLE["compared_with"]
     assert data["profile_digest"].startswith("profile-sha256:")
 
     totals = data["totals"]
     outcomes = Counter(n["outcome"] for n in wanted)
     assert totals == {
-        "notes_read": 52,
-        "in_scope": 51,
-        "productive": 8,
-        "fully_skipped": 43,
+        "notes_read": 55,
+        "in_scope": 54,
+        "productive": 10,
+        "fully_skipped": 44,
         "out_of_scope": 1,
         "by_primary_code": dict(sorted(Counter(n["primary_code"] for n in wanted if n["primary_code"]).items())),
         "comparison": {
             "recovered": 4,
-            "residual": 24,
+            "residual": 25,
             "newly_skipped": 19,
-            "unchanged_productive": 4,
+            "unchanged_productive": 6,
             "not_compared": 0,
         },
     }
-    assert (outcomes["productive"], outcomes["fully_skipped"]) == (8, 43)
+    assert (outcomes["productive"], outcomes["fully_skipped"]) == (10, 44)
 
     # Each line is the example's, byte for byte apart from the location.
     lines = {
@@ -132,12 +140,12 @@ def test_the_example_rows_are_reproduced_with_equal_totals_in_every_format(tmp_p
         for line in (CONTRACT / "skip-report.csv").read_bytes().split(b"\r\n")
         if line
     }
-    expected = [lines[name].replace(b",row ", b",note ").replace(b",note 100,", b",note 53,") for name in order]
+    expected = [re.sub(rb",row \d+,", f",{places[name]},".encode(), lines[name], count=1) for name in order]
     assert target.read_bytes() == b"\r\n".join([lines["source_note"], *expected, b""])
 
     table = preview(source, saved, "--report-table")
-    assert "52 notes read: 51 in scope, 1 out of scope" in table
-    assert "In scope: 8 productive, 43 fully skipped" in table
+    assert "55 notes read: 54 in scope, 1 out of scope" in table
+    assert "In scope: 10 productive, 44 fully skipped" in table
     for code, count in totals["by_primary_code"].items():
         assert re.search(rf"^  {code}: {count}$", table, re.MULTILINE)
     for label, count in totals["comparison"].items():
@@ -165,6 +173,34 @@ def test_the_example_rows_are_reproduced_with_equal_totals_in_every_format(tmp_p
 )
 def test_a_cell_never_starts_a_formula(cell: str, written: str) -> None:
     assert escape_cell(cell) == written
+
+
+def test_a_refused_nominal_note_lists_no_code_about_single_roles(tmp_path: Path) -> None:
+    notes: list[Note] = [
+        ("a-tag", "Substantiv bad&tag", "nāvis", "nāvis, nāvis f. (vielleicht)"),
+        ("b-both", "Substantiv Verb", "īnsula", "īnsula, īnsulae f."),
+        ("c-none", "", "amāre", AMARE[1]),
+        ("d-other", "Grammatik", "rosa", "rosa, rosae f."),
+        ("e-short", "Adjektiv", "bonus", "bonus, -a, -um"),
+        ("f-castra", "Substantiv", "castra", "castra, castrōrum n. (Pl.)"),
+        ("g-verb", "Verb", *AMARE),
+    ]
+    deck = profile(**GUID, include_source_tag="Verb", nominal=NOMINAL)
+    source, saved = package(tmp_path, notes, deck)
+    data = report(source, saved)
+    skipped = "fully_skipped"
+    assert codes(data) == {
+        "note 2": (skipped, "invalid_source_tags", ["ambiguous_annotation"]),
+        "note 3": (skipped, "word_class_conflict", []),
+        "note 4": (skipped, "word_class_missing", []),
+        "note 5": ("out_of_scope", None, []),
+        "note 6": (skipped, "abbreviated_form", []),
+        "note 7": ("productive", None, []),
+        "note 8": ("productive", None, ["linguistic_review_required"]),
+    }
+    classes = {n["location"]: n["word_class"] for n in data["notes"]}
+    assert classes["note 3"] == {"value": None, "basis": "source tags Substantiv, Verb"}
+    assert classes["note 6"] == {"value": "adjective", "basis": "source tag Adjektiv"}
 
 
 def test_every_reason_is_kept_and_the_first_in_contract_order_leads(tmp_path: Path) -> None:
@@ -242,7 +278,7 @@ def test_old_parsing_names_the_refused_text_and_has_nothing_to_recover(tmp_path:
         "residual",
         "unchanged_productive",
     ]
-    assert data["scope"]["include_source_tag"] is None
+    assert (data["scope"]["include_source_tag"], data["scope"]["nominal"]) == (None, False)
     assert data["notes"][0]["word_class"]["value"] == "verb"
 
     source, saved = package(tmp_path, notes, hinted)
@@ -378,6 +414,21 @@ def test_decisions_count_in_both_runs_also_beside_a_note_that_an_earlier_layout_
     filtered = report(source, saved, "--recipe", "principal_part_completion")
     assert codes(filtered)["note 4"] == ("fully_skipped", "linguistic_review_required", ["no_selected_recipe"])
     assert filtered["notes"][2]["comparison"] == "residual"
+
+
+def test_a_remark_on_a_role_comes_before_a_recipe_that_makes_no_card(tmp_path: Path) -> None:
+    notes: list[Note] = [("a", "Verb", "esse", "esse, sum, fuī, -"), ("b", "Substantiv", "nāvis", "nāvis, nāvis f.")]
+    source, saved = package(tmp_path, notes, profile(**GUID, nominal=NOMINAL))
+    decide(source, saved, {"esse": "withheld", "sum": "withheld"})
+    options = ("--recipe", "principal_part_completion", "--nominal-recipe", "nominal_recognition")
+    assert codes(report(source, saved, *options)) == {
+        "note 2": (
+            "fully_skipped",
+            "linguistic_review_required",
+            ["omitted_principal_part", "no_selected_recipe"],
+        ),
+        "note 3": ("fully_skipped", "identical_forms", ["no_selected_recipe"]),
+    }
 
 
 def test_a_stale_decision_does_not_stop_an_unchanged_profile_at_such_a_note(tmp_path: Path) -> None:

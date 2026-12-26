@@ -416,6 +416,7 @@ def test_corpus_layout_is_registered_with_its_own_content_fields() -> None:
         "phrase-v1": (historical, REFERENCE_CARD_CSS),
         "parsing-v1": (historical, REFERENCE_CARD_CSS),
         "corpus-v1": (frozenset({"Latin", "Citation", "Passage"}), CORPUS_CARD_CSS),
+        "nominal-v1": (historical - {"Principal Parts"} | {"Dictionary Form", "Word Class"}, REFERENCE_CARD_CSS),
     }
 
 

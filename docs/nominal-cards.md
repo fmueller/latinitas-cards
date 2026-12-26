@@ -1,0 +1,559 @@
+# Noun and adjective cards
+
+One deck often holds verbs, nouns and adjectives in the same note type. With `nominal` settings in the
+profile, the same `preview` and `generate` run also makes cards for nouns and adjectives. The cards and
+CSV rows of verbs with evidence for their word class do not change. Without the settings, every note is
+read as a verb, as before.
+
+## Turn them on
+
+Every note needs evidence for its word class, either source tags or one field with exact values:
+
+```bash
+latinitas-cards setup --input deck.apkg --profile profile.json --reconfigure \
+  --noun-tag Substantiv --adjective-tag Adjektiv --verb-tag Verb
+
+latinitas-cards setup --input deck.csv --profile profile.json --reconfigure \
+  --word-class-field Wortart --noun-tag Substantiv --adjective-tag Adjektiv --verb-tag Verb
+```
+
+With `--word-class-field`, the other three options name values of that field. CSV files have no source
+tags, so they need the field. A saved field stays in force until you name another one or return to source
+tags with `--word-class-field -`. Each of the three options can be repeated. Name evidence for verbs and
+for nouns or adjectives. `--nominal-recipe` and `--nominal-note-type` change the recipes and the note
+type, and `--no-nominal` turns the cards off. Interactive setup asks if the source has typical tags such
+as `Substantiv`, and it turns nothing on by itself.
+
+**The form of a word never decides its class.** A note without evidence is skipped as
+`word_class_missing`, also a verb that made cards before. A note with evidence for two classes is skipped
+as `word_class_conflict`. If you already exported such a verb, its row is no longer in the verb CSV; its
+cards in Anki stay as they are. Decisions on it become stale and block new decisions until the verb has
+its evidence again. `include_source_tag` applies only to notes that count as verbs. If the class comes from
+tags, it must be one of the verb tags.
+
+## What an entry must look like
+
+The entry is read from the principal-parts field. Forms are separated by commas, whatever separator the
+verbs use. The gender stands on the same line as the last form.
+
+| Entry | Roles |
+| --- | --- |
+| `īnsula, īnsulae f.` | nominative singular, genitive singular, gender |
+| `pars, partis f. (Gen. Pl. partium)` | also the genitive plural |
+| `castra, castrōrum n. (Pl.)` | nominative plural, genitive plural, gender |
+| `aliēnus, aliēna, aliēnum` or `ācer, ācris, ācre` | masculine, feminine, neuter |
+| `fortis, forte` | masculine/feminine, neuter |
+| `fēlīx, fēlīcis` | all genders, genitive singular |
+
+Gender is `m.`, `f.`, `n.` or `c.`. Nothing is completed or guessed, so these entries are skipped:
+
+| Code | Example | What to do |
+| --- | --- | --- |
+| `abbreviated_form` | `bonus, -a, -um`, `īnsula, ae f.` | Write every form in full. |
+| `ambiguous_termination` | `ācer, ācris` | Add the third form, as in `ācer, ācris, ācre`. |
+| `nominal_form_mismatch` | `īnsula, īnsulae`, `castra, castrōrum n.` | Add the gender or the mark `(Pl.)`, and remove any other remark. |
+| `ambiguous_annotation` (only with usage notes on) | `deus, deī m. (dīvus)` | Remove the remark or write it as a usage note. |
+
+Some correct entries are skipped too, such as `Iuppiter, Iovis m.`, `ōs, ōris n.`, `rēs pūblica`, the
+comparative `maior, maiōris` or the plural `paucī, paucae, pauca`. No setting releases them. With
+[usage notes](principal-part-parsing.md#usage-notes) on, markers such as `+ Gen.` are separated; without
+them, any remark other than `(Pl.)` and `(Gen. Pl. …)` skips the note.
+
+## The cards
+
+`nominal_completion` shows every role with one blank and asks for the form or the gender.
+`nominal_recognition` shows one form and asks for its role. If two roles have the same form, as in
+`nāvis, nāvis f.`, neither gets a recognition card (`identical_forms`), because one front would have two
+answers. Gender has no recognition card.
+
+| Entry | Completion | Recognition |
+| --- | --- | --- |
+| `īnsula, īnsulae f.` | 3 | 2 |
+| `pars, partis f. (Gen. Pl. partium)` | 4 | 3 |
+| `castra, castrōrum n. (Pl.)` | 3 | 2 |
+| `ācer, ācris, ācre` | 3 | 3 |
+| `fortis, forte` | 2 | 2 |
+
+These cards need no review first. You can reject a role with `claims record`. It is then not asked, and
+completion fronts show a marker in its place. The first form stays visible as the lemma on recognition
+fronts. If you already exported the note, the whole note leaves the CSV, and
+`--approve-fresh-nominal-import` does not release it while the checkpoint is valid. The same happens if you
+correct a noun to an adjective or the reverse. The meaning settings and the terminology apply as for verbs.
+
+## Export
+
+```bash
+latinitas-cards generate --input deck.csv --profile profile.json --output verbs.csv \
+  --approve-fresh-nominal-import
+```
+
+Nouns and adjectives go to `verbs.nominal.csv`, or to the path in `--nominal-output`. They use the deck and
+tags of the verbs but a note type of their own, `Latinitas Nominal Forms` by default. One run commits all
+files that it may write together. `--recipe` limits only verb cards in a run, and
+`--nominal-recipe` only nominal cards.
+
+If you never exported verbs from this source, the run also needs `--approve-fresh-import` for a package or
+`--approve-scope` for a CSV file. Without it, nothing is written. A CSV file without an ID column also
+needs `--approve-allocation` for each new row, as for verbs.
+
+The export evidence is kept in `<input>.latinitas-nominal-cards.json`. **If that file does not exist, only
+the nominal CSV is held back** and the files of the verbs are written. That is always so for the first
+nominal export: approve it with `--approve-fresh-nominal-import`. If you exported nominal cards before,
+restore the file instead, because without it the run cannot see which cards would be lost.
+
+## The note type in Anki
+
+Create the note type `Latinitas Nominal Forms` by hand before the first import, with the fields and
+templates below and the [shared styling](reference-note-type.md#shared-styling-paste-once-into-the-note-types-styling).
+Then follow the [import checklist](reference-note-type.md#first-and-repeat-import-checklist). To hide the
+meaning behind a control, see [switching to other card backs](reference-note-type.md#switching-to-other-card-backs);
+here all 19 backs change. Import, scheduling and keyboard use of this note type have not been checked in Anki
+yet.
+
+<!-- latinitas-nominal-setup begin -->
+Setup of layout `nominal-v1`, template registry `v1` (digest `nominal-registry-sha256:e061721d582bf6521c2fd42ad50e12feaddc3f799ea5dce8b9c83cb763841991`).
+This block is generated; a test fails if this copy drifts. Do not edit it by hand.
+
+### Fields (71, exact order)
+
+```text
+LatinitasID
+Lemma
+Dictionary Form
+Word Class
+Meaning
+Source ID
+Source Scope
+Source Kind
+Source Location
+Source Path
+Note Schema
+Generator
+Profile
+NominalCompletionNomSgEnabled
+NominalCompletionNomSgPrompt
+NominalCompletionNomSgAnswer
+NominalCompletionGenSgEnabled
+NominalCompletionGenSgPrompt
+NominalCompletionGenSgAnswer
+NominalCompletionGenderEnabled
+NominalCompletionGenderPrompt
+NominalCompletionGenderAnswer
+NominalCompletionNomPlEnabled
+NominalCompletionNomPlPrompt
+NominalCompletionNomPlAnswer
+NominalCompletionGenPlEnabled
+NominalCompletionGenPlPrompt
+NominalCompletionGenPlAnswer
+NominalCompletionMascEnabled
+NominalCompletionMascPrompt
+NominalCompletionMascAnswer
+NominalCompletionFemEnabled
+NominalCompletionFemPrompt
+NominalCompletionFemAnswer
+NominalCompletionNeutEnabled
+NominalCompletionNeutPrompt
+NominalCompletionNeutAnswer
+NominalCompletionMascFemEnabled
+NominalCompletionMascFemPrompt
+NominalCompletionMascFemAnswer
+NominalCompletionAllGendersEnabled
+NominalCompletionAllGendersPrompt
+NominalCompletionAllGendersAnswer
+NominalRecognitionNomSgEnabled
+NominalRecognitionNomSgPrompt
+NominalRecognitionNomSgAnswer
+NominalRecognitionGenSgEnabled
+NominalRecognitionGenSgPrompt
+NominalRecognitionGenSgAnswer
+NominalRecognitionNomPlEnabled
+NominalRecognitionNomPlPrompt
+NominalRecognitionNomPlAnswer
+NominalRecognitionGenPlEnabled
+NominalRecognitionGenPlPrompt
+NominalRecognitionGenPlAnswer
+NominalRecognitionMascEnabled
+NominalRecognitionMascPrompt
+NominalRecognitionMascAnswer
+NominalRecognitionFemEnabled
+NominalRecognitionFemPrompt
+NominalRecognitionFemAnswer
+NominalRecognitionNeutEnabled
+NominalRecognitionNeutPrompt
+NominalRecognitionNeutAnswer
+NominalRecognitionMascFemEnabled
+NominalRecognitionMascFemPrompt
+NominalRecognitionMascFemAnswer
+NominalRecognitionAllGendersEnabled
+NominalRecognitionAllGendersPrompt
+NominalRecognitionAllGendersAnswer
+Personal Notes
+```
+
+### Card templates (19, exact order)
+
+#### `Nominal Completion NomSg` &#8212; ordinal 0 &#8212; `nominal_completion:nominative_singular`
+
+Front:
+
+```html
+{{#NominalCompletionNomSgEnabled}}{{NominalCompletionNomSgPrompt}}{{/NominalCompletionNomSgEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalCompletionNomSgEnabled}}
+<div class="latinitas-answer">{{NominalCompletionNomSgAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalCompletionNomSgEnabled}}
+```
+
+#### `Nominal Completion GenSg` &#8212; ordinal 1 &#8212; `nominal_completion:genitive_singular`
+
+Front:
+
+```html
+{{#NominalCompletionGenSgEnabled}}{{NominalCompletionGenSgPrompt}}{{/NominalCompletionGenSgEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalCompletionGenSgEnabled}}
+<div class="latinitas-answer">{{NominalCompletionGenSgAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalCompletionGenSgEnabled}}
+```
+
+#### `Nominal Completion Gender` &#8212; ordinal 2 &#8212; `nominal_completion:gender`
+
+Front:
+
+```html
+{{#NominalCompletionGenderEnabled}}{{NominalCompletionGenderPrompt}}{{/NominalCompletionGenderEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalCompletionGenderEnabled}}
+<div class="latinitas-answer">{{NominalCompletionGenderAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalCompletionGenderEnabled}}
+```
+
+#### `Nominal Completion NomPl` &#8212; ordinal 3 &#8212; `nominal_completion:nominative_plural`
+
+Front:
+
+```html
+{{#NominalCompletionNomPlEnabled}}{{NominalCompletionNomPlPrompt}}{{/NominalCompletionNomPlEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalCompletionNomPlEnabled}}
+<div class="latinitas-answer">{{NominalCompletionNomPlAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalCompletionNomPlEnabled}}
+```
+
+#### `Nominal Completion GenPl` &#8212; ordinal 4 &#8212; `nominal_completion:genitive_plural`
+
+Front:
+
+```html
+{{#NominalCompletionGenPlEnabled}}{{NominalCompletionGenPlPrompt}}{{/NominalCompletionGenPlEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalCompletionGenPlEnabled}}
+<div class="latinitas-answer">{{NominalCompletionGenPlAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalCompletionGenPlEnabled}}
+```
+
+#### `Nominal Completion Masc` &#8212; ordinal 5 &#8212; `nominal_completion:masculine`
+
+Front:
+
+```html
+{{#NominalCompletionMascEnabled}}{{NominalCompletionMascPrompt}}{{/NominalCompletionMascEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalCompletionMascEnabled}}
+<div class="latinitas-answer">{{NominalCompletionMascAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalCompletionMascEnabled}}
+```
+
+#### `Nominal Completion Fem` &#8212; ordinal 6 &#8212; `nominal_completion:feminine`
+
+Front:
+
+```html
+{{#NominalCompletionFemEnabled}}{{NominalCompletionFemPrompt}}{{/NominalCompletionFemEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalCompletionFemEnabled}}
+<div class="latinitas-answer">{{NominalCompletionFemAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalCompletionFemEnabled}}
+```
+
+#### `Nominal Completion Neut` &#8212; ordinal 7 &#8212; `nominal_completion:neuter`
+
+Front:
+
+```html
+{{#NominalCompletionNeutEnabled}}{{NominalCompletionNeutPrompt}}{{/NominalCompletionNeutEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalCompletionNeutEnabled}}
+<div class="latinitas-answer">{{NominalCompletionNeutAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalCompletionNeutEnabled}}
+```
+
+#### `Nominal Completion MascFem` &#8212; ordinal 8 &#8212; `nominal_completion:masculine_feminine`
+
+Front:
+
+```html
+{{#NominalCompletionMascFemEnabled}}{{NominalCompletionMascFemPrompt}}{{/NominalCompletionMascFemEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalCompletionMascFemEnabled}}
+<div class="latinitas-answer">{{NominalCompletionMascFemAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalCompletionMascFemEnabled}}
+```
+
+#### `Nominal Completion AllGenders` &#8212; ordinal 9 &#8212; `nominal_completion:all_genders`
+
+Front:
+
+```html
+{{#NominalCompletionAllGendersEnabled}}{{NominalCompletionAllGendersPrompt}}{{/NominalCompletionAllGendersEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalCompletionAllGendersEnabled}}
+<div class="latinitas-answer">{{NominalCompletionAllGendersAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalCompletionAllGendersEnabled}}
+```
+
+#### `Nominal Recognition NomSg` &#8212; ordinal 10 &#8212; `nominal_recognition:nominative_singular`
+
+Front:
+
+```html
+{{#NominalRecognitionNomSgEnabled}}{{NominalRecognitionNomSgPrompt}}{{/NominalRecognitionNomSgEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalRecognitionNomSgEnabled}}
+<div class="latinitas-answer">{{NominalRecognitionNomSgAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalRecognitionNomSgEnabled}}
+```
+
+#### `Nominal Recognition GenSg` &#8212; ordinal 11 &#8212; `nominal_recognition:genitive_singular`
+
+Front:
+
+```html
+{{#NominalRecognitionGenSgEnabled}}{{NominalRecognitionGenSgPrompt}}{{/NominalRecognitionGenSgEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalRecognitionGenSgEnabled}}
+<div class="latinitas-answer">{{NominalRecognitionGenSgAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalRecognitionGenSgEnabled}}
+```
+
+#### `Nominal Recognition NomPl` &#8212; ordinal 12 &#8212; `nominal_recognition:nominative_plural`
+
+Front:
+
+```html
+{{#NominalRecognitionNomPlEnabled}}{{NominalRecognitionNomPlPrompt}}{{/NominalRecognitionNomPlEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalRecognitionNomPlEnabled}}
+<div class="latinitas-answer">{{NominalRecognitionNomPlAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalRecognitionNomPlEnabled}}
+```
+
+#### `Nominal Recognition GenPl` &#8212; ordinal 13 &#8212; `nominal_recognition:genitive_plural`
+
+Front:
+
+```html
+{{#NominalRecognitionGenPlEnabled}}{{NominalRecognitionGenPlPrompt}}{{/NominalRecognitionGenPlEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalRecognitionGenPlEnabled}}
+<div class="latinitas-answer">{{NominalRecognitionGenPlAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalRecognitionGenPlEnabled}}
+```
+
+#### `Nominal Recognition Masc` &#8212; ordinal 14 &#8212; `nominal_recognition:masculine`
+
+Front:
+
+```html
+{{#NominalRecognitionMascEnabled}}{{NominalRecognitionMascPrompt}}{{/NominalRecognitionMascEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalRecognitionMascEnabled}}
+<div class="latinitas-answer">{{NominalRecognitionMascAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalRecognitionMascEnabled}}
+```
+
+#### `Nominal Recognition Fem` &#8212; ordinal 15 &#8212; `nominal_recognition:feminine`
+
+Front:
+
+```html
+{{#NominalRecognitionFemEnabled}}{{NominalRecognitionFemPrompt}}{{/NominalRecognitionFemEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalRecognitionFemEnabled}}
+<div class="latinitas-answer">{{NominalRecognitionFemAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalRecognitionFemEnabled}}
+```
+
+#### `Nominal Recognition Neut` &#8212; ordinal 16 &#8212; `nominal_recognition:neuter`
+
+Front:
+
+```html
+{{#NominalRecognitionNeutEnabled}}{{NominalRecognitionNeutPrompt}}{{/NominalRecognitionNeutEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalRecognitionNeutEnabled}}
+<div class="latinitas-answer">{{NominalRecognitionNeutAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalRecognitionNeutEnabled}}
+```
+
+#### `Nominal Recognition MascFem` &#8212; ordinal 17 &#8212; `nominal_recognition:masculine_feminine`
+
+Front:
+
+```html
+{{#NominalRecognitionMascFemEnabled}}{{NominalRecognitionMascFemPrompt}}{{/NominalRecognitionMascFemEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalRecognitionMascFemEnabled}}
+<div class="latinitas-answer">{{NominalRecognitionMascFemAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalRecognitionMascFemEnabled}}
+```
+
+#### `Nominal Recognition AllGenders` &#8212; ordinal 18 &#8212; `nominal_recognition:all_genders`
+
+Front:
+
+```html
+{{#NominalRecognitionAllGendersEnabled}}{{NominalRecognitionAllGendersPrompt}}{{/NominalRecognitionAllGendersEnabled}}
+```
+
+Back:
+
+```html
+{{#NominalRecognitionAllGendersEnabled}}
+<div class="latinitas-answer">{{NominalRecognitionAllGendersAnswer}}</div>
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
+{{/NominalRecognitionAllGendersEnabled}}
+```
+
+### Backs that hide the meaning
+
+The backs above are the set `inline-1`. For another set, replace these lines in all
+19 backs and change nothing else:
+
+```html
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>
+```
+
+`disclosure-de-1`, German label:
+
+```html
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+```
+
+`disclosure-en-1`, English label:
+
+```html
+<div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}</div>
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+```
+<!-- latinitas-nominal-setup end -->

@@ -21,6 +21,8 @@ from typing import Literal
 
 from .cards import TEMPLATE_REGISTRY, RenderedCard
 from .identity import derive_latinitas_id
+from .nominal_cards import NOMINAL_FIELDS
+from .nominal_forms import NominalClass
 
 NOTE_SCHEMA_VERSION = "3"
 GENERATOR_VERSION = "3"
@@ -87,6 +89,34 @@ class ManagedNoteContent:
         if any(not tag.strip() for tag in self.tags):
             raise ValueError("managed note tags must not be empty")
 
+    @property
+    def field_names(self) -> tuple[str, ...]:
+        return GENERATED_NOTE_FIELD_NAMES
+
+    def layout_fields(self) -> dict[str, str]:
+        """The fields that only this layout has."""
+        return {"Principal Parts": self.principal_parts}
+
+
+@dataclass(frozen=True, slots=True)
+class NominalNoteContent:
+    """The knowledge fields of a noun or adjective note in the ``nominal-v1`` layout."""
+
+    lemma: str
+    dictionary_form: str
+    word_class: NominalClass
+    meaning: str = ""
+    tags: tuple[str, ...] = ()
+
+    @property
+    def field_names(self) -> tuple[str, ...]:
+        # ``Tags`` is a CSV column, never a field of the note type.
+        return (*NOMINAL_FIELDS, "Tags")
+
+    def layout_fields(self) -> dict[str, str]:
+        """The fields that only this layout has."""
+        return {"Dictionary Form": self.dictionary_form, "Word Class": self.word_class}
+
 
 @dataclass(frozen=True, slots=True)
 class GeneratedNoteProvenance:
@@ -119,12 +149,12 @@ class GenerationMetadata:
 
 
 @dataclass(frozen=True, slots=True)
-class GeneratedNote:
+class GeneratedNote[Content: (ManagedNoteContent, NominalNoteContent) = ManagedNoteContent]:
     """One coherent learning-object note with explicit field ownership."""
 
     latinitas_id: str
     object_key: str
-    content: ManagedNoteContent
+    content: Content
     provenance: GeneratedNoteProvenance
     metadata: GenerationMetadata
     cards: tuple[RenderedCard, ...] = ()
@@ -158,11 +188,11 @@ class GeneratedNote:
         provenance: GeneratedNoteProvenance,
         object_key: str,
         metadata: GenerationMetadata,
-        content: ManagedNoteContent,
+        content: Content,
         cards: tuple[RenderedCard, ...] = (),
         personal_notes: str = "",
         source_scope: str | None = None,
-    ) -> GeneratedNote:
+    ) -> GeneratedNote[Content]:
         """Create a note while deriving its identity from immutable inputs."""
 
         if provenance.source_identity is not None and provenance.source_identity != source_identity:
@@ -180,17 +210,17 @@ class GeneratedNote:
             personal_notes=personal_notes,
         )
 
-    def with_managed_content(self, content: ManagedNoteContent) -> GeneratedNote:
+    def with_managed_content(self, content: Content) -> GeneratedNote[Content]:
         """Return an updated note while retaining its identity and personal notes."""
 
         return replace(self, content=content)
 
-    def with_metadata(self, metadata: GenerationMetadata) -> GeneratedNote:
+    def with_metadata(self, metadata: GenerationMetadata) -> GeneratedNote[Content]:
         """Update descriptive generation metadata without changing note identity."""
 
         return replace(self, metadata=metadata)
 
-    def with_cards(self, cards: tuple[RenderedCard, ...]) -> GeneratedNote:
+    def with_cards(self, cards: tuple[RenderedCard, ...]) -> GeneratedNote[Content]:
         """Update the rendered cards without changing note identity."""
 
         return replace(self, cards=tuple(cards))
@@ -203,7 +233,7 @@ class GeneratedNote:
         values = {
             "LatinitasID": self.latinitas_id,
             "Lemma": self.content.lemma,
-            "Principal Parts": self.content.principal_parts,
+            **self.content.layout_fields(),
             "Meaning": self.content.meaning,
             "Tags": " ".join(self.content.tags),
             "Source ID": provenance.source_identity or "",
@@ -220,7 +250,10 @@ class GeneratedNote:
             values[card.slot.enabled_field] = card.guard
             values[card.slot.prompt_field] = card.prompt
             values[card.slot.answer_field] = card.answer
-        return tuple((name, values.get(name, "")) for name in GENERATED_NOTE_FIELD_NAMES)
+        return tuple((name, values.get(name, "")) for name in self.content.field_names)
+
+
+type NominalNote = GeneratedNote[NominalNoteContent]
 
 
 __all__ = [
@@ -233,6 +266,8 @@ __all__ = [
     "GENERATOR_VERSION",
     "ManagedNoteContent",
     "NOTE_SCHEMA_VERSION",
+    "NominalNote",
+    "NominalNoteContent",
     "NoteFieldSpec",
     "TAGS_CSV_COLUMN",
 ]

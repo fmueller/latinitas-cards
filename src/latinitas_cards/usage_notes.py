@@ -228,7 +228,7 @@ def _ends_with_form(before: SourceText, position: int, layout: PrincipalPartLayo
         return refused.code != "unbalanced_parenthetical_note"
 
 
-def _touches_letter(text: str, start: int, end: int) -> bool:
+def touches_letter(text: str, start: int, end: int) -> bool:
     neighbours = text[max(start - 1, 0) : start] + text[end : end + 1]
     return any(char.isalpha() or unicodedata.combining(char) for char in neighbours)
 
@@ -240,7 +240,7 @@ def _strip_annotations(
     whole = part.text
     _outside_parentheses(whole)
     parentheses = [match.span() for match in re.finditer(r"\([^()]*\)", whole)]
-    if whole.count("(") != len(parentheses) or any(_touches_letter(whole, *span) for span in parentheses):
+    if whole.count("(") != len(parentheses) or any(touches_letter(whole, *span) for span in parentheses):
         raise RefusedText("ambiguous_annotation", whole)
     separated: list[Separated] = []
     alternatives: list[str] = []
@@ -362,6 +362,27 @@ def read_principal_parts(raw: str, layout: PrincipalPartLayout) -> tuple[FormTex
         _read_form(piece, position, layout, equations if position == len(pieces) else ())
         for position, piece in enumerate(pieces, start=1)
     )
+
+
+def read_nominal_forms(text: SourceText, *, usage_notes: bool, compound_pipes: bool) -> tuple[FormText, ...]:
+    """Split a noun or adjective entry at its commas and separate its markers and equation lines, if asked to."""
+    roles = tuple(f"form_{number}" for number in range(text.text.count(",") + 2))
+    layout = PrincipalPartLayout(roles=roles, separators=(",",), compound_pipes=compound_pipes)
+    equations: list[SourceText] = []
+    if usage_notes:
+        text, equations = _drop_equation_lines(text, 1, layout)
+    pieces = [text.part(*span) for span in _split(text, layout)]
+    if not usage_notes:
+        return tuple(FormText(piece.text, piece.source) for piece in pieces)
+    forms = tuple(
+        _read_form(piece, position, layout, equations if position == len(pieces) else ())
+        for position, piece in enumerate(pieces, start=1)
+    )
+    # A verb keeps these on the back of a card; on a noun or adjective they could change what a form is.
+    for form in forms:
+        for kept in (*form.alternatives, *form.notes):
+            raise RefusedText("ambiguous_annotation", f"({kept})")
+    return forms
 
 
 def _contains_separator(piece: SourceText, layout: PrincipalPartLayout) -> bool:

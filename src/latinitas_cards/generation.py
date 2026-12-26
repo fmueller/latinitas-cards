@@ -15,8 +15,8 @@ import html
 import json
 import re
 from collections import Counter
-from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass, field
 from typing import Literal
 
 from .cards import render_cards, role_display_label
@@ -28,11 +28,21 @@ from .identity import (
     derive_latinitas_id,
     resolve_source_identity,
 )
+from .nominal_cards import (
+    NOMINAL_LAYOUT,
+    NOMINAL_OBJECT_KEY,
+    RECOGNITION_RECIPE,
+    identical_roles,
+    render_nominal_cards,
+)
+from .nominal_forms import ClassEvidence, NominalClass, NominalEntry, RefusedEntry, read_nominal_entry, route
 from .notes import (
     GeneratedNote,
     GeneratedNoteProvenance,
     GenerationMetadata,
     ManagedNoteContent,
+    NominalNote,
+    NominalNoteContent,
 )
 from .principal_parts import (
     ParsedPrincipalParts,
@@ -42,7 +52,7 @@ from .principal_parts import (
     normalize_principal_part_for_comparison,
     parse_principal_parts,
 )
-from .principal_relationships import PrincipalPartComparison, compare_principal_parts
+from .principal_relationships import PrincipalPartComparison, compare_nominal_forms, compare_principal_parts
 from .profile import DeckProfile, tag_character_violation
 from .profile_setup import encode_unsafe_controls
 from .source_extraction import SourceExtraction, mask_parenthetical_notes
@@ -52,6 +62,10 @@ from .terminology import card_text
 GenerationSkipStatus = Literal["incomplete", "unsupported", "ambiguous", "identity_error", "collision"]
 
 SINGLE_LEXEME_OBJECT_KEY = "lexeme-1"
+# These codes name single roles of a note that is generated anyway.
+_ROLE_CODES = frozenset(
+    {"omitted_principal_part", "unresolved_source_evidence", "linguistic_review_required", "identical_forms"}
+)
 _MULTI_OBJECT_SPLIT = re.compile(r"[,;\n\t|]| / | — | - ")
 
 
@@ -80,23 +94,28 @@ class LearningObjectGenerationResult:
     source_entry_count: int | None = None
     # Current bound evidence for generated objects, before export/checkpoint filtering.
     principal_part_comparisons: tuple[PrincipalPartComparison, ...] = ()
+    nominal_notes: tuple[NominalNote, ...] = ()
+    nominal_comparisons: tuple[PrincipalPartComparison, ...] = ()
+    # The class evidence of each note by location; empty unless the profile turns nominal cards on.
+    classes: Mapping[str, ClassEvidence] = field(default_factory=dict)
+
+    @property
+    def all_notes(self) -> tuple[GeneratedNote | NominalNote, ...]:
+        return (*self.notes, *self.nominal_notes)
 
     @property
     def generated_count(self) -> int:
-        return len(self.notes)
+        return len(self.all_notes)
 
     @property
     def skipped_count(self) -> int:
         if self.source_entry_count is not None:
             return self.source_entry_count - self.generated_count
-        return sum(
-            skip.code not in {"omitted_principal_part", "unresolved_source_evidence", "linguistic_review_required"}
-            for skip in self.skips
-        )
+        return sum(skip.code not in _ROLE_CODES for skip in self.skips)
 
     @property
     def generated_warning_count(self) -> int:
-        generated = {note.provenance.source_identity for note in self.notes}
+        generated = {note.provenance.source_identity for note in self.all_notes}
         return len({skip.source_identity for skip in self.skips if skip.source_identity in generated})
 
 
@@ -177,7 +196,15 @@ def generate_learning_object_notes(
         if identity is not None and count > 1
     }
     render_profile = profile if recipes is None else profile.apply_overrides({"selected_recipes": tuple(recipes)})
-    metadata = GenerationMetadata(profile_digest=profile_digest(render_profile))
+    # Verb notes keep their digest when nominal cards are turned on, off or changed.
+    metadata = GenerationMetadata(profile_digest(render_profile.model_copy(update={"nominal": None})))
+    classes = (
+        {}
+        if profile.nominal is None
+        else {record.provenance.location: route(record, profile.nominal) for _, record in selected_records}
+    )
+    nominal_notes: list[NominalNote] = []
+    nominal_comparisons: list[PrincipalPartComparison] = []
     notes: list[GeneratedNote] = []
     comparisons: list[PrincipalPartComparison] = []
     note_ids: set[str] = set()
@@ -199,6 +226,18 @@ def generate_learning_object_notes(
         invalid_tag = tag_refusal(record, source_identity.value)
         if invalid_tag is not None:
             skipped.append(invalid_tag)
+            continue
+
+        evidence = classes.get(record.provenance.location)
+        if evidence is not None and evidence.word_class != "verb":
+            entry = nominal_reading(record, profile, evidence, source_identity.value)
+            if isinstance(entry, GenerationSkip):
+                skipped.append(entry)
+                continue
+            nominal_note, comparison = _nominal_note(record, entry, source_identity, profile, claim_assessments)
+            skipped.extend(_nominal_role_skips(record, entry, comparison, profile, source_identity.value))
+            nominal_notes.append(nominal_note)
+            nominal_comparisons.append(comparison)
             continue
 
         parsed, refusals = entry_refusals(record, profile, source_identity.value)
@@ -296,7 +335,146 @@ def generate_learning_object_notes(
         skips=tuple(skipped),
         source_entry_count=len(records),
         principal_part_comparisons=tuple(comparisons),
+        nominal_notes=tuple(nominal_notes),
+        nominal_comparisons=tuple(nominal_comparisons),
+        classes=classes,
     )
+
+
+_NOMINAL_REFUSALS: dict[str, tuple[GenerationSkipStatus, str]] = {
+    "word_class_missing": (
+        "ambiguous",
+        "The note has no confirmed evidence for its word class, and its form alone never decides that.",
+    ),
+    "word_class_conflict": ("ambiguous", "The evidence of the note names more than one word class."),
+    "missing_principal_parts": ("incomplete", "The principal-parts value is empty."),
+    "abbreviated_form": (
+        "incomplete",
+        "A form is abbreviated or does not start like the first one; write every form in full in the source.",
+    ),
+    "ambiguous_termination": (
+        "ambiguous",
+        "The adjective's endings do not show which genders or cases its forms are.",
+    ),
+    "nominal_form_mismatch": ("unsupported", "The entry does not match a supported noun or adjective layout."),
+    "ambiguous_annotation": (
+        "ambiguous",
+        "No usage-note rule recognizes a part of the entry, so it could belong to a form.",
+    ),
+    "ambiguous_pipe": ("ambiguous", "A | that does not stand between two letters is no compound pipe."),
+    "unbalanced_parenthetical_note": ("unsupported", "The entry contains an unbalanced parenthetical note."),
+}
+
+
+def nominal_reading(
+    record: CanonicalSourceRecord, profile: DeckProfile, evidence: ClassEvidence, source_identity: str | None
+) -> NominalEntry | GenerationSkip:
+    """Read a note that the routing did not send to the verbs, or say why it makes no note."""
+    if evidence.code is not None:
+        status, message = _NOMINAL_REFUSALS[evidence.code]
+        return GenerationSkip(
+            status=status,
+            code=evidence.code,
+            message=f"{message} Found: {evidence.basis}.",
+            source_identity=source_identity,
+            source_location=record.provenance.location,
+        )
+    raw = record.fields.get(profile.fields.principal_parts_field, "")
+    word_class: NominalClass = "noun" if evidence.word_class == "noun" else "adjective"
+    try:
+        return read_nominal_entry(raw, word_class, profile.principal_parts)
+    except RefusedEntry as refused:
+        status, message = _NOMINAL_REFUSALS[refused.code]
+        return GenerationSkip(
+            status=status,
+            code=refused.code,
+            message=message,
+            source_identity=source_identity,
+            source_location=record.provenance.location,
+            evidence=SourceExtraction(raw, (), "unsupported", None, rules=(refused.code,)),
+            fragment=refused.fragment,
+        )
+
+
+def _nominal_role_skips(
+    record: CanonicalSourceRecord,
+    entry: NominalEntry,
+    comparison: PrincipalPartComparison,
+    profile: DeckProfile,
+    source_identity: str,
+) -> list[GenerationSkip]:
+    """Name the roles of a generated note that make fewer cards."""
+    rejected = tuple(role.role for role in comparison.roles if role.status == "withheld")
+    recipes = () if profile.nominal is None else profile.nominal.recipes
+    identical = identical_roles(entry) if RECOGNITION_RECIPE in recipes else ()
+    reasons: tuple[tuple[GenerationSkipStatus, str, str, tuple[str, ...]], ...] = (
+        (
+            "ambiguous",
+            "linguistic_review_required",
+            f"Linguistic review required; targets withheld for: {', '.join(rejected)}.",
+            rejected,
+        ),
+        (
+            "unsupported",
+            "identical_forms",
+            f"No recognition card, because these roles show the same form: {', '.join(identical)}.",
+            identical,
+        ),
+    )
+    return [
+        GenerationSkip(
+            status=status,
+            code=code,
+            message=message,
+            source_identity=source_identity,
+            source_location=record.provenance.location,
+            evidence=entry.evidence,
+            roles=roles,
+        )
+        for status, code, message, roles in reasons
+        if roles
+    ]
+
+
+def _nominal_note(
+    record: CanonicalSourceRecord,
+    entry: NominalEntry,
+    source_identity: ResolvedSourceIdentity,
+    profile: DeckProfile,
+    assessments: Sequence[ClaimAssessment],
+) -> tuple[NominalNote, PrincipalPartComparison]:
+    identity = derive_latinitas_id(source_identity.value, NOMINAL_OBJECT_KEY, source_scope=source_identity.scope)
+    comparison = compare_nominal_forms(entry, profile, assessments, identity=identity)
+    language_tag = profile.language_tag
+    review = f" <em>{card_text('part_review_required', language_tag)}</em>"
+    withheld = {role.role for role in comparison.roles if role.status == "withheld"}
+    shown = {role: _escape_text(form) + review * (role in withheld) for role, form in entry.by_role.items()}
+    meaning = source_html_to_text(_meaning(record, profile))
+    note = GeneratedNote[NominalNoteContent].create(
+        source_identity=source_identity.value,
+        source_scope=source_identity.scope,
+        provenance=_provenance(record, source_identity),
+        object_key=NOMINAL_OBJECT_KEY,
+        metadata=GenerationMetadata(profile_digest(profile), note_schema=NOMINAL_LAYOUT),
+        content=NominalNoteContent(
+            lemma=_escape_text(entry.lemma),
+            dictionary_form=_hidden_extraction(entry.evidence)
+            + entry.dictionary_form(shown)
+            + _hidden_review(comparison),
+            word_class=entry.word_class,
+            meaning=_escape_normalized_lines(meaning),
+            tags=_combined_tags(record, profile),
+        ),
+        cards=render_nominal_cards(
+            entry,
+            comparison,
+            recipes=() if profile.nominal is None else profile.nominal.recipes,
+            meaning="" if profile.presentation.meaning_front == "hide" else meaning,
+            morphology=profile.morphology,
+            language_tag=language_tag,
+        ),
+    )
+    return note, comparison
 
 
 def entry_refusals(
@@ -471,24 +649,9 @@ def _render_note(
     withheld = {role.role for role in comparison.roles if role.status == "withheld"}
     content = ManagedNoteContent(
         lemma=_escape_normalized_lines(parsed.full_lexical_entry),
-        principal_parts=(
-            '<span hidden class="source-extraction">'
-            + _escape_text(json.dumps(asdict(parsed.evidence), ensure_ascii=False))
-            + "</span>"
-            if parsed.evidence is not None
-            else ""
-        )
+        principal_parts=("" if parsed.evidence is None else _hidden_extraction(parsed.evidence))
         + _render_parts(parsed.parts, withheld, profile.language_tag, comparison.accepted_class)
-        + '<span hidden class="principal-part-review">'
-        + _escape_text(
-            json.dumps(
-                comparison.to_review_data(),
-                ensure_ascii=False,
-                # Presentation is no part of a claim, so a display choice must not change this field.
-                default=lambda value: value.model_dump(mode="json", exclude={"presentation"}),
-            )
-        )
-        + "</span>",
+        + _hidden_review(comparison),
         meaning=_escape_normalized_lines(meaning_text),
         tags=tags,
     )
@@ -503,16 +666,35 @@ def _render_note(
     return GeneratedNote.create(
         source_identity=source_identity.value,
         source_scope=source_identity.scope,
-        provenance=GeneratedNoteProvenance(
-            source_kind=record.source_kind,
-            location=record.provenance.location,
-            source_scope=source_identity.scope,
-        ),
+        provenance=_provenance(record, source_identity),
         object_key=SINGLE_LEXEME_OBJECT_KEY,
         metadata=metadata,
         content=content,
         cards=cards,
     )
+
+
+def _provenance(record: CanonicalSourceRecord, source_identity: ResolvedSourceIdentity) -> GeneratedNoteProvenance:
+    return GeneratedNoteProvenance(
+        source_kind=record.source_kind,
+        location=record.provenance.location,
+        source_scope=source_identity.scope,
+    )
+
+
+def _hidden_extraction(evidence: SourceExtraction) -> str:
+    data = _escape_text(json.dumps(asdict(evidence), ensure_ascii=False))
+    return f'<span hidden class="source-extraction">{data}</span>'
+
+
+def _hidden_review(comparison: PrincipalPartComparison) -> str:
+    data = json.dumps(
+        comparison.to_review_data(),
+        ensure_ascii=False,
+        # Neither is part of a claim, so changing them must not change this field.
+        default=lambda value: value.model_dump(mode="json", exclude={"presentation", "nominal"}),
+    )
+    return f'<span hidden class="principal-part-review">{_escape_text(data)}</span>'
 
 
 def _render_parts(
@@ -551,6 +733,7 @@ __all__ = [
     "entry_refusals",
     "generate_learning_object_notes",
     "has_confirmed_tag",
+    "nominal_reading",
     "profile_digest",
     "tag_refusal",
 ]

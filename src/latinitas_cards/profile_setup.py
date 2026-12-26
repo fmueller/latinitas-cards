@@ -17,6 +17,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from .nominal_forms import RefusedEntry, read_nominal_entry, route
 from .principal_parts import PrincipalPartParseSuccess, parse_principal_parts
 from .profile import (
     DEFAULT_GENERATED_NOTE_TYPE,
@@ -408,10 +409,12 @@ def _saved_differences(
     saved: DeckProfile, proposed: DeckProfile, effective: DeckProfile
 ) -> tuple[SavedDifference, ...]:
     before, fresh, now = (_flat_settings(profile) for profile in (saved, proposed, effective))
+    # Without nominal cards, a profile has none of their settings.
+    values = ((name, before.get(name), fresh.get(name), now.get(name)) for name in {**before, **now})
     return tuple(
-        SavedDifference(name, before[name], fresh[name], now[name])
-        for name in before
-        if before[name] != fresh[name] or before[name] != now[name]
+        SavedDifference(name, saved_value, proposed_value, effective_value)
+        for name, saved_value, proposed_value, effective_value in values
+        if saved_value != proposed_value or saved_value != effective_value
     )
 
 
@@ -474,9 +477,12 @@ def build_representative_examples(
                 record.fields.get(profile.fields.meaning_field, ""),
                 profile.fields.meaning_field,
             )
+        status: SetupStatus
         result = parse_principal_parts(record, profile)
-        if isinstance(result, PrincipalPartParseSuccess):
-            status: SetupStatus = "success"
+        if (nominal := _nominal_reading(record, profile)) is not None:
+            status, message = nominal
+        elif isinstance(result, PrincipalPartParseSuccess):
+            status = "success"
             unresolved = tuple(part.role for part in result.value.parts if part.unresolved)
             omitted = result.value.omitted_roles
             message = "Extraction matched the confirmed positional layout; linguistic claims are unverified."
@@ -503,6 +509,24 @@ def build_representative_examples(
     return tuple(examples)
 
 
+def _nominal_reading(record: CanonicalSourceRecord, profile: DeckProfile) -> tuple[SetupStatus, str] | None:
+    """How a note that is not routed to the verbs is read; nothing for a verb."""
+    if profile.nominal is None:
+        return None
+    evidence = route(record, profile.nominal)
+    if evidence.word_class == "verb":
+        return None
+    basis = safe_source_value(evidence.basis, "word class", limit=512)
+    if evidence.word_class is None:
+        return "ambiguous", f"No cards ({evidence.code}): {basis}."
+    raw = record.fields.get(profile.fields.principal_parts_field, "")
+    try:
+        entry = read_nominal_entry(raw, evidence.word_class, profile.principal_parts)
+    except RefusedEntry as refused:
+        return "unsupported", f"No cards ({refused.code}): the entry cannot be read as {evidence.word_class}."
+    return "success", f"Read as {evidence.word_class} by {basis}, with the roles {', '.join(entry.by_role)}."
+
+
 def profile_source_issues(
     profile: DeckProfile,
     inspection: SourceInspection,
@@ -526,7 +550,18 @@ def profile_source_issues(
             issues.append(f"configured {label} field is missing from the source")
     if profile.fields.meaning_field is not None and profile.fields.meaning_field not in available_fields:
         issues.append("configured optional meaning field is missing from the source")
+    class_field = None if profile.nominal is None else profile.nominal.class_source.field
+    if class_field is not None and class_field not in available_fields:
+        issues.append(
+            "configured word-class field for nominal cards is missing from the source; "
+            "choose another with --word-class-field or turn nominal cards off with --no-nominal"
+        )
 
+    if profile.nominal is not None and class_field is None and any(r.source_kind == "csv" for r in records):
+        issues.append(
+            "a CSV source has no tags to name the word class; "
+            "choose a field with --word-class-field or turn nominal cards off with --no-nominal"
+        )
     if profile.source_identity.strategy == "note_guid":
         if any(record.source_kind not in {"apkg", "colpkg"} for record in records):
             issues.append("note_guid source identity is only valid for Anki package input")

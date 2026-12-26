@@ -28,6 +28,8 @@
 │    --meaning-back                   <str>   Meaning on card backs, for this run: inline or disclosure; the CSV does  │
 │                                             not install the backs                                                    │
 │    --recipe                         <str>   Explicit confirmed recipe override; repeatable                           │
+│    --nominal-recipe                 <str>   Limit noun and adjective cards of this run to nominal_completion or      │
+│                                             nominal_recognition; repeatable                                          │
 │    --approve-reuse                  <str>   Approve ID reuse as ROW=SOURCE_ID for an ID-less CSV; repeatable         │
 │    --approve-allocation             <int>   Approve new manifest identity allocation for a zero-based CSV row;       │
 │                                             repeatable                                                               │

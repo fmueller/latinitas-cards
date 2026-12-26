@@ -17,6 +17,7 @@ from .destination_state import (
     save_state,
 )
 from .managed_plans import verify_approval
+from .nominal_cards import NOMINAL_LAYOUT
 from .preview_export import serialize_anki_csv
 
 
@@ -74,7 +75,12 @@ def emit_updates(
     state = load_state(state_path)
     verify_approval(plan, approval, snapshot, state)
     profile = plan["effective_profile"]
-    if profile.get("generated_note_type") != note_type or profile.get("target_deck") != deck:
+    settings = profile
+    if snapshot.payload["schema"]["version"] == NOMINAL_LAYOUT:
+        settings = profile.get("nominal")
+        if not settings:
+            raise ReconciliationRequired("the approved effective profile has no nominal settings")
+    if settings.get("generated_note_type") != note_type or profile.get("target_deck") != deck:
         raise ReconciliationRequired("import mapping differs from approved effective profile; renew approval")
     _text(recovery)
     if output.resolve() in (state_path.resolve(), backup_path.resolve()):

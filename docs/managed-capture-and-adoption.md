@@ -242,8 +242,9 @@ closed backup and adopt it into a **new** journal file with the same ownership r
 Changing a front, field, template name or ordinal is not a presentation change.
 
 `managed capture` prints the name of the captured backs on stderr for the principal-part
-note type: `inline-1`, `disclosure-de-1`, `disclosure-en-1`, or `custom` if the ten backs
-are not exactly one published set. Content updates work with all of them. If the backs are
+note type and the [note type of nouns and adjectives](nominal-cards.md): `inline-1`,
+`disclosure-de-1`, `disclosure-en-1`, or `custom` if the ten or 19 backs are not exactly one
+published set. Content updates work with all of them. If the backs are
 not the set that `presentation.meaning_back` in the plan's `effective_profile` asks for, the
 plan contains a `card_backs` entry with the captured and the wanted set, and `managed plan`
 says so on stderr. Custom backs always count as a difference, because their content cannot

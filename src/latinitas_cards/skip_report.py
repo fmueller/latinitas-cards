@@ -27,19 +27,22 @@ from .generation import (
     entry_refusals,
     generate_learning_object_notes,
     has_confirmed_tag,
+    nominal_reading,
     profile_digest,
     tag_refusal,
 )
+from .html_text import source_html_to_text
+from .nominal_forms import ClassEvidence, route
 from .preview_export import PrincipalPartExportResult, protected_files
 from .principal_parts import (
     PrincipalPartParseFailure,
     PrincipalPartParseResult,
-    PrincipalPartParseSuccess,
     refused_text,
 )
 from .profile import DeckProfile
 from .profile_setup import safe_source_value
 from .review_adapters import principal_assessments, principal_review
+from .source_extraction import SourceExtraction
 from .sources import CanonicalSourceRecord, read_source_records
 from .usage_notes import POET_RULE
 
@@ -122,7 +125,7 @@ class SkipReport:
             "profile_digest": profile_digest(self.profile),
             "scope": {
                 "include_source_tag": self.profile.include_source_tag,
-                "nominal": False,
+                "nominal": self.profile.nominal is not None,
                 "meaning": _SCOPE_MEANING,
             },
             "compared_with": {
@@ -153,6 +156,7 @@ class SkipReport:
             f"Skip report ({_FORMAT} v{_VERSION})",
             f"{totals['notes_read']} notes read: {totals['in_scope']} in scope, {totals['out_of_scope']} out of scope",
             f"In scope: {totals['productive']} productive, {totals['fully_skipped']} fully skipped",
+            *self._class_lines(),
             f"Source tag: {'none' if tag is None else _in_full(tag, 'tag')} ({_SCOPE_MEANING})",
             "Fully skipped by primary code:",
             *(f"  {code}: {count}" for code, count in totals["by_primary_code"].items()),
@@ -161,6 +165,17 @@ class SkipReport:
             f"Compared with the released v0.4.0 baseline: {_NOT_EVALUABLE}",
         ]
         return "\n".join(lines)
+
+    def _class_lines(self) -> list[str]:
+        """The outcomes per word class, if the profile tells the classes apart."""
+        if self.profile.nominal is None:
+            return []
+        counts = Counter((row.word_class["value"], row.outcome) for row in self.rows)
+        classes = (("Verbs", "verb"), ("Nouns", "noun"), ("Adjectives", "adjective"), ("Without a word class", None))
+        return [
+            f"  {name}: {counts[value, 'productive']} productive, {counts[value, 'fully_skipped']} fully skipped"
+            for name, value in classes
+        ]
 
     def to_table(self) -> str:
         """The totals and every row in full, safe for a terminal.
@@ -208,7 +223,7 @@ def build_skip_report(result: PrincipalPartExportResult, recipes: Sequence[str] 
     for skip in result.generation.skips:
         skips[skip.source_location].append(skip)
     identities = {skip.source_location: skip.source_identity for skip in result.generation.skips} | {
-        note.provenance.location: note.provenance.source_identity for note in result.generation.notes
+        note.provenance.location: note.provenance.source_identity for note in result.generation.all_notes
     }
     cards = _cards(result.generation)
     earlier = _cards(_without_new_parsing(result, records, profile, identities))
@@ -227,7 +242,7 @@ def build_skip_report(result: PrincipalPartExportResult, recipes: Sequence[str] 
                 scope_pending=result.scope_pending,
             )
         )
-    notes = {note.latinitas_id: note.provenance.source_identity or "" for note in result.generation.notes}
+    notes = {note.latinitas_id: note.provenance.source_identity or "" for note in result.generation.all_notes}
     return SkipReport(
         profile=profile,
         rows=tuple(rows),
@@ -257,7 +272,7 @@ def write_report_csv(report: SkipReport, target: Path, result: PrincipalPartExpo
 
 def _cards(generation: LearningObjectGenerationResult) -> dict[str, int]:
     """The number of eligible cards of every generated note, by location."""
-    return {note.provenance.location: len(note.card_keys) for note in generation.notes}
+    return {note.provenance.location: len(note.card_keys) for note in generation.all_notes}
 
 
 def _row(
@@ -282,9 +297,10 @@ def _row(
 
     if record.note_type is not None and record.note_type != profile.note_type:
         return not_compared(lexical, "out_of_scope", None, "another note type")
-    parsed, refusals = entry_refusals(record, profile, None)
-    lemma = lexical if isinstance(parsed, PrincipalPartParseFailure) else parsed.value.lexical_entry
-    if not has_confirmed_tag(record, profile):
+    evidence = None if profile.nominal is None else route(record, profile.nominal)
+    reading = _read(record, profile, evidence)
+    lemma = reading.lemma
+    if (evidence is None or evidence.word_class == "verb") and not has_confirmed_tag(record, profile):
         return not_compared(lemma, "out_of_scope", None, f"no source tag {profile.include_source_tag}")
     if scope_pending:
         return not_compared(lemma, "fully_skipped", "source_scope_unconfirmed", None)
@@ -295,14 +311,16 @@ def _row(
     if cards is None:
         # Generation stops at its first reason, but the report names every one.
         invalid_tag = tag_refusal(record, None)
-        codes |= {skip.code: skip.roles for skip in (*refusals, invalid_tag) if skip is not None}
+        codes |= {skip.code: skip.roles for skip in (*reading.refusals, invalid_tag) if skip is not None}
     explained = {role for roles in codes.values() for role in roles}
-    if cards == 0 and isinstance(parsed, PrincipalPartParseSuccess) and set(parsed.value.semantic_roles) - explained:
+    if cards == 0 and set(reading.roles) - explained:
         # A role without a reason of its own has a form, but no selected recipe makes a card from it.
         codes["no_selected_recipe"] = ()
     ordered = sorted(codes, key=_rank)
     primary = None if cards else ordered.pop(0)
     tag = profile.include_source_tag
+    if evidence is None:
+        evidence = ClassEvidence("profile without a source tag" if tag is None else f"source tag {tag}", "verb")
     return SkipRow(
         source_note=identity,
         location=location,
@@ -310,11 +328,38 @@ def _row(
         outcome="productive" if cards else "fully_skipped",
         primary_code=primary,
         related=tuple({"code": code, **({"roles": codes[code]} if codes[code] else {})} for code in ordered),
-        fragments=_fragments(parsed, profile),
-        word_class={"value": "verb", "basis": "profile without a source tag" if tag is None else f"source tag {tag}"},
+        fragments=reading.fragments,
+        word_class={"value": evidence.word_class, "basis": evidence.basis},
         cards=cards or 0,
         comparison=_compared(bool(cards), had_cards),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class _Reading:
+    """What the report says about the text of one note; without ``roles``, the entry was refused."""
+
+    lemma: str
+    refusals: tuple[GenerationSkip, ...]
+    fragments: tuple[Mapping[str, object], ...]
+    roles: tuple[str, ...] = ()
+
+
+def _read(record: CanonicalSourceRecord, profile: DeckProfile, evidence: ClassEvidence | None) -> _Reading:
+    lexical = record.fields.get(profile.fields.lexical_entry_field, "")
+    if evidence is None or evidence.word_class == "verb":
+        parsed, refusals = entry_refusals(record, profile, None)
+        fragments = _fragments(parsed, profile)
+        if isinstance(parsed, PrincipalPartParseFailure):
+            return _Reading(lexical, refusals, fragments)
+        return _Reading(parsed.value.lexical_entry, refusals, fragments, parsed.value.semantic_roles)
+    # The lexical field of these notes is shown, but nothing is read from it.
+    lemma = source_html_to_text(lexical)
+    entry = nominal_reading(record, profile, evidence, None)
+    if isinstance(entry, GenerationSkip):
+        refused = _refused(profile.fields.principal_parts_field, entry.fragment)
+        return _Reading(lemma, (entry,), refused)
+    return _Reading(lemma, (), _separated(entry.evidence, profile), tuple(entry.by_role))
 
 
 def _rank(code: str) -> int:
@@ -326,12 +371,17 @@ def _rank(code: str) -> int:
 def _fragments(parsed: PrincipalPartParseResult, profile: DeckProfile) -> tuple[Mapping[str, object], ...]:
     names = {"lexical": profile.fields.lexical_entry_field, "principal_parts": profile.fields.principal_parts_field}
     if isinstance(parsed, PrincipalPartParseFailure):
-        text = refused_text(parsed, profile.principal_parts)
-        if not text:
-            return ()
-        return ({"field": names[parsed.field or "principal_parts"], "position": None, "text": text, "rule": None},)
-    evidence = parsed.value.evidence
-    if evidence is None or not evidence.hints:
+        return _refused(names[parsed.field or "principal_parts"], refused_text(parsed, profile.principal_parts))
+    return () if parsed.value.evidence is None else _separated(parsed.value.evidence, profile)
+
+
+def _refused(field: str, text: str | None) -> tuple[Mapping[str, object], ...]:
+    return ({"field": field, "position": None, "text": text, "rule": None},) if text else ()
+
+
+def _separated(evidence: SourceExtraction, profile: DeckProfile) -> tuple[Mapping[str, object], ...]:
+    names = {"lexical": profile.fields.lexical_entry_field, "principal_parts": profile.fields.principal_parts_field}
+    if not evidence.hints:
         return ()
     # Usage-note rules come last, one per hint. Without them, the poet. line is the only hint.
     separated = profile.principal_parts.usage_notes is not None

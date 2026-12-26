@@ -21,6 +21,7 @@ from ..destination_state import (
 from ..managed_application import emit_updates, observe_updates
 from ..managed_layouts import captured_backs
 from ..managed_plans import approve_plan, compose_plan
+from ..nominal_cards import NOMINAL_LAYOUT
 from ..profile_setup import encode_unsafe_controls
 
 app = typer.Typer(help="Review managed plans, emit approved CSV, and reconcile offline GUI import results.")
@@ -99,11 +100,12 @@ def review_plan(request: InputPath) -> None:
         typer.echo(json.dumps(result))
         if "card_backs" in result:
             captured, wanted = result["card_backs"]["captured"], result["card_backs"]["profile"]
+            nominal = result["binding"]["schema"]["version"] == NOMINAL_LAYOUT
+            count, guide = ("19", "docs/nominal-cards.md") if nominal else ("ten", "docs/reference-note-type.md")
             unknown = ", which cannot be compared" if captured == "custom" else ""
             typer.echo(
                 f"Card backs: {captured}{unknown}; the profile asks for {wanted}. Content updates still work. "
-                "To change the backs, finish this plan first, then replace all ten in Anki by hand "
-                "(docs/reference-note-type.md).",
+                f"To change the backs, finish this plan first, then replace all {count} in Anki by hand ({guide}).",
                 err=True,
             )
     except (OSError, ValueError, KeyError, TypeError) as exc:

@@ -16,9 +16,19 @@ from .corpus_notes import (
     CORPUS_TEMPLATES,
 )
 from .form_parsing import PARSING_BACK, PARSING_FIELDS, PARSING_FRONT, PARSING_SLOT
+from .nominal_cards import (
+    NOMINAL_COLUMNS,
+    NOMINAL_FIELDS,
+    NOMINAL_LAYOUT,
+    NOMINAL_REGISTRY,
+    NOMINAL_REGISTRY_DIGEST,
+    NOMINAL_REGISTRY_VERSION,
+)
 from .notes import CSV_EXPORT_FIELD_NAMES, NOTE_SCHEMA_VERSION
 from .phrase_recipes import PHRASE_LAYOUT, PHRASE_LAYOUT_FIELDS, PHRASE_SCHEMA_VERSION
 from .reference_templates import (
+    NOMINAL_BACK_VARIANTS,
+    NOMINAL_CARD_TEMPLATES,
     REFERENCE_BACK_VARIANTS,
     REFERENCE_CARD_CSS,
     REFERENCE_CARD_TEMPLATES,
@@ -94,6 +104,16 @@ def known_layouts() -> tuple[ManagedLayout, ...]:
             CORPUS_CARD_CSS,
             CORPUS_CONTENT_FIELDS,
         ),
+        ManagedLayout(
+            NOMINAL_LAYOUT,
+            NOMINAL_FIELDS,
+            NOMINAL_COLUMNS,
+            NOMINAL_REGISTRY,
+            tuple((t.front, t.back) for t in NOMINAL_CARD_TEMPLATES),
+            NOMINAL_REGISTRY_VERSION,
+            NOMINAL_REGISTRY_DIGEST,
+            content_fields=frozenset(("Lemma", "Dictionary Form", "Word Class", "Meaning", "Generator", "Profile")),
+        ),
     )
 
 
@@ -112,11 +132,12 @@ def layout_fields(fields: object) -> ManagedLayout:
 
 
 def captured_backs(schema: Mapping[str, Any]) -> str | None:
-    """Name the published backs a captured layout has, or "custom"; only layout 3 has variants."""
-    if schema["version"] != NOTE_SCHEMA_VERSION:
+    """Name the published backs a captured layout has, or "custom"; other layouts have no variants."""
+    published = {NOTE_SCHEMA_VERSION: REFERENCE_BACK_VARIANTS, NOMINAL_LAYOUT: NOMINAL_BACK_VARIANTS}
+    if (variants := published.get(schema["version"])) is None:
         return None
     captured = [template["back_digest"] for template in schema["templates"]]
-    for name, backs in REFERENCE_BACK_VARIANTS.items():
+    for name, backs in variants.items():
         if captured == [hashlib.sha256(back.encode()).hexdigest() for back in backs]:
             return name
     return "custom"

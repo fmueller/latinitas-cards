@@ -15,6 +15,7 @@ from functools import lru_cache
 from itertools import product
 from typing import Literal
 
+from .nominal_forms import NominalEntry, RefusedEntry, class_of, read_nominal_entry
 from .principal_parts import LONE_DASH, ParsedPrincipalParts, PrincipalPartParseSuccess, parse_principal_part_value
 from .profile import (
     DEFAULT_GENERATED_NOTE_TYPE,
@@ -34,7 +35,8 @@ type ReviewStatus = Literal["accepted", "withheld"]
 # keep their single fingerprint, because a phrase exercise contains those of its input claims.
 ROLE_CLAIM_VERSION = "principal-parts/v1"
 VERB_CLASS_CLAIM_VERSION = "verb-class/v1"
-DECK_CLAIM_VERSIONS = frozenset({ROLE_CLAIM_VERSION, VERB_CLASS_CLAIM_VERSION})
+NOMINAL_CLAIM_VERSION = "nominal-parts/v1"
+DECK_CLAIM_VERSIONS = frozenset({ROLE_CLAIM_VERSION, VERB_CLASS_CLAIM_VERSION, NOMINAL_CLAIM_VERSION})
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,9 +121,8 @@ def _json(value: object) -> str:
 @lru_cache(maxsize=256)
 def _profile_json(profile: DeckProfile) -> str:
     parsing = {"usage_notes", "compound_pipes", "deponent_layouts"}
-    return _json(
-        profile.model_dump(mode="json", exclude={"morphology": True, "presentation": True, "principal_parts": parsing})
-    )
+    unrelated = {"morphology": True, "presentation": True, "nominal": True}
+    return _json(profile.model_dump(mode="json", exclude={**unrelated, "principal_parts": parsing}))
 
 
 @lru_cache(maxsize=256)
@@ -204,6 +205,14 @@ def _reading(raw: str, layout: PrincipalPartLayout) -> ParsedPrincipalParts | No
     return result.value if isinstance(result, PrincipalPartParseSuccess) else result.refused_reading
 
 
+@lru_cache(maxsize=256)
+def _nominal_reading(extraction: SourceExtraction, layout: PrincipalPartLayout) -> NominalEntry | None:
+    try:
+        return read_nominal_entry(extraction.raw, class_of(extraction), layout)
+    except RefusedEntry:
+        return None
+
+
 def _baseline_extraction(claim: Claim, layout: PrincipalPartLayout) -> SourceExtraction | _RoleExtraction | None:
     """Read the note as v0.5.0 would with ``layout``, so that a change to another role does not reach this claim."""
     layout = layout.without_new_parsing()
@@ -211,6 +220,11 @@ def _baseline_extraction(claim: Claim, layout: PrincipalPartLayout) -> SourceExt
         return claim.extraction
     raw, role = claim.extraction.raw, _role(claim)
     if claim.profile_version == VERB_CLASS_CLAIM_VERSION:
+        return _RoleExtraction(raw, role, claim.alternatives)
+    if claim.profile_version == NOMINAL_CLAIM_VERSION:
+        entry = _nominal_reading(claim.extraction, layout)
+        if entry is not None and entry.by_role.get(role) == claim.candidate_text:
+            return entry.evidence
         return _RoleExtraction(raw, role, claim.alternatives)
     current, baseline = _reading(raw, claim.profile.principal_parts), _reading(raw, layout)
     if baseline is not None and layout == claim.profile.principal_parts:

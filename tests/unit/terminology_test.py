@@ -5,6 +5,7 @@ from latinitas_cards.terminology import (
     CARD_STRINGS,
     FEATURE_NAMES,
     FEATURE_VALUES,
+    GENDER_NAMES,
     ROLE_LABELS,
     Labels,
     card_text,
@@ -34,6 +35,13 @@ def test_every_terminology_key_has_latin_german_and_english() -> None:
         assert set(labels) == {"la", "de", "en"}, name
         assert all(text.strip() for text in labels.values()), name
     assert set(FEATURE_VALUES) | {"lemma"} == set(FEATURE_NAMES)
+
+
+def test_german_gender_names_and_adjective_labels_are_not_mixed_up() -> None:
+    names = {gender: labels["de"] for gender, labels in GENDER_NAMES.items()}
+    assert names == {"m.": "Maskulinum", "f.": "Femininum", "n.": "Neutrum", "c.": "Genus commune (m./f.)"}
+    roles = ("masculine", "feminine", "neuter", "masculine_feminine")
+    assert [role_label(role, USER, "de") for role in roles] == ["maskulin", "feminin", "neutrum", "maskulin/feminin"]
 
 
 def test_degree_and_verbform_are_controlled_in_all_three_languages() -> None:

@@ -15,6 +15,13 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from .cards import TEMPLATE_REGISTRY, TEMPLATE_REGISTRY_DIGEST, TEMPLATE_REGISTRY_VERSION, CardSlot
+from .nominal_cards import (
+    NOMINAL_FIELDS,
+    NOMINAL_LAYOUT,
+    NOMINAL_REGISTRY,
+    NOMINAL_REGISTRY_DIGEST,
+    NOMINAL_REGISTRY_VERSION,
+)
 from .notes import AUTHORITATIVE_NOTE_FIELDS, NOTE_SCHEMA_VERSION
 from .terminology import CardLanguage, card_language
 
@@ -38,11 +45,11 @@ def _front(slot: CardSlot) -> str:
     return f"{{{{#{slot.enabled_field}}}}}{{{{{slot.prompt_field}}}}}{{{{/{slot.enabled_field}}}}}"
 
 
-def _back(slot: CardSlot) -> str:
+def _back(slot: CardSlot, forms_field: str = "Principal Parts") -> str:
     return (
         f"{{{{#{slot.enabled_field}}}}}\n"
         f'<div class="latinitas-answer">{{{{{slot.answer_field}}}}}</div>\n'
-        '<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}'
+        f'<div class="latinitas-context">{{{{Lemma}}}} &#183; {{{{{forms_field}}}}}'
         "{{#Meaning}} &#183; {{Meaning}}{{/Meaning}}</div>\n"
         '{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}\n'
         f"{{{{/{slot.enabled_field}}}}}"
@@ -65,12 +72,12 @@ DISCLOSURE_SUMMARY_ATTRIBUTES = (
 )
 
 
-def _disclosure_back(slot: CardSlot, language: CardLanguage) -> str:
+def _disclosure_back(slot: CardSlot, language: CardLanguage, forms_field: str = "Principal Parts") -> str:
     label = "Meaning" if language == "en" else "Bedeutung"
     return (
         f"{{{{#{slot.enabled_field}}}}}\n"
         f'<div class="latinitas-answer">{{{{{slot.answer_field}}}}}</div>\n'
-        '<div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>\n'
+        f'<div class="latinitas-context">{{{{Lemma}}}} &#183; {{{{{forms_field}}}}}</div>\n'
         f'{{{{#Meaning}}}}<details class="latinitas-context" lang="{language}">'
         f"<summary {DISCLOSURE_SUMMARY_ATTRIBUTES}>{label}</summary>"
         "<div>{{Meaning}}</div></details>{{/Meaning}}\n"
@@ -89,17 +96,34 @@ REFERENCE_BACK_VARIANTS: Mapping[str, tuple[str, ...]] = MappingProxyType(
 )
 
 
+_NOMINAL_FORMS = "Dictionary Form"
+NOMINAL_CARD_TEMPLATES: tuple[ReferenceCardTemplate, ...] = tuple(
+    ReferenceCardTemplate(slot, _front(slot), _back(slot, _NOMINAL_FORMS)) for slot in NOMINAL_REGISTRY
+)
+#: Published backs of ``nominal-v1`` in registry order, under the same names and rules.
+NOMINAL_BACK_VARIANTS: Mapping[str, tuple[str, ...]] = MappingProxyType(
+    {
+        "inline-1": tuple(template.back for template in NOMINAL_CARD_TEMPLATES),
+        "disclosure-de-1": tuple(_disclosure_back(slot, "de", _NOMINAL_FORMS) for slot in NOMINAL_REGISTRY),
+        "disclosure-en-1": tuple(_disclosure_back(slot, "en", _NOMINAL_FORMS) for slot in NOMINAL_REGISTRY),
+    }
+)
+
+
 def reference_back_variant(meaning_back: str, language_tag: str) -> str:
     """Name the published backs that show the meaning as the profile asks."""
     return f"disclosure-{card_language(language_tag)}-1" if meaning_back == "disclosure" else "inline-1"
 
 
-def manual_back_step(meaning_back: str, language_tag: str) -> str:
+def manual_back_step(meaning_back: str, language_tag: str, *, nominal: bool = False) -> str:
     """The step in Anki that a profile setting cannot do, to append to a printed value."""
     if meaning_back == "inline":
         return ""
     variant = reference_back_variant(meaning_back, language_tag)
-    return f"; replace the ten card backs in Anki by hand with {variant} (docs/reference-note-type.md)"
+    backs, guide = "ten card backs", "docs/reference-note-type.md"
+    if nominal:
+        backs, guide = "ten verb and 19 nominal card backs", f"{guide}, docs/nominal-cards.md"
+    return f"; replace the {backs} in Anki by hand with {variant} ({guide})"
 
 
 REFERENCE_STYLE_VERSION = 4
@@ -191,6 +215,53 @@ REFERENCE_CARD_CSS = """\
 """
 
 
+def _template_blocks(templates: tuple[ReferenceCardTemplate, ...]) -> list[str]:
+    lines = []
+    for template in templates:
+        slot = template.slot
+        lines += [
+            f"#### `{slot.template_name}` &#8212; ordinal {slot.ordinal} &#8212; `{slot.semantic_key}`",
+            *("", "Front:", "", "```html", template.front, "```"),
+            *("", "Back:", "", "```html", template.back, "```", ""),
+        ]
+    return lines
+
+
+def nominal_setup_markdown() -> str:
+    """Render the copyable setup of the noun and adjective note type for its published guide."""
+
+    def context(variant: str) -> str:
+        # Everything between the answer and the personal notes; it is the same in every back of a set.
+        return "\n".join(NOMINAL_BACK_VARIANTS[variant][0].split("\n")[2:-2])
+
+    lines = [
+        f"Setup of layout `{NOMINAL_LAYOUT}`, template registry `v{NOMINAL_REGISTRY_VERSION}` "
+        f"(digest `{NOMINAL_REGISTRY_DIGEST}`).",
+        "This block is generated; a test fails if this copy drifts. Do not edit it by hand.",
+        "",
+        f"### Fields ({len(NOMINAL_FIELDS)}, exact order)",
+        "",
+        "```text",
+        *NOMINAL_FIELDS,
+        "```",
+        "",
+        f"### Card templates ({len(NOMINAL_CARD_TEMPLATES)}, exact order)",
+        "",
+        *_template_blocks(NOMINAL_CARD_TEMPLATES),
+        "### Backs that hide the meaning",
+        "",
+        "The backs above are the set `inline-1`. For another set, replace these lines in all",
+        f"{len(NOMINAL_CARD_TEMPLATES)} backs and change nothing else:",
+        "",
+        "```html",
+        context("inline-1"),
+        "```",
+    ]
+    for variant, label in (("disclosure-de-1", "German label"), ("disclosure-en-1", "English label")):
+        lines += ["", f"`{variant}`, {label}:", "", "```html", context(variant), "```"]
+    return "\n".join(lines)
+
+
 def reference_setup_markdown() -> str:
     """Render the copyable reference setup block for the published docs."""
 
@@ -226,26 +297,7 @@ def reference_setup_markdown() -> str:
         "optional `Meaning`), and the note-level, user-owned `Personal Notes`.",
         "",
     ]
-    for template in REFERENCE_CARD_TEMPLATES:
-        slot = template.slot
-        lines.extend(
-            [
-                f"#### `{slot.template_name}` &#8212; ordinal {slot.ordinal} &#8212; `{slot.semantic_key}`",
-                "",
-                "Front:",
-                "",
-                "```html",
-                template.front,
-                "```",
-                "",
-                "Back:",
-                "",
-                "```html",
-                template.back,
-                "```",
-                "",
-            ]
-        )
+    lines.extend(_template_blocks(REFERENCE_CARD_TEMPLATES))
     lines.extend(
         [
             "### Shared styling (paste once into the note type's Styling)",
@@ -270,12 +322,15 @@ def reference_setup_markdown() -> str:
 
 __all__ = [
     "DISCLOSURE_SUMMARY_ATTRIBUTES",
+    "NOMINAL_BACK_VARIANTS",
+    "NOMINAL_CARD_TEMPLATES",
     "REFERENCE_BACK_VARIANTS",
     "REFERENCE_CARD_CSS",
     "REFERENCE_CARD_TEMPLATES",
     "REFERENCE_NOTE_TYPE_FIELDS",
     "ReferenceCardTemplate",
     "manual_back_step",
+    "nominal_setup_markdown",
     "reference_back_variant",
     "reference_setup_markdown",
 ]

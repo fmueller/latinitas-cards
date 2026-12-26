@@ -238,6 +238,23 @@ decision file gets the same check. Interactive setup asks about a setting only i
 contains such text. The [parser guide](https://github.com/fmueller/latinitas-cards/blob/main/docs/principal-part-parsing.md)
 has the exact rules.
 
+A deck that also holds nouns and adjectives can make cards for them in the same run. Name the source
+tags of each word class, or the field that holds it:
+
+```bash
+latinitas-cards setup --input deck.apkg --profile profile.json --reconfigure \
+  --noun-tag Substantiv --adjective-tag Adjektiv --verb-tag Verb
+latinitas-cards generate --input deck.apkg --profile profile.json --output verbs.csv \
+  --approve-fresh-nominal-import
+```
+
+If you never exported verbs from this deck, also add `--approve-fresh-import` for a package or
+`--approve-scope` for a CSV file. `generate` writes the new cards to `verbs.nominal.csv` for a note type of
+their own. Rows of verbs with a word class do not change, but notes without one are skipped, also verbs.
+Entries must spell out every form. The
+[guide to noun and adjective cards](https://github.com/fmueller/latinitas-cards/blob/main/docs/nominal-cards.md) has the
+rules, the card counts and the note type to create in Anki.
+
 Generation also requires plausible verb endings for the lemma and the configured
 infinitive, present first-person and perfect first-person roles. Non-verb entries
 are withheld as `not_a_verb_entry`; matching the role count alone is not enough.
@@ -498,6 +515,7 @@ re-extraction preserves keys and skip decisions and reports new/changed/missing 
 - [Authored note JSONL import format](https://github.com/fmueller/latinitas-cards/blob/main/docs/authored-note-import.md)
 - [Stable generated-note identity](https://github.com/fmueller/latinitas-cards/blob/main/docs/stable-generated-note-identity.md)
 - [Principal-part parser support matrix](https://github.com/fmueller/latinitas-cards/blob/main/docs/principal-part-parsing.md)
+- [Noun and adjective cards](https://github.com/fmueller/latinitas-cards/blob/main/docs/nominal-cards.md)
 - [Sanitized representative-deck validation](https://github.com/fmueller/latinitas-cards/blob/main/docs/representative-deck-validation.md)
 - [Deterministic CSV export and Anki import](https://github.com/fmueller/latinitas-cards/blob/main/docs/deterministic-csv-export.md)
 - [Reference note type and safe import](https://github.com/fmueller/latinitas-cards/blob/main/docs/reference-note-type.md)

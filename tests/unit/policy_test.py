@@ -79,4 +79,5 @@ def test_policy_stays_outside_claim_and_profile_contracts() -> None:
         "selected_recipes",
         "morphology",
         "presentation",
+        "nominal",
     }

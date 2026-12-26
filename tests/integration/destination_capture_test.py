@@ -117,8 +117,10 @@ def capture(backup: tuple[Path, Path, str], *extra: str) -> Any:
     return CliRunner().invoke(app, ["managed", "capture", str(path), "--selection", str(request), *extra])
 
 
-@pytest.mark.parametrize("version", ["phrase-v1", "parsing-v1"])
-def test_capture_known_appended_and_parsing_layouts(backup: tuple[Path, Path, str], version: str) -> None:
+@pytest.mark.parametrize(
+    ("version", "backs"), [("phrase-v1", ""), ("parsing-v1", ""), ("nominal-v1", "Card backs: inline-1\n")]
+)
+def test_capture_known_appended_and_parsing_layouts(backup: tuple[Path, Path, str], version: str, backs: str) -> None:
     from latinitas_cards.managed_layouts import layout_version
 
     path, _, _ = backup
@@ -152,8 +154,8 @@ def test_capture_known_appended_and_parsing_layouts(backup: tuple[Path, Path, st
             db.execute("DELETE FROM cards WHERE id != (SELECT MIN(id) FROM cards)")
     result = capture(backup, "--closed-backup", "--interval-confirmed")
     assert result.exit_code == 0, result.output
-    # These layouts have one published set of backs, so there is no name to report.
-    assert result.stderr == ""
+    # A layout with one published set of backs has no name to report.
+    assert result.stderr == backs
     data = json.loads(result.stdout)
     assert data["schema"] == schema_contract("10", version)
     assert data["notes"][0]["guid"] == "native-guid"

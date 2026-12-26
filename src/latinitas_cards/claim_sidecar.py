@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .annotation_sidecar import Layer
 from .claim_review import (
+    NOMINAL_CLAIM_VERSION,
     ROLE_CLAIM_VERSION,
     VERB_CLASS_CLAIM_VERSION,
     Claim,
@@ -574,7 +575,7 @@ def record_batch(
                 claim = authored_claim(bound.claim, item.value, item.evidence, item.selected_sense)
                 # Role labels are canonical slots, never free-text identity changes.
                 if (
-                    base.claim.profile_version == ROLE_CLAIM_VERSION
+                    base.claim.profile_version in {ROLE_CLAIM_VERSION, NOMINAL_CLAIM_VERSION}
                     and claim.kind == "label"
                     and claim.value != base.feature
                 ):

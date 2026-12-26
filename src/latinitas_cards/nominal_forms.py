@@ -1,0 +1,226 @@
+"""Route source notes by configured class evidence and read noun and adjective entries.
+
+The form of a word never decides its class. An entry gives only the forms it spells out: a missing
+or abbreviated form refuses the whole note, because completing it would invent a form.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Literal
+
+from .principal_parts import normalize_principal_part_for_comparison
+from .profile import NominalSettings, PrincipalPartLayout
+from .source_extraction import SourceExtraction
+from .sources import CanonicalSourceRecord
+from .usage_notes import RefusedText, SourceText, is_word, read_nominal_forms, refused_pipe, touches_letter
+
+type NominalClass = Literal["noun", "adjective"]
+type WordClass = Literal["noun", "adjective", "verb"]
+type RoutingCode = Literal["word_class_missing", "word_class_conflict"]
+
+NOMINAL_ROLES = (
+    "nominative_singular",
+    "genitive_singular",
+    "gender",
+    "nominative_plural",
+    "genitive_plural",
+    "masculine",
+    "feminine",
+    "neuter",
+    "masculine_feminine",
+    "all_genders",
+)
+
+_RULES = "nominal-forms/1"
+_PLURAL_ONLY = re.compile(r"\(\s*Pl\.\s*\)")
+_GENITIVE_PLURAL = re.compile(r"\(\s*Gen\.\s*Pl\.\s+(?P<word>[^\s(),]+)\s*\)")
+_GENDER = re.compile(r"(?:(?P<form>.*) )?(?P<gender>[mfnc]\.)")
+_BARE_ENDINGS = frozenset(
+    ("ae", "i", "is", "us", "ei", "um", "arum", "orum", "ium", "uum", "erum", "a", "e")
+    + ("oris", "onis", "inis", "eris", "etis", "atis", "itis", "utis", "tis")
+)
+
+
+class RefusedEntry(ValueError):
+    """The entry fits no approved row; ``fragment`` is the text that the refusal is about."""
+
+    def __init__(self, code: str, fragment: str) -> None:
+        super().__init__(code)
+        self.code = code
+        self.fragment = fragment
+
+
+@dataclass(frozen=True, slots=True)
+class ClassEvidence:
+    """The word class of one source note, or why it has none, with the evidence in words."""
+
+    basis: str
+    word_class: WordClass | None = None
+    code: RoutingCode | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class NominalEntry:
+    """The roles of one entry in reading order; every form is spelled out in the source."""
+
+    word_class: NominalClass
+    by_role: Mapping[str, str]
+    evidence: SourceExtraction
+
+    @property
+    def lemma(self) -> str:
+        return next(iter(self.by_role.values()))
+
+    def dictionary_form(self, shown: Mapping[str, str]) -> str:
+        """The entry as a dictionary writes it, with ``shown`` in place of each role's text."""
+        if self.word_class == "adjective":
+            return ", ".join(shown[role] for role in self.by_role)
+        first, second = tuple(self.by_role)[:2]
+        text = f"{shown[first]}, {shown[second]} {shown['gender']}"
+        if first == "nominative_plural":
+            return f"{text} (Pl.)"
+        return f"{text} (Gen. Pl. {shown['genitive_plural']})" if "genitive_plural" in self.by_role else text
+
+
+def route(record: CanonicalSourceRecord, settings: NominalSettings) -> ClassEvidence:
+    """Decide the word class from the configured tags or field only."""
+    source = settings.class_source
+    lists: tuple[tuple[WordClass, tuple[str, ...]], ...] = (
+        ("noun", source.noun),
+        ("adjective", source.adjective),
+        ("verb", source.verb),
+    )
+    present = record.source_tags if source.field is None else (record.fields.get(source.field, "").strip(),)
+    matches = [(name, value) for name, values in lists for value in values if value in present]
+    if not matches:
+        return ClassEvidence(
+            "no configured class tag" if source.field is None else f"no configured class value in field {source.field}",
+            code="word_class_missing",
+        )
+    named = ", ".join(value for _, value in matches)
+    place = f"source tag{'s' * (len(matches) > 1)}" if source.field is None else f"field {source.field}:"
+    basis = f"{place} {named}"
+    if len({name for name, _ in matches}) > 1:
+        return ClassEvidence(basis, code="word_class_conflict")
+    return ClassEvidence(basis, matches[0][0])
+
+
+def read_nominal_entry(raw: str, word_class: NominalClass, layout: PrincipalPartLayout) -> NominalEntry:
+    """Read one principal-parts field as a noun or an adjective, or raise ``RefusedEntry``."""
+    whole = text = SourceText.read(raw)
+    if not whole.text:
+        raise RefusedEntry("missing_principal_parts", "")
+    plural_only = False
+    genitive_plural: str | None = None
+    if word_class == "noun":
+        text, found = _set_aside(text, _PLURAL_ONLY)
+        plural_only = found is not None
+        text, found = _set_aside(text, _GENITIVE_PLURAL)
+        genitive_plural = None if found is None else found["word"]
+    separate = layout.usage_notes is not None
+    try:
+        pieces = read_nominal_forms(text, usage_notes=separate, compound_pipes=layout.compound_pipes)
+    except RefusedText as refused:
+        if separate:
+            raise RefusedEntry(refused.code, refused.fragment) from refused
+        raise RefusedEntry("nominal_form_mismatch", whole.text) from refused
+    forms = [piece.text for piece in pieces]
+    gender: str | None = None
+    if word_class == "noun" and (ending := _GENDER.fullmatch(forms[-1])) is not None:
+        gender = ending["gender"]
+        forms[-1] = ending["form"] or ""
+    spelled = forms if genitive_plural is None else [*forms, genitive_plural]
+    _refuse_abbreviations(spelled)
+    for form in spelled:
+        if layout.compound_pipes and refused_pipe(form):
+            raise RefusedEntry("ambiguous_pipe", form)
+        if not is_word(form) or ("|" in form and not layout.compound_pipes):
+            raise RefusedEntry("nominal_form_mismatch", whole.text)
+    roles = _adjective_roles(forms) if word_class == "adjective" else _noun_roles(forms, plural_only)
+    if roles is None:
+        ambiguous = word_class == "adjective" and len(forms) in (2, 3)
+        raise RefusedEntry("ambiguous_termination" if ambiguous else "nominal_form_mismatch", whole.text)
+    by_role = dict(zip(roles, forms, strict=True))
+    if word_class == "noun":
+        if gender is None or (
+            genitive_plural is not None and (plural_only or not _comparable(genitive_plural).endswith("um"))
+        ):
+            raise RefusedEntry("nominal_form_mismatch", whole.text)
+        by_role["gender"] = gender
+        if genitive_plural is not None:
+            by_role["genitive_plural"] = genitive_plural
+    separated = sorted((item for piece in pieces for item in piece.separated), key=lambda i: (i.position, i.offset))
+    evidence = SourceExtraction(
+        raw,
+        tuple(by_role),
+        "supported",
+        tuple((form,) for form in by_role.values()),
+        tuple(item.hint for item in separated),
+        (f"{_RULES}:{word_class}", *(item.rule for item in separated)),
+    )
+    return NominalEntry(word_class, by_role, evidence)
+
+
+def class_of(evidence: SourceExtraction) -> NominalClass:
+    """The word class under which an entry was read."""
+    return "noun" if evidence.rules[0] == f"{_RULES}:noun" else "adjective"
+
+
+def _set_aside(text: SourceText, mark: re.Pattern[str]) -> tuple[SourceText, re.Match[str] | None]:
+    """Remove the first such note; a second one, or one that touches a letter, is left to be refused."""
+    found = mark.search(text.text)
+    if found is None or touches_letter(text.text, *found.span()):
+        return text, None
+    return text.without(*found.span()), found
+
+
+def _refuse_abbreviations(forms: list[str]) -> None:
+    """Refuse endings without their stem before any other rule about forms."""
+    start = _comparable(forms[0])[:2]
+    for form in (form.split()[0] for form in forms[1:] if form):
+        text = _comparable(form)
+        if text.startswith("-") or not text.startswith(start) or text in _BARE_ENDINGS:
+            raise RefusedEntry("abbreviated_form", form)
+
+
+def _noun_roles(forms: list[str], plural_only: bool) -> tuple[str, ...] | None:
+    if len(forms) != 2 or _comparable(forms[1]).endswith("um") is not plural_only:
+        return None
+    return ("nominative_plural", "genitive_plural") if plural_only else ("nominative_singular", "genitive_singular")
+
+
+def _adjective_roles(forms: list[str]) -> tuple[str, ...] | None:
+    texts = [_comparable(form) for form in forms]
+    if len(texts) == 3:
+        first, second, third = texts
+        if (first.endswith(("us", "er")) and second.endswith("a") and third.endswith("um")) or (
+            first.endswith("er") and second.endswith("is") and third.endswith("e")
+        ):
+            return "masculine", "feminine", "neuter"
+    if len(texts) == 2:
+        first, second = texts
+        if first.endswith("is") and second.endswith("e"):
+            return "masculine_feminine", "neuter"
+        if not first.endswith(("er", "is", "ior")) and first not in ("minor", "plus") and second.endswith("is"):
+            return "all_genders", "genitive_singular"
+    return None
+
+
+def _comparable(form: str) -> str:
+    return normalize_principal_part_for_comparison(form.replace("|", ""))
+
+
+__all__ = [
+    "ClassEvidence",
+    "NOMINAL_ROLES",
+    "NominalClass",
+    "NominalEntry",
+    "RefusedEntry",
+    "WordClass",
+    "class_of",
+    "read_nominal_entry",
+    "route",
+]

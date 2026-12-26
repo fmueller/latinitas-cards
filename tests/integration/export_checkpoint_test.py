@@ -332,8 +332,6 @@ def test_checkpoint_serialization_round_trip_and_validation(tmp_path: Path) -> N
     note_id = derive_latinitas_id("entry-1", "lexeme-1", source_scope="scope-x")
     checkpoint = PriorExportCheckpoint.scoped(
         source_scope="scope-x",
-        note_schema=NOTE_SCHEMA_VERSION,
-        template_registry_digest=TEMPLATE_REGISTRY_DIGEST,
         objects=((note_id, ("principal_part_completion:supine",)),),
         export_fingerprint="export-sha256:abc",
     )

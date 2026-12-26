@@ -94,6 +94,27 @@ ROLE_LABELS: dict[str, Labels] = {
         "en": "Perfect passive participle (PPP)",
     },
     "supine": {"la": "Supinum", "de": "Supinum", "en": "Supine"},
+    "nominative_singular": {
+        "la": "Nominativus singularis",
+        "de": "Nominativ Singular",
+        "en": "Nominative singular",
+    },
+    "genitive_singular": {"la": "Genetivus singularis", "de": "Genitiv Singular", "en": "Genitive singular"},
+    "nominative_plural": {"la": "Nominativus pluralis", "de": "Nominativ Plural", "en": "Nominative plural"},
+    "genitive_plural": {"la": "Genetivus pluralis", "de": "Genitiv Plural", "en": "Genitive plural"},
+    "gender": {"la": "Genus", "de": "Genus", "en": "Gender"},
+    "masculine": {"la": "masculinum", "de": "maskulin", "en": "masculine"},
+    "feminine": {"la": "femininum", "de": "feminin", "en": "feminine"},
+    "neuter": {"la": "neutrum", "de": "neutrum", "en": "neuter"},
+    "masculine_feminine": {"la": "masculinum/femininum", "de": "maskulin/feminin", "en": "masculine/feminine"},
+    "all_genders": {"la": "omnia genera", "de": "alle Genera", "en": "all genders"},
+}
+# Dictionary abbreviations of a noun's gender.
+GENDER_NAMES: dict[str, Labels] = {
+    "m.": FEATURE_VALUES["gender"]["masculinum"],
+    "f.": FEATURE_VALUES["gender"]["femininum"],
+    "n.": FEATURE_VALUES["gender"]["neutrum"],
+    "c.": {"la": "genus commune", "de": "Genus commune (m./f.)", "en": "Common gender (m./f.)"},
 }
 
 
@@ -141,6 +162,7 @@ CARD_STRINGS: dict[str, dict[CardLanguage, str]] = {
     },
     "related_stems": {"de": "Verwandte Stämme: ", "en": "Related stems: "},
     "other_stems_withheld": {"de": "Weitere Stämme: Analyse zurückgehalten.", "en": "Other stems: analysis withheld."},
+    "compare_nominal_forms": {"de": "Formen vergleichen", "en": "Compare forms"},
     "compare_principal_parts": {"de": "Stammformen vergleichen", "en": "Compare principal parts"},
     "role_absent": {
         "de": "Nicht vorhanden; Quelle oder Rollenprofil prüfen.",
@@ -312,6 +334,11 @@ def feature_value(feature: str, value: str, settings: TerminologySettings, langu
 def role_label(role: str, settings: TerminologySettings, language_tag: str, verb_class: str | None = None) -> str:
     labels = VERB_CLASS_ROLE_LABELS.get((verb_class or "", role), ROLE_LABELS.get(role))
     return labels[terminology_language(settings, language_tag)] if labels else role
+
+
+def gender_answer(abbreviation: str, settings: TerminologySettings, language_tag: str) -> str:
+    """The abbreviation as the source writes it, with its name."""
+    return f"{abbreviation} · {GENDER_NAMES[abbreviation][terminology_language(settings, language_tag)]}"
 
 
 def terminology_report(settings: TerminologySettings, language_tag: str, override: str | None = None) -> str:

@@ -457,7 +457,7 @@ def test_no_translation_string_grading_in_source() -> None:
         ("corpus_output.py", "inspect_corpus", "row.get(field) != value"),
         ("review_inspection.py", "inspect_workspace", "current.get(field, '') != value"),
         # Evidence freshness, corpus identity/NFC and required morphology validation.
-        ("principal_relationships.py", "compare_principal_parts.assess", "item.claim.candidate_text != text"),
+        ("principal_relationships.py", "_bound_assessments", "item.claim.candidate_text != text"),
         # The source marker for an absent form and confirmed usage text, never learner text.
         ("claim_review.py", "Claim.is_lone_dash", "self.candidate_text == LONE_DASH"),
         ("pipeline_consumers.py", "_form", "form.text == LONE_DASH"),
@@ -524,6 +524,8 @@ def test_no_translation_string_grading_in_source() -> None:
             "encode_unsafe_controls(value, preserve_line_breaks=False) != value",
         ),
         ("claim_sidecar.py", "record_batch", "claim.value != base.feature"),
+        # The same source form in two readings of one noun or adjective entry.
+        ("claim_review.py", "_baseline_extraction", "entry.by_role.get(role) == claim.candidate_text"),
         ("usfx_adapter.py", "legacy_projection", "initial_tag == 've'"),
         ("tei_adapter.py", "build_tei", "value != override"),
         # Default display settings, which stay out of the saved profile; never learner text.

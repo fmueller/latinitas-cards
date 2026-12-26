@@ -294,8 +294,46 @@ def test_presentation_refuses_invalid_values_and_settings_of_later_tasks() -> No
     ):
         with pytest.raises(ProfileValidationError, match="presentation"):
             DeckProfile.from_mapping({**base, "presentation": presentation})
-    with pytest.raises(ProfileValidationError, match="nominal"):
-        DeckProfile.from_mapping({**base, "nominal": CONTRACT_PROFILES["all_new_settings"]["nominal"]})
+
+
+def test_nominal_settings_are_saved_only_when_present_and_can_be_changed_and_removed(tmp_path: Path) -> None:
+    base, settings = CONTRACT_PROFILES["base"], CONTRACT_PROFILES["all_new_settings"]["nominal"]
+    path = tmp_path / "profile.json"
+    nominal = DeckProfile.from_mapping({**base, "nominal": settings})
+    nominal.save(path)
+    assert json.loads(path.read_text()) == {**base, "nominal": settings}
+    assert DeckProfile.from_json(path.read_text()) == nominal
+    for same in (
+        DeckProfile.from_mapping({**base, "nominal": None}),
+        nominal.apply_overrides({"nominal": None}),
+    ):
+        same.save(path)
+        assert path.read_text() == json.dumps(base, ensure_ascii=False, indent=2) + "\n"
+
+    assert nominal.apply_overrides({"target_deck": "Latin::New"}).nominal == nominal.nominal
+    by_field = nominal.apply_overrides({"nominal": {"class_source": {"field": "Wortart"}}})
+    assert by_field.to_machine_readable()["nominal"] == {
+        **settings,
+        "class_source": {**settings["class_source"], "kind": "field", "field": "Wortart"},
+    }
+    assert by_field.apply_overrides({"nominal": {"class_source": {"field": None}}}) == nominal
+
+
+@pytest.mark.parametrize(
+    "case",
+    [case for case in CONTRACT_PROFILES["invalid"] if case["breaks"].startswith("nominal")],
+    ids=lambda case: case["name"],
+)
+def test_nominal_settings_refuse_invalid_evidence(case: dict[str, Any]) -> None:
+    values = json.loads(json.dumps(CONTRACT_PROFILES["all_new_settings"]))
+    del values["presentation"]
+    DeckProfile.from_mapping(values)
+    target = values
+    for key in case["path"][:-1]:
+        target = target[key]
+    target[case["path"][-1]] = case["value"]
+    with pytest.raises(ProfileValidationError, match=case["breaks"]):
+        DeckProfile.from_mapping(values)
 
 
 def test_parsing_settings_are_saved_only_when_they_are_on(tmp_path: Path) -> None:

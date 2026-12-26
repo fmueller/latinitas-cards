@@ -206,7 +206,7 @@ redacted.
 | `outcome` | `productive`: at least one card. `fully_skipped`: in scope, but no card. `out_of_scope`: another note type, or without the confirmed source tag |
 | `primary_code`, `related` | The first reason why a fully skipped note has no card, and all other codes, with the affected roles |
 | `fragments` | Separated text with its rule, or the refused text with an empty rule |
-| `word_class` | The class and why it is assumed. The source tag is your filter, not proof of grammar. |
+| `word_class` | The class and why it is assumed. The source tag is your filter, not proof of grammar. With [noun and adjective cards](nominal-cards.md) on, it is the evidence that you configured. |
 | `cards` | Eligible cards. The checkpoint can still withhold the note from an export. |
 | `comparison` | `recovered`, `residual`, `newly_skipped` or `unchanged_productive` |
 

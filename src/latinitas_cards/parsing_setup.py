@@ -143,8 +143,8 @@ def _newly_skipped(records: Sequence[CanonicalSourceRecord], profile: DeckProfil
         return ()
     before = _generate(records, profile.model_copy(update={"principal_parts": layout}))
     after = _generate(records, profile)
-    productive = {note.provenance.location for note in after.notes if note.card_keys}
-    lost = {note.provenance.location for note in before.notes if note.card_keys} - productive
+    productive = {note.provenance.location for note in after.all_notes if note.card_keys}
+    lost = {note.provenance.location for note in before.all_notes if note.card_keys} - productive
     lexical_field = profile.fields.lexical_entry_field
     fields = f"{lexical_field}, {profile.fields.principal_parts_field}"
     result = []

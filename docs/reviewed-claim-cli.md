@@ -171,6 +171,12 @@ more `label` claim. Its `feature` is `verb_class`, and its value is `deponent` o
 `semi_deponent`. Accept it to release the three roles. If the proposal is wrong, reject it, or
 record the other value with `--value` and `--evidence`; no other value is allowed.
 
+## Nouns and adjectives
+
+Notes with [nominal cards](nominal-cards.md) have the same four kinds of claims for each role, with roles
+such as `genitive_singular` or `masculine_feminine` as `feature`. Their cards need no acceptance; a
+rejected `label` withholds the role. The value of a `label` is always its own role.
+
 ## Forms that a parsing setting changed
 
 `review_status` can be `rejected_before_separation`: you rejected the form this role had before

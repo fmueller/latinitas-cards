@@ -13,8 +13,10 @@ from dataclasses import asdict, dataclass, replace
 from typing import Any, Literal
 
 from .claim_review import ClaimAssessment, assess_claim, is_current
+from .nominal_forms import NominalEntry
 from .principal_parts import VERB_CLASSES, ParsedPrincipalParts, VerbClass
 from .profile import DeckProfile
+from .source_extraction import SourceExtraction
 from .terminology import card_text
 
 FOURTH_ROLES = ("perfect_passive_participle", "supine")
@@ -80,25 +82,7 @@ def compare_principal_parts(
     language_tag = profile.language_tag
 
     def assess(feature: str, text: str | None) -> tuple[ClaimAssessment, ...]:
-        reviewed: list[ClaimAssessment] = []
-        for item in assessments:
-            if identity is None or item.claim.candidate_id != f"{identity}:{feature}":
-                continue
-            current = assess_claim(item.claim, item.decision)
-            here = replace(item.claim, profile=profile, extraction=parsed.evidence)
-            if (
-                item.claim.candidate_text != text
-                or parsed.evidence is None
-                or item.claim.primary_fingerprint != here.primary_fingerprint
-                or (item.decision is not None and not is_current(here, item.decision))
-            ):
-                current = replace(
-                    current,
-                    status="withheld",
-                    reason="Current candidate, extraction or profile differs; renewed review required",
-                )
-            reviewed.append(current)
-        return tuple(reviewed)
+        return _bound_assessments(assessments, identity, feature, text, profile, parsed.evidence)
 
     verb_class = None
     if parsed.verb_class is not None:
@@ -116,45 +100,100 @@ def compare_principal_parts(
             result.append(RoleComparison(role, None, "absent", card_text("role_absent", language_tag)))
             continue
         bound = assess(role, part.display)
-        accepted: dict[str, set[str]] = {}
-        for item in bound:
-            if item.status == "accepted":
-                accepted.setdefault(item.claim.kind, set()).add(item.claim.value)
-        conflict = len(accepted.get("label", set())) > 1
-        label_withheld = any(item.claim.kind == "label" and item.status == "withheld" for item in bound)
-        fourth_unreviewed = role in FOURTH_ROLES and accepted.get("label") != {role}
-        blocked = (
-            part.unresolved or part.is_lone_dash or class_pending or conflict or label_withheld or fourth_unreviewed
-        )
-        if part.unresolved:
-            reason = card_text("role_unresolved", language_tag)
-        elif blocked:
-            reason = card_text("role_review_required", language_tag)
-        else:
-            reason = card_text("role_source_form", language_tag)
-        segmentation = accepted.get("segmentation", set())
-        explanation = accepted.get("explanation", set())
-        translation = accepted.get("translation", set())
-        withheld_kinds = {item.claim.kind for item in bound if item.status == "withheld"}
+        fourth_unreviewed = role in FOURTH_ROLES and _accepted_values(bound, "label") != {role}
         result.append(
-            RoleComparison(
+            _compare_role(
                 role,
                 part.display,
-                "withheld" if blocked else "present",
-                reason,
-                next(iter(segmentation))
-                if len(segmentation) == 1 and not blocked and "segmentation" not in withheld_kinds
-                else None,
-                next(iter(explanation))
-                if len(explanation) == 1 and not blocked and "explanation" not in withheld_kinds
-                else None,
                 bound,
-                next(iter(translation))
-                if len(translation) == 1 and not blocked and "translation" not in withheld_kinds
-                else None,
+                language_tag,
+                unresolved=part.unresolved,
+                unreviewed=part.is_lone_dash or class_pending or fourth_unreviewed,
             )
         )
     return PrincipalPartComparison(tuple(result), verb_class)
+
+
+def compare_nominal_forms(
+    entry: NominalEntry, profile: DeckProfile, assessments: Sequence[ClaimAssessment], *, identity: str
+) -> PrincipalPartComparison:
+    """Expose the roles of a noun or adjective; the source and its class evidence support every label."""
+    return PrincipalPartComparison(
+        tuple(
+            _compare_role(
+                role,
+                form,
+                _bound_assessments(assessments, identity, role, form, profile, entry.evidence),
+                profile.language_tag,
+            )
+            for role, form in entry.by_role.items()
+        )
+    )
+
+
+def _bound_assessments(
+    assessments: Sequence[ClaimAssessment],
+    identity: str | None,
+    feature: str,
+    text: str | None,
+    profile: DeckProfile,
+    extraction: SourceExtraction | None,
+) -> tuple[ClaimAssessment, ...]:
+    """The assessments of one role, withheld if they were made for another form, source or profile."""
+    reviewed: list[ClaimAssessment] = []
+    for item in assessments:
+        if identity is None or item.claim.candidate_id != f"{identity}:{feature}":
+            continue
+        current = assess_claim(item.claim, item.decision)
+        here = replace(item.claim, profile=profile, extraction=extraction)
+        if (
+            item.claim.candidate_text != text
+            or extraction is None
+            or item.claim.primary_fingerprint != here.primary_fingerprint
+            or (item.decision is not None and not is_current(here, item.decision))
+        ):
+            current = replace(
+                current,
+                status="withheld",
+                reason="Current candidate, extraction or profile differs; renewed review required",
+            )
+        reviewed.append(current)
+    return tuple(reviewed)
+
+
+def _accepted_values(bound: Sequence[ClaimAssessment], kind: str) -> set[str]:
+    return {item.claim.value for item in bound if item.claim.kind == kind and item.status == "accepted"}
+
+
+def _compare_role(
+    role: str,
+    form: str | None,
+    bound: tuple[ClaimAssessment, ...],
+    language_tag: str,
+    *,
+    unresolved: bool = False,
+    unreviewed: bool = False,
+) -> RoleComparison:
+    """Withhold a role whose label is rejected or disputed, and each analysis without one accepted value."""
+    withheld_kinds = {item.claim.kind for item in bound if item.status == "withheld"}
+    conflict = len(_accepted_values(bound, "label")) > 1
+    blocked = unresolved or unreviewed or conflict or "label" in withheld_kinds
+    reason = "role_unresolved" if unresolved else "role_review_required" if blocked else "role_source_form"
+
+    def analysis(kind: str) -> str | None:
+        values = _accepted_values(bound, kind)
+        return next(iter(values)) if len(values) == 1 and not blocked and kind not in withheld_kinds else None
+
+    return RoleComparison(
+        role,
+        form,
+        "withheld" if blocked else "present",
+        card_text(reason, language_tag),
+        segmentation=analysis("segmentation"),
+        explanation=analysis("explanation"),
+        claims=bound,
+        translation=analysis("translation"),
+    )
 
 
 def class_claim_text(parsed: ParsedPrincipalParts) -> str:

@@ -173,6 +173,10 @@ uv run latinitas-cards generate \
 `preview` rejects `--approve-fresh-import` for the same reason it rejects
 `--approve-scope`: a read-only preview cannot commit or replace retained state.
 
+[Noun and adjective cards](nominal-cards.md#export) have a CSV file and a checkpoint of their own. One run
+commits all files that it may write together. While the nominal CSV is held back, it writes only the files
+of the verbs.
+
 ## Source tag inheritance
 
 For APKG/COLPKG sources, every generated learning-object note inherits

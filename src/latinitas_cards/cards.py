@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import html
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from .identity import derive_card_semantic_key
@@ -54,7 +54,7 @@ _ROLE_LABELS = {
     "supine": "Supine",
 }
 GUARD_VALUE = "1"
-_BLANK_MARKER = "____"
+BLANK_MARKER = "____"
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,26 +98,29 @@ TEMPLATE_REGISTRY: tuple[CardSlot, ...] = _build_registry()
 
 _REGISTRY_SLOTS_BY_KEY = {slot.semantic_key: slot for slot in TEMPLATE_REGISTRY}
 
-TEMPLATE_REGISTRY_DIGEST = (
-    "card-registry-sha256:"
-    + hashlib.sha256(
-        json.dumps(
-            [
-                {
-                    "key": slot.semantic_key,
-                    "recipe": slot.recipe,
-                    "role": slot.role,
-                    "template": slot.template_name,
-                    "ordinal": slot.ordinal,
-                }
-                for slot in TEMPLATE_REGISTRY
-            ],
-            ensure_ascii=False,
-            sort_keys=True,
-            separators=(",", ":"),
-        ).encode("utf-8")
-    ).hexdigest()
-)
+
+def registry_digest(name: str, slots: Sequence[CardSlot]) -> str:
+    """Bind the meaning and order of every slot of one layout."""
+
+    payload = json.dumps(
+        [
+            {
+                "key": slot.semantic_key,
+                "recipe": slot.recipe,
+                "role": slot.role,
+                "template": slot.template_name,
+                "ordinal": slot.ordinal,
+            }
+            for slot in slots
+        ],
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return f"{name}-sha256:{hashlib.sha256(payload.encode('utf-8')).hexdigest()}"
+
+
+TEMPLATE_REGISTRY_DIGEST = registry_digest("card-registry", TEMPLATE_REGISTRY)
 
 
 def slot_for_key(semantic_key: str) -> CardSlot | None:
@@ -208,7 +211,7 @@ def render_cards(
     An absent optional gloss is simply omitted, never invented.
     """
 
-    gloss = _escape_text(meaning) if meaning.strip() else ""
+    gloss = escape_text(meaning) if meaning.strip() else ""
     settings = morphology or MorphologySettings()
     withheld = tuple(role.role for role in comparison.roles if role.status == "withheld") if comparison else ()
     verb_class = comparison.accepted_class if comparison else None
@@ -220,15 +223,22 @@ def render_cards(
         ):
             cards.append(RenderedCard(slot=slot, eligible=False, guard="", prompt="", answer=""))
             continue
-        target = _escape_text(part.display or "")
+        target = escape_text(part.display or "")
         if slot.recipe == COMPLETION_RECIPE:
             prompt = _completion_prompt(parsed, part, gloss, withheld, language_tag, verb_class)
             answer = target
         else:
             prompt = _recognition_prompt(parsed, part, gloss)
-            answer = _escape_text(role_label(slot.role, settings.terminology, language_tag, verb_class))
+            answer = escape_text(role_label(slot.role, settings.terminology, language_tag, verb_class))
         if comparison is not None:
-            answer += _render_comparison(comparison, slot.role, settings, language_tag, parsed)
+            answer += render_comparison(
+                comparison,
+                slot.role,
+                settings,
+                language_tag,
+                lemma=parsed.full_lexical_entry,
+                shown={part.role: part.with_kept_parentheses(part.display or "") for part in parsed.parts},
+            )
         cards.append(RenderedCard(slot=slot, eligible=True, guard=GUARD_VALUE, prompt=prompt, answer=answer))
     return tuple(cards)
 
@@ -237,40 +247,42 @@ def _render_segmentation(value: str) -> str:
     """Style only the reviewed pipe convention; never derive a linguistic split."""
     pieces = tuple(piece.strip() for piece in value.split("|"))
     if len(pieces) not in (2, 3) or not all(pieces):
-        return _escape_text(value)
+        return escape_text(value)
     classes = ("stem", "ending") if len(pieces) == 2 else ("stem", "marker", "ending")
     return " | ".join(
-        f'<span class="morphology-{kind}">{_escape_text(piece)}</span>'
+        f'<span class="morphology-{kind}">{escape_text(piece)}</span>'
         for kind, piece in zip(classes, pieces, strict=True)
     )
 
 
-def _render_comparison(
+def render_comparison(
     comparison: PrincipalPartComparison,
     tested_role: str,
     settings: MorphologySettings,
     language_tag: str,
-    parsed: ParsedPrincipalParts,
+    *,
+    lemma: str,
+    shown: Mapping[str, str],
+    heading: str = "compare_principal_parts",
 ) -> str:
+    """Render the panel after an answer; ``shown`` is the text of each role that may be shown."""
     lines = []
     related = []
     focused = card_text("analysis_withheld", language_tag)
     for role in comparison.roles:
         available = role.status == "present"
-        label = _escape_text(role_label(role.role, settings.terminology, language_tag, comparison.accepted_class))
-        part = parsed.by_role.get(role.role)
-        form = role.form or ""
+        label = escape_text(role_label(role.role, settings.terminology, language_tag, comparison.accepted_class))
         value = (
-            _escape_text(form if part is None else part.with_kept_parentheses(form))
+            escape_text(shown.get(role.role, role.form or ""))
             if available
             else card_text("absent_value" if role.status == "absent" else "withheld_value", language_tag)
         )
         analysis = " · ".join(
             text
             for text in (
-                _escape_text(role.translation) if available and role.translation else "",
+                escape_text(role.translation) if available and role.translation else "",
                 _render_segmentation(role.segmentation) if available and role.segmentation else "",
-                _escape_text(role.explanation) if available and role.explanation else "",
+                escape_text(role.explanation) if available and role.explanation else "",
             )
             if text
         )
@@ -278,10 +290,10 @@ def _render_comparison(
             focused = analysis or card_text("analysis_withheld", language_tag)
         elif available and role.segmentation:
             related.append(f"{label}: {_render_segmentation(role.segmentation)}")
-        detail = f" · {analysis}" if analysis else f" · {_escape_text(role.reason)}"
+        detail = f" · {analysis}" if analysis else f" · {escape_text(role.reason)}"
         lines.append(f'<div class="morphology-role"><strong>{label}:</strong> {value}{detail}</div>')
     body = "".join(lines)
-    compare = card_text("compare_principal_parts", language_tag)
+    compare = card_text(heading, language_tag)
     further = (
         f"<details><summary>{compare}</summary>" + body + "</details>"
         if settings.comparison == "disclosure"
@@ -290,7 +302,7 @@ def _render_comparison(
     appearance_class = "" if settings.appearance == "auto" else f" morphology-{settings.appearance}"
     return (
         f'<section class="morphology-v1 morphology-{settings.theme}{appearance_class}">'
-        + f'<div>Lemma: <span class="morphology-lemma">{_escape_text(parsed.full_lexical_entry)}</span></div>'
+        + f'<div>Lemma: <span class="morphology-lemma">{escape_text(lemma)}</span></div>'
         + f'<div class="tested-form-explanation">{focused}</div>'
         + '<div class="related-stems">'
         + (
@@ -314,13 +326,13 @@ def _completion_prompt(
 ) -> str:
     lines = []
     for part in parsed.parts:
-        value = _BLANK_MARKER if part is target else ("—" if part.is_omitted else _escape_text(part.display or ""))
+        value = BLANK_MARKER if part is target else ("—" if part.is_omitted else escape_text(part.display or ""))
         if part.unresolved:
             value = card_text("blank_unresolved", language_tag)
         elif part.role in withheld_roles:
             value = card_text("blank_review_required", language_tag)
         label = role_display_label(part.role, language_tag, verb_class)
-        lines.append(f"<strong>{_escape_text(label)}:</strong> {value}")
+        lines.append(f"<strong>{escape_text(label)}:</strong> {value}")
     if gloss:
         lines.append(gloss)
     return "<br>".join(lines)
@@ -328,15 +340,15 @@ def _completion_prompt(
 
 def _recognition_prompt(parsed: ParsedPrincipalParts, target: PrincipalPartValue, gloss: str) -> str:
     lines = [
-        f"<strong>{_escape_text(target.display or '')}</strong>",
-        _escape_text(parsed.lexical_entry),
+        f"<strong>{escape_text(target.display or '')}</strong>",
+        escape_text(parsed.lexical_entry),
     ]
     if gloss:
         lines.append(gloss)
     return "<br>".join(lines)
 
 
-def _escape_text(value: str) -> str:
+def escape_text(value: str) -> str:
     """Escape semantic display text once and keep it on a single HTML line.
 
     Line boundaries in normalized display text become ``<br>`` so card fields
@@ -356,7 +368,10 @@ __all__ = [
     "TEMPLATE_REGISTRY_DIGEST",
     "TEMPLATE_REGISTRY_VERSION",
     "card_is_eligible",
+    "escape_text",
+    "registry_digest",
     "render_cards",
+    "render_comparison",
     "role_display_label",
     "slot_for_key",
     "slot_for_recipe_role",

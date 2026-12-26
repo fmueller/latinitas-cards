@@ -752,27 +752,46 @@ def test_package_inspection_accepts_every_published_back(tmp_path: Path) -> None
     import zipfile
 
     from card_lifecycle_test import generated
+    from nominal_cards_test import NOMINAL, NOUNS, profile
+    from skip_report_test import package as source_package
 
+    from latinitas_cards.generation import generate_learning_object_notes
+    from latinitas_cards.nominal_cards import NOMINAL_FIELDS
     from latinitas_cards.reference_templates import (
+        NOMINAL_BACK_VARIANTS,
+        NOMINAL_CARD_TEMPLATES,
         REFERENCE_BACK_VARIANTS,
         REFERENCE_CARD_TEMPLATES,
         REFERENCE_NOTE_TYPE_FIELDS,
     )
+    from latinitas_cards.sources import read_source_records
 
-    note = generated()
-    values = dict(note.to_anki_fields())
+    deck = profile(NOMINAL, source_identity={"strategy": "note_guid"})
+    source, _ = source_package(tmp_path, [("n1", "Substantiv", "x", NOUNS[0][0])], deck)
+    (noun,) = generate_learning_object_notes(read_source_records(source), deck).nominal_notes
+    verbs = (generated(), REFERENCE_NOTE_TYPE_FIELDS, REFERENCE_CARD_TEMPLATES)
+    nouns = (noun, NOMINAL_FIELDS, NOMINAL_CARD_TEMPLATES)
     german, inline = REFERENCE_BACK_VARIANTS["disclosure-de-1"], REFERENCE_BACK_VARIANTS["inline-1"]
+    nominal_german, nominal_inline = NOMINAL_BACK_VARIANTS["disclosure-de-1"], NOMINAL_BACK_VARIANTS["inline-1"]
+    cases: list[tuple[list[tuple[Any, tuple[str, ...]]], bool]] = [
+        *(([(verbs, backs)], True) for backs in REFERENCE_BACK_VARIANTS.values()),
+        *(([(nouns, backs)], True) for backs in NOMINAL_BACK_VARIANTS.values()),
+        ([(nouns, nominal_inline), (verbs, inline)], True),
+        ([(verbs, (*german[:9], inline[9]))], False),
+        ([(nouns, (*nominal_german[:18], nominal_inline[18]))], False),
+    ]
     database, package = tmp_path / "collection.anki2", tmp_path / "deck.apkg"
-    for index, (backs, accepted) in enumerate(
-        [*((backs, True) for backs in REFERENCE_BACK_VARIANTS.values()), ((*german[:9], inline[9]), False)]
-    ):
-        model = {
-            "name": "Latinitas",
-            "flds": [{"name": name} for name in REFERENCE_NOTE_TYPE_FIELDS],
-            "tmpls": [
-                {"ord": t.slot.ordinal, "name": t.slot.template_name, "qfmt": t.front, "afmt": back}
-                for t, back in zip(REFERENCE_CARD_TEMPLATES, backs, strict=True)
-            ],
+    for index, (contents, accepted) in enumerate(cases):
+        models = {
+            str(number): {
+                "name": f"Latinitas {number}",
+                "flds": [{"name": name} for name in names],
+                "tmpls": [
+                    {"ord": t.slot.ordinal, "name": t.slot.template_name, "qfmt": t.front, "afmt": back}
+                    for t, back in zip(templates, backs, strict=True)
+                ],
+            }
+            for number, ((_, names, templates), backs) in enumerate(contents, start=1)
         }
         database.unlink(missing_ok=True)
         with sqlite3.connect(database) as db:
@@ -781,12 +800,13 @@ def test_package_inspection_accepts_every_published_back(tmp_path: Path) -> None
                 "CREATE TABLE notes(id INTEGER,mid INTEGER,flds TEXT,guid TEXT,tags TEXT); "
                 "CREATE TABLE cards(nid INTEGER,ord INTEGER);"
             )
-            db.execute("INSERT INTO col VALUES(1,?)", (json.dumps({"1": model}),))
-            fields = "\x1f".join(values.get(name, "") for name in REFERENCE_NOTE_TYPE_FIELDS)
-            db.execute("INSERT INTO notes VALUES(1,1,?,'guid','')", (fields,))
-            db.executemany(
-                "INSERT INTO cards VALUES(1,?)", [(card.slot.ordinal,) for card in note.cards if card.eligible]
-            )
+            db.execute("INSERT INTO col VALUES(1,?)", (json.dumps(models),))
+            for number, ((note, names, _), _) in enumerate(contents, start=1):
+                values = dict(note.to_anki_fields())
+                fields = "\x1f".join(values.get(name, "") for name in names)
+                db.execute("INSERT INTO notes VALUES(?,?,?,?,'')", (number, number, fields, f"guid{number}"))
+                enabled = [(number, card.slot.ordinal) for card in note.cards if card.eligible]
+                db.executemany("INSERT INTO cards VALUES(?,?)", enabled)
         with zipfile.ZipFile(package, "w") as archive:
             archive.write(database, "collection.anki2")
         result = runner.invoke(app, ["claims", "inspect", str(package), "--json"])

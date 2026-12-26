@@ -27,15 +27,9 @@ from latinitas_cards.managed_plans import approve_plan, compose_plan, verify_app
 from latinitas_cards.reference_templates import REFERENCE_BACK_VARIANTS
 
 
-@pytest.mark.parametrize(
-    "version,answer",
-    [("3", "RecognitionPerfectAnswer"), ("phrase-v1", "PhraseTranslationAnswer"), ("parsing-v1", "ParsingAnswer")],
-)
-def test_retained_payloads_use_bound_layout_and_reject_structural_changes(
-    tmp_path: Path, version: str, answer: str
-) -> None:
-    from latinitas_cards.destination_state import load_state, reconcile, save_state, schema_contract
-    from latinitas_cards.managed_application import emit_updates, observe_updates
+def adopted_layout(version: str, answer: str) -> tuple[dict[str, Any], DestinationSnapshot, dict[str, Any], Any]:
+    """A destination with one note of the layout, whose only card is the one with ``answer``."""
+    from latinitas_cards.destination_state import schema_contract
     from latinitas_cards.managed_layouts import layout_version
 
     original, _ = fixture(generated())
@@ -73,8 +67,30 @@ def test_retained_payloads_use_bound_layout_and_reject_structural_changes(
         },
         "explicit adoption",
     )
+    return data, snapshot, state, slot
+
+
+@pytest.mark.parametrize(
+    "version,answer",
+    [
+        ("3", "RecognitionPerfectAnswer"),
+        ("phrase-v1", "PhraseTranslationAnswer"),
+        ("parsing-v1", "ParsingAnswer"),
+        ("nominal-v1", "NominalRecognitionMascFemAnswer"),
+    ],
+)
+def test_retained_payloads_use_bound_layout_and_reject_structural_changes(
+    tmp_path: Path, version: str, answer: str
+) -> None:
+    from latinitas_cards.destination_state import load_state, reconcile, save_state
+    from latinitas_cards.managed_application import emit_updates, observe_updates
+
+    data, snapshot, state, slot = adopted_layout(version, answer)
+    note = data["notes"][0]
     proposal = {"identity": note["identity"], "fields": dict(note["fields"], **{answer: "new answer"})}
-    profile = {"generated_note_type": "Latinitas", "target_deck": "Latin"}
+    profile: dict[str, Any] = {"generated_note_type": "Latinitas", "target_deck": "Latin"}
+    if version == "nominal-v1":
+        profile.update(generated_note_type="Verbs", nominal={"generated_note_type": "Latinitas"})
     plan = compose_plan(snapshot, state, [proposal], profile)
     operation = next(op for op in plan["notes"][0]["operations"] if op.get("field") == answer)
     assert operation["supported"] is True
@@ -117,6 +133,42 @@ def test_retained_payloads_use_bound_layout_and_reject_structural_changes(
     stale["schema"]["templates"][slot.ordinal]["front_digest"] = "0" * 64
     with pytest.raises(ReconciliationRequired, match="layout"):
         capture(stale)
+
+
+def test_nominal_plans_name_their_own_backs_and_never_the_verb_note_type(tmp_path: Path) -> None:
+    from latinitas_cards.destination_state import save_state
+    from latinitas_cards.managed_application import emit_updates
+
+    answer = "NominalRecognitionMascFemAnswer"
+    data, snapshot, state, _ = adopted_layout("nominal-v1", answer)
+    note = data["notes"][0]
+    profile = {
+        "generated_note_type": "Verbs",
+        "target_deck": "Latin",
+        "presentation": {"version": 1, "meaning_back": "disclosure"},
+    }
+    asked = {
+        "binding": state["binding"],
+        "snapshot": snapshot.payload,
+        "baseline": state,
+        "proposals": [{"identity": note["identity"], "fields": dict(note["fields"], **{answer: "new answer"})}],
+        "effective_profile": profile,
+    }
+    path = tmp_path / "request.json"
+    path.write_text(json.dumps(asked))
+    result = CliRunner().invoke(app, ["managed", "plan", str(path)])
+    assert "replace all 19 in Anki by hand (docs/nominal-cards.md)" in result.stderr
+
+    # Without nominal settings nothing names the note type of these rows.
+    plan = json.loads(result.stdout)
+    (operation,) = [op["id"] for op in plan["notes"][0]["operations"] if op.get("field") == answer]
+    journal, backup, output = tmp_path / "state.json", tmp_path / "backup.bin", tmp_path / "updates.csv"
+    save_state(journal, state)
+    backup.write_bytes(b"operator-attested synthetic backup; not native proof")
+    approved = approve_plan(plan, [operation], "review")
+    with pytest.raises(ReconciliationRequired, match="nominal"):
+        emit_updates(plan, approved, snapshot, journal, backup, "restore fixture", output, "Verbs", "Latin")
+    assert not output.exists()
 
 
 def request(snapshot: DestinationSnapshot, *, meaning: str = "new", lemma: str = "new lemma") -> dict[str, Any]:

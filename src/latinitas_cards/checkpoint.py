@@ -25,10 +25,31 @@ from pathlib import Path
 from typing import Literal
 
 from .cards import TEMPLATE_REGISTRY_DIGEST, TEMPLATE_REGISTRY_VERSION
-from .notes import NOTE_SCHEMA_VERSION, GeneratedNote
+from .nominal_cards import NOMINAL_LAYOUT, NOMINAL_REGISTRY_DIGEST, NOMINAL_REGISTRY_VERSION
+from .notes import NOTE_SCHEMA_VERSION, GeneratedNote, NominalNote
 
 CHECKPOINT_SCHEMA_VERSION = 1
 NOTE_FAMILY = "latinitas-note-family-v1"
+
+
+@dataclass(frozen=True, slots=True)
+class CheckpointLayout:
+    """What the checkpoint of one note layout binds."""
+
+    note_family: str
+    note_schema: str
+    registry_digest: str
+    registry_version: int
+
+
+VERB_CHECKPOINT = CheckpointLayout(
+    NOTE_FAMILY, NOTE_SCHEMA_VERSION, TEMPLATE_REGISTRY_DIGEST, TEMPLATE_REGISTRY_VERSION
+)
+#: Its own family keeps v0.5.0 from reading a nominal checkpoint as one for verbs.
+NOMINAL_CHECKPOINT = CheckpointLayout(
+    "latinitas-nominal-family-v1", NOMINAL_LAYOUT, NOMINAL_REGISTRY_DIGEST, NOMINAL_REGISTRY_VERSION
+)
+_FAMILIES = (VERB_CHECKPOINT.note_family, NOMINAL_CHECKPOINT.note_family)
 
 #: Binding scope for package (APKG/COLPKG) sources whose GUID identities are
 #: globally scoped and therefore carry no per-source CSV scope token.
@@ -75,8 +96,8 @@ class PriorExportCheckpoint:
             raise CheckpointError("checkpoint requires a non-empty source scope")
         if not self.note_schema.strip() or not self.template_registry_digest.strip():
             raise CheckpointError("checkpoint requires its note-schema and template-registry bindings")
-        if self.note_family != NOTE_FAMILY:
-            raise CheckpointError(f"checkpoint binds note family {self.note_family!r}, expected {NOTE_FAMILY!r}")
+        if self.note_family not in _FAMILIES:
+            raise CheckpointError(f"checkpoint binds the unknown note family {self.note_family!r}")
         object_ids = [object_id for object_id, _keys in self.objects]
         if len(set(object_ids)) != len(object_ids):
             raise CheckpointError("checkpoint object IDs must be distinct")
@@ -95,32 +116,33 @@ class PriorExportCheckpoint:
         cls,
         *,
         source_scope: str,
-        note_schema: str = NOTE_SCHEMA_VERSION,
-        template_registry_digest: str = TEMPLATE_REGISTRY_DIGEST,
+        layout: CheckpointLayout = VERB_CHECKPOINT,
         objects: Sequence[tuple[str, tuple[str, ...]]] = (),
         export_fingerprint: str = "",
     ) -> PriorExportCheckpoint:
         return cls(
             source_scope=source_scope,
-            note_schema=note_schema,
-            template_registry_digest=template_registry_digest,
+            note_schema=layout.note_schema,
+            template_registry_digest=layout.registry_digest,
+            template_registry_version=layout.registry_version,
+            note_family=layout.note_family,
             objects=tuple(objects),
             export_fingerprint=export_fingerprint,
         )
 
-    def incompatibility(self, *, source_scope: str) -> str | None:
+    def incompatibility(self, *, source_scope: str, layout: CheckpointLayout = VERB_CHECKPOINT) -> str | None:
         """Return why this checkpoint cannot authorize the current run, if any."""
 
         if self.source_scope != source_scope:
             return "the persisted source scope differs from the current committed scope"
-        if self.note_family != NOTE_FAMILY:
+        if self.note_family != layout.note_family:
             return "the checkpoint records a different note family"
-        if self.note_schema != NOTE_SCHEMA_VERSION:
+        if self.note_schema != layout.note_schema:
             return (
                 f"the checkpoint binds note schema {self.note_schema}, "
-                f"while this release writes schema {NOTE_SCHEMA_VERSION}"
+                f"while this release writes schema {layout.note_schema}"
             )
-        if self.template_registry_digest != TEMPLATE_REGISTRY_DIGEST:
+        if self.template_registry_digest != layout.registry_digest:
             return "the checkpoint binds a different template-slot registry"
         return None
 
@@ -185,7 +207,7 @@ class PriorExportCheckpoint:
     def to_mapping(self) -> dict[str, object]:
         return {
             "checkpoint_version": self.checkpoint_version,
-            "note_family": NOTE_FAMILY,
+            "note_family": self.note_family,
             "source_scope": self.source_scope,
             "note_schema": self.note_schema,
             "template_registry_digest": self.template_registry_digest,
@@ -200,7 +222,7 @@ class PriorExportCheckpoint:
 
 def compare_export_with_checkpoint(
     prior: PriorExportCheckpoint | None,
-    notes: Sequence[GeneratedNote],
+    notes: Sequence[GeneratedNote] | Sequence[NominalNote],
 ) -> tuple[frozenset[str], tuple[CardEligibilityReview, ...]]:
     """Compare current notes with retained prior evidence.
 
@@ -259,8 +281,9 @@ def advance_checkpoint(
     prior: PriorExportCheckpoint | None,
     *,
     source_scope: str,
-    exported_notes: Sequence[GeneratedNote],
+    exported_notes: Sequence[GeneratedNote] | Sequence[NominalNote],
     export_fingerprint: str,
+    layout: CheckpointLayout = VERB_CHECKPOINT,
 ) -> PriorExportCheckpoint:
     """Build the next checkpoint, retaining last-safe evidence for untouched rows.
 
@@ -274,6 +297,7 @@ def advance_checkpoint(
     ordered = tuple((object_id, objects[object_id]) for object_id in sorted(objects))
     return PriorExportCheckpoint.scoped(
         source_scope=source_scope,
+        layout=layout,
         objects=ordered,
         export_fingerprint=export_fingerprint,
     )
@@ -289,9 +313,12 @@ __all__ = [
     "CHECKPOINT_SCHEMA_VERSION",
     "CardEligibilityReview",
     "CheckpointError",
+    "CheckpointLayout",
     "GLOBAL_SOURCE_SCOPE",
+    "NOMINAL_CHECKPOINT",
     "NOTE_FAMILY",
     "PriorExportCheckpoint",
+    "VERB_CHECKPOINT",
     "advance_checkpoint",
     "compare_export_with_checkpoint",
     "export_fingerprint",

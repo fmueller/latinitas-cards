@@ -32,6 +32,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
   note: productive, fully skipped or out of scope, with the reasons, the refused or separated
   text and whether the new parsing settings changed the result. The normal preview now says
   how many notes it leaves out.
+- **Cards for nouns and adjectives** in a CSV file of their own, once `setup` knows your word-class tags
+  or field. Notes without a word class are then skipped. See `docs/nominal-cards.md`.
 - `setup --reconfigure --no-include-source-tag` removes a saved source-tag filter.
 - Commands that report stale deck, phrase or form-parsing decisions now count stale
   rejections separately; such rejections do not withhold cards. `preview` and `generate`
@@ -105,6 +107,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Limitations
 
+- Noun and adjective entries must spell out every form. Abbreviated endings such as `bonus, -a, -um`
+  are skipped, and so are some correct entries, such as `Iuppiter, Iovis m.`.
 - Opening the hidden meaning with Enter or Space is not yet checked in Anki itself.
 
 ## [0.5.0] - 2026-12-05

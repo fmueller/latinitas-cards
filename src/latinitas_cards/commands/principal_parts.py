@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import json
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Annotated
@@ -11,6 +12,7 @@ from typing import Annotated
 import typer
 
 from ..generation import GenerationSkip
+from ..notes import GeneratedNote, NominalNote
 from ..preview_export import (
     PrincipalPartExportResult,
     prepare_principal_part_export,
@@ -86,6 +88,13 @@ RecipeOption = Annotated[
     list[str] | None,
     typer.Option("--recipe", help="Explicit confirmed recipe override; repeatable"),
 ]
+NominalRecipeOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--nominal-recipe",
+        help="Limit noun and adjective cards of this run to nominal_completion or nominal_recognition; repeatable",
+    ),
+]
 ApproveReuseOption = Annotated[
     list[str] | None,
     typer.Option(help="Approve ID reuse as ROW=SOURCE_ID for an ID-less CSV; repeatable"),
@@ -126,6 +135,7 @@ def run_principal_part_preview(
     generated_note_type: str | None,
     tags: Sequence[str] | None,
     recipes: Sequence[str] | None,
+    nominal_recipes: Sequence[str] | None = None,
     approved_reuse: Sequence[str],
     approved_allocations: Iterable[int],
     approved_removals: Iterable[str],
@@ -150,6 +160,7 @@ def run_principal_part_preview(
         generated_note_type=generated_note_type,
         tags=tags,
         recipes=recipes,
+        nominal_recipes=nominal_recipes,
         approved_reuse=approved_reuse,
         approved_allocations=approved_allocations,
         approved_removals=approved_removals,
@@ -178,6 +189,7 @@ def run_principal_part_preview(
 def _notes_shown(result: PrincipalPartExportResult, limit: int) -> int:
     """How many source notes the preview names, as an example, a skip or a manifest review."""
     shown: set[str | int | None] = {note.provenance.location for note in result.generation.notes[:limit]}
+    shown |= {note.provenance.location for note in result.generation.nominal_notes[:limit]}
     shown |= {skip.source_location for skip in result.generation.skips[:_MAX_DIAGNOSTIC_ROWS]}
     # A row under review has no identity yet, so it is neither a note nor a skip.
     rows = {review.row_index for review in result.manifest_reviews[:_MAX_DIAGNOSTIC_ROWS]} - {None}
@@ -213,11 +225,14 @@ def run_principal_part_export(
     generated_note_type: str | None,
     tags: Sequence[str] | None,
     recipes: Sequence[str] | None,
+    nominal_recipes: Sequence[str] | None = None,
     approved_reuse: Sequence[str],
     approved_allocations: Iterable[int],
     approved_removals: Iterable[str],
     approve_new_scope: bool,
     approve_fresh_import: bool,
+    approve_fresh_nominal_import: bool = False,
+    nominal_output_path: Path | None = None,
     legacy_note_types: Sequence[str] = (),
     limit: int,
     terminology: str | None = None,
@@ -236,11 +251,13 @@ def run_principal_part_export(
         generated_note_type=generated_note_type,
         tags=tags,
         recipes=recipes,
+        nominal_recipes=nominal_recipes,
         approved_reuse=approved_reuse,
         approved_allocations=approved_allocations,
         approved_removals=approved_removals,
         approve_new_scope=approve_new_scope,
         approve_fresh_import=approve_fresh_import,
+        approve_fresh_nominal_import=approve_fresh_nominal_import,
         legacy_note_types=legacy_note_types,
         terminology=terminology,
         meaning_front=meaning_front,
@@ -253,8 +270,18 @@ def run_principal_part_export(
         meaning_front_override=meaning_front,
         meaning_back_override=meaning_back,
     )
-    write_principal_part_csv(result, output_path, profile_path=profile_path)
+    nominal_path = write_principal_part_csv(
+        result, output_path, profile_path=profile_path, nominal_output_path=nominal_output_path
+    )
     typer.echo(f"Output: {safe_source_value(str(output_path), 'output path')}")
+    if nominal_path is not None:
+        typer.echo(f"Nominal output: {safe_source_value(str(nominal_path), 'output path')}")
+    elif result.nominal is not None:
+        typer.echo(
+            "Nominal output: withheld, no file was written or changed. Recover the nominal checkpoint named "
+            f"{safe_source_value(result.nominal.checkpoint_path.name, 'checkpoint')}, or approve a fresh import "
+            "with --approve-fresh-nominal-import."
+        )
 
 
 def render_principal_part_preview(
@@ -295,7 +322,9 @@ def render_principal_part_preview(
     back_source = _presentation_source(result.profile, "meaning_back", meaning_back_override)
     manual_step = ""
     if result.profile.fields.meaning_field is not None:
-        manual_step = manual_back_step(presentation.meaning_back, result.profile.language_tag)
+        manual_step = manual_back_step(
+            presentation.meaning_back, result.profile.language_tag, nominal=result.profile.nominal is not None
+        )
     typer.echo(f"Meaning on card backs: {presentation.meaning_back}; source: {back_source}{manual_step}")
     typer.echo(
         "Presentation changes require renewed payload approval, not linguistic review; "
@@ -315,13 +344,16 @@ def render_principal_part_preview(
     typer.echo(f"Zero-eligible notes: {result.zero_card_note_count}")
     typer.echo(f"Skipped: {result.skipped_count}")
     typer.echo(f"Ambiguous: {result.ambiguous_count}")
+    for line in _class_counts(result):
+        typer.echo(line)
     typer.echo(f"Generated entries: {result.generated_count}/{result.source_entry_count}")
     typer.echo(f"Wholly skipped entries: {result.skipped_count}/{result.source_entry_count}")
     typer.echo(f"Ambiguous entries: {result.ambiguous_count}/{result.source_entry_count} (overlaps outcomes)")
     typer.echo(f"Manifest review events: {len(result.manifest_reviews)} (includes snapshot/removal reviews)")
     typer.echo(f"Generated entries with warnings: {result.generation.generated_warning_count} (overlaps generated)")
     typer.echo("Ambiguous is a review membership, not an additional disjoint outcome; cards are counted separately.")
-    roles = [role for comparison in result.generation.principal_part_comparisons for role in comparison.roles]
+    comparisons = (*result.generation.principal_part_comparisons, *result.generation.nominal_comparisons)
+    roles = [role for comparison in comparisons for role in comparison.roles]
     claims = [claim for role in roles for claim in role.claims]
     accepted = sum(claim.status == "accepted" for claim in claims)
     withheld = sum(claim.status == "withheld" for claim in claims)
@@ -346,15 +378,21 @@ def render_principal_part_preview(
         )
 
     field_context = _preview_field_context(result)
-    for index, note in enumerate(result.generation.notes[:limit], start=1):
+    examples: tuple[GeneratedNote | NominalNote, ...] = (
+        *result.generation.notes[:limit],
+        *result.generation.nominal_notes[:limit],
+    )
+    for index, note in enumerate(examples, start=1):
         typer.echo(f"Representative note {index}:")
         typer.echo(f"  LatinitasID: {safe_source_value(note.latinitas_id, 'LatinitasID')}")
         typer.echo(f"  Lemma: {safe_source_value(note.content.lemma, field_context, limit=512)}")
-        parts = note.content.principal_parts
-        if parts.startswith('<span hidden class="source-extraction">'):
-            parts = parts.partition("</span>")[2]
-        parts, _, review_payload = parts.partition('<span hidden class="principal-part-review">')
-        typer.echo(f"  Principal Parts: {safe_source_value(parts, field_context, limit=512)}")
+        review_payload = ""
+        for name, parts in note.content.layout_fields().items():
+            if parts.startswith('<span hidden class="source-extraction">'):
+                parts = parts.partition("</span>")[2]
+            parts, _, payload = parts.partition('<span hidden class="principal-part-review">')
+            review_payload = payload or review_payload
+            typer.echo(f"  {name}: {safe_source_value(parts, field_context, limit=512)}")
         if review_payload:
             typer.echo(
                 "  Relationship review (proposals are not assertions): "
@@ -393,9 +431,14 @@ def render_principal_part_preview(
                 )
             )
         _render_omitted_count("manifest reviews", len(result.manifest_reviews))
-    if result.card_eligibility_reviews:
+    nominal_reviews = () if result.nominal is None else result.nominal.card_eligibility_reviews
+    card_reviews = sorted(
+        (*result.card_eligibility_reviews, *nominal_reviews),
+        key=lambda review: review.kind != "checkpoint_confirmation",
+    )
+    if card_reviews:
         typer.echo("Card eligibility reviews:")
-        for card_review in result.card_eligibility_reviews[:_MAX_DIAGNOSTIC_ROWS]:
+        for card_review in card_reviews[:_MAX_DIAGNOSTIC_ROWS]:
             note_id = "none" if card_review.latinitas_id is None else card_review.latinitas_id
             identity = "none" if card_review.source_identity is None else card_review.source_identity
             keys = ", ".join(card_review.card_keys) or "none"
@@ -407,7 +450,32 @@ def render_principal_part_preview(
                     field_context,
                 )
             )
-        _render_omitted_count("card eligibility reviews", len(result.card_eligibility_reviews))
+        _render_omitted_count("card eligibility reviews", len(card_reviews))
+
+
+def _class_counts(result: PrincipalPartExportResult) -> list[str]:
+    """Verb and nominal coverage side by side, if the profile tells the word classes apart."""
+    generation = result.generation
+    if result.profile.nominal is None or result.scope_pending:
+        return []
+    found = Counter(evidence.word_class for evidence in generation.classes.values())
+    routes: tuple[tuple[str, int, Sequence[GeneratedNote | NominalNote], int], ...] = (
+        ("Verb", found["verb"], result.exportable_notes, len(generation.notes)),
+        (
+            "Nominal",
+            found["noun"] + found["adjective"],
+            result.exportable_nominal_notes,
+            len(generation.nominal_notes),
+        ),
+    )
+    lines = [
+        f"{name} entries: {entries}; {len(eligible)} eligible with {sum(len(note.card_keys) for note in eligible)} "
+        f"cards, {generated - len(eligible)} withheld, {entries - generated} skipped"
+        for name, entries, eligible, generated in routes
+    ]
+    if result.nominal is not None and result.nominal.withheld:
+        lines[-1] += "; the nominal CSV waits for its checkpoint"
+    return [*lines, f"Entries withheld without a clear word class: {found[None]}"]
 
 
 def _prepare(
@@ -419,11 +487,13 @@ def _prepare(
     generated_note_type: str | None,
     tags: Sequence[str] | None,
     recipes: Sequence[str] | None,
+    nominal_recipes: Sequence[str] | None = None,
     approved_reuse: Sequence[str],
     approved_allocations: Iterable[int],
     approved_removals: Iterable[str],
     approve_new_scope: bool = False,
     approve_fresh_import: bool = False,
+    approve_fresh_nominal_import: bool = False,
     legacy_note_types: Sequence[str] = (),
     terminology: str | None = None,
     meaning_front: str | None = None,
@@ -437,6 +507,7 @@ def _prepare(
         terminology=terminology,
         meaning_front=meaning_front,
         meaning_back=meaning_back,
+        nominal_recipes=nominal_recipes,
     )
     return prepare_principal_part_export(
         source_path,
@@ -449,6 +520,7 @@ def _prepare(
         approved_allocations=tuple(approved_allocations),
         approved_removals=tuple(approved_removals),
         approve_fresh_import=approve_fresh_import,
+        approve_fresh_nominal_import=approve_fresh_nominal_import,
         legacy_note_types=legacy_note_types,
     )
 
@@ -462,6 +534,7 @@ def _effective_profile(
     terminology: str | None = None,
     meaning_front: str | None = None,
     meaning_back: str | None = None,
+    nominal_recipes: Sequence[str] | None = None,
 ) -> DeckProfile:
     profile = load_profile(profile_path)
     overrides: dict[str, object] = {}
@@ -475,6 +548,10 @@ def _effective_profile(
         overrides["morphology"] = {"terminology": {"language": terminology}}
     if meaning_front is not None or meaning_back is not None:
         overrides["presentation"] = {"meaning_front": meaning_front, "meaning_back": meaning_back}
+    if nominal_recipes is not None:
+        if profile.nominal is None:
+            raise ValueError("--nominal-recipe needs a profile with nominal cards.")
+        overrides["nominal"] = {"recipes": tuple(nominal_recipes)}
     return resolve_profile(profile, overrides or None)
 
 
@@ -568,6 +645,7 @@ def generate_impl(
     meaning_front: MeaningFrontOption = None,
     meaning_back: MeaningBackOption = None,
     recipe: RecipeOption = None,
+    nominal_recipe: NominalRecipeOption = None,
     approve_reuse: ApproveReuseOption = None,
     approve_allocation: ApproveAllocationOption = None,
     approve_removal: ApproveRemovalOption = None,
@@ -592,6 +670,20 @@ def generate_impl(
             ),
         ),
     ] = False,
+    approve_fresh_nominal_import: Annotated[
+        bool,
+        typer.Option(
+            "--approve-fresh-nominal-import",
+            help=(
+                "Explicitly confirm a first or fresh import of noun and adjective notes when their own "
+                "checkpoint is missing, corrupt, or incompatible; the verb CSV and its checkpoint do not need it"
+            ),
+        ),
+    ] = False,
+    nominal_output: Annotated[
+        Path | None,
+        typer.Option(help="Path for the noun and adjective CSV; defaults to the output name with .nominal before .csv"),
+    ] = None,
     legacy_note_type: Annotated[
         list[str] | None,
         typer.Option(
@@ -620,11 +712,14 @@ def generate_impl(
                 generated_note_type=generated_note_type,
                 tags=tag,
                 recipes=recipe,
+                nominal_recipes=nominal_recipe,
                 approved_reuse=approve_reuse or (),
                 approved_allocations=approve_allocation or (),
                 approved_removals=approve_removal or (),
                 approve_new_scope=approve_scope,
                 approve_fresh_import=approve_fresh_import,
+                approve_fresh_nominal_import=approve_fresh_nominal_import,
+                nominal_output_path=nominal_output,
                 legacy_note_types=legacy_note_type or (),
                 limit=preview_limit,
                 terminology=terminology,
@@ -644,6 +739,7 @@ def generate_impl(
             generated_note_type,
             tag,
             recipe,
+            nominal_recipe,
             terminology,
             meaning_front,
             meaning_back,
@@ -652,6 +748,8 @@ def generate_impl(
             approve_removal,
             approve_scope,
             approve_fresh_import,
+            approve_fresh_nominal_import,
+            nominal_output,
             legacy_note_type,
         )
     ):
@@ -705,6 +803,7 @@ def preview_impl(
     meaning_front: MeaningFrontOption = None,
     meaning_back: MeaningBackOption = None,
     recipe: RecipeOption = None,
+    nominal_recipe: NominalRecipeOption = None,
     approve_reuse: ApproveReuseOption = None,
     approve_allocation: ApproveAllocationOption = None,
     approve_removal: ApproveRemovalOption = None,
@@ -762,6 +861,7 @@ def preview_impl(
                 generated_note_type=generated_note_type,
                 tags=tag,
                 recipes=recipe,
+                nominal_recipes=nominal_recipe,
                 approved_reuse=approve_reuse or (),
                 approved_allocations=approve_allocation or (),
                 approved_removals=approve_removal or (),
@@ -787,6 +887,7 @@ def preview_impl(
             generated_note_type,
             tag,
             recipe,
+            nominal_recipe,
             terminology,
             meaning_front,
             meaning_back,

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .claim_review import (
+    NOMINAL_CLAIM_VERSION,
     ROLE_CLAIM_VERSION,
     VERB_CLASS_CLAIM_VERSION,
     Claim,
@@ -28,10 +29,13 @@ from .claim_sidecar import (
 from .form_parsing import ParsingCase, ParsingInput, ParsingProposal
 from .generation import SINGLE_LEXEME_OBJECT_KEY
 from .identity import derive_latinitas_id
+from .nominal_forms import read_nominal_entry
+from .notes import NominalNote
 from .preview_export import PrincipalPartExportResult
 from .principal_parts import PrincipalPartParseFailure, parse_principal_parts
 from .principal_relationships import VERB_CLASS_FEATURE, class_claim_text
 from .profile import DeckProfile
+from .source_extraction import SourceExtraction
 from .sources import CanonicalSourceRecord, read_source_records
 
 
@@ -131,13 +135,20 @@ def principal_review(result: PrincipalPartExportResult) -> ReviewState:
     bases: list[BoundClaim] = []
     for note in result.generation.notes:
         bases += _note_claims(note.latinitas_id, records[note.provenance.location], profile)
-    # Notes that the current settings refuse. Decisions on notes that the tag filter leaves out stay stale.
-    generated = {note.provenance.location for note in result.generation.notes}
+    for nominal in result.generation.nominal_notes:
+        bases += _nominal_claims(nominal, records[nominal.provenance.location], profile)
+    # Verb notes that the current settings refuse. Nouns and adjectives are left out: a parsing setting
+    # hardly ever refuses one that is read without it (``mit, mitis f.`` with usage notes is such a case).
+    # Decisions on notes that the tag filter or the routing leaves out stay stale.
+    classes = result.generation.classes
+    generated = {note.provenance.location for note in result.generation.all_notes}
     refused: dict[tuple[object, ...], BoundClaim] = {}
     for skip in result.generation.skips:
         if skip.source_identity is None or skip.source_location is None or skip.source_location in generated:
             continue
         if skip.evidence is None and skip.code != "multi_object_source":
+            continue
+        if classes and classes[skip.source_location].word_class != "verb":
             continue
         record = records[skip.source_location]
         if profile.include_source_tag is not None and profile.include_source_tag not in record.source_tags:
@@ -165,13 +176,6 @@ def _note_claims(identity: str, record: CanonicalSourceRecord, profile: DeckProf
     if parsed is None:
         return []
     bases: list[BoundClaim] = []
-    meaning = record.fields.get(profile.fields.meaning_field or "", "")
-    source_evidence = Evidence(
-        "confirmed-source",
-        record.provenance.location,
-        "1",
-        record.fields[profile.fields.principal_parts_field],
-    )
     if parsed.verb_class is not None:
         claim = Claim(
             candidate_id=f"{identity}:{VERB_CLASS_FEATURE}",
@@ -179,7 +183,7 @@ def _note_claims(identity: str, record: CanonicalSourceRecord, profile: DeckProf
             kind="label",
             value=parsed.verb_class,
             analyzer="confirmed-source/v1",
-            evidence=(source_evidence,),
+            evidence=(_source_evidence(record, profile),),
             profile=profile,
             profile_version=VERB_CLASS_CLAIM_VERSION,
             alternatives=parsed.class_forms,
@@ -189,35 +193,93 @@ def _note_claims(identity: str, record: CanonicalSourceRecord, profile: DeckProf
     for part in parsed.parts:
         if part.is_omitted or part.display is None:
             continue
-        for kind in ("label", "segmentation", "explanation", "translation"):
-            claim_kind: ClaimKind = kind
-            claim = Claim(
-                candidate_id=f"{identity}:{part.role}",
-                candidate_text=part.display,
-                kind=claim_kind,
-                value=part.role if kind == "label" else "No proposal; reviewer-authored evidence required",
-                analyzer="confirmed-source/v1",
-                evidence=(source_evidence,)
-                + (
-                    (
-                        Evidence(
-                            "source-meaning",
-                            record.provenance.location,
-                            "1",
-                            meaning if meaning.strip() else "No source meaning",
-                        ),
-                    )
-                    if kind == "translation"
-                    else ()
-                ),
-                profile=profile,
-                profile_version=ROLE_CLAIM_VERSION,
-                alternatives=part.candidates,
-                supported=kind == "label" and not part.unresolved,
-                extraction=parsed.evidence,
-            )
-            bases.append(BoundClaim(identity, part.role, claim, authorable=not part.unresolved))
+        bases += _role_claims(
+            identity,
+            part.role,
+            part.display,
+            record,
+            profile,
+            profile_version=ROLE_CLAIM_VERSION,
+            alternatives=part.candidates,
+            extraction=parsed.evidence,
+            resolved=not part.unresolved,
+        )
     return bases
+
+
+def _nominal_claims(note: NominalNote, record: CanonicalSourceRecord, profile: DeckProfile) -> list[BoundClaim]:
+    """Every claim of a generated noun or adjective note; its labels also rest on the class evidence."""
+    word_class = note.content.word_class
+    raw = record.fields[profile.fields.principal_parts_field]
+    entry = read_nominal_entry(raw, word_class, profile.principal_parts)
+    support = Evidence("word-class", record.provenance.location, "1", word_class)
+    return [
+        claim
+        for role, form in entry.by_role.items()
+        for claim in _role_claims(
+            note.latinitas_id,
+            role,
+            form,
+            record,
+            profile,
+            profile_version=NOMINAL_CLAIM_VERSION,
+            alternatives=(form,),
+            extraction=entry.evidence,
+            label_support=(support,),
+        )
+    ]
+
+
+def _source_evidence(record: CanonicalSourceRecord, profile: DeckProfile) -> Evidence:
+    text = record.fields[profile.fields.principal_parts_field]
+    return Evidence("confirmed-source", record.provenance.location, "1", text)
+
+
+def _role_claims(
+    identity: str,
+    role: str,
+    form: str,
+    record: CanonicalSourceRecord,
+    profile: DeckProfile,
+    *,
+    profile_version: str,
+    alternatives: tuple[str, ...],
+    extraction: SourceExtraction | None,
+    resolved: bool = True,
+    label_support: tuple[Evidence, ...] = (),
+) -> list[BoundClaim]:
+    """The four claims on one role: its label, and three analyses that only a reviewer can supply."""
+    meaning = record.fields.get(profile.fields.meaning_field or "", "")
+    translated = Evidence(
+        "source-meaning", record.provenance.location, "1", meaning if meaning.strip() else "No source meaning"
+    )
+    support: dict[ClaimKind, tuple[Evidence, ...]] = {
+        "label": label_support,
+        "segmentation": (),
+        "explanation": (),
+        "translation": (translated,),
+    }
+    return [
+        BoundClaim(
+            identity,
+            role,
+            Claim(
+                candidate_id=f"{identity}:{role}",
+                candidate_text=form,
+                kind=kind,
+                value=role if kind == "label" else "No proposal; reviewer-authored evidence required",
+                analyzer="confirmed-source/v1",
+                evidence=(_source_evidence(record, profile), *more),
+                profile=profile,
+                profile_version=profile_version,
+                alternatives=alternatives,
+                supported=kind == "label" and resolved,
+                extraction=extraction,
+            ),
+            authorable=resolved,
+        )
+        for kind, more in support.items()
+    ]
 
 
 def principal_assessments(state: ReviewState) -> tuple[ClaimAssessment, ...]:

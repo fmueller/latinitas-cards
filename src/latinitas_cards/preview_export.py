@@ -16,6 +16,7 @@ import html
 import io
 import os
 import tempfile
+import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
@@ -23,8 +24,11 @@ from pathlib import Path
 
 from .checkpoint import (
     GLOBAL_SOURCE_SCOPE,
+    NOMINAL_CHECKPOINT,
+    VERB_CHECKPOINT,
     CardEligibilityReview,
     CheckpointError,
+    CheckpointLayout,
     PriorExportCheckpoint,
     advance_checkpoint,
     compare_export_with_checkpoint,
@@ -40,16 +44,32 @@ from .manifest import (
     allocate_source_scope,
     reconcile_csv_manifest,
 )
-from .notes import CSV_EXPORT_FIELD_NAMES, GENERATED_NOTE_FIELD_NAMES, GeneratedNote
+from .nominal_cards import NOMINAL_COLUMNS
+from .notes import CSV_EXPORT_FIELD_NAMES, GENERATED_NOTE_FIELD_NAMES, GeneratedNote, NominalNote
 from .profile import DeckProfile
 from .profile_setup import encode_unsafe_controls
 from .sources import CanonicalSourceRecord, read_source_records
 
 CHECKPOINT_SUFFIX = ".latinitas-cards.json"
+NOMINAL_CHECKPOINT_SUFFIX = ".latinitas-nominal-cards.json"
 
 
 class PrincipalPartExportError(ValueError):
     """Raised when a generated CSV cannot be prepared or written safely."""
+
+
+@dataclass(frozen=True, slots=True)
+class NominalExportState:
+    """The prior-export evidence of the nominal CSV, which its own checkpoint file keeps."""
+
+    checkpoint_path: Path
+    checkpoint_scope_binding: str
+    loaded_checkpoint: PriorExportCheckpoint | None = None
+    withheld_note_ids: frozenset[str] = frozenset()
+    card_eligibility_reviews: tuple[CardEligibilityReview, ...] = ()
+    approved_prior_checkpoint: PriorExportCheckpoint | None = None
+    # Whether this run must not write the nominal CSV.
+    withheld: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +99,8 @@ class PrincipalPartExportResult:
     checkpoint_pending: bool = False
     fresh_import_approved: bool = False
     approved_prior_checkpoint: PriorExportCheckpoint | None = None
+    # Absent without nominal cards, and while the source scope is not confirmed.
+    nominal: NominalExportState | None = None
 
     @property
     def generated_count(self) -> int:
@@ -106,13 +128,13 @@ class PrincipalPartExportResult:
     def object_count(self) -> int:
         """Learning objects that were confirmed and generated as notes."""
 
-        return len(self.generation.notes)
+        return self.generation.generated_count
 
     @property
-    def zero_card_notes(self) -> tuple[GeneratedNote, ...]:
+    def zero_card_notes(self) -> tuple[GeneratedNote | NominalNote, ...]:
         """Domain-valid objects that currently have no eligible card."""
 
-        return tuple(note for note in self.generation.notes if not note.card_keys)
+        return tuple(note for note in self.generation.all_notes if not note.card_keys)
 
     @property
     def zero_card_note_count(self) -> int:
@@ -120,21 +142,41 @@ class PrincipalPartExportResult:
 
     @property
     def exportable_notes(self) -> tuple[GeneratedNote, ...]:
-        """Notes that are safe to serialize: eligible cards and no withheld row."""
+        """Verb notes that are safe to serialize: eligible cards and no withheld row."""
 
         return tuple(
             note for note in self.generation.notes if note.card_keys and note.latinitas_id not in self.withheld_note_ids
         )
 
     @property
+    def exportable_nominal_notes(self) -> tuple[NominalNote, ...]:
+        """Noun and adjective notes that are safe to serialize."""
+
+        withheld = frozenset() if self.nominal is None else self.nominal.withheld_note_ids
+        return tuple(
+            note for note in self.generation.nominal_notes if note.card_keys and note.latinitas_id not in withheld
+        )
+
+    @property
+    def all_exportable_notes(self) -> tuple[GeneratedNote | NominalNote, ...]:
+        return (*self.exportable_notes, *self.exportable_nominal_notes)
+
+    @property
+    def _written_notes(self) -> tuple[GeneratedNote | NominalNote, ...]:
+        """The notes that a run writes; nominal notes only if their CSV is not withheld."""
+        if self.nominal is not None and self.nominal.withheld:
+            return self.exportable_notes
+        return self.all_exportable_notes
+
+    @property
     def exported_note_count(self) -> int:
-        return len(self.exportable_notes)
+        return len(self._written_notes)
 
     @property
     def card_count(self) -> int:
         """Eligible cards across the notes that would be exported."""
 
-        return sum(len(note.card_keys) for note in self.exportable_notes)
+        return sum(len(note.card_keys) for note in self._written_notes)
 
 
 def prepare_principal_part_export(
@@ -149,6 +191,7 @@ def prepare_principal_part_export(
     approved_removals: Iterable[str] | None = None,
     checkpoint_path: str | Path | None = None,
     approve_fresh_import: bool = False,
+    approve_fresh_nominal_import: bool = False,
     legacy_note_types: Iterable[str] = (),
     claim_assessments: Sequence[ClaimAssessment] = (),
     read_review_sidecar: bool = True,
@@ -173,6 +216,7 @@ def prepare_principal_part_export(
                     approved_removals=approved_removals,
                     checkpoint_path=checkpoint_path,
                     approve_fresh_import=approve_fresh_import,
+                    approve_fresh_nominal_import=approve_fresh_nominal_import,
                     legacy_note_types=legacy_note_types,
                     claim_assessments=assessments,
                     read_review_sidecar=False,
@@ -188,7 +232,13 @@ def prepare_principal_part_export(
                 rejected_before_separation=state.rejected_before_separation,
             )
 
+    legacy_note_types = tuple(legacy_note_types)
     plan_legacy_transition(profile, (), legacy_note_types=legacy_note_types)
+    if profile.nominal is not None:
+        nominal_type = {"generated_note_type": profile.nominal.generated_note_type}
+        plan_legacy_transition(profile.model_copy(update=nominal_type), (), legacy_note_types=legacy_note_types)
+    elif approve_fresh_nominal_import:
+        raise PrincipalPartExportError("--approve-fresh-nominal-import needs a profile with nominal cards.")
     source = Path(source_path)
     profile_file = None if profile_path is None else Path(profile_path)
     manifest_file = None if manifest_path is None else Path(manifest_path)
@@ -212,6 +262,7 @@ def prepare_principal_part_export(
             approved_allocations=approved_allocations,
             approved_removals=approved_removals,
             approve_fresh_import=approve_fresh_import,
+            approve_fresh_nominal_import=approve_fresh_nominal_import,
             claim_assessments=claim_assessments,
             recipes=recipes,
         )
@@ -249,6 +300,7 @@ def prepare_principal_part_export(
             reconcile_rows=False,
             approve_new_scope=approve_new_scope,
             approve_fresh_import=approve_fresh_import,
+            approve_fresh_nominal_import=approve_fresh_nominal_import,
             claim_assessments=claim_assessments,
             recipes=recipes,
         )
@@ -267,6 +319,7 @@ def prepare_principal_part_export(
         package_result,
         checkpoint_file=package_checkpoint_file,
         approve_fresh_import=approve_fresh_import,
+        approve_fresh_nominal_import=approve_fresh_nominal_import,
         missing_checkpoint_reason=(
             "Package sources keep no local record that proves a first export, so a missing prior-export "
             "checkpoint cannot be read as an empty prior card set."
@@ -284,7 +337,7 @@ def protected_files(result: PrincipalPartExportResult) -> tuple[Path, ...]:
     paths = [result.source_path]
     while paths[-1].is_symlink():
         paths.append(paths[-1].parent / paths[-1].readlink())
-    ends = ("", ".latinitas.json", CHECKPOINT_SUFFIX)
+    ends = ("", ".latinitas.json", CHECKPOINT_SUFFIX, NOMINAL_CHECKPOINT_SUFFIX)
     files = [Path(f"{path}{end}") for path in paths for end in ends]
     decisions = [sidecar_path(path) for path in paths]
     named = (result.profile_path, result.manifest_path, result.checkpoint_path)
@@ -305,7 +358,8 @@ def _prepare_scoped_csv(
     checkpoint_file: Path,
     reconcile_rows: bool,
     approve_new_scope: bool,
-    approve_fresh_import: bool = False,
+    approve_fresh_import: bool,
+    approve_fresh_nominal_import: bool,
     approved_reuse: Mapping[int, str] | None = None,
     approved_allocations: Mapping[int, str | None] | Iterable[int] | None = None,
     approved_removals: Iterable[str] | None = None,
@@ -387,6 +441,7 @@ def _prepare_scoped_csv(
         prepared,
         checkpoint_file=checkpoint_file,
         approve_fresh_import=approve_fresh_import,
+        approve_fresh_nominal_import=approve_fresh_nominal_import,
         missing_checkpoint_reason=(
             "A committed source scope exists without a prior-export checkpoint; earlier exports cannot be ruled out."
             if scope_previously_committed
@@ -401,6 +456,7 @@ def _apply_prior_export_evidence(
     *,
     checkpoint_file: Path,
     approve_fresh_import: bool,
+    approve_fresh_nominal_import: bool,
     missing_checkpoint_reason: str | None,
     scope_binding: str,
 ) -> PrincipalPartExportResult:
@@ -412,33 +468,22 @@ def _apply_prior_export_evidence(
     states why an absent checkpoint cannot prove a first export: a scoped CSV
     source with a committed scope has exported before, and package sources keep
     no local record that could prove one at all.  Compatible evidence withholds
-    whole note rows that lost previously exported card keys.
+    whole note rows that lost previously exported card keys.  The nominal CSV
+    has a checkpoint of its own, whose state never blocks the verb CSV.
     """
 
-    prior: PriorExportCheckpoint | None = None
-    pending_reason: str | None = None
-    if checkpoint_file.exists():
-        try:
-            prior = PriorExportCheckpoint.load(checkpoint_file)
-        except (OSError, CheckpointError):
-            pending_reason = "The prior-export checkpoint cannot be read and its evidence must not be assumed empty."
-        else:
-            incompatibility = prior.incompatibility(source_scope=scope_binding)
-            if incompatibility is not None:
-                pending_reason = f"The prior-export checkpoint is incompatible: {incompatibility}."
-    elif missing_checkpoint_reason is not None:
-        pending_reason = missing_checkpoint_reason
+    if result.profile.nominal is not None:
+        result = replace(
+            result,
+            nominal=_nominal_export_state(result, approve_fresh_nominal_import, scope_binding=scope_binding),
+        )
+    prior, pending_reason = _load_checkpoint(
+        checkpoint_file, VERB_CHECKPOINT, scope_binding, missing_reason=missing_checkpoint_reason
+    )
     if pending_reason is not None:
         if not approve_fresh_import:
-            review = CardEligibilityReview(
-                kind="checkpoint_confirmation",
-                latinitas_id=None,
-                source_identity=None,
-                card_keys=(),
-                message=(
-                    pending_reason
-                    + " Recover or review the checkpoint, or explicitly approve a fresh import to proceed."
-                ),
+            review = _checkpoint_confirmation(
+                pending_reason + " Recover or review the checkpoint, or explicitly approve a fresh import to proceed."
             )
             return replace(
                 result,
@@ -466,6 +511,52 @@ def _apply_prior_export_evidence(
         card_eligibility_reviews=reviews,
         fresh_import_approved=approve_fresh_import,
     )
+
+
+def _load_checkpoint(
+    path: Path, layout: CheckpointLayout, scope_binding: str, *, missing_reason: str | None
+) -> tuple[PriorExportCheckpoint | None, str | None]:
+    """Load a checkpoint and say why it, or its absence, cannot authorize this run, if so."""
+
+    if not path.exists():
+        return None, missing_reason
+    try:
+        prior = PriorExportCheckpoint.load(path)
+    except (OSError, CheckpointError):
+        return None, "The prior-export checkpoint cannot be read and its evidence must not be assumed empty."
+    incompatibility = prior.incompatibility(source_scope=scope_binding, layout=layout)
+    if incompatibility is None:
+        return prior, None
+    return prior, f"The prior-export checkpoint is incompatible: {incompatibility}."
+
+
+def _checkpoint_confirmation(message: str) -> CardEligibilityReview:
+    return CardEligibilityReview(
+        kind="checkpoint_confirmation", latinitas_id=None, source_identity=None, card_keys=(), message=message
+    )
+
+
+def _nominal_export_state(
+    result: PrincipalPartExportResult, approve_fresh_import: bool, *, scope_binding: str
+) -> NominalExportState:
+    """Compare the nominal notes with their own checkpoint; without one, only an approval permits the CSV."""
+
+    path = Path(f"{result.source_path}{NOMINAL_CHECKPOINT_SUFFIX}")
+    prior, pending_reason = _load_checkpoint(
+        path,
+        NOMINAL_CHECKPOINT,
+        scope_binding,
+        missing_reason="The source has no prior-export checkpoint for nominal cards yet, or it was lost.",
+    )
+    if pending_reason is None:
+        withheld_ids, reviews = compare_export_with_checkpoint(prior, result.generation.nominal_notes)
+        return NominalExportState(path, scope_binding, prior, withheld_ids, reviews)
+    if approve_fresh_import:
+        return NominalExportState(path, scope_binding, approved_prior_checkpoint=prior)
+    review = _checkpoint_confirmation(
+        "Nominal CSV withheld. Recover its checkpoint or use --approve-fresh-nominal-import. " + pending_reason
+    )
+    return NominalExportState(path, scope_binding, card_eligibility_reviews=(review,), withheld=True)
 
 
 def _scope_pending_result(
@@ -554,6 +645,30 @@ def deterministic_csv_bytes(result: PrincipalPartExportResult) -> bytes:
     )
 
 
+def nominal_csv_bytes(result: PrincipalPartExportResult) -> bytes:
+    """Serialize the noun and adjective notes of a result that may be exported."""
+
+    if result.profile.nominal is None:
+        raise PrincipalPartExportError("The profile has no nominal cards to export.")
+    if result.nominal is None or result.nominal.withheld:
+        raise PrincipalPartExportError("The nominal CSV is withheld until its checkpoint is confirmed.")
+    return serialize_anki_csv(
+        result.profile.nominal.generated_note_type,
+        result.profile.target_deck,
+        NOMINAL_COLUMNS,
+        (
+            tuple(_export_field_value(name, fields[name]) for name in NOMINAL_COLUMNS)
+            for fields in (dict(note.to_anki_fields()) for note in result.exportable_nominal_notes)
+        ),
+    )
+
+
+def default_nominal_output(output_path: Path) -> Path:
+    """The nominal CSV beside the verb CSV: ``verbs.csv`` gives ``verbs.nominal.csv``."""
+
+    return output_path.with_name(f"{output_path.stem}.nominal{output_path.suffix}")
+
+
 def serialize_anki_csv(note_type: str, deck: str, columns: tuple[str, ...], rows: Iterable[tuple[str, ...]]) -> bytes:
     """Shared UTF-8 transport boundary; callers supply already rendered managed fields."""
     for value_name, value in (("generated note type", note_type), ("target deck", deck)):
@@ -603,10 +718,20 @@ def write_principal_part_csv(
     output_path: str | Path,
     *,
     profile_path: str | Path | None = None,
-) -> None:
-    """Commit generated CSV, identity state, and checkpoint as one recoverable unit."""
+    nominal_output_path: str | Path | None = None,
+) -> Path | None:
+    """Commit every generated CSV, the identity state and the checkpoints as one recoverable unit.
+
+    Returns where the nominal CSV was written, if this run may write one.
+    """
 
     destination = Path(output_path)
+    nominal = result.nominal
+    if nominal_output_path is not None and result.profile.nominal is None:
+        raise PrincipalPartExportError("--nominal-output needs a profile with nominal cards.")
+    nominal_destination = (
+        default_nominal_output(destination) if nominal_output_path is None else Path(nominal_output_path)
+    )
     profile_override = None if profile_path is None else Path(profile_path)
     if (
         profile_override is not None
@@ -618,6 +743,20 @@ def write_principal_part_csv(
     if any(path is not None and _same_path(destination, path) for path in protected_paths):
         raise PrincipalPartExportError("The output path must not overwrite the input, profile, or state.")
     _validate_regular_file_destination("output", destination)
+    if nominal is not None:
+        # Checked also while the nominal CSV is withheld, so that a wrong path shows at once.
+        # Only the two outputs are compared without case: on some file systems both names are one file.
+        folded = {unicodedata.normalize("NFC", str(p.resolve())).casefold() for p in (nominal_destination, destination)}
+        if len(folded) == 1 or any(
+            path is not None and _same_path(nominal_destination, path) for path in (*protected_paths, destination)
+        ):
+            raise PrincipalPartExportError(
+                "The nominal output path must not overwrite the input, profile, state, or verb output."
+            )
+        _validate_regular_file_destination("nominal", nominal_destination)
+        _validate_regular_file_destination("nominal checkpoint", nominal.checkpoint_path)
+        if not nominal_destination.parent.is_dir():
+            raise PrincipalPartExportError("The nominal output directory does not exist; no output was written.")
     if result.candidate_manifest is not None and result.manifest_path is not None:
         _validate_regular_file_destination("manifest", result.manifest_path)
     candidate_checkpoint_path = result.checkpoint_path if not result.scope_pending else None
@@ -653,7 +792,24 @@ def write_principal_part_csv(
         artifacts.append(
             _CommitArtifact(destination=checkpoint_destination, payload=candidate_checkpoint.to_json().encode("utf-8"))
         )
+    written_nominal: Path | None = None
+    if nominal is not None and not nominal.withheld:
+        written_nominal = nominal_destination
+        _reject_changed_checkpoint_state(nominal, nominal.checkpoint_path)
+        nominal_payload = nominal_csv_bytes(result)
+        nominal_checkpoint = advance_checkpoint(
+            nominal.loaded_checkpoint,
+            source_scope=nominal.checkpoint_scope_binding,
+            exported_notes=result.exportable_nominal_notes,
+            export_fingerprint=export_fingerprint(nominal_payload),
+            layout=NOMINAL_CHECKPOINT,
+        )
+        artifacts += (
+            _CommitArtifact(nominal_destination, nominal_payload),
+            _CommitArtifact(nominal.checkpoint_path, nominal_checkpoint.to_json().encode("utf-8")),
+        )
     commit_csv_artifacts(tuple((artifact.destination, artifact.payload) for artifact in artifacts))
+    return written_nominal
 
 
 def commit_csv_artifacts(payloads: tuple[tuple[Path, bytes], ...], *, create_only: bool = False) -> None:
@@ -763,7 +919,7 @@ def _reject_changed_identity_state(
 
 
 def _reject_changed_checkpoint_state(
-    result: PrincipalPartExportResult,
+    result: PrincipalPartExportResult | NominalExportState,
     checkpoint_destination: Path | None,
 ) -> None:
     """Abort when retained card evidence changed since prepare.
@@ -815,7 +971,7 @@ def _reject_input_aliases(
     manifest: Path | None,
     checkpoint: Path | None = None,
 ) -> None:
-    paths = (source, profile, manifest, checkpoint)
+    paths = (source, profile, manifest, checkpoint, Path(f"{source}{NOMINAL_CHECKPOINT_SUFFIX}"))
     existing = [path for path in paths if path is not None]
     for index, first in enumerate(existing):
         for second in existing[index + 1 :]:
@@ -951,9 +1107,12 @@ def _remove_temporary_path(path: Path | None) -> None:
 
 
 __all__ = [
+    "NominalExportState",
     "PrincipalPartExportError",
     "PrincipalPartExportResult",
+    "default_nominal_output",
     "deterministic_csv_bytes",
+    "nominal_csv_bytes",
     "prepare_principal_part_export",
     "protected_files",
     "write_principal_part_csv",

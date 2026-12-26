@@ -16,8 +16,11 @@ from pydantic import BaseModel
 from .cards import TEMPLATE_REGISTRY, CardSlot
 from .claim_sidecar import Diagnostic
 from .form_parsing import PARSING_BACK, PARSING_FIELDS, PARSING_FRONT, PARSING_NOTE_TYPE, PARSING_SLOT
+from .nominal_cards import NOMINAL_FIELDS, NOMINAL_REGISTRY
 from .phrase_recipes import PHRASE_LAYOUT, PHRASE_LAYOUT_FIELDS
 from .reference_templates import (
+    NOMINAL_BACK_VARIANTS,
+    NOMINAL_CARD_TEMPLATES,
     REFERENCE_BACK_VARIANTS,
     REFERENCE_CARD_CSS,
     REFERENCE_CARD_TEMPLATES,
@@ -59,7 +62,9 @@ def read_review_package(path: Path) -> PackageInspection:
     diagnostics: list[Diagnostic] = []
     fields: list[dict[str, str]] = []
     note_types: set[str] = set()
-    all_slots: tuple[CardSlot, ...] = ()
+    # One deck profile gives verb notes and nominal notes; other layouts never mix.
+    deck_layouts = (TEMPLATE_REGISTRY, NOMINAL_REGISTRY)
+    layouts: list[tuple[CardSlot, ...]] = []
     with zipfile.ZipFile(path) as archive, tempfile.TemporaryDirectory() as directory:
         name, compressed = _pick_collection_database_name(archive.namelist(), path)
         payload = _read_zip_member(archive, name, path)
@@ -97,14 +102,18 @@ def read_review_package(path: Path) -> PackageInspection:
                     if names == PARSING_FIELDS and model.name == PARSING_NOTE_TYPE:
                         slots = (PARSING_SLOT,)
                         templates = (((0, PARSING_SLOT.template_name, PARSING_FRONT, PARSING_BACK),),)
-                    elif names == REFERENCE_NOTE_TYPE_FIELDS:
-                        slots = TEMPLATE_REGISTRY
+                    elif names in (REFERENCE_NOTE_TYPE_FIELDS, NOMINAL_FIELDS):
+                        slots, published, variants = (
+                            (TEMPLATE_REGISTRY, REFERENCE_CARD_TEMPLATES, REFERENCE_BACK_VARIANTS)
+                            if names == REFERENCE_NOTE_TYPE_FIELDS
+                            else (NOMINAL_REGISTRY, NOMINAL_CARD_TEMPLATES, NOMINAL_BACK_VARIANTS)
+                        )
                         templates = tuple(
                             tuple(
                                 (t.slot.ordinal, t.slot.template_name, t.front, back)
-                                for t, back in zip(REFERENCE_CARD_TEMPLATES, backs, strict=True)
+                                for t, back in zip(published, backs, strict=True)
                             )
-                            for backs in REFERENCE_BACK_VARIANTS.values()
+                            for backs in variants.values()
                         )
                     elif names == PHRASE_LAYOUT_FIELDS:
                         slots = tuple(t.slot for t in PHRASE_LAYOUT)
@@ -128,14 +137,19 @@ def read_review_package(path: Path) -> PackageInspection:
                                 "Unsupported package templates; arbitrary JavaScript/cloze/conditions not evaluated",
                             )
                         )
-                    if all_slots and all_slots != slots:
-                        diagnostics.append(Diagnostic("unsupported", "Mixed Latinitas recipe layouts unsupported"))
-                        continue
-                    all_slots = slots
+                    if slots not in layouts:
+                        if layouts and not all(layout in deck_layouts for layout in (slots, *layouts)):
+                            diagnostics.append(Diagnostic("unsupported", "Mixed Latinitas recipe layouts unsupported"))
+                            continue
+                        layouts.append(slots)
                     enabled = sorted(s.ordinal for s in slots if record.fields.get(s.enabled_field) == "1")
                     if sorted(ordinals.get(nid, [])) != enabled:
                         diagnostics.append(Diagnostic("slot", f"Package card identity/slot mismatch for note {nid}"))
                     fields.append(dict(record.fields))
         except (sqlite3.DatabaseError, ValueError, TypeError) as error:
             diagnostics.append(Diagnostic("unsupported", f"Unsupported package layout: {error}"))
+    # Verb slots come first, whatever the order of the notes.
+    all_slots = tuple(
+        slot for layout in sorted(layouts, key=lambda layout: layout == NOMINAL_REGISTRY) for slot in layout
+    )
     return PackageInspection(tuple(fields), all_slots, tuple(diagnostics), tuple(sorted(note_types)))

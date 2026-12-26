@@ -9,6 +9,7 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
+from itertools import takewhile
 from pathlib import Path
 
 from .cards import TEMPLATE_REGISTRY, CardSlot
@@ -17,6 +18,7 @@ from .corpus_notes import CORPUS_SLOTS
 from .form_parsing import PARSING_SLOT, _escape, generate_parsing, parsing_export_answer
 from .html_text import generated_html_to_text
 from .managed_layouts import known_layouts
+from .nominal_cards import NOMINAL_COLUMNS, NOMINAL_REGISTRY
 from .preview_export import PrincipalPartExportResult, prepare_principal_part_export
 from .profile import DeckProfile, load_profile
 from .review_adapters import ReviewState, parsing_review, principal_review
@@ -32,6 +34,16 @@ class ReviewWorkspace:
     profile: DeckProfile
     principal: PrincipalPartExportResult | None = None
     note_type: str | None = None
+
+
+def _forms_field(fields: Mapping[str, str]) -> str:
+    """The field with the forms and the hidden review data of a verb or nominal note."""
+    return fields.get("Principal Parts", fields.get("Dictionary Form", ""))
+
+
+def _slots(fields: Mapping[str, str], slots: tuple[CardSlot, ...]) -> tuple[CardSlot, ...]:
+    """The slots of one note, because verbs and nominal notes of one deck have different layouts."""
+    return tuple(slot for slot in slots if slot.enabled_field in fields)
 
 
 def card_report(
@@ -50,7 +62,7 @@ def card_report(
         parts = re.sub(
             r'<span hidden class="(?:source-extraction|principal-part-review)">.*?</span>',
             "",
-            fields.get("Principal Parts", ""),
+            _forms_field(fields),
             flags=re.DOTALL,
         )
         answer += "<br>" + fields.get("Lemma", "") + " · " + parts
@@ -97,7 +109,10 @@ def workspace(source: Path, profile: Path | None) -> ReviewWorkspace:
     baseline = prepare_principal_part_export(source, effective, profile_path=profile, read_review_sidecar=False)
     state = principal_review(baseline)
     result = prepare_principal_part_export(source, effective, profile_path=profile)
-    fields = tuple(dict(n.to_anki_fields()) for n in result.generation.notes)
+    generation = result.generation
+    fields = tuple(dict(note.to_anki_fields()) for note in generation.all_notes)
+    slots = TEMPLATE_REGISTRY if effective.nominal is None else (*TEMPLATE_REGISTRY, *NOMINAL_REGISTRY)
+    comparisons = (*generation.principal_part_comparisons, *generation.nominal_comparisons)
     cards = tuple(
         card_report(
             f,
@@ -105,10 +120,10 @@ def workspace(source: Path, profile: Path | None) -> ReviewWorkspace:
             [claim_report(b) for b in state.claims if b.identity == f["LatinitasID"]],
             [r.reason for r in comparison.roles if r.status != "present"],
         )
-        for f, comparison in zip(fields, result.generation.principal_part_comparisons, strict=True)
-        for slot in TEMPLATE_REGISTRY
+        for f, comparison in zip(fields, comparisons, strict=True)
+        for slot in _slots(f, slots)
     )
-    return ReviewWorkspace(state, fields, TEMPLATE_REGISTRY, cards, effective, result)
+    return ReviewWorkspace(state, fields, slots, cards, effective, result)
 
 
 def read_export_csv(
@@ -152,33 +167,42 @@ def read_export_csv(
     return tuple(records)
 
 
+def _declares_nominal_columns(path: Path) -> bool:
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        directives = takewhile(lambda line: line.startswith("#"), stream)
+        return any(line.rstrip("\r\n") == f"#columns:{','.join(NOMINAL_COLUMNS)}" for line in directives)
+
+
 def inspect_workspace(work: ReviewWorkspace, artifact: Path | None) -> dict[str, object]:
     diagnostics = list(work.state.diagnostics)
     cards = list(work.cards)
     if artifact is not None:
+        # The verb CSV and the nominal CSV of one deck are separate files; a package can hold both layouts.
+        slots = work.slots
         actual: tuple[Mapping[str, str], ...]
         if artifact.suffix.lower() in {".apkg", ".colpkg"}:
             package = read_review_package(artifact)
             actual = package.fields
             diagnostics.extend(package.diagnostics)
-            if package.slots != work.slots:
+            if work.principal is not None and package.slots and set(package.slots) <= set(work.slots):
+                slots = package.slots
+            elif package.slots != work.slots:
                 diagnostics.append(Diagnostic("slot", "Artifact recipe slots differ from current source"))
             if work.note_type and package.note_types != (work.note_type,):
                 diagnostics.append(Diagnostic("identity", "Package note-type differs from current phrase profile"))
         else:
-            actual = read_export_csv(
-                artifact,
-                note_type=work.note_type
-                or (work.profile.generated_note_type if work.principal else "Latinitas Contextual Form Parsing v1"),
-                deck=work.profile.target_deck,
-            )
+            note_type = work.note_type or "Latinitas Contextual Form Parsing v1"
+            if work.principal is not None:
+                nominal = work.profile.nominal if _declares_nominal_columns(artifact) else None
+                note_type = (nominal or work.profile).generated_note_type
+                slots = TEMPLATE_REGISTRY if nominal is None else NOMINAL_REGISTRY
+            actual = read_export_csv(artifact, note_type=note_type, deck=work.profile.target_deck)
+        principal = work.principal
+        exported = set() if principal is None else {note.latinitas_id for note in principal.all_exportable_notes}
         expected = {
             f["LatinitasID"]: f
             for f in work.fields
-            if any(f.get(s.enabled_field) == "1" for s in work.slots)
-            and (
-                work.principal is None or f["LatinitasID"] in {n.latinitas_id for n in work.principal.exportable_notes}
-            )
+            if any(f.get(s.enabled_field) == "1" for s in slots) and (principal is None or f["LatinitasID"] in exported)
         }
         seen: set[str] = set()
         cards = []
@@ -193,11 +217,11 @@ def inspect_workspace(work: ReviewWorkspace, artifact: Path | None) -> dict[str,
                     value = fields.get(field, "")
                     if field not in {"Tags", "Personal Notes"} and current.get(field, "") != value:
                         diagnostics.append(Diagnostic("drift", f"Drifted field {field} for {identity}"))
-                        if any(field in {s.prompt_field, s.answer_field} for s in work.slots) and value:
+                        if any(field in {s.prompt_field, s.answer_field} for s in slots) and value:
                             diagnostics.append(Diagnostic("unreviewed", f"Unreviewed asserted content in {field}"))
-                        if any(field == s.enabled_field for s in work.slots):
+                        if any(field == s.enabled_field for s in slots):
                             diagnostics.append(Diagnostic("slot", f"Drifted eligibility/slot in {field}"))
-            for slot in work.slots:
+            for slot in _slots(fields, slots):
                 claims = [claim_report(b) for b in work.state.claims if b.identity == identity]
                 reasons = [str(c["reason"]) for c in claims if c["status"] != "accepted"]
                 cards.append(card_report(fields, slot, claims, reasons))
@@ -222,11 +246,11 @@ def inspect_artifact(path: Path) -> dict[str, object]:
         diagnostics.extend(package.diagnostics)
     else:
         records = read_export_csv(path)
-        slots = (PARSING_SLOT,) if records and "ParsingEnabled" in records[0] else TEMPLATE_REGISTRY
+        slots = (*TEMPLATE_REGISTRY, *NOMINAL_REGISTRY, PARSING_SLOT)
     cards = []
     for fields in records:
         claims: list[dict[str, object]] = []
-        field = fields.get("ParsingAnswer", fields.get("Principal Parts", ""))
+        field = fields.get("ParsingAnswer", _forms_field(fields))
         match = re.search(r'<span hidden class="(parsing-review|principal-part-review)">(.*?)</span>', field, re.DOTALL)
         if match:
             metadata = json.loads(html.unescape(match[2]))
@@ -236,7 +260,7 @@ def inspect_artifact(path: Path) -> dict[str, object]:
             else:
                 for reviewed in (*metadata["roles"], metadata.get("verb_class", {"claims": []})):
                     claims.extend(reviewed["claims"])
-        for slot in CORPUS_SLOTS if fields.get("Note Schema") == "corpus-v1" else slots:
+        for slot in CORPUS_SLOTS if fields.get("Note Schema") == "corpus-v1" else _slots(fields, slots):
             cards.append(
                 card_report(fields, slot, claims, ["Artifact backing evidence is unverified without current source"])
             )

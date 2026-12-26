@@ -11,8 +11,11 @@ from typing import Annotated, Any
 import typer
 
 from . import interaction
+from .nominal_setup import detect_class_tags, nominal_summary
 from .parsing_setup import ParsingCheck, check_parsing, detect_deponents, detect_parsing
 from .profile import (
+    DEFAULT_NOMINAL_NOTE_TYPE,
+    DEFAULT_NOMINAL_RECIPES,
     DeckProfile,
     PrincipalPartLayout,
     ProfileOverrides,
@@ -130,6 +133,34 @@ def setup(
             help="Read three-part deponent entries; each needs a recorded decision on its class",
         ),
     ] = None,
+    noun_tag: Annotated[
+        list[str] | None,
+        typer.Option("--noun-tag", help="Source tag of nouns, or with a word-class field its exact value; repeatable"),
+    ] = None,
+    adjective_tag: Annotated[
+        list[str] | None,
+        typer.Option("--adjective-tag", help="Source tag or exact field value of adjectives; repeatable"),
+    ] = None,
+    verb_tag: Annotated[
+        list[str] | None,
+        typer.Option("--verb-tag", help="Source tag or exact field value of verbs; repeatable"),
+    ] = None,
+    word_class_field: Annotated[
+        str | None,
+        typer.Option(help="Field that names the word class, instead of source tags; - returns to source tags"),
+    ] = None,
+    nominal_note_type: Annotated[
+        str | None,
+        typer.Option(help="Generated note type of noun and adjective cards"),
+    ] = None,
+    nominal_recipe: Annotated[
+        list[str] | None,
+        typer.Option("--nominal-recipe", help="nominal_completion or nominal_recognition; repeat for both"),
+    ] = None,
+    no_nominal: Annotated[
+        bool,
+        typer.Option("--no-nominal", help="Turn noun and adjective cards off"),
+    ] = False,
     generated_note_type: Annotated[
         str | None,
         typer.Option(help="Generated note type override"),
@@ -205,6 +236,13 @@ def setup(
                 "trailing_poet_hint": trailing_poet_hint,
                 "deponent_layouts": deponent_layouts,
             },
+            nominal=_nominal_overrides(
+                word_class_field,
+                {"noun": noun_tag, "adjective": adjective_tag, "verb": verb_tag},
+                nominal_note_type,
+                nominal_recipe,
+            ),
+            no_nominal=no_nominal,
             generated_note_type=generated_note_type,
             target_deck=target_deck,
             tag=tag,
@@ -362,6 +400,8 @@ def _build_overrides(
     role: list[str] | None,
     usage_notes: bool | None,
     parsing: Mapping[str, bool | None],
+    nominal: dict[str, Any],
+    no_nominal: bool,
     generated_note_type: str | None,
     target_deck: str | None,
     tag: list[str] | None,
@@ -416,6 +456,12 @@ def _build_overrides(
         if include_source_tag is not None:
             raise ProfileSetupError("--include-source-tag and --no-include-source-tag cannot be combined.")
         values["include_source_tag"] = None
+    if nominal:
+        values["nominal"] = nominal
+    if no_nominal:
+        if nominal:
+            raise ProfileSetupError("--no-nominal cannot be combined with other options for nominal cards.")
+        values["nominal"] = None
     if meaning_front is not None or meaning_back is not None:
         values["presentation"] = {"meaning_front": meaning_front, "meaning_back": meaning_back}
     if tag:
@@ -423,6 +469,20 @@ def _build_overrides(
     if recipe:
         values["selected_recipes"] = tuple(recipe)
     return ProfileOverrides.from_mapping(values)
+
+
+def _nominal_overrides(
+    field: str | None, classes: Mapping[str, list[str] | None], note_type: str | None, recipes: list[str] | None
+) -> dict[str, Any]:
+    source: dict[str, Any] = {name: tuple(values) for name, values in classes.items() if values}
+    if field is not None:
+        source["field"] = None if field == "-" else field
+    nominal: dict[str, Any] = {"class_source": source} if source else {}
+    if note_type is not None:
+        nominal["generated_note_type"] = note_type
+    if recipes:
+        nominal["recipes"] = tuple(recipes)
+    return nominal
 
 
 def _field_choice_error(proposal: ProfileSetupProposal) -> str:
@@ -527,6 +587,55 @@ def _prompt_for_parsing(proposal: ProfileSetupProposal, profile: DeckProfile) ->
     return answers
 
 
+def _prompt_for_nominal(proposal: ProfileSetupProposal, profile: DeckProfile) -> dict[str, Any] | None:
+    if not interaction._is_interactive():
+        raise interaction.prompt_required("--confirm", "--non-interactive")
+    # Typical tags are only proposed answers after a yes; they turn nothing on.
+    saved = profile.nominal
+    detected = detect_class_tags(proposal.records_for_examples, profile)
+    if saved is None and not (detected["noun"] or detected["adjective"]):
+        return None
+    _echo_examples(
+        tuple(
+            safe_source_value(f"tag {tag} ({count} notes, {word_class})", "source tag")
+            for word_class, tags in detected.items()
+            for tag, count in tags.items()
+        )
+    )
+    typer.echo("Nominal cards need confirmed evidence for the word class of every note, also of verbs.")
+    typer.echo("Notes without that evidence, or with evidence for two classes, are then withheld.")
+    if not typer.confirm("Make noun and adjective cards?", default=saved is not None):
+        return None
+    source = None if saved is None else saved.class_source
+    field = typer.prompt(
+        "Field that names the word class (- for source tags)", default=(source and source.field) or "-"
+    ).strip()
+    field = None if field == "-" else field
+    proposed: dict[str, tuple[str, ...]] = {word_class: tuple(tags) for word_class, tags in detected.items()}
+    if profile.include_source_tag is not None:
+        proposed["verb"] = (profile.include_source_tag,)
+    if source is not None:
+        proposed = {"noun": source.noun, "adjective": source.adjective, "verb": source.verb}
+    place = "Source tags" if field is None else "Exact field values"
+    classes = {
+        name: _prompt_for_names(f"{place} of {name}s, comma-separated (- for none)", proposed[name])
+        for name in ("noun", "adjective", "verb")
+    }
+    return {
+        "class_source": {
+            "field": field,
+            **{name: () if values == ("-",) else values for name, values in classes.items()},
+        },
+        "generated_note_type": typer.prompt(
+            "Generated note type of nominal cards",
+            default=DEFAULT_NOMINAL_NOTE_TYPE if saved is None else saved.generated_note_type,
+        ),
+        "recipes": _prompt_for_names(
+            "Confirmed nominal recipes, comma-separated", DEFAULT_NOMINAL_RECIPES if saved is None else saved.recipes
+        ),
+    }
+
+
 def _prompt_for_corrections(
     proposal: ProfileSetupProposal, *, saved_meaning: str | None = None
 ) -> ProfileSetupProposal:
@@ -571,14 +680,16 @@ def _prompt_for_corrections(
     language_tag = typer.prompt("Generated-content language tag", default=current.language_tag)
     tags = _prompt_for_names("Generated tags, comma-separated", current.tags)
     recipes = _prompt_for_names("Confirmed recipes, comma-separated", current.selected_recipes)
+    nominal = _prompt_for_nominal(proposal, current.model_copy(update={"note_type": note_type}))
     meaning_front: str = current.presentation.meaning_front
     meaning_back: str = current.presentation.meaning_back
     if meaning_field:
         meaning_front = _prompt_for_choice(
             "Meaning on completion and recognition fronts (show or hide)", ("show", "hide"), meaning_front
         )
+        backs = "ten card backs" if nominal is None else "ten verb and 19 nominal card backs"
         meaning_back = _prompt_for_choice(
-            "Meaning on card backs (inline or disclosure; for disclosure, replace the ten card backs in Anki by hand)",
+            f"Meaning on card backs (inline or disclosure; for disclosure, replace the {backs} in Anki by hand)",
             ("inline", "disclosure"),
             meaning_back,
         )
@@ -599,6 +710,7 @@ def _prompt_for_corrections(
         "language_tag": language_tag,
         "tags": tags,
         "selected_recipes": recipes,
+        "nominal": nominal,
         "presentation": {"meaning_front": meaning_front, "meaning_back": meaning_back},
     }
     return apply_profile_overrides(proposal, overrides)
@@ -648,11 +760,14 @@ def _print_proposal(proposal: ProfileSetupProposal, *, status: str) -> None:
     if meaning is not None:
         typer.echo(f"Meaning on completion/recognition fronts: {profile.presentation.meaning_front}")
         back = profile.presentation.meaning_back
-        typer.echo(f"Meaning on card backs: {back}{manual_back_step(back, profile.language_tag)}")
+        manual_step = manual_back_step(back, profile.language_tag, nominal=profile.nominal is not None)
+        typer.echo(f"Meaning on card backs: {back}{manual_step}")
     typer.echo(f"Separators: {list(profile.principal_parts.separators)!r}")
     typer.echo(f"Named role order: {', '.join(profile.principal_parts.roles)}")
     if parsing := _parsing_summary(profile.principal_parts):
         typer.echo(f"Confirmed parsing: {parsing}")
+    if profile.nominal is not None:
+        typer.echo(f"Nominal cards: {safe_source_value(nominal_summary(profile.nominal), 'nominal cards', limit=512)}")
     typer.echo(f"Generated note type: {safe_source_value(profile.generated_note_type, 'generated note type')}")
     typer.echo(f"Target deck: {safe_source_value(profile.target_deck, 'target deck')}")
     typer.echo(f"Tags: {safe_source_value(', '.join(profile.tags), 'tags')}")
