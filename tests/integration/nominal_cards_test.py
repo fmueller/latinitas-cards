@@ -5,7 +5,7 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -153,6 +153,19 @@ def test_contract_entries_are_read_or_refused_exactly(tmp_path: Path, case: dict
     assert note.content.tags == (*case["tags"], "latinitas")
     recognized = [card.slot.role for card in note.cards if card.eligible and card.slot.recipe == "nominal_recognition"]
     assert set(recognized) == set(case.get("recognition", case["roles"].keys() - {"gender"}))
+
+
+@pytest.mark.parametrize("settings", [{}, ALL_ON], ids=["off", "all"])
+def test_only_a_blank_field_counts_as_missing(tmp_path: Path, settings: dict[str, Any]) -> None:
+    texts = ("", "  ", "<br>", "&nbsp;", "<b></b>")
+    deck = profile(NOMINAL, settings, source_identity={"strategy": "note_guid"})
+    deck_notes: list[Note] = [
+        (f"{tag}{number}", tag, "x", text) for tag in ("Substantiv", "Adjektiv") for number, text in enumerate(texts)
+    ]
+    source, saved = package(tmp_path, deck_notes, deck)
+    rows = json.loads(cli("preview", "--input", source, "--profile", saved, "--json"))["notes"]
+    codes = [row["primary_code"] for row in rows]
+    assert codes == [*["missing_principal_parts"] * 2, *["nominal_form_mismatch"] * 3] * 2
 
 
 @pytest.mark.parametrize("case", LAYOUT["note_scope"], ids=lambda case: case["name"])
@@ -362,6 +375,45 @@ def test_a_missing_or_foreign_nominal_checkpoint_withholds_only_the_nominal_csv(
     assert "Nominal output: withheld" in generate(source, saved, "--approve-fresh-import")
     generate(source, saved, "--approve-fresh-nominal-import")
     assert (verbs.read_bytes(), nominal.read_bytes(), checkpoint.read_bytes()) == wanted
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        lambda valid: b"[" * 100_000,
+        lambda valid: b'{"objects": ' + b"9" * 5000 + b"}",
+        # Python reads this escape, but cannot write the text again.
+        lambda valid: valid.replace(b'"card_keys": [', rb'"card_keys": ["\ud800",'),
+    ],
+    ids=["nested", "digits", "surrogate"],
+)
+def test_no_unreadable_nominal_checkpoint_stops_the_verb_csv(tmp_path: Path, damage: Callable[[bytes], bytes]) -> None:
+    source, saved = write_deck(tmp_path, [AMARE, NOUNS[0]])
+    generate(source, saved, "--approve-scope", "--approve-fresh-nominal-import")
+    wanted, checkpoint = digests(tmp_path), Path(f"{source}{STATE[2]}")
+    checkpoint.write_bytes(damage(checkpoint.read_bytes()))
+    damaged = digests(tmp_path)
+    source.with_name("verbs.csv").unlink()
+    output = generate(source, saved)
+    assert "Nominal output: withheld" in output and "--approve-fresh-nominal-import" in output
+    assert digests(tmp_path) == damaged != wanted
+    generate(source, saved, "--approve-fresh-nominal-import")
+    assert digests(tmp_path) == wanted
+
+
+def test_a_directory_as_nominal_checkpoint_stops_only_a_run_that_would_replace_it(tmp_path: Path) -> None:
+    source, saved = write_deck(tmp_path, [AMARE, NOUNS[0]])
+    generate(source, saved, "--approve-scope", "--approve-fresh-nominal-import")
+    verbs, checkpoint = source.with_name("verbs.csv"), Path(f"{source}{STATE[2]}")
+    wanted = verbs.read_bytes()
+    checkpoint.unlink()
+    checkpoint.mkdir()
+    verbs.unlink()
+    refused = generate(source, saved, "--approve-fresh-nominal-import", exit_code=2)
+    assert "nominal checkpoint output path must be a regular file" in refused
+    assert checkpoint.is_dir() and not verbs.exists()
+    assert "Nominal output: withheld" in generate(source, saved)
+    assert checkpoint.is_dir() and verbs.read_bytes() == wanted
 
 
 def test_a_lost_nominal_card_withholds_its_note_and_no_verb(tmp_path: Path) -> None:

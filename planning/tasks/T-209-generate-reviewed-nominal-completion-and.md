@@ -114,3 +114,25 @@ the tests.
 - T-212 owns `withheld_analysis`, T-213 `--checkpoint`, `--nominal-checkpoint` and streams,
   T-214 `reference-setup`, and T-216 the evidence in real Anki.
 - 2026-12-26T01:03:19Z: verification pass
+
+### Follow-up after two independent checks of the first commit
+
+- A nominal checkpoint that is a directory, is nested too deeply, holds a number with too many
+  digits or an ID that cannot be written as UTF-8 stopped the verb CSV too. Now it withholds only
+  the nominal CSV and stays unchanged. `--approve-fresh-nominal-import` replaces a damaged file,
+  but refuses the whole run for a directory and leaves it in place. The verb checkpoint is read
+  by the same code, so such damage there now asks for recovery or approval as well.
+- A nominal field with only `<br>`, `&nbsp;` or `<b></b>` is `nominal_form_mismatch`. Only a blank
+  raw value is `missing_principal_parts`.
+- `no_selected_recipe` is reported if another recipe would give the note a card. `castra` with
+  both plural roles rejected loses the code. `nāvis` with its gender rejected and only recognition
+  selected gains it. One exception stays: a verb profile whose role names no recipe knows keeps it
+  as primary code, because no other code applies. The frozen report examples are unchanged.
+- The guide lists all skip codes, what happens to a role that is left alone, and when decisions
+  become stale.
+- Tests on the final code: `ruff check`, `mypy` (304 files) and 21 files (930 tests) with the
+  changed files, the direct users of the edited modules, both golden replays,
+  `interaction_test.py` and `corpus_output_test.py`. The two changed test files also passed with
+  colours on (148 tests). The full suite is left to CI. No independent review of this follow-up.
+- With the maintainer: the checks found more entries that the contract table labels wrongly, such
+  as `vīs, vim f.` and `locus, loca m.`. Which forms are accepted did not change.

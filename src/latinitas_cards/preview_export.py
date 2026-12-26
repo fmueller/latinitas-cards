@@ -754,7 +754,8 @@ def write_principal_part_csv(
                 "The nominal output path must not overwrite the input, profile, state, or verb output."
             )
         _validate_regular_file_destination("nominal", nominal_destination)
-        _validate_regular_file_destination("nominal checkpoint", nominal.checkpoint_path)
+        if not nominal.withheld:
+            _validate_regular_file_destination("nominal checkpoint", nominal.checkpoint_path)
         if not nominal_destination.parent.is_dir():
             raise PrincipalPartExportError("The nominal output directory does not exist; no output was written.")
     if result.candidate_manifest is not None and result.manifest_path is not None:

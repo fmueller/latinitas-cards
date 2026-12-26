@@ -27,9 +27,12 @@ as `Substantiv`, and it turns nothing on by itself.
 **The form of a word never decides its class.** A note without evidence is skipped as
 `word_class_missing`, also a verb that made cards before. A note with evidence for two classes is skipped
 as `word_class_conflict`. If you already exported such a verb, its row is no longer in the verb CSV; its
-cards in Anki stay as they are. Decisions on it become stale and block new decisions until the verb has
-its evidence again. `include_source_tag` applies only to notes that count as verbs. If the class comes from
-tags, it must be one of the verb tags.
+cards in Anki stay as they are. `include_source_tag` applies only to notes that count as verbs. If the class
+comes from tags, it must be one of the verb tags.
+
+**Stale decisions block new ones for the whole deck.** Recorded decisions become stale if a verb loses its
+class evidence, if any note changes its class, or if you turn nominal cards off after deciding on nouns or
+adjectives. Restoring the earlier evidence or setting makes them count again.
 
 ## What an entry must look like
 
@@ -53,6 +56,9 @@ Gender is `m.`, `f.`, `n.` or `c.`. Nothing is completed or guessed, so these en
 | `ambiguous_termination` | `ācer, ācris` | Add the third form, as in `ācer, ācris, ācre`. |
 | `nominal_form_mismatch` | `īnsula, īnsulae`, `castra, castrōrum n.` | Add the gender or the mark `(Pl.)`, and remove any other remark. |
 | `ambiguous_annotation` (only with usage notes on) | `deus, deī m. (dīvus)` | Remove the remark or write it as a usage note. |
+| `unbalanced_parenthetical_note` (only with usage notes on) | `pars, partis f. (Gen. Pl. partium` | Add the missing parenthesis. |
+| `ambiguous_pipe` (only with compound pipes on) | `in \| sula, in \| sulae f.` | Write the pipe between two letters, or remove it. |
+| `missing_principal_parts` | an empty field | Write the entry into the principal-parts field. |
 
 Some correct entries are skipped too, such as `Iuppiter, Iovis m.`, `ōs, ōris n.`, `rēs pūblica`, the
 comparative `maior, maiōris` or the plural `paucī, paucae, pauca`. No setting releases them. With
@@ -75,10 +81,13 @@ answers. Gender has no recognition card.
 | `fortis, forte` | 2 | 2 |
 
 These cards need no review first. You can reject a role with `claims record`. It is then not asked, and
-completion fronts show a marker in its place. The first form stays visible as the lemma on recognition
-fronts. If you already exported the note, the whole note leaves the CSV, and
-`--approve-fresh-nominal-import` does not release it while the checkpoint is valid. The same happens if you
-correct a noun to an adjective or the reverse. The meaning settings and the terminology apply as for verbs.
+completion fronts show a marker in its place. If only one role is left, it loses its completion card too,
+because the front would show nothing else: rejecting `forte` in `fortis, forte` leaves one card, the
+recognition of `fortis`. The first form stays visible as the lemma on recognition fronts.
+
+If you already exported the note, the whole note leaves the CSV, and `--approve-fresh-nominal-import` does
+not release it while the checkpoint is valid. The same happens if you correct a noun to an adjective or the
+reverse. The meaning settings and the terminology apply as for verbs.
 
 ## Export
 
@@ -96,10 +105,10 @@ If you never exported verbs from this source, the run also needs `--approve-fres
 `--approve-scope` for a CSV file. Without it, nothing is written. A CSV file without an ID column also
 needs `--approve-allocation` for each new row, as for verbs.
 
-The export evidence is kept in `<input>.latinitas-nominal-cards.json`. **If that file does not exist, only
-the nominal CSV is held back** and the files of the verbs are written. That is always so for the first
-nominal export: approve it with `--approve-fresh-nominal-import`. If you exported nominal cards before,
-restore the file instead, because without it the run cannot see which cards would be lost.
+The export evidence is kept in `<input>.latinitas-nominal-cards.json`. **If that file does not exist or
+cannot be read, only the nominal CSV is held back** and the files of the verbs are written. That is always
+so for the first nominal export: approve it with `--approve-fresh-nominal-import`. If you exported nominal
+cards before, restore the file instead, because without it the run cannot see which cards would be lost.
 
 ## The note type in Anki
 

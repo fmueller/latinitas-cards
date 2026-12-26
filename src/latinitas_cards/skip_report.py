@@ -19,6 +19,7 @@ from typing import Any, Literal
 
 from .atomic_io import atomic_replace, reject_aliases
 from .canonical import digest
+from .cards import SUPPORTED_RECIPES, card_is_eligible
 from .claim_sidecar import RematchedDecision, StoredDecision, sidecar_path
 from .cli_contract import ContractError
 from .generation import (
@@ -32,9 +33,11 @@ from .generation import (
     tag_refusal,
 )
 from .html_text import source_html_to_text
-from .nominal_forms import ClassEvidence, route
+from .nominal_cards import NOMINAL_REGISTRY, nominal_card_is_possible
+from .nominal_forms import ClassEvidence, NominalEntry, route
 from .preview_export import PrincipalPartExportResult, protected_files
 from .principal_parts import (
+    ParsedPrincipalParts,
     PrincipalPartParseFailure,
     PrincipalPartParseResult,
     refused_text,
@@ -312,9 +315,9 @@ def _row(
         # Generation stops at its first reason, but the report names every one.
         invalid_tag = tag_refusal(record, None)
         codes |= {skip.code: skip.roles for skip in (*reading.refusals, invalid_tag) if skip is not None}
-    explained = {role for roles in codes.values() for role in roles}
-    if cards == 0 and set(reading.roles) - explained:
-        # A role without a reason of its own has a form, but no selected recipe makes a card from it.
+    withheld = codes.get("linguistic_review_required", ())
+    # Every skipped note needs a code. Without any other, all its roles have names that no recipe knows.
+    if cards == 0 and (not codes or _another_recipe_makes_a_card(reading.entry, withheld)):
         codes["no_selected_recipe"] = ()
     ordered = sorted(codes, key=_rank)
     primary = None if cards else ordered.pop(0)
@@ -337,12 +340,12 @@ def _row(
 
 @dataclass(frozen=True, slots=True)
 class _Reading:
-    """What the report says about the text of one note; without ``roles``, the entry was refused."""
+    """What the report says about the text of one note; without ``entry``, it was refused."""
 
     lemma: str
     refusals: tuple[GenerationSkip, ...]
     fragments: tuple[Mapping[str, object], ...]
-    roles: tuple[str, ...] = ()
+    entry: ParsedPrincipalParts | NominalEntry | None = None
 
 
 def _read(record: CanonicalSourceRecord, profile: DeckProfile, evidence: ClassEvidence | None) -> _Reading:
@@ -352,14 +355,27 @@ def _read(record: CanonicalSourceRecord, profile: DeckProfile, evidence: ClassEv
         fragments = _fragments(parsed, profile)
         if isinstance(parsed, PrincipalPartParseFailure):
             return _Reading(lexical, refusals, fragments)
-        return _Reading(parsed.value.lexical_entry, refusals, fragments, parsed.value.semantic_roles)
+        return _Reading(parsed.value.lexical_entry, refusals, fragments, parsed.value)
     # The lexical field of these notes is shown, but nothing is read from it.
     lemma = source_html_to_text(lexical)
     entry = nominal_reading(record, profile, evidence, None)
     if isinstance(entry, GenerationSkip):
         refused = _refused(profile.fields.principal_parts_field, entry.fragment)
         return _Reading(lemma, (entry,), refused)
-    return _Reading(lemma, (), _separated(entry.evidence, profile), tuple(entry.by_role))
+    return _Reading(lemma, (), _separated(entry.evidence, profile), entry)
+
+
+def _another_recipe_makes_a_card(entry: ParsedPrincipalParts | NominalEntry | None, withheld: Sequence[str]) -> bool:
+    """Whether a note without cards would get one if every recipe were selected."""
+    if entry is None:
+        return False
+    if isinstance(entry, NominalEntry):
+        return any(nominal_card_is_possible(slot, entry, withheld) for slot in NOMINAL_REGISTRY)
+    return any(
+        card_is_eligible(recipe, part, entry, selected_recipes=SUPPORTED_RECIPES, withheld_roles=withheld)
+        for recipe in SUPPORTED_RECIPES
+        for part in entry.parts
+    )
 
 
 def _rank(code: str) -> int:

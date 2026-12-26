@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import unicodedata
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 from .cards import (
     BLANK_MARKER,
@@ -93,6 +93,16 @@ def identical_roles(entry: NominalEntry) -> tuple[str, ...]:
     return tuple(role for role, form in forms.items() if counts[form] > 1)
 
 
+def nominal_card_is_possible(slot: CardSlot, entry: NominalEntry, withheld: Collection[str]) -> bool:
+    """Whether the entry makes this card if its recipe is selected."""
+    if slot.role not in entry.by_role or slot.role in withheld:
+        return False
+    if slot.recipe == RECOGNITION_RECIPE:
+        return slot.role not in identical_roles(entry)
+    # As for verbs, a front needs at least one other role as context.
+    return any(role != slot.role and role not in withheld for role in entry.by_role)
+
+
 def render_nominal_cards(
     entry: NominalEntry,
     comparison: PrincipalPartComparison,
@@ -104,7 +114,6 @@ def render_nominal_cards(
 ) -> tuple[RenderedCard, ...]:
     """Render every slot in registry order; a card that must not exist has no content at all."""
     withheld = {role.role for role in comparison.roles if role.status == "withheld"}
-    identical = identical_roles(entry)
     gloss = [escape_text(meaning)] if meaning.strip() else []
     shown = {
         role: gender_answer(form, morphology.terminology, language_tag) if role == "gender" else form
@@ -112,15 +121,10 @@ def render_nominal_cards(
     }
     cards = []
     for slot in NOMINAL_REGISTRY:
-        role, form = slot.role, entry.by_role.get(slot.role)
-        if slot.recipe == COMPLETION_RECIPE:
-            # As for verbs, a front needs at least one other role as context.
-            possible = any(other != role and other not in withheld for other in entry.by_role)
-        else:
-            possible = role not in identical
-        if form is None or slot.recipe not in recipes or role in withheld or not possible:
+        if slot.recipe not in recipes or not nominal_card_is_possible(slot, entry, withheld):
             cards.append(RenderedCard(slot, eligible=False, guard="", prompt="", answer=""))
             continue
+        role, form = slot.role, entry.by_role[slot.role]
         if slot.recipe == COMPLETION_RECIPE:
             lines = _completion_lines(entry.by_role, role, withheld, language_tag)
             answer = shown[role]
@@ -163,5 +167,6 @@ __all__ = [
     "NOMINAL_REGISTRY_VERSION",
     "RECOGNITION_RECIPE",
     "identical_roles",
+    "nominal_card_is_possible",
     "render_nominal_cards",
 ]

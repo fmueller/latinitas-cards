@@ -431,6 +431,34 @@ def test_a_remark_on_a_role_comes_before_a_recipe_that_makes_no_card(tmp_path: P
     }
 
 
+def test_another_recipe_is_named_only_if_it_would_make_a_card(tmp_path: Path) -> None:
+    notes: list[Note] = [
+        ("a", "Substantiv", "castra", "castra, castrōrum n. (Pl.)"),
+        ("b", "Adjektiv", "fortis", "fortis, forte"),
+        ("c", "Verb", "amāre", AMARE[1]),
+    ]
+    source, saved = package(tmp_path, notes, profile(**GUID, nominal=NOMINAL))
+    rejected = ("castra", "castrōrum", "forte", "amāre", "amō")
+    decide(source, saved, dict.fromkeys(rejected, "withheld"))
+    review = ("fully_skipped", "linguistic_review_required")
+    # Only the gender is left of castra, and no recipe makes a card from it alone.
+    both = codes(report(source, saved))
+    assert both["note 2"] == (*review, [])
+    assert [both[name][0] for name in ("note 3", "note 4")] == ["productive", "productive"]
+    only = ("--recipe", "principal_part_completion", "--nominal-recipe")
+    assert codes(report(source, saved, *only, "nominal_completion")) == {
+        "note 2": (*review, []),
+        "note 3": (*review, ["no_selected_recipe"]),
+        "note 4": (*review, ["no_selected_recipe"]),
+    }
+    assert codes(report(source, saved, *only, "nominal_recognition"))["note 2"] == (*review, [])
+
+
+def test_a_note_whose_roles_no_recipe_knows_still_has_a_code(tmp_path: Path) -> None:
+    source, saved = package(tmp_path, [("a", "", *AMARE)], profile({"roles": ["a", "b", "c", "d"]}, **GUID))
+    assert codes(report(source, saved)) == {"note 2": ("fully_skipped", "no_selected_recipe", [])}
+
+
 def test_a_stale_decision_does_not_stop_an_unchanged_profile_at_such_a_note(tmp_path: Path) -> None:
     notes: list[Note] = [("n1", "", *UNREADABLE), ("n2", "", *AMARE)]
     source, saved = package(tmp_path, notes, profile({}, **GUID))

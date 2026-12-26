@@ -110,9 +110,9 @@ def route(record: CanonicalSourceRecord, settings: NominalSettings) -> ClassEvid
 
 def read_nominal_entry(raw: str, word_class: NominalClass, layout: PrincipalPartLayout) -> NominalEntry:
     """Read one principal-parts field as a noun or an adjective, or raise ``RefusedEntry``."""
-    whole = text = SourceText.read(raw)
-    if not whole.text:
+    if not raw.strip():
         raise RefusedEntry("missing_principal_parts", "")
+    whole = text = SourceText.read(raw)
     plural_only = False
     genitive_plural: str | None = None
     if word_class == "noun":

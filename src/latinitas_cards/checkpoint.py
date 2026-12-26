@@ -190,7 +190,9 @@ class PriorExportCheckpoint:
     def from_json(cls, value: str) -> PriorExportCheckpoint:
         try:
             decoded: object = json.loads(value)
-        except json.JSONDecodeError as error:
+            # A lone surrogate can be read from an escape, but the next checkpoint could not be written with it.
+            json.dumps(decoded, ensure_ascii=False).encode("utf-8")
+        except (ValueError, RecursionError) as error:  # Also too many digits, and too deep nesting.
             raise CheckpointError("checkpoint is not valid JSON") from error
         if not isinstance(decoded, Mapping):
             raise CheckpointError("checkpoint JSON must contain an object")
