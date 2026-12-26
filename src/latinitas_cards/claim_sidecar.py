@@ -29,6 +29,7 @@ from .claim_review import (
     claim_fingerprints,
     claims_before_separation,
     fingerprint_under,
+    fingerprints_under_other_labels,
     is_current,
     review_claim,
 )
@@ -422,6 +423,19 @@ def _ignored(code: str, message: str, index: int, entry: StoredDecision) -> Diag
     return Diagnostic(code, f"{message} (entry {entry_sha256(entry)})", index)
 
 
+def _other_labels(claims: Sequence[BoundClaim], wanted: Collection[str]) -> dict[str, str]:
+    """What each wanted decision was about, if it was made on a noun or adjective that is labelled differently now."""
+    if not wanted:
+        return {}
+    return {
+        fingerprint: f'"{claim.candidate_text}" ({role}, {claim.kind}) of {claim.evidence[0].reference}. This version '
+        f"labels that note differently, so check its open claims: {claim.evidence[0].text}"
+        for claim in (bound.claim for bound in claims)
+        for role, fingerprint in fingerprints_under_other_labels(claim)
+        if fingerprint in wanted
+    }
+
+
 def resolve_decisions(
     claims: Sequence[BoundClaim], sidecar: DeckSidecar, refused: Sequence[BoundClaim] = ()
 ) -> Resolution:
@@ -441,6 +455,7 @@ def resolve_decisions(
     stale_rejections = 0
     unmatched = {i for i, entry in enumerate(sidecar.decisions) if entry.base_fingerprint not in found}
     earlier, before = _decisions_before_separation(claims, refused, sidecar, unmatched)
+    relabelled = _other_labels(claims, {sidecar.decisions[i].base_fingerprint for i in unmatched - before.keys()})
     rejected_claims = {i: bound for i, bound in before.items() if sidecar.decisions[i].decision.status == "withheld"}
     for index, entry in enumerate(sidecar.decisions):
         match = found.get(entry.base_fingerprint)
@@ -449,7 +464,11 @@ def resolve_decisions(
                 diagnostics.append(_ignored(ABSENT_FORM, _ABSENT_FORM_MESSAGE, index, entry))
             continue
         if match is None:
-            diagnostics.append(_ignored("stale", "Stale or unmatched decision ignored", index, entry))
+            stale = _ignored("stale", "Stale or unmatched decision ignored", index, entry)
+            if (subject := relabelled.get(entry.base_fingerprint)) is not None:
+                verb = "rejected" if entry.decision.status == "withheld" else "accepted"
+                stale = replace(stale, message=f"{stale.message}: it {verb} {subject}")
+            diagnostics.append(stale)
             stale_rejections += entry.decision.status == "withheld"
             continue
         bound, profile = claims[match[0]], match[1]

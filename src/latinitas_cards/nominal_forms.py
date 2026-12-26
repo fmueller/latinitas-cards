@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from .principal_parts import normalize_principal_part_for_comparison
@@ -34,6 +34,20 @@ NOMINAL_ROLES = (
     "masculine_feminine",
     "all_genders",
 )
+
+# The labels that a pair of forms can have. A plural-only noun has its mark, so it is never read as another pair.
+_PAIRS: Mapping[NominalClass, tuple[tuple[str, str], ...]] = {
+    "noun": (("nominative_singular", "genitive_singular"), ("nominative_singular", "nominative_plural")),
+    "adjective": (
+        ("masculine_feminine", "neuter"),
+        ("masculine_feminine", "genitive_singular"),
+        ("neuter", "genitive_singular"),
+        ("all_genders", "genitive_singular"),
+    ),
+}
+
+# The only noun that is known by its word: no ending rule can tell this genitive from an ablative such as manū.
+_IESUS = ("iesus", "iesu", "m.")
 
 _RULES = "nominal-forms/1"
 _PLURAL_ONLY = re.compile(r"\(\s*Pl\.\s*\)")
@@ -170,6 +184,17 @@ def class_of(evidence: SourceExtraction) -> NominalClass:
     return "noun" if evidence.rules[0] == f"{_RULES}:noun" else "adjective"
 
 
+def other_labels(entry: NominalEntry) -> Iterator[NominalEntry]:
+    """The entry with every other pair of labels that another version may have given its two forms."""
+    roles, pairs = tuple(entry.by_role), _PAIRS[entry.word_class]
+    if roles[:2] not in pairs:
+        return
+    for pair in pairs:
+        if pair != roles[:2]:
+            by_role = dict(zip((*pair, *roles[2:]), entry.by_role.values(), strict=True))
+            yield replace(entry, by_role=by_role, evidence=replace(entry.evidence, roles=tuple(by_role)))
+
+
 def _set_aside(text: SourceText, mark: re.Pattern[str]) -> tuple[SourceText, re.Match[str] | None]:
     """Remove the first such note; a second one, or one that touches a letter, is left to be refused."""
     found = mark.search(text.text)
@@ -190,25 +215,39 @@ def _refuse_abbreviations(forms: list[str]) -> None:
 def _noun_roles(forms: list[str], gender: str | None, plural_only: bool) -> tuple[str, ...] | None:
     if len(forms) != 2:
         return None
-    first, second = (_comparable(form).replace("æ", "ae") for form in forms)
+    first, second = (_comparable(form) for form in forms)
     if plural_only:
         return ("nominative_plural", "genitive_plural") if second.endswith("um") else None
-    # A dative or ablative plural, which has no role: castra, castrīs.
+    if (first.replace("j", "i"), second.replace("j", "i"), gender) == _IESUS:
+        return "nominative_singular", "genitive_singular"
+    # A dative or ablative plural, which has no role: castra, castrīs and dux, ducibus. A neuter in -i has -is
+    # in the genitive: sināpi, sināpis.
     written = _with_macrons(forms[1])
-    if (written.endswith("īs") and written != _with_macrons(forms[0])) or any(
-        _share_stem((first, second), (ending, "is")) for ending in ("a", "ae", "i")
+    plurals = ("a", "ae", "us", "um") if gender == "n." else ("a", "ae", "us", "um", "i")
+    if (
+        (written.endswith("īs") and written != _with_macrons(forms[0]))
+        or any(_share_stem((first, second), (ending, "is")) for ending in plurals)
+        or (second.endswith("bus") and not first.endswith("bus"))
     ):
         return None
-    if second.endswith(("ae", "i", "is", "us")) or (first.endswith("e") and second.endswith("es")):
+    if (
+        second.endswith(("ae", "is", "us"))
+        # After another first form, -i is a dative: rēx, rēgī.
+        or (second.endswith("i") and first.endswith(("us", "um", "r", "os", "on", "om", "es")))
+        or (first.endswith("e") and second.endswith("es"))
+    ):
         return "nominative_singular", "genitive_singular"
-    plural = (second.endswith("a") and gender in ("m.", "n.")) or (
-        second.endswith("es") and gender in ("m.", "f.", "c.")
+    plural = (
+        (second.endswith("a") and gender == "n.")
+        # Another masculine in -a is a Greek accusative: āēr, āera.
+        or (gender == "m." and _share_stem((first, second), ("us", "a")))
+        or (second.endswith("es") and gender in ("m.", "f.", "c."))
     )
     return ("nominative_singular", "nominative_plural") if plural and first != second else None
 
 
 def _adjective_roles(forms: list[str]) -> tuple[str, ...] | None:
-    texts = [_comparable(form).replace("æ", "ae") for form in forms]
+    texts = [_comparable(form) for form in forms]
     if len(texts) == 3:
         first = texts[0]
         regular = _share_stem(texts, ("us", "a", "um")) or _share_stem(texts, ("i", "ae", "a"))
@@ -222,7 +261,8 @@ def _adjective_roles(forms: list[str]) -> tuple[str, ...] | None:
         ):
             return "masculine", "feminine", "neuter"
     if len(texts) == 2 and not _with_macrons(forms[1]).endswith("īs"):
-        first, second = texts
+        # j counts as i in comparatives: major, majus.
+        first, second = texts = [re.sub(r"j(?=(?:or|us|oris)$)", "i", text) for text in texts]
         if first.endswith(("ior", "ius")) or first in ("minor", "minus"):
             stem = first[:-2]
             gender = "masculine_feminine" if first.endswith("or") else "neuter"
@@ -239,7 +279,7 @@ def _adjective_roles(forms: list[str]) -> tuple[str, ...] | None:
             second.endswith("is")
             and not first.endswith(("a", "e", "i", "o", "u", "y", "er", "is"))
             and first != "plus"
-            and not _share_stem(texts, ("es", "is"))
+            and not any(_share_stem(texts, (ending, "is")) for ending in ("es", "us", "um"))
         ):
             return "all_genders", "genitive_singular"
     return None
@@ -258,7 +298,7 @@ def _with_macrons(form: str) -> str:
 
 
 def _comparable(form: str) -> str:
-    return normalize_principal_part_for_comparison(form.replace("|", ""))
+    return normalize_principal_part_for_comparison(form.replace("|", "")).replace("æ", "ae")
 
 
 __all__ = [
@@ -269,6 +309,7 @@ __all__ = [
     "RefusedEntry",
     "WordClass",
     "class_of",
+    "other_labels",
     "read_nominal_entry",
     "route",
 ]

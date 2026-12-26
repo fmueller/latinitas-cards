@@ -704,6 +704,183 @@
     "all_genders": "locuplēs",
     "genitive_singular": "locuplētis"
    }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "major, majus",
+   "class": "adjective",
+   "roles": {
+    "masculine_feminine": "major",
+    "neuter": "majus"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "major, majōris",
+   "class": "adjective",
+   "roles": {
+    "masculine_feminine": "major",
+    "genitive_singular": "majōris"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "majus, majōris",
+   "class": "adjective",
+   "roles": {
+    "neuter": "majus",
+    "genitive_singular": "majōris"
+   }
+  },
+  {
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "cujus, cuja, cujum",
+   "class": "adjective",
+   "roles": {
+    "masculine": "cujus",
+    "feminine": "cuja",
+    "neuter": "cujum"
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "tribus, tribūs f.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "tribus",
+    "genitive_singular": "tribūs",
+    "gender": "f."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "lepus, leporis m.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "lepus",
+    "genitive_singular": "leporis",
+    "gender": "m."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "bellum, bellī n.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "bellum",
+    "genitive_singular": "bellī",
+    "gender": "n."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "vir, virī m.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "vir",
+    "genitive_singular": "virī",
+    "gender": "m."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "Dēlos, Dēlī f.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "Dēlos",
+    "genitive_singular": "Dēlī",
+    "gender": "f."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "Īlion, Īliī n.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "Īlion",
+    "genitive_singular": "Īliī",
+    "gender": "n."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "aevom, aevī n.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "aevom",
+    "genitive_singular": "aevī",
+    "gender": "n."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "diēs, diēī m.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "diēs",
+    "genitive_singular": "diēī",
+    "gender": "m."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "sināpi, sināpis n.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "sināpi",
+    "genitive_singular": "sināpis",
+    "gender": "n."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "Iēsūs, Iēsū m.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "Iēsūs",
+    "genitive_singular": "Iēsū",
+    "gender": "m."
+   }
+  },
+  {
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "Jesus, Jesu m.",
+   "class": "noun",
+   "roles": {
+    "nominative_singular": "Jesus",
+    "genitive_singular": "Jesu",
+    "gender": "m."
+   }
   }
  ],
  "note_scope": [
@@ -1063,6 +1240,86 @@
     "Adjektiv"
    ],
    "text": "vetus, vetera, veterum"
+  },
+  {
+   "name": "dative or ablative plural in -bus",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "dux, ducibus m."
+  },
+  {
+   "name": "dative or ablative plural next to -us, without macrons",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "locus, locis m."
+  },
+  {
+   "name": "dative or ablative plural next to -um, without macrons",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "bellum, bellis n."
+  },
+  {
+   "name": "dative or ablative plural next to a plural in -i, without macrons",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "līberī, līberis m."
+  },
+  {
+   "name": "long vowel in -īs next to a neuter in -i",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "sināpi, sināpīs n."
+  },
+  {
+   "name": "dative singular",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "rēx, rēgī m."
+  },
+  {
+   "name": "Greek accusative in -a",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "āēr, āera m."
+  },
+  {
+   "name": "ablative in -ū",
+   "breaks": "nominal_form_mismatch",
+   "tags": [
+    "Substantiv"
+   ],
+   "text": "manus, manū f."
+  },
+  {
+   "name": "adjective in -us with a dative or ablative plural",
+   "breaks": "ambiguous_termination",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "bonus, bonis"
+  },
+  {
+   "name": "adjective in -um with a dative or ablative plural",
+   "breaks": "ambiguous_termination",
+   "tags": [
+    "Adjektiv"
+   ],
+   "text": "bonum, bonis"
   }
  ]
 }

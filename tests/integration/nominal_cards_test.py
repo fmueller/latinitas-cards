@@ -219,6 +219,8 @@ def test_without_the_new_parsing_nothing_is_separated_or_guessed(entry: str, cod
     [
         ("manus, manūs f.", ("nominative_singular", "genitive_singular", "gender")),
         ("īnsula, īnsulæ f.", ("nominative_singular", "genitive_singular", "gender")),
+        ("æs, æris n.", ("nominative_singular", "genitive_singular", "gender")),
+        ("ǣstās, aestātis f.", ("nominative_singular", "genitive_singular", "gender")),
         ("mare, maria n.", ("nominative_singular", "nominative_plural", "gender")),
         ("ars, artēs f.", ("nominative_singular", "nominative_plural", "gender")),
         ("cīvis, cīvēs c.", ("nominative_singular", "nominative_plural", "gender")),
@@ -631,6 +633,42 @@ def test_a_decision_for_an_old_label_never_counts_for_the_new_one(
     # The exported card with the old label is lost, so the note waits.
     assert "nominal_completion:genitive_singular" in generate(source, saved)
     assert set(cards(source)) == {"īnsula"}
+
+
+def test_a_stale_rejection_names_the_note_that_another_version_reads_differently(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Usage notes keep the second entry from being read without them, so its claims rest on their own role only.
+    rows = [("locus, loca m.", "Substantiv"), ("mare, maria n. + Gen.", "Substantiv"), NOUNS[0]]
+    rows.append(("major, majōris", "Adjektiv"))
+    # Own tags are not part of a stored fingerprint.
+    source, saved = write_deck(tmp_path, rows, profile(tags=["own"]))
+    with monkeypatch.context() as earlier:
+        earlier.setattr(nominal_forms, "_noun_roles", lambda *_: ("nominative_singular", "genitive_singular"))
+        earlier.setattr(nominal_forms, "_adjective_roles", lambda *_: ("all_genders", "genitive_singular"))
+        generate(source, saved, "--approve-scope")
+        record(source, saved, {"loca": "withheld", "m.": "withheld", "maria": "accepted", "īnsulae": "withheld"})
+        listed = json.loads(cli("claims", "list", source, "--profile", saved, "--json"))["claims"]
+        (split,) = [c["fingerprint"] for c in listed if c["form"] == "major" and c["kind"] == "segmentation"]
+        decision = ("--status", "withheld", "--reviewer", "R", "--reason", "x")
+        cli("claims", "record", source, "--profile", saved, "--fingerprint", split, *decision)
+        generate(source, saved, "--approve-fresh-nominal-import")
+        assert set(cards(source)["locus"]) == {"nominal_recognition:nominative_singular"}
+    claim_review._nominal_reading.cache_clear()
+    output = generate(source, saved)
+    assert "Stale rejections: 3;" in output and "If a newer version reads the entry differently" in output
+    named = [line.partition("): ")[2] for line in output.splitlines() if line.startswith("Stale or unmatched")]
+    other = "This version labels that note differently, so check its open claims"
+    assert named == [
+        f'it rejected "loca" (genitive_singular, label) of row 2. {other}: locus, loca m.',
+        f'it rejected "m." (gender, label) of row 2. {other}: locus, loca m.',
+        f'it accepted "maria" (genitive_singular, label) of row 3. {other}: mare, maria n. + Gen.',
+        f'it rejected "major" (all_genders, segmentation) of row 5. {other}: major, majōris',
+    ]
+    # Rejecting the new claims withholds the cards again.
+    record(source, saved, {"loca": "withheld", "m.": "withheld"})
+    states, stale = listed_claims(source, saved)
+    assert (states["loca"], states["m."], states["īnsulae"], stale) == ("withheld", "withheld", "withheld", 3)
 
 
 def test_the_class_evidence_stored_in_a_label_claim_is_only_the_class(tmp_path: Path) -> None:

@@ -63,6 +63,8 @@ Stale/unmatched decisions are reported and ignored. They stay in the file and do
 other decisions, but you cannot record a decision for a fingerprint that is no longer current.
 A stale entry counts again when the earlier setting or note returns, for example after you
 remove a tag filter.
+A decision on a noun or adjective also becomes stale if a newer version gives its form another
+role. No setting brings it back; [decide on the new claim](nominal-cards.md#the-cards) instead.
 A stale rejection does not count, so its cards can return. Deck, phrase and form-parsing
 commands that report stale entries therefore count stale rejections separately
 (`stale_rejections` in JSON).
@@ -130,7 +132,8 @@ ignored entries show the same digest. Nothing changes until you choose:
 - `--all` archives every stale acceptance, **also one that would count again if an earlier setting or
   note returned**, for example after you turn `compound_pipes` off. Run the command without `--all`
   first to see them. Stale rejections stay, because they withhold their cards again if the earlier
-  note or setting returns, and so do duplicates.
+  note or setting returns, and so do duplicates. If a newer version labels a
+  note differently or skips it, its old rejections cannot count again; `preview` names the relabelled ones.
 - `--entry DIGEST` archives one listed entry, also a rejection or a duplicate. You can repeat it, but
   one entry of each claim must stay.
 

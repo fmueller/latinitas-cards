@@ -342,11 +342,13 @@ def render_principal_part_preview(
 
     typer.echo("Principal-part preview")
     for diagnostic in result.claim_review_diagnostics:
-        typer.echo(safe_source_value(diagnostic, "claim review"))
+        typer.echo(safe_source_value(diagnostic, "claim review", limit=512))
     if result.stale_rejections:
         typer.echo(
             f"Stale rejections: {result.stale_rejections}; they do not count, so their cards can return. "
-            "Restoring the earlier setting or note makes them count again. Stale entries block no new decisions; "
+            "If you changed a setting or the note, restoring it makes them count again. If a newer version reads the "
+            "entry differently, check the open claims and reject them again; `claims export-review` writes them to a "
+            "sheet. An entry that is skipped now has no claims and no cards. Stale entries block no new decisions; "
             "`claims archive-stale` lists them."
         )
     if result.rejected_before_separation:

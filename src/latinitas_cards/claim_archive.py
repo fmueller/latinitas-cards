@@ -36,7 +36,8 @@ _NOTES = {
     ),
     "rejection": (
         "Stale rejection: --all leaves it in place, because it withholds cards again if its note or setting "
-        "returns, and an archived one never does. Archive it with --entry."
+        "returns, and an archived one never does. It cannot count again if a newer version labels the note "
+        "differently or skips it; decide on the new claims, if there are any. Archive it with --entry."
     ),
     "duplicate": (
         "Another entry decides the same claim. --entry archives this one, but another profile of the source may use it."

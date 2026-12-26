@@ -48,7 +48,7 @@ verbs use. The gender stands on the same line as the last form.
 | `locus, loca m.` or `mōs, mōrēs m.` | nominative singular, nominative plural, gender |
 | `aliēnus, aliēna, aliēnum`, `ācer, ācris, ācre` or `paucī, paucae, pauca` | masculine, feminine, neuter |
 | `fortis, forte`, `fortior, fortius` or `omnēs, omnia` | masculine/feminine, neuter |
-| `maior, maiōris` | masculine/feminine, genitive singular |
+| `maior, maiōris` or `major, majōris` | masculine/feminine, genitive singular |
 | `maius, maiōris` or `facile, facilis` | neuter, genitive singular |
 | `fēlīx, fēlīcis` | all genders, genitive singular |
 
@@ -57,30 +57,33 @@ Gender is `m.`, `f.`, `n.` or `c.`. Nothing is completed or guessed, so these en
 | Code | Example | What to do |
 | --- | --- | --- |
 | `abbreviated_form` | `bonus, -a, -um`, `īnsula, ae f.` | Write every form in full. |
-| `ambiguous_termination` | `ācer, ācris`, `paucī, paucīs` | Write the forms of one row above, as in `ācer, ācris, ācre`. |
+| `ambiguous_termination` | `ācer, ācris`, `paucī, paucīs`, `bonus, bonis` | Write the forms of one row above, as in `ācer, ācris, ācre`. |
 | `nominal_form_mismatch` | `īnsula, īnsulae`, `castra, castrōrum n.` | Add the gender or the mark `(Pl.)`, and remove any other remark. |
-| `nominal_form_mismatch` | `vīs, vim f.`, `castra, castrīs n.` | Write the genitive or the nominative plural as the second form, and for a plural-only noun the genitive with `(Pl.)`. |
+| `nominal_form_mismatch` | `vīs, vim f.`, `castra, castrīs n.`, `dux, ducibus m.`, `rēx, rēgī m.` | Write the genitive or the nominative plural as the second form, and for a plural-only noun the genitive with `(Pl.)`. |
+| `nominal_form_mismatch` | `rēs, rēs f.`, `nūbēs, nūbēs f.` | A plural that is spelled like the first form is not recognized. Write the genitive: `rēs, reī f.`, `nūbēs, nūbis f.` |
 | `ambiguous_annotation` (only with usage notes on) | `deus, deī m. (dīvus)` | Remove the remark or write it as a usage note. |
 | `unbalanced_parenthetical_note` (only with usage notes on) | `pars, partis f. (Gen. Pl. partium` | Add the missing parenthesis. |
 | `ambiguous_pipe` (only with compound pipes on) | `in \| sula, in \| sulae f.` | Write the pipe between two letters, or remove it. |
 | `missing_principal_parts` | an empty field | Write the entry into the principal-parts field. |
 
 Some correct entries are skipped too, such as `Iuppiter, Iovis m.`, `ōs, ōris n.`, `rēs pūblica`,
-`pauper, pauperis`, `satur, satura, saturum`, `sināpi, sināpis n.`, `impūbēs, impūbis` or a genitive with
-another ending, as in `Iēsūs, Iēsū m.` and `Orpheus, Orpheos m.`. No setting releases them. With
-[usage notes](principal-part-parsing.md#usage-notes) on, markers such as `+ Gen.` are separated; without
-them, any remark other than `(Pl.)` and `(Gen. Pl. …)` skips the note.
+`pauper, pauperis`, `satur, satura, saturum`, `impūbēs, impūbis`, `nihil, nihilī n.`, `Tartaros, Tartara m.`
+or a genitive with another ending, as in `cornū, cornū n.` and `Orpheus, Orpheos m.`. No setting releases
+them. The only noun known by its word is `Iēsūs, Iēsū m.`: it is read, although its genitive ends like an
+ablative. With [usage notes](principal-part-parsing.md#usage-notes) on, markers such as `+ Gen.` are
+separated; without them, any remark other than `(Pl.)` and `(Gen. Pl. …)` skips the note.
 
 **Endings cannot show everything.** Check these entries yourself, because they get cards with a wrong label:
 
 | Entry | Read as | Why |
 | --- | --- | --- |
-| `dux, ducibus m.`, `locus, locis m.`, `urbs, urbī f.` | genitive singular | A dative or ablative can end like a genitive. `locīs` with its macron is skipped. |
+| `māter, mātrī f.`, `flōs, flōrī m.`, `manus, manuī f.` | nominative and genitive singular | The dative ends like the genitive in `ager, agrī m.` or `dominus, dominī m.`. |
+| `puer, pueris m.`, `lotos, lotis f.` | nominative and genitive singular | The dative or ablative plural ends like the genitive in `pater, patris m.`. `puerīs` with its macron is skipped. |
+| `tribus, tribubus f.` | nominative and genitive singular | A form in `-bus` is skipped only if the first form does not end in `-bus`, because `tribus, tribūs f.` is correct. |
+| `balneum, balneae f.` | nominative and genitive singular | The plural of another gender ends like the genitive in `īnsula, īnsulae f.`. |
+| `satur, saturis` | all genders, genitive singular | The dative or ablative plural ends like the genitive in `memor, memoris`. |
 | `mōrēs, mōris m.` | nominative and genitive singular | `nūbēs, nūbis f.` looks the same and is correct. |
-| `locī, loca m.` | nominative singular and plural | The first form is not checked for its number. |
-| `āēr, āera m.` | nominative singular and plural | A Greek accusative can end like the plural in `locus, loca m.`. |
-| `major, majōris`, `majus, majōris` | all genders, genitive singular | Comparatives are known only with `i`. Write `maior`, `maius`. |
-| `bonus, bonis` | all genders, genitive singular | `vetus, veteris` has the same endings. `bonīs` is skipped. |
+| `Orpheus, Orphea m.` | nominative singular and plural | The Greek accusative ends like the plural in `locus, loca m.`. |
 | `pauper, paupera, pauperum` | masculine, feminine, neuter | The last two forms are plurals, but `miser, misera, miserum` looks the same. |
 | `ācris, ācre` | masculine/feminine, neuter | `ācris` is only feminine, but `fortis, forte` looks the same. |
 
@@ -111,8 +114,19 @@ two terminations. See [withheld analysis](../README.md#withheld-analysis-on-answ
 If you already exported the note, the whole note leaves the CSV, and `--approve-fresh-nominal-import` does
 not release it while the checkpoint is valid. The same happens if you correct a noun to an adjective or the
 reverse, or if a newer version gives an exported form another role or skips the entry. The cards in Anki
-then keep the old labels. Decisions on the changed roles no longer count, and you may have to repeat others
-on that note. The meaning settings and the terminology apply as for verbs.
+then keep the old labels. The meaning settings and the terminology apply as for verbs.
+
+**A decision never moves to another label.** If a newer version reads an entry differently, your decisions on
+the changed roles stop counting, and so can the others on that note. A form that you rejected can then get
+cards again. To repeat your decisions:
+
+1. Run `preview` or `generate`. Each decision that no longer counts is listed as `Stale or unmatched decision
+   ignored`. If only the labels changed, the line names the form, its old role, the entry and its row or
+   note ID.
+2. Write the open claims to a sheet with `claims export-review`, decide on the rows of that note and read the
+   sheet with `claims import-review`. See [reviewing a deck in a
+   spreadsheet](reviewed-claim-cli.md#review-a-deck-in-a-spreadsheet).
+3. Run `generate` again before you import the CSV file into Anki.
 
 ## Export
 

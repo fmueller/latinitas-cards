@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.1.md#nominal-lexical-forms
 dependencies:
     - T-213-retain-checkpoints-and-valid-reviews-across
-updated_at: "2026-12-26T20:54:50Z"
+updated_at: "2026-12-26T23:02:04Z"
 ---
 
 # T-305-read-more-noun-and-adjective-entries Read more noun and adjective entries correctly
@@ -118,20 +118,28 @@ to CI, as the loop does.
 - A first form in `-ius` is never "all genders", and `plūs, plūris` stays refused.
 - `(Gen. Pl. …)` may stand next to a nominative plural.
 
+### Refined rules and follow-up
+
+- `_noun_roles` and `_adjective_roles` follow the refined rules. `_IESUS` in `nominal_forms.py` is the
+  only place that names a noun.
+- `æ` counts as `ae` in the check for abbreviated endings too, so `æs, æris n.` is read.
+- `nominal-layout.json` has 15 new valid and 10 new withheld cases, with both sides of each refined rule.
+- The guide lists what stays wrong or refused, says what to write instead of `rēs, rēs f.`, and explains
+  how to repeat decisions after an entry is read differently.
+
 ### For the maintainer
 
-The rules were followed, not bent, in these cases:
-
-- **T-209 read these correctly, and they are now refused:** `Iēsūs, Iēsū m.`, `cornū, cornū n.`,
-  Greek genitives such as `Orpheus, Orpheos m.` and `poēsis, poēseōs f.`, `sināpi, sināpis n.`,
-  `impūbēs, impūbis`, `vis, vīs f.` and `dexter, dextera, dextrum`. "Every other second form is
-  refused" and the rules on equal stems contradict "all entries that T-209 labels correctly keep
-  their roles".
-- **Still labelled wrongly, as before:** `major, majōris` and `majus, majōris` (the rules name only
-  `i`), `dux, ducibus m.`, `locus, locis m.`, `mōrēs, mōris m.`, `locī, loca m.` and `bonus, bonis`.
-  `āēr, āera m.` was a genitive and is now a nominative plural; both are wrong.
-- Decision D5 in section 1 of the contract still says that comparatives and plural adjectives stay
-  withheld. That section is frozen.
+- **Newly refused although correct:** `nihil, nihilī n.` (rule 4; section 5 names it), and
+  `Tartaros, Tartara m.` and `Ismaros, Ismara m.` (rule 5 names `-us`, not `-os`). In 19,207 noun entries with a
+  genitive, built from Whitaker's DICTLINE, the rules newly refuse three rare Greek ones, such as
+  `trapetus, trapetis m.` (rule 3).
+- **Still refused although T-209 read them:** `cornū, cornū n.`, Greek genitives such as
+  `Orpheus, Orpheos m.`, `impūbēs, impūbis`, `vis, vīs f.` and `dexter, dextera, dextrum`.
+- **Still labelled wrongly:** datives such as `māter, mātrī f.` and `manus, manuī f.`, `puer, pueris m.`,
+  `tribus, tribubus f.`, `balneum, balneae f.`, `satur, saturis`, `mōrēs, mōris m.` and `Orpheus, Orphea m.`
+- `Jesus, Iesu m.` stays `abbreviated_form`: the check of the first two letters comes before rule 7.
+- Section 5 does not say that the check for abbreviated endings counts `æ` as `ae`. The loop asked for it;
+  the text was left alone.
 
 ### A deck that was already exported
 
@@ -141,10 +149,12 @@ The rules were followed, not bent, in these cases:
   now refused is listed as `absent`.
 - Decisions on the changed label never count for the new one. On a plain entry, decisions on its
   other roles lapse too, also rejections. They are reported as stale.
-- The stale message advises to restore the earlier setting, which does not help after an upgrade.
-  The text is older than this task and was left alone.
+- The message about stale rejections says that a newer version can read an entry differently and that
+  the open claims need a new decision. If only the labels changed, the line of each stale decision names the
+  form, its old role and the row or note. The old fingerprints are computed again from the unchanged
+  entry, so no file format changed. Entries that are skipped now are not named; they make no cards.
 
-### Checks
+### Checks of the first commit (aef9396)
 
 - T-209, a separate reader of the rules and the final code were compared on 48,014 entries, 450 of
   them real words with hand-written labels. The reader and the code never differ. The review wrote
@@ -164,10 +174,31 @@ The rules were followed, not bent, in these cases:
   and `hide`. The captures were inspected. Import into Anki was not tested.
 - `comment-hygiene` did not run, because `uncomment` is not installed.
 
-### Review
+### Checks of the follow-up
+
+- aef9396, a separate reader and the final code were compared on 63,414 entries, and on 83,480 entries from
+  DICTLINE. The reader and the code never differ, and no entry got a new wrong label. Three reviewers wrote
+  readers of their own and found no deviation in real words.
+- 349 entries whose roles stay, with 322 decisions recorded by aef9396, gave the same files and claims, and
+  so did a profile without `nominal`.
+- Tests on the final code of the follow-up commit: `ruff check`, `mypy` (312 files) and 48 targets (1790
+  tests): the changed file, tests of the edited modules and their users, `interaction_test.py`,
+  `corpus_output_test.py` and all E2E tests with the golden replays. The changed test file also passed with
+  terminal colours on (192 tests). Only this note changed afterwards.
+- The full suite is left to CI and has not passed locally.
+
+### Review of the first commit
 
 Risk tier high: a coordinator, four specialists and one independent challenge. No finding was
 blocking. Fixed: `æ`, three unclear sentences in the guide and the contract, missing tests, and two
 tests that could not fail for their reason. Twelve deliberate errors in the rules now each fail a
 test. The entries under "For the maintainer" were reported and not changed.
+
+### Review of the follow-up
+
+Risk tier high: a coordinator, two specialists and a fresh challenger. No finding was blocking. Fixed: unclear
+or incomplete advice in the stale messages and guides, a possible crash of the message on old stored
+projections, two gaps in the new test, one redundant example and missing guide entries. Not changed: `æ` next
+to `ae` in two equal forms in `-īs`, which fits no real word.
 - 2026-12-26T20:54:50Z: verification pass
+- 2026-12-26T23:02:04Z: verification pass

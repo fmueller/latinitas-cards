@@ -15,7 +15,7 @@ from functools import lru_cache
 from itertools import product
 from typing import Literal
 
-from .nominal_forms import NominalEntry, RefusedEntry, class_of, read_nominal_entry
+from .nominal_forms import NominalEntry, RefusedEntry, class_of, other_labels, read_nominal_entry
 from .principal_parts import LONE_DASH, ParsedPrincipalParts, PrincipalPartParseSuccess, parse_principal_part_value
 from .profile import (
     DEFAULT_GENERATED_NOTE_TYPE,
@@ -306,6 +306,36 @@ def claim_fingerprints(claim: Claim) -> Iterator[tuple[DeckProfile, str]]:
         claim_json = _claim_json(claim)
         for profile in (_primary_profile(claim.profile), *_legacy_profiles(claim.profile)):
             yield profile, _fingerprint(claim_json, profile, _baseline_extraction(claim, profile.principal_parts))
+
+
+def fingerprints_under_other_labels(claim: Claim) -> Iterator[tuple[str, str]]:
+    """The role and the stored fingerprint of this claim if another version labels the forms of the note differently.
+
+    They only explain a stale decision: it never counts for a claim with other labels.
+    """
+    if claim.extraction is None or claim.profile_version != NOMINAL_CLAIM_VERSION:
+        return
+    profile = _primary_profile(claim.profile)
+    entry = _nominal_reading(claim.extraction, claim.profile.principal_parts)
+    # A stored projection can hold a role that this version no longer gives the form.
+    if entry is None or _role(claim) not in entry.by_role:
+        return
+    baseline = _nominal_reading(claim.extraction, profile.principal_parts.without_new_parsing())
+    baselines = {} if baseline is None else {tuple(other.by_role): other for other in other_labels(baseline)}
+    position = tuple(entry.by_role).index(_role(claim))
+    for other in other_labels(entry):
+        roles = tuple(other.by_role)
+        role = roles[position]
+        before = baselines.get(roles)
+        relabelled = replace(
+            claim,
+            candidate_id=f"{claim.candidate_id.partition(':')[0]}:{role}",
+            value=role if claim.kind == "label" else claim.value,
+        )
+        extraction = (
+            _RoleExtraction(claim.extraction.raw, role, claim.alternatives) if before is None else before.evidence
+        )
+        yield role, _fingerprint(_claim_json(relabelled), profile, extraction)
 
 
 def is_current(claim: Claim, decision: ReviewDecision) -> bool:
