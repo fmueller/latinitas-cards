@@ -11,6 +11,7 @@ dependencies:
     - T-295-bridge-authored-cards-into-delegated-review
     - T-287-enable-disabled-card-slots
     - T-301-build-the-usual-forms-of-meus-filia-and-dea
+    - T-304-fix-setup-line-breaks-and-phrases-overwrite
 updated_at: "2026-12-22T00:40:00Z"
 ---
 
