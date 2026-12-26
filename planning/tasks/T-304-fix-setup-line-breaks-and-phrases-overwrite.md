@@ -31,6 +31,9 @@ Two defects exist since v0.5.0. The loop reproduced both on v0.5.0 and on bc0547
 - `phrases select` and `phrases recipes` refuse every state file of the deck, as given and beside
   the resolved source, also through links and relative paths. They exit nonzero and change nothing.
   Check the outputs of the other `phrases` commands for the same gap.
+- No output of `phrases`, `setup`, `pipeline export`, `corpus-cards`, `split` or `generate --usfx` replaces
+  or creates a file in a source stream directory, of any profile. Check the outputs of the other
+  commands for the same gap.
 - Use the rule in `protected_files` of `preview_export.py` instead of writing a second one. Any
   other target works as before.
 
@@ -45,3 +48,6 @@ changed code and leave the full suite to CI, as the loop does.
 - On 2026-12-26 the maintainer, Felix Müller, answered "Yes to 1 and 3 as recommended" in the
   [loop thread](https://ampcode.com/threads/T-01a2a44a-a72c-759d-9d58-ce95d886744a). Question 3
   asked for one task for these two defects. An agent recorded this decision; it did not make it.
+- The independent check of T-213 found that these commands can also write into source streams. For
+  example, `phrases select` replaces the decisions of a stream, and `pipeline export` can create a
+  `pending.json` that locks it. The loop added this point; the maintainer has not decided it.
