@@ -1,13 +1,13 @@
 ---
 id: T-210-round-trip-individually-attested-claim-review
 title: Round trip individually attested claim review sheets
-status: in_progress
+status: completed
 priority: high
 spec_ref: specs/v0.5.1.md#individual-review-round-trip
 dependencies:
     - T-209-generate-reviewed-nominal-completion-and
     - T-187-implement-versioned-automatic-decisions-and-reuse
-updated_at: "2026-12-26T01:49:51Z"
+updated_at: "2026-12-26T09:09:03Z"
 ---
 
 # T-210-round-trip-individually-attested-claim-review Round trip individually attested claim review sheets
@@ -42,8 +42,19 @@ spec compatibility, evidence and permission requirements.
 
 ## Implementation Notes
 
-The work is pushed for an independent check. The task stays in progress until the maintainer
-has answered the first point under "Left open".
+### Maintainer decision
+
+On 2026-12-26 the maintainer, Felix Müller, was asked in
+https://ampcode.com/threads/T-01a2a44a-a72c-759d-9d58-ce95d886744a: "May a reviewer explicitly accept
+a form like `futūrus` as a perfect passive participle?" He answered "Yes to 1 and 3 as recommended";
+this was point 1. An agent recorded the decision here.
+
+- A named reviewer may accept such a form explicitly, which makes its two PPP cards. `claims record`
+  already allowed that in v0.5.0.
+- The import never proposes or accepts it by itself. A test covers this. The exported sheet shows the
+  role of the position, as section 9 of the contract and the frozen sheet require.
+- "Never become PPP" in the acceptance above therefore means never without such an acceptance. A
+  supine in a PPP position behaves the same. The guide tells reviewers to reject both.
 
 ### What it does
 
@@ -122,19 +133,16 @@ and `commands/principal_parts.py`.
 On the final code of this follow-up, `ruff check` and `mypy` passed, and so did 15 test files (698
 tests): the changed one, the users of the two edited modules and the scans of the source tree. The
 changed file also passed with terminal colours on (41 tests). The new test failed before the fix.
-The full suite is again left to CI. The follow-up had no further independent review.
+The full suite was left to CI. It passed on bc05478 with Python 3.13 and 3.14:
+https://github.com/fmueller/latinitas-cards/actions/runs/51901258512. The loop then checked and
+accepted that commit. Only this note and the Taskrail state changed afterwards.
 
 ### Left open
 
-- **Maintainer:** may a reviewer accept `futūrus` as a PPP? The acceptance above says that such
-  forms "never become PPP". Section 9 of the contract leaves it to the reviewer, and the frozen
-  sheet marks the row as acceptable. The code follows the contract: the sheet shows the role of the
-  position, the import accepts nothing by itself, and an explicit `accept` makes the two PPP cards.
-  `claims record` already allowed that before. A supine in a PPP position behaves the same. The
-  guide tells reviewers to reject both.
 - T-212: the setup warning about a stale rejection names its position, not its digest.
 - Later: if syncing the directory fails after a write, the command reports an error although the
   file has changed. List the entries again before you repeat `--entry`.
 - Later: `archive-stale` reads the deck three times, partly while it holds the lock, so it takes
   seconds on large decks.
 - Later: the note on two stored acceptances of `-` says that one can count; neither can.
+- 2026-12-26T09:09:03Z: verification pass
