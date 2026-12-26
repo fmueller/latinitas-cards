@@ -6,6 +6,7 @@ priority: medium
 spec_ref: specs/v0.5.1.md#reference-setup-and-css-diagnostics
 dependencies:
     - T-213-retain-checkpoints-and-valid-reviews-across
+    - T-305-read-more-noun-and-adjective-entries
     - T-294-disclose-meaning-on-the-answer-side
 updated_at: "2026-12-22T23:45:00Z"
 ---
