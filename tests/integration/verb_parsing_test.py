@@ -286,6 +286,9 @@ def test_turning_settings_on_and_off_keeps_every_rejection(tmp_path: Path) -> No
     earlier = "rejected_before_separation"
     assert states == {"dīcere": "accepted", "dīcō": "withheld", "iubēre": earlier, "iussum": "accepted"}
     assert label(source, saved, "iubēre")["reason"] == "x"
+    sheet = source.with_name("sheet.csv")
+    cli("claims", "export-review", source, "--profile", saved, "--out", sheet)
+    assert sheet.read_text(encoding="utf-8").count(f",{earlier},") == 2
     preview = cli("preview", "--input", source, "--profile", saved)
     assert "Rejected before separation: 2" in preview and "Stale" not in preview
     source.with_name(f"source.csv{CHECKPOINT_SUFFIX}").unlink()

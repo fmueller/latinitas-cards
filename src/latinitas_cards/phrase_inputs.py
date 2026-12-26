@@ -313,7 +313,7 @@ def inspect_inputs(work: PhraseWorkspace) -> dict[str, object]:
 
 
 def bind_selections(work: PhraseWorkspace, request: SelectionRequest) -> tuple[dict[str, object], list[Diagnostic]]:
-    diagnostics = list(work.state.diagnostics)
+    diagnostics = [d for d in work.state.diagnostics if d.code != "stale"]
     entries = {e.identity: e for e in work.data.entries}
     patterns = {p.key: p for p in work.data.patterns}
     accepted = {

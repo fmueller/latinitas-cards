@@ -523,7 +523,7 @@ def test_no_translation_string_grading_in_source() -> None:
             "_validate_import_metadata",
             "encode_unsafe_controls(value, preserve_line_breaks=False) != value",
         ),
-        ("claim_sidecar.py", "record_batch", "claim.value != base.feature"),
+        ("claim_sidecar.py", "plan_decisions", "claim.value != base.feature"),
         # The same source form in two readings of one noun or adjective entry.
         ("claim_review.py", "_baseline_extraction", "entry.by_role.get(role) == claim.candidate_text"),
         ("usfx_adapter.py", "legacy_projection", "initial_tag == 've'"),

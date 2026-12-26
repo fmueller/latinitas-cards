@@ -105,6 +105,27 @@ def test_generation_skips_invalid_bindings(
     assert all(s["action"] for s in report["skipped"])
 
 
+def test_stale_entries_do_not_stop_selection_or_generation(tmp_path: Path) -> None:
+    path, saved = saved_example(tmp_path)
+    deck, request = tmp_path / "profile.json", tmp_path / "request.json"
+    before = call("phrases", "generate", str(path), str(saved))["candidates"]
+    deck.write_text(json.dumps(json.loads(deck.read_text()) | {"tags": ["neu"]}))
+    unreviewed = call("phrases", "select", str(path), str(request), str(saved), success=False)
+    assert {d["code"] for d in unreviewed["diagnostics"]} == {"unreviewed"}
+    accept(path)
+    selected = call("phrases", "select", str(path), str(request), str(saved))
+    report = call("phrases", "generate", str(path), str(saved))
+    assert [c["text"] for c in report["candidates"]] == [c["text"] for c in before] and not report["skipped"]
+    assert selected["stale_entries"] and selected["stale_entries"] == report["stale_entries"]
+
+    # Two current entries for one claim still stop the selection.
+    decisions = Path(f"{path}.claims.json")
+    stored = json.loads(decisions.read_text())
+    decisions.write_text(json.dumps(stored | {"decisions": [*stored["decisions"], stored["decisions"][-1]]}))
+    refused = call("phrases", "select", str(path), str(request), str(saved), success=False)
+    assert "conflict" in {d["code"] for d in refused["diagnostics"]}
+
+
 def test_generation_bounds_attempts_and_deduplicates(tmp_path: Path) -> None:
     path, saved = saved_example(tmp_path)
     data = json.loads(saved.read_text())

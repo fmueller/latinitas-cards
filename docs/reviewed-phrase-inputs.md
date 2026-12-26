@@ -116,9 +116,9 @@ pattern with its evidence, then individually review the resulting fingerprints.
 Structured phrase claims cannot be replaced by free-text `claims record --value`:
 the imported schema is authoritative. Missing evidence cannot be accepted. A
 changed entry, source fields, scope, profile or pattern invalidates its previous
-claim decisions. As with other claim adapters, archive and remove stale sidecar
-entries before recording renewed decisions; do not silently carry approval over. Keep
-the archived copy: a removed rejection does not count again when its input returns.
+claim decisions; approval is never carried over. The stale entries stay in the file and are
+reported, but block neither renewed decisions nor `select` and `generate`. They count again when
+their input returns. `phrases inspect --check` still exits 1 while the file has stale entries.
 
 ## File contract
 

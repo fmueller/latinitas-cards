@@ -164,8 +164,9 @@ in the input; a rejection in the decision file still counts then. If you merged 
 by hand, a release can also be refused because of a hidden rejection. The message then says
 which claim to reject first, if necessary in the input.
 
-Recording is blocked while the decision file has malformed or stale entries or two acceptances
+Recording is blocked while the decision file has malformed entries or two acceptances
 of a claim that is not rejected, or while one feature would have different accepted values. A
+stale entry blocks only a decision on the proposal that it names. A
 malformed rejection, a malformed entry for a rejected proposal, or a malformed first entry for
 any proposal also stops listing, preview and export for the whole input, even if the proposal
 has another entry. The message names the entry.

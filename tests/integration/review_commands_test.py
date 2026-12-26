@@ -345,6 +345,13 @@ def test_atomic_batch_rejection_and_parsing_export(tmp_path: Path, failure: str)
     diagnostics = json.loads(rejected.stdout)["diagnostics"]
     assert any(d["item"] == 1 and d["code"] == failure for d in diagnostics)
     assert sidecar.read_bytes() == before
+    # Two entries for one claim block decisions on every other claim of the file.
+    stored = json.loads(before)
+    sidecar.write_text(json.dumps(stored | {"decisions": stored["decisions"] * 2}))
+    batch.write_text(json.dumps([decision(claims[1])]))
+    doubled = runner.invoke(app, ["claims", "record", str(source), "--batch", str(batch), "--json"])
+    assert doubled.exit_code == 1 and json.loads(doubled.stdout)["diagnostics"][0]["code"] == "conflict"
+    sidecar.write_bytes(before)
     batch.write_text(json.dumps([decision(c) for c in claims[1:3]]))
     invoke("record", str(source), "--batch", str(batch))
     output = tmp_path / "out.csv"

@@ -334,7 +334,7 @@ def test_command_callbacks_are_split_into_command_modules() -> None:
     commands.remove(parsing)
     commands.extend(parsing.commands.values())
     claims = cast(click.Group, click_app.commands["claims"])
-    assert set(claims.commands) == {"list", "record", "inspect"}
+    assert set(claims.commands) == {"list", "record", "inspect", "export-review", "import-review", "archive-stale"}
     commands.remove(claims)
     commands.extend(claims.commands.values())
     phrases = cast(click.Group, click_app.commands["phrases"])

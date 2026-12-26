@@ -123,7 +123,7 @@ def recipes(source: Path, selections: Path, request: Path, output: Path, machine
             _emit({"saved": False, "diagnostics": report["skipped"], **work.state.stale_report()}, machine)
             raise typer.Exit(1)
         save_selections(output, plan.model_dump(mode="json"), (*work.protected, selections, request))
-        _emit({"saved": True, "plan": plan.model_dump(mode="json")}, machine)
+        _emit({"saved": True, "plan": plan.model_dump(mode="json"), **work.state.stale_report()}, machine)
     except (OSError, ValueError) as error:
         _error(error, machine)
 
@@ -151,7 +151,7 @@ def select(source: Path, request: Path, output: Path, machine: JsonOption = Fals
             )
             raise typer.Exit(1)
         save_selections(output, payload, (*work.protected, request))
-        _emit({"diagnostics": [], "saved": True, "selection": payload}, machine)
+        _emit({"diagnostics": [], "saved": True, "selection": payload, **work.state.stale_report()}, machine)
     except (OSError, ValueError) as error:
         _error(error, machine)
 

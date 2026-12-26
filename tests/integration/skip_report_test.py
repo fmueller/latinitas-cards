@@ -21,7 +21,7 @@ from typer.testing import CliRunner
 
 from latinitas_cards.cli import app
 from latinitas_cards.profile import DeckProfile
-from latinitas_cards.skip_report import escape_cell
+from latinitas_cards.skip_report import escape_cell, unescape_cell
 
 CONTRACT = Path(__file__).resolve().parents[2] / "docs/examples/v0.5.1-contracts"
 BASE: dict[str, Any] = json.loads((CONTRACT / "profile-settings.json").read_text())["base"]
@@ -46,13 +46,20 @@ def profile(settings: dict[str, Any] = ALL_ON, **changes: Any) -> DeckProfile:
 def package(folder: Path, notes: Sequence[Note], deck: DeckProfile | None = None) -> tuple[Path, Path]:
     """A package in which note ``k`` stands where the example has ``row k``."""
     source, saved, database = folder / "deck.apkg", folder / "profile.json", folder / "collection.anki2"
-    models = {"1": BASE["note_type"], "2": "Grammatik"}
+    models = {"1": (BASE["note_type"], FIELDS), "2": ("Grammatik", ("Latein", "Regel", "Beispiel"))}
     with closing(sqlite3.connect(database)) as con, con:
         con.execute("CREATE TABLE col (id INTEGER PRIMARY KEY, models TEXT)")
         con.execute("CREATE TABLE notes (id INTEGER PRIMARY KEY, guid TEXT, mid INTEGER, tags TEXT, flds TEXT)")
         con.execute(
             "INSERT INTO col VALUES (1, ?)",
-            (json.dumps({key: {"name": name, "flds": [{"name": f} for f in FIELDS]} for key, name in models.items()}),),
+            (
+                json.dumps(
+                    {
+                        key: {"name": name, "flds": [{"name": f} for f in fields]}
+                        for key, (name, fields) in models.items()
+                    }
+                ),
+            ),
         )
         con.executemany(
             "INSERT INTO notes VALUES (?, ?, ?, ?, ?)",
@@ -172,7 +179,8 @@ def test_the_example_rows_are_reproduced_with_equal_totals_in_every_format(tmp_p
     ],
 )
 def test_a_cell_never_starts_a_formula(cell: str, written: str) -> None:
-    assert escape_cell(cell) == written
+    assert (escape_cell(cell), unescape_cell(written)) == (written, cell)
+    assert unescape_cell("'tis") == "'tis"
 
 
 def test_a_refused_nominal_note_lists_no_code_about_single_roles(tmp_path: Path) -> None:

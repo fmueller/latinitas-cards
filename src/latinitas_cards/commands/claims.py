@@ -3,27 +3,39 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from ..claim_sidecar import claim_report, record_batch, sidecar_path
+from ..atomic_io import reject_aliases
+from ..claim_archive import ListedEntry, archive_entries, input_digests, list_entries, readings
+from ..claim_sidecar import claim_report, load_sidecar, record_batch, sidecar_path
 from ..cli_contract import ContractError
 from ..corpus_claims import corpus_claim_report, record_corpus_batch
 from ..phrase_inputs import load_inputs
 from ..phrase_review import phrase_workspace
-from ..review_adapters import ReviewState
+from ..preview_export import (
+    PrincipalPartExportResult,
+    commit_csv_artifacts,
+    prepare_principal_part_export,
+    protected_files,
+)
+from ..profile import load_profile
+from ..review_adapters import ReviewState, principal_review
 from ..review_inspection import inspect_artifact, inspect_workspace, workspace
+from ..review_sheet import import_sheet, sheet_bytes, sheet_notes
 
 app = typer.Typer(help="List, individually attest and inspect claims; not destination/export approval.")
 JsonOption = Annotated[bool, typer.Option("--json", help="Machine-readable output and item diagnostics.")]
+DeckProfileOption = Annotated[Path, typer.Option("--profile", help="Confirmed deck profile of the source.")]
 
 
-def _emit(report: dict[str, object], machine: bool) -> None:
+def _emit(report: dict[str, object], machine: bool, *, err: bool = False) -> None:
     if machine:
-        typer.echo(json.dumps(report, indent=2))
+        typer.echo(json.dumps(report, indent=2), err=err)
     else:
         for key, value in report.items():
             typer.echo(f"{key}:")
@@ -73,6 +85,26 @@ def _state(
             raise ValueError("phrase inputs name their confirmed profile; do not combine --phrase-input and --profile")
         return load_inputs(source).state
     return workspace(source, profile).state
+
+
+def _stale(state: ReviewState) -> dict[str, object]:
+    """The stale entries, which block nothing but are still reported."""
+    return {"stale_rejections": state.stale_rejections} | state.stale_report()
+
+
+def _listing(entries: Sequence[ListedEntry]) -> dict[str, object]:
+    rejections = sum(entry.why == "stale" and entry.status == "withheld" for entry in entries)
+    return {"entries": [asdict(entry) for entry in entries], "stale_rejections": rejections}
+
+
+def _deck(source: Path, profile: Path) -> PrincipalPartExportResult:
+    """Read a deck without its decisions; claims have no identity before the source scope is confirmed."""
+    result = prepare_principal_part_export(
+        source, load_profile(profile), profile_path=profile, read_review_sidecar=False
+    )
+    if result.scope_pending:
+        raise ValueError("The source scope is not confirmed; run generate with --approve-scope first")
+    return result
 
 
 @app.command(name="list")
@@ -153,7 +185,7 @@ def record(
             state = _state(source, profile, phrase_input, selections, recipes)
             path = sidecar_path(recipes if recipes is not None else source)
             diagnostics = record_batch(path, state.bases, items, state.refused)
-            report["stale_rejections"] = state.stale_rejections
+            report |= _stale(state)
         _emit(
             {
                 "diagnostics": [asdict(d) for d in diagnostics],
@@ -164,6 +196,94 @@ def record(
         )
         if diagnostics:
             raise typer.Exit(1)
+    except (OSError, ValueError, ContractError) as error:
+        _error(error, machine)
+
+
+@app.command(name="export-review")
+def export_review(
+    source: Path,
+    profile: DeckProfileOption,
+    out: Annotated[Path, typer.Option(help="New CSV file for the review sheet.")],
+    decided: Annotated[bool, typer.Option("--all", help="Also write claims that already have a decision.")] = False,
+    machine: JsonOption = False,
+) -> None:
+    """Write the open claims of a deck as a CSV review sheet with empty decision cells."""
+    try:
+        result = _deck(source, profile)
+        reject_aliases(out, protected_files(result))
+        data, rows = sheet_bytes(principal_review(result).claims, sheet_notes(result), decided=decided)
+        try:
+            commit_csv_artifacts(((out, data),), create_only=True)
+        except FileExistsError as error:
+            raise ValueError("The output already exists and may hold decisions; choose a new path") from error
+        _emit({"diagnostics": [], "exported": rows}, machine)
+    except (OSError, ValueError, ContractError) as error:
+        _error(error, machine)
+
+
+@app.command(name="import-review")
+def import_review(
+    source: Path,
+    profile: DeckProfileOption,
+    sheet: Annotated[Path, typer.Option(help="Review sheet with accept or reject in its decision cells.")],
+    machine: JsonOption = False,
+) -> None:
+    """Record every decision of a review sheet, or none if any row has a problem; empty decisions stay open."""
+    try:
+        data = sheet.read_bytes()
+        result = _deck(source, profile)
+        state = principal_review(result)
+        imported = import_sheet(sidecar_path(source), state.bases, state.refused, sheet_notes(result), data)
+        _emit(
+            {
+                "diagnostics": [asdict(problem) for problem in imported.problems],
+                "recorded": imported.accepted + imported.rejected,
+                "accepted": imported.accepted,
+                "rejected": imported.rejected,
+                "blank": imported.blank,
+                **_stale(state),
+            },
+            machine,
+        )
+        if imported.problems:
+            raise typer.Exit(1)
+    except (OSError, ValueError, ContractError) as error:
+        _error(error, machine)
+
+
+@app.command(name="archive-stale")
+def archive_stale(
+    source: Path,
+    profile: DeckProfileOption,
+    every_stale: Annotated[
+        bool, typer.Option("--all", help="Archive every stale entry except rejections, which stay in place.")
+    ] = False,
+    entry: Annotated[
+        list[str] | None, typer.Option(help="Digest of one listed entry to archive, also a rejection; repeatable.")
+    ] = None,
+    machine: JsonOption = False,
+) -> None:
+    """List stale and duplicate deck decisions, and archive those you choose; archived ones never count again."""
+    try:
+        if every_stale and entry:
+            raise ValueError("Use either --all or --entry")
+        inputs = input_digests((source, profile, Path(f"{source}.latinitas.json")))
+        path, states = sidecar_path(source), readings(_deck(source, profile))
+        if not every_stale and not entry:
+            _emit(_listing(list_entries(load_sidecar(path), states)), machine)
+            return
+
+        def announce(entries: Sequence[ListedEntry]) -> None:
+            # Standard output holds one JSON document, which repeats the list and says what was archived.
+            _emit(_listing(entries), machine, err=machine)
+
+        done = archive_entries(
+            path, states, inputs=inputs, every_stale=every_stale, named=entry or (), announce=announce
+        )
+        report = _listing(done.listed) if machine else {}
+        previous = done.previous_file and done.previous_file.model_dump()
+        _emit({**report, "archived": [i.entry_sha256 for i in done.entries], "previous_file": previous}, machine)
     except (OSError, ValueError, ContractError) as error:
         _error(error, machine)
 

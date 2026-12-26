@@ -12,6 +12,7 @@ as one recoverable pair.
 from __future__ import annotations
 
 import csv
+import glob
 import html
 import io
 import os
@@ -332,7 +333,8 @@ def protected_files(result: PrincipalPartExportResult) -> tuple[Path, ...]:
     """The source, the profile and every state file, which a report or export file must never replace.
 
     State files count at their default names and where an option puts them. Every path that a symlinked
-    source leads through counts, because each can have state files beside it.
+    source leads through counts, because each can have state files beside it. The copies that
+    ``claims archive-stale`` keeps of a decision file count too.
     """
     paths = [result.source_path]
     while paths[-1].is_symlink():
@@ -342,7 +344,9 @@ def protected_files(result: PrincipalPartExportResult) -> tuple[Path, ...]:
     decisions = [sidecar_path(path) for path in paths]
     named = (result.profile_path, result.manifest_path, result.checkpoint_path)
     locks = (Path(f"{path}.lock") for path in decisions)
-    return (*files, *decisions, *locks, *(path for path in named if path is not None))
+    digest = "[0-9a-f]" * 64
+    copies = (copy for path in decisions for copy in path.parent.glob(f"{glob.escape(path.name)}.{digest}.json"))
+    return (*files, *decisions, *locks, *copies, *(path for path in named if path is not None))
 
 
 def _resolve_checkpoint_path(source: Path, override: str | Path | None) -> Path:

@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import fcntl
 import json
-import os
-import tempfile
 from collections import Counter
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from itertools import zip_longest
 from pathlib import Path
@@ -16,6 +15,8 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .annotation_sidecar import Layer
+from .atomic_io import atomic_replace
+from .canonical import digest
 from .claim_review import (
     NOMINAL_CLAIM_VERSION,
     ROLE_CLAIM_VERSION,
@@ -38,8 +39,6 @@ from .profile import DeckProfile
 PARSING_CLAIM_VERSION = "contextual-form-parsing/v1"
 ABSENT_FORM = "absent_form"
 _ABSENT_FORM_MESSAGE = 'Stored acceptance of "-" ignored: it marks an absent form and is never a form itself'
-# These entries do not count, but they match a current claim, so they do not block recording.
-_NOT_BLOCKING = frozenset({"duplicate", ABSENT_FORM})
 
 
 @dataclass(frozen=True)
@@ -82,6 +81,38 @@ class Sidecar(BaseModel):
 
     version: Literal[1] = 1
     decisions: tuple[StoredDecision, ...] = ()
+
+
+class ArchivedDecision(BaseModel):
+    """A decision that never counts again, even if its exact source text returns."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    entry: StoredDecision
+    archived_at: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+    reason: Literal["stale", "duplicate"]
+
+
+class PreviousFile(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str = Field(min_length=1)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class ArchivedSidecar(BaseModel):
+    """A deck decision file once entries are archived; one without archived entries stays version 1."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: Literal[3] = 3
+    decisions: tuple[StoredDecision, ...] = ()
+    archived: tuple[ArchivedDecision, ...] = Field(min_length=1)
+    # The complete file that the last archiving replaced.
+    previous_file: PreviousFile
+
+
+type DeckSidecar = Sidecar | ArchivedSidecar
 
 
 class CorpusBinding(BaseModel):
@@ -143,17 +174,33 @@ def sidecar_path(source: Path) -> Path:
     return Path(f"{source}.claims.json")
 
 
-def load_sidecar(path: Path) -> Sidecar:
-    if not path.exists():
-        return Sidecar()
-    payload = path.read_text(encoding="utf-8")
+def entry_sha256(entry: StoredDecision) -> str:
+    """The digest of one whole stored decision, which names it in reports and for ``archive-stale --entry``."""
+    return digest(entry.model_dump(mode="json")).removeprefix("sha256:")
+
+
+def parse_sidecar(payload: bytes) -> DeckSidecar:
     try:
         raw = json.loads(payload)
     except RecursionError as error:
         raise ValueError("deck decision JSON is nested too deeply") from error
     if isinstance(raw, dict) and "version" in raw and raw["version"] != 1:
-        raise UnsupportedVersion("unsupported_version: deck claims require version 1")
+        if type(raw["version"]) is int and raw["version"] == 3:
+            return ArchivedSidecar.model_validate_json(payload)
+        raise UnsupportedVersion("unsupported_version: deck claims require version 1 or 3")
     return Sidecar.model_validate_json(payload)
+
+
+def load_sidecar(path: Path) -> DeckSidecar:
+    return parse_sidecar(path.read_bytes()) if path.exists() else Sidecar()
+
+
+def load_decisions(path: Path, claims: Sequence[BoundClaim]) -> DeckSidecar:
+    """Load the decisions on ``claims``; only a deck file can hold archived entries."""
+    sidecar = load_sidecar(path)
+    if isinstance(sidecar, ArchivedSidecar) and not all(b.claim.is_deck_claim for b in claims):
+        raise UnsupportedVersion("unsupported_version: phrase and form-parsing claims require version 1")
+    return sidecar
 
 
 def authored_claim(
@@ -203,7 +250,7 @@ class Resolution:
     rejected_claims: Mapping[int, BoundClaim]
 
 
-def _match(claims: Sequence[BoundClaim], wanted: Collection[str]) -> dict[str, tuple[int, DeckProfile]]:
+def match_claims(claims: Sequence[BoundClaim], wanted: Collection[str]) -> dict[str, tuple[int, DeckProfile]]:
     """Find the claim, and the profile that explains it, for each wanted fingerprint that is current."""
     found: dict[str, tuple[int, DeckProfile]] = {}
     missing = set(wanted)
@@ -231,7 +278,7 @@ def _reviewed_claim(bound: BoundClaim, profile: DeckProfile, entry: StoredDecisi
     try:
         claim = authored_claim(bound.claim, entry.value, entry.evidence, entry.selected_sense)
     except ValueError as error:
-        raise ValueError(f"Stored decision {index}: {error}") from error
+        raise ValueError(f"Stored decision {index}: {error} (entry {entry_sha256(entry)})") from error
     if entry.decision.claim_fingerprint != fingerprint_under(claim, profile) or (
         entry.decision.status == "accepted" and not claim.supported
     ):
@@ -240,7 +287,7 @@ def _reviewed_claim(bound: BoundClaim, profile: DeckProfile, entry: StoredDecisi
 
 
 def _decisions_before_separation(
-    claims: Sequence[BoundClaim], refused: Sequence[BoundClaim], sidecar: Sidecar, unmatched: Collection[int]
+    claims: Sequence[BoundClaim], refused: Sequence[BoundClaim], sidecar: DeckSidecar, unmatched: Collection[int]
 ) -> tuple[dict[str, ReviewDecision], dict[int, BoundClaim]]:
     """Find decisions on forms that a parsing setting changed, except acceptances, which become stale.
 
@@ -254,7 +301,7 @@ def _decisions_before_separation(
     ]
     earlier += ((None, b) for b in refused)
     bases = [before for _, before in earlier]
-    found = _match(bases, {sidecar.decisions[index].base_fingerprint for index in unmatched})
+    found = match_claims(bases, {sidecar.decisions[index].base_fingerprint for index in unmatched})
     rejected: dict[str, ReviewDecision] = {}
     positions: dict[int, BoundClaim] = {}
     for index in sorted(unmatched):
@@ -294,7 +341,7 @@ def _rejections(claims: Sequence[BoundClaim]) -> dict[str, ReviewDecision]:
 
 
 def _stored_rejections(
-    claims: Sequence[BoundClaim], found: Mapping[str, tuple[int, DeckProfile]], sidecar: Sidecar
+    claims: Sequence[BoundClaim], found: Mapping[str, tuple[int, DeckProfile]], sidecar: DeckSidecar
 ) -> tuple[set[str], dict[str, ReviewDecision]]:
     """The valid rejections of form-parsing claims in the decision file.
 
@@ -370,13 +417,20 @@ def _let_rejections_win(
     return tuple(resolved), diagnostics
 
 
-def resolve_decisions(claims: Sequence[BoundClaim], sidecar: Sidecar, refused: Sequence[BoundClaim] = ()) -> Resolution:
+def _ignored(code: str, message: str, index: int, entry: StoredDecision) -> Diagnostic:
+    """Name the entry by its digest, because its position moves when the file changes."""
+    return Diagnostic(code, f"{message} (entry {entry_sha256(entry)})", index)
+
+
+def resolve_decisions(
+    claims: Sequence[BoundClaim], sidecar: DeckSidecar, refused: Sequence[BoundClaim] = ()
+) -> Resolution:
     """Apply the stored decisions to ``claims``.
 
     ``refused`` holds the claims that earlier parsing settings gave notes that make no claims now. A
     rejection of one of them has nothing to withhold, but it is not stale.
     """
-    found = _match(claims, {entry.base_fingerprint for entry in sidecar.decisions})
+    found = match_claims(claims, {entry.base_fingerprint for entry in sidecar.decisions})
     embedded = _rejections(claims)
     stored, stored_rejections = _stored_rejections(claims, found, sidecar)
     rejected = embedded.keys() | stored
@@ -392,22 +446,22 @@ def resolve_decisions(claims: Sequence[BoundClaim], sidecar: Sidecar, refused: S
         match = found.get(entry.base_fingerprint)
         if index in before:
             if index not in rejected_claims:
-                diagnostics.append(Diagnostic(ABSENT_FORM, _ABSENT_FORM_MESSAGE, index))
+                diagnostics.append(_ignored(ABSENT_FORM, _ABSENT_FORM_MESSAGE, index, entry))
             continue
         if match is None:
-            diagnostics.append(Diagnostic("stale", "Stale or unmatched decision ignored", index))
+            diagnostics.append(_ignored("stale", "Stale or unmatched decision ignored", index, entry))
             stale_rejections += entry.decision.status == "withheld"
             continue
         bound, profile = claims[match[0]], match[1]
         key = bound.claim.fingerprint
         seen[key] += 1
         if seen[key] > 1 and not bound.claim.is_deck_claim and key not in rejected:
-            diagnostics.append(Diagnostic("conflict", "Duplicate decisions ignored", index))
+            diagnostics.append(_ignored("conflict", "Duplicate decisions ignored", index, entry))
             matches.pop(key, None)
             continue
         claim = _reviewed_claim(bound, profile, entry, index)
         if claim is None:
-            diagnostics.append(Diagnostic("stale", "Invalid claim binding ignored", index))
+            diagnostics.append(_ignored("stale", "Invalid claim binding ignored", index, entry))
             stale_rejections += entry.decision.status == "withheld"
             continue
         matches.setdefault(key, []).append((index, entry, claim.value))
@@ -420,7 +474,7 @@ def resolve_decisions(claims: Sequence[BoundClaim], sidecar: Sidecar, refused: S
     for key, entries in matches.items():
         winner = _counting(entries)
         if key in dashes and (winner is None or winner.decision.status == "accepted"):
-            diagnostics += (Diagnostic(ABSENT_FORM, _ABSENT_FORM_MESSAGE, index) for index, _, _ in entries)
+            diagnostics += (_ignored(ABSENT_FORM, _ABSENT_FORM_MESSAGE, index, entry) for index, entry, _ in entries)
             continue
         if key in rejected and seen[key] > 1 and winner is not None and winner.decision.status == "accepted":
             winner = None  # Several entries without a valid rejection cancel out, so they release nothing.
@@ -435,7 +489,7 @@ def resolve_decisions(claims: Sequence[BoundClaim], sidecar: Sidecar, refused: S
                 message = "Acceptance ignored; a rejection of the same claim counts"
             else:
                 continue
-            diagnostics.append(Diagnostic("duplicate", message, index))
+            diagnostics.append(_ignored("duplicate", message, index, entry))
     rejections = embedded | stored_rejections
     resolved, ignored = _let_rejections_win(claims, matches, counting, rejections, rejected)
     diagnostics += ignored
@@ -464,7 +518,7 @@ def _decided(bound: BoundClaim, entry: StoredDecision | None) -> BoundClaim:
 
 
 def resolve_claims(
-    claims: Sequence[BoundClaim], sidecar: Sidecar
+    claims: Sequence[BoundClaim], sidecar: DeckSidecar
 ) -> tuple[tuple[BoundClaim, ...], tuple[Diagnostic, ...]]:
     resolution = resolve_decisions(claims, sidecar)
     return resolution.claims, resolution.diagnostics
@@ -536,130 +590,148 @@ def _ended_rejection(fingerprint: str, shown: str, visible: bool) -> str:
     return f"This would also end a hidden rejection that another proposal in the input needs. To keep it, {first}"
 
 
+@contextmanager
+def decisions_lock(path: Path) -> Iterator[None]:
+    """Serialize every writer of one decision file; read its state only while holding this lock."""
+    with Path(f"{path}.lock").open("a+b") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def write_sidecar(path: Path, sidecar: DeckSidecar) -> None:
+    atomic_replace(path, (sidecar.model_dump_json(indent=2) + "\n").encode("utf-8"))
+
+
 def record_batch(
     path: Path, claims: Sequence[BoundClaim], items: Sequence[object], refused: Sequence[BoundClaim] = ()
 ) -> tuple[Diagnostic, ...]:
     """Validate every item before one atomic replacement; serialize concurrent writers."""
-    with Path(f"{path}.lock").open("a+b") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        sidecar = load_sidecar(path)
-        resolution = resolve_decisions(claims, sidecar, refused)
-        blocking = tuple(d for d in resolution.diagnostics if d.code not in _NOT_BLOCKING)
-        if blocking:
-            return blocking
-        named = (raw.get("fingerprint") for raw in items if isinstance(raw, dict))
-        lookup = _match(resolution.claims, {value for value in named if isinstance(value, str)})
-        rejections = resolution.rejections
-        # Recording accepts the fingerprint of the claim shown, so a hint must not name a hidden one.
-        shown = {
-            base.claim.fingerprint: bound.claim.fingerprint
-            for base, bound in zip(claims, resolution.claims, strict=True)
-        }
-        released: set[str] = set()
-        written: dict[str, StoredDecision] = {}
-        proposals: dict[str, StoredDecision] = {}
-        item_indexes: dict[str, int] = {}
-        errors: list[Diagnostic] = []
-        for index, raw in enumerate(items):
-            try:
-                item = DecisionItem.model_validate(raw)
-                match = lookup.get(item.fingerprint)
-                if match is None:
-                    errors.append(Diagnostic("stale", "Fingerprint is not a current claim", index))
-                    continue
-                base, bound = claims[match[0]], resolution.claims[match[0]]
-                if item.value is not None and not base.authorable:
-                    raise ValueError("unresolved source forms require separate source correction")
-                if item.value is not None and base.value_model is not None:
-                    base.value_model.model_validate_json(item.value)
-                claim = authored_claim(bound.claim, item.value, item.evidence, item.selected_sense)
-                # Role labels are canonical slots, never free-text identity changes.
-                if (
-                    base.claim.profile_version in {ROLE_CLAIM_VERSION, NOMINAL_CLAIM_VERSION}
-                    and claim.kind == "label"
-                    and claim.value != base.feature
-                ):
-                    raise ValueError("role label must match the confirmed canonical role")
-                if base.claim.profile_version == VERB_CLASS_CLAIM_VERSION and claim.value not in VERB_CLASSES:
-                    raise ValueError(f"verb class must be one of: {', '.join(VERB_CLASSES)}")
-                decision = review_claim(claim, status=item.status, reviewer=item.reviewer, reason=item.reason)
-                if item.status == "accepted" and item.value is not None:
-                    released.add(bound.claim.fingerprint)
-                key = base.claim.fingerprint
-                previous = resolution.counting.get(key)
-                content: DecisionItem | StoredDecision | Claim | None = item if item.value is not None else previous
-                if content is None and claim != base.claim:
-                    content = claim  # An authored acceptance that lost to a rejection does not count, but is shown.
-                entry = StoredDecision(
-                    base_fingerprint=base.claim.primary_fingerprint,
-                    decision=decision,
-                    value=content.value if content else None,
-                    evidence=content.evidence if content else None,
-                    selected_sense=claim.selected_sense,
-                )
-                repeated = previous is not None and _same_value(claim, bound.claim)
-                unchanged = (
-                    repeated
-                    and previous is not None
-                    and replace(previous.decision, claim_fingerprint=decision.claim_fingerprint) == decision
-                )
-                if (repeated and not unchanged) or proposals.get(key, entry) != entry:
-                    message = "Conflicting decision for the same claim"
-                    if claim.fingerprint in rejections and item.status == "accepted":
-                        message += f". {_release_hint(claim.fingerprint)}"
-                    errors.append(Diagnostic("conflict", message, index))
-                else:
-                    proposals[key] = entry
-                    item_indexes[key] = index
-                    if not unchanged:
-                        written[key] = entry
-            except ValueError as error:
-                errors.append(Diagnostic("invalid", str(error), index))
-        updated = Sidecar(decisions=_replace_entries(sidecar.decisions, resolution.positions, written))
-        outcome = resolve_decisions(claims, updated)
-        proposed = outcome.claims
-        for key in proposals:
-            if key not in outcome.counting:
-                message = f"The same claim is rejected. {_release_hint(shown[key])}"
-                errors.append(Diagnostic("conflict", message, item_indexes[key]))
-        ended = rejections.keys() - outcome.rejections.keys() - released
-        accepting = {e.decision.claim_fingerprint: key for key, e in written.items() if e.decision.status == "accepted"}
-        for key in written:
-            replaced = (sidecar.decisions[position].decision for position in resolution.positions.get(key, ()))
-            for fingerprint in dict.fromkeys(d.claim_fingerprint for d in replaced if d.status == "withheld"):
-                if fingerprint not in ended or not _still_listed(fingerprint, key, claims, proposed):
-                    continue
-                culprit = accepting.get(fingerprint, key)
-                if fingerprint in accepting:
-                    hint = _release_hint(shown[culprit])
-                    message = f"This would lift the rejection of a claim that stays rejected. {hint}"
-                else:
-                    message = _ended_rejection(fingerprint, shown[key], fingerprint in shown.values())
-                errors.append(Diagnostic("conflict", message, item_indexes[culprit]))
-        accepted: dict[tuple[str, str], set[str]] = {}
-        for bound in proposed:
-            if assess_claim(bound.claim, bound.decision).status == "accepted":
-                accepted.setdefault((bound.claim.candidate_id, bound.claim.kind), set()).add(bound.claim.value)
-        for base, bound in zip(claims, proposed, strict=True):
-            if len(accepted.get((bound.claim.candidate_id, bound.claim.kind), set())) > 1:
-                errors.append(
-                    Diagnostic(
-                        "conflict", "Conflicting accepted alternatives", item_indexes.get(base.claim.fingerprint)
-                    )
-                )
-        if errors:
-            return tuple(errors)
-        payload = updated.model_dump_json(indent=2) + "\n"
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
-            temporary = Path(stream.name)
-            try:
-                stream.write(payload)
-                stream.flush()
-                os.fsync(stream.fileno())
-                os.replace(temporary, path)
-            finally:
-                temporary.unlink(missing_ok=True)
-        return ()
+    with decisions_lock(path):
+        sidecar = load_decisions(path, claims)
+        updated, errors = plan_decisions(claims, sidecar, resolve_decisions(claims, sidecar, refused), items)
+        if not errors and updated != sidecar:
+            write_sidecar(path, updated)
+        return errors
+
+
+def plan_decisions(
+    claims: Sequence[BoundClaim], sidecar: DeckSidecar, resolution: Resolution, items: Sequence[object]
+) -> tuple[DeckSidecar, tuple[Diagnostic, ...]]:
+    """The decision file with every item recorded, or why one of them cannot be; writes nothing.
+
+    Stale entries stay where they are and block no other claim. In a phrase or form-parsing file, a stale
+    entry blocks a decision on the claim it names, and entries that cancel each other block the whole file.
+    """
+    blocking = tuple(d for d in resolution.diagnostics if d.code == "conflict")
+    if blocking:
+        return sidecar, blocking
+    named = (raw.get("fingerprint") for raw in items if isinstance(raw, dict))
+    lookup = match_claims(resolution.claims, {value for value in named if isinstance(value, str)})
+    rejections = resolution.rejections
+    # Recording accepts the fingerprint of the claim shown, so a hint must not name a hidden one.
+    shown = {
+        base.claim.fingerprint: bound.claim.fingerprint for base, bound in zip(claims, resolution.claims, strict=True)
+    }
+    released: set[str] = set()
+    written: dict[str, StoredDecision] = {}
+    proposals: dict[str, StoredDecision] = {}
+    item_indexes: dict[str, int] = {}
+    errors: list[Diagnostic] = []
+    for index, raw in enumerate(items):
+        try:
+            item = DecisionItem.model_validate(raw)
+            match = lookup.get(item.fingerprint)
+            if match is None:
+                errors.append(Diagnostic("stale", "Fingerprint is not a current claim", index))
+                continue
+            base, bound = claims[match[0]], resolution.claims[match[0]]
+            if item.value is not None and not base.authorable:
+                raise ValueError("unresolved source forms require separate source correction")
+            if item.value is not None and base.value_model is not None:
+                base.value_model.model_validate_json(item.value)
+            claim = authored_claim(bound.claim, item.value, item.evidence, item.selected_sense)
+            # Role labels are canonical slots, never free-text identity changes.
+            if (
+                base.claim.profile_version in {ROLE_CLAIM_VERSION, NOMINAL_CLAIM_VERSION}
+                and claim.kind == "label"
+                and claim.value != base.feature
+            ):
+                raise ValueError("role label must match the confirmed canonical role")
+            if base.claim.profile_version == VERB_CLASS_CLAIM_VERSION and claim.value not in VERB_CLASSES:
+                raise ValueError(f"verb class must be one of: {', '.join(VERB_CLASSES)}")
+            decision = review_claim(claim, status=item.status, reviewer=item.reviewer, reason=item.reason)
+            if item.status == "accepted" and item.value is not None:
+                released.add(bound.claim.fingerprint)
+            key = base.claim.fingerprint
+            previous = resolution.counting.get(key)
+            content: DecisionItem | StoredDecision | Claim | None = item if item.value is not None else previous
+            if content is None and claim != base.claim:
+                content = claim  # An authored acceptance that lost to a rejection does not count, but is shown.
+            entry = StoredDecision(
+                base_fingerprint=base.claim.primary_fingerprint,
+                decision=decision,
+                value=content.value if content else None,
+                evidence=content.evidence if content else None,
+                selected_sense=claim.selected_sense,
+            )
+            repeated = previous is not None and _same_value(claim, bound.claim)
+            unchanged = (
+                repeated
+                and previous is not None
+                and replace(previous.decision, claim_fingerprint=decision.claim_fingerprint) == decision
+            )
+            if (repeated and not unchanged) or proposals.get(key, entry) != entry:
+                message = "Conflicting decision for the same claim"
+                if claim.fingerprint in rejections and item.status == "accepted":
+                    message += f". {_release_hint(claim.fingerprint)}"
+                errors.append(Diagnostic("conflict", message, index))
+            else:
+                proposals[key] = entry
+                item_indexes[key] = index
+                if not unchanged:
+                    written[key] = entry
+        except ValueError as error:
+            errors.append(Diagnostic("invalid", str(error), index))
+    decisions = _replace_entries(sidecar.decisions, resolution.positions, written)
+    updated = sidecar.model_copy(update={"decisions": decisions})
+    outcome = resolve_decisions(claims, updated)
+    proposed = outcome.claims
+    # The new entry of a phrase or form-parsing claim cancels out with a stale one that names the same claim.
+    cancelled = {
+        decisions[d.item].base_fingerprint for d in outcome.diagnostics if d.code == "conflict" and d.item is not None
+    }
+    for key in proposals:
+        if key in cancelled:
+            stale = next(i for i, entry in enumerate(sidecar.decisions) if entry.base_fingerprint == key)
+            message = f"Stored decision {stale} is stale but names the same claim, so neither would count"
+            errors.append(Diagnostic("conflict", message, item_indexes[key]))
+        elif key not in outcome.counting:
+            message = f"The same claim is rejected. {_release_hint(shown[key])}"
+            errors.append(Diagnostic("conflict", message, item_indexes[key]))
+    ended = rejections.keys() - outcome.rejections.keys() - released
+    accepting = {e.decision.claim_fingerprint: key for key, e in written.items() if e.decision.status == "accepted"}
+    for key in written:
+        replaced = (sidecar.decisions[position].decision for position in resolution.positions.get(key, ()))
+        for fingerprint in dict.fromkeys(d.claim_fingerprint for d in replaced if d.status == "withheld"):
+            if fingerprint not in ended or not _still_listed(fingerprint, key, claims, proposed):
+                continue
+            culprit = accepting.get(fingerprint, key)
+            if fingerprint in accepting:
+                hint = _release_hint(shown[culprit])
+                message = f"This would lift the rejection of a claim that stays rejected. {hint}"
+            else:
+                message = _ended_rejection(fingerprint, shown[key], fingerprint in shown.values())
+            errors.append(Diagnostic("conflict", message, item_indexes[culprit]))
+    accepted: dict[tuple[str, str], set[str]] = {}
+    for bound in proposed:
+        if assess_claim(bound.claim, bound.decision).status == "accepted":
+            accepted.setdefault((bound.claim.candidate_id, bound.claim.kind), set()).add(bound.claim.value)
+    for base, bound in zip(claims, proposed, strict=True):
+        if len(accepted.get((bound.claim.candidate_id, bound.claim.kind), set())) > 1:
+            errors.append(
+                Diagnostic("conflict", "Conflicting accepted alternatives", item_indexes.get(base.claim.fingerprint))
+            )
+    return updated, tuple(errors)
 
 
 def _same_value(claim: Claim, current: Claim) -> bool:

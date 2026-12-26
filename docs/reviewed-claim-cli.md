@@ -53,14 +53,14 @@ evidence replaces the earlier decision, also after a rejection and also when the
 itself stays the same. File locks
 serialize writers; inspection and listing acquire no locks and write nothing.
 
-Decisions live in `<source>.claims.json`, a version-1 human-readable sidecar.
+Decisions live in `<source>.claims.json`, a human-readable sidecar. It has version 1, or
+version 3 once a deck file has [archived entries](#stale-and-duplicate-entries).
 Principal-part preview/export and form-parsing preview/export load it automatically.
 Do not treat it as destination state or put it in a managed approval file.
-Stale/unmatched decisions are reported and ignored; resolve stale sidecar entries
-before recording further decisions. An entry counts again when the earlier setting or
-note returns, for example after you remove a tag filter. A removed entry does not, so
-keep a copy of the file before you remove any, above all a rejection. Another profile of
-the same source may still need the entry.
+Stale/unmatched decisions are reported and ignored. They stay in the file and do not block
+other decisions, but you cannot record a decision for a fingerprint that is no longer current.
+A stale entry counts again when the earlier setting or note returns, for example after you
+remove a tag filter.
 A stale rejection does not count, so its cards can return. Deck, phrase and form-parsing
 commands that report stale entries therefore count stale rejections separately
 (`stale_rejections` in JSON).
@@ -71,6 +71,78 @@ acceptances with different values both stop counting. Recording a new value repl
 all of them. For form-parsing claims a rejection wins too, also over or from a decision in
 the input; see [When decisions disagree](contextual-form-parsing.md#when-decisions-disagree).
 Two entries for one phrase claim still cancel each other.
+
+## Review a deck in a spreadsheet
+
+Write the open claims of a deck to a CSV file, fill in your decisions and import it:
+
+```sh
+uv run latinitas-cards claims export-review source.csv --profile profile.json --out review.csv
+uv run latinitas-cards claims import-review source.csv --profile profile.json --sheet review.csv
+```
+
+Each row shows one claim with the text of its source note. The proposed role comes from the
+position of the form, not from its spelling. **Reject a supine or a future participle such as
+`futūrus` in a `perfect_passive_participle` row**: if you accept it, it gets PPP cards. Fill in only
+the last three columns:
+
+| Column | What to enter |
+| --- | --- |
+| `decision` | `accept`, `reject`, or nothing to leave the claim open |
+| `reviewer` | Your name, required with a decision |
+| `reason` | Optional; without one, a standard reason is stored |
+
+A claim with `no` under `acceptable` has no supported proposal. You can reject it. Unless the form is
+`-` or unresolved in the source, you can also accept a value of your own with
+[`claims record`](#authored-corrections). `--all` also exports claims that
+already have a decision. A role that waits for a decision on a changed form is exported with the
+status `rejected_before_separation`. `--out` needs a new file name, so it never replaces a sheet
+with your decisions, the source or a state file.
+
+The import records all decisions or none. It checks every row, also those without a decision, and
+names each problem with the line on which the row starts:
+
+| Code | Meaning |
+| --- | --- |
+| `sheet_columns` | The file is not UTF-8, or the header or the number of cells in a row is wrong |
+| `sheet_version` | The `schema` cell is not `latinitas-claim-review/1` |
+| `stale_or_unknown_fingerprint` | The claim has changed or does not exist; delete the row or export again |
+| `bound_cell_changed` | An exported cell was edited; only `status` may differ |
+| `duplicate_row` | An earlier row already names this claim |
+| `invalid_verdict` | `decision` is neither `accept` nor `reject` |
+| `not_acceptable` | `accept` for a claim without a supported proposal |
+| `missing_reviewer` | A decision without a reviewer |
+| `conflict` | A different decision, reviewer or reason is already recorded |
+
+You can delete rows, change their order and import the same sheet again; that changes nothing.
+The file may use commas, semicolons or tabs. A cell that a spreadsheet could read as a formula
+starts with `'`. Import the file as UTF-8 with commas: a program that splits at semicolons instead
+cuts cells apart, and this protection then no longer holds.
+
+## Stale and duplicate entries
+
+`claims archive-stale source.csv --profile profile.json` lists the entries of a deck file that
+match no current claim, and those that share a claim with another entry. Messages about stale or
+ignored entries show the same digest. Nothing changes until you choose:
+
+- `--all` archives every stale acceptance. Stale rejections stay, because they withhold their cards
+  again if the earlier note or setting returns, and so do duplicates.
+- `--entry DIGEST` archives one listed entry, also a rejection or a duplicate. You can repeat it, but
+  one entry of each claim must stay.
+
+**An archived entry never counts again**, even if its exact text returns. Another profile of the
+same source may still need it. It stays in the file under `archived`, which then has version 3 and
+cannot be read by v0.5.0. The replaced file is kept as `<source>.claims.json.<sha256>.json`.
+
+The command reads every note of the note type as a verb, as a noun and as an adjective, whatever the
+source-tag filter and the word classes say. It therefore does not list a decision that only one of these
+hides, although other commands call it stale. An acceptance that v0.5.0 recorded under another tag filter
+can still be listed.
+
+The command refuses to list or archive anything while the source scope or the identity of a row is
+unconfirmed, or while a note has an invalid tag or no ID. It names such notes, so you can repair them. It
+also archives nothing if the deck or its profile changes while it runs. With `--json`, the list also goes
+to standard error before anything is written. Phrase, form-parsing and corpus files have no archive.
 
 ## Corpus annotation review (version 2)
 
@@ -108,10 +180,10 @@ decisions as `stale`, and `--check` exits 1. Other passages retain their decisio
 Unknown, stale, invalid or conflicting batch items reject the entire write.
 Recording takes the persistent blocking `<corpus>.claims.json.lock`, validates
 everything, then atomically replaces the decision file. Identical retries are
-idempotent. Stale/unmatched decisions must be resolved before further recording.
+idempotent. In corpus files, stale/unmatched decisions must be resolved before further recording.
 
-Deck sidecars remain version 1; deck commands reject version 2 and corpus mode
-rejects version 1 with `unsupported_version`. Claims keeps its legacy JSON
+Deck commands reject version 2 and corpus mode rejects versions 1 and 3 with
+`unsupported_version`. Claims keeps its legacy JSON
 objects and diagnostics, not a `CliResult` envelope. Unreadable or malformed
 inputs and invalid batches exit 1; Click usage errors exit 2.
 

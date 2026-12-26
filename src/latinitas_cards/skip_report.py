@@ -18,9 +18,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 from .atomic_io import atomic_replace, reject_aliases
-from .canonical import digest
 from .cards import SUPPORTED_RECIPES, card_is_eligible
-from .claim_sidecar import RematchedDecision, StoredDecision, sidecar_path
+from .claim_sidecar import RematchedDecision, entry_sha256, sidecar_path
 from .cli_contract import ContractError
 from .generation import (
     GenerationSkip,
@@ -254,14 +253,14 @@ def build_skip_report(result: PrincipalPartExportResult, recipes: Sequence[str] 
     )
 
 
-def entry_sha256(entry: StoredDecision) -> str:
-    """The digest of one whole stored decision, which names it in reports and for ``archive-stale --entry``."""
-    return digest(entry.model_dump(mode="json")).removeprefix("sha256:")
-
-
 def escape_cell(text: str) -> str:
     """Keep a spreadsheet from reading the text as a formula."""
     return f"'{text}" if text.startswith(_FORMULA_STARTS) else text
+
+
+def unescape_cell(text: str) -> str:
+    """Undo ``escape_cell``; an apostrophe before any other text, as in ``'tis``, belongs to the text."""
+    return text[1:] if text.startswith("'") and text[1:].startswith(_FORMULA_STARTS) else text
 
 
 def write_report_csv(report: SkipReport, target: Path, result: PrincipalPartExportResult) -> None:
@@ -490,4 +489,4 @@ def _width(text: str) -> int:
     return sum(not unicodedata.combining(character) for character in text)
 
 
-__all__ = ["SkipReport", "SkipRow", "build_skip_report", "entry_sha256", "escape_cell", "write_report_csv"]
+__all__ = ["SkipReport", "SkipRow", "build_skip_report", "escape_cell", "unescape_cell", "write_report_csv"]

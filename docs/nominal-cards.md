@@ -30,9 +30,10 @@ as `word_class_conflict`. If you already exported such a verb, its row is no lon
 cards in Anki stay as they are. `include_source_tag` applies only to notes that count as verbs. If the class
 comes from tags, it must be one of the verb tags.
 
-**Stale decisions block new ones for the whole deck.** Recorded decisions become stale if a verb loses its
-class evidence, if any note changes its class, or if you turn nominal cards off after deciding on nouns or
-adjectives. Restoring the earlier evidence or setting makes them count again.
+Recorded decisions become stale if a verb loses its class evidence, if any note changes its class, or if
+you turn nominal cards off after deciding on nouns or adjectives. They then no longer count, but they block
+no new decisions, and restoring the earlier evidence or setting makes them count again. An
+[archived entry](reviewed-claim-cli.md#stale-and-duplicate-entries) never does.
 
 ## What an entry must look like
 

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from contextlib import suppress
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .claim_review import (
@@ -22,15 +23,15 @@ from .claim_sidecar import (
     Diagnostic,
     RematchedDecision,
     assessments,
-    load_sidecar,
+    load_decisions,
     resolve_decisions,
     sidecar_path,
 )
 from .form_parsing import ParsingCase, ParsingInput, ParsingProposal
 from .generation import SINGLE_LEXEME_OBJECT_KEY
 from .identity import derive_latinitas_id
-from .nominal_forms import read_nominal_entry
-from .notes import NominalNote
+from .nominal_cards import NOMINAL_OBJECT_KEY
+from .nominal_forms import NominalClass, RefusedEntry, read_nominal_entry
 from .preview_export import PrincipalPartExportResult
 from .principal_parts import PrincipalPartParseFailure, parse_principal_parts
 from .principal_relationships import VERB_CLASS_FEATURE, class_claim_text
@@ -57,13 +58,19 @@ class ReviewState:
     def rejected_before_separation(self) -> int:
         return sum(claim.rejected_before_separation for claim in self.claims)
 
-    def stale_report(self) -> dict[str, int]:
-        """The count that accompanies stale entries in a report."""
-        return {"stale_rejections": self.stale_rejections} if self.stale_rejections else {}
+    def stale_report(self) -> dict[str, object]:
+        """The stale entries, which block nothing, and how many of them are rejections; empty without any."""
+        report: dict[str, object] = {}
+        if self.stale_rejections:
+            report["stale_rejections"] = self.stale_rejections
+        entries = [asdict(d) for d in self.diagnostics if d.code == "stale"]
+        if entries:
+            report["stale_entries"] = entries
+        return report
 
 
 def review_state(bases: tuple[BoundClaim, ...], source: Path, refused: tuple[BoundClaim, ...] = ()) -> ReviewState:
-    resolution = resolve_decisions(bases, load_sidecar(sidecar_path(source)), refused)
+    resolution = resolve_decisions(bases, load_decisions(sidecar_path(source), bases), refused)
     # A decision file may replace a stale embedded decision, but must not hide that a rejection was lost.
     inline_stale = tuple(
         base.decision
@@ -136,7 +143,8 @@ def principal_review(result: PrincipalPartExportResult) -> ReviewState:
     for note in result.generation.notes:
         bases += _note_claims(note.latinitas_id, records[note.provenance.location], profile)
     for nominal in result.generation.nominal_notes:
-        bases += _nominal_claims(nominal, records[nominal.provenance.location], profile)
+        record = records[nominal.provenance.location]
+        bases += _nominal_claims(nominal.latinitas_id, nominal.content.word_class, record, profile)
     # Verb notes that the current settings refuse. Nouns and adjectives are left out: a parsing setting
     # hardly ever refuses one that is read without it (``mit, mitis f.`` with usage notes is such a case).
     # Decisions on notes that the tag filter or the routing leaves out stay stale.
@@ -167,6 +175,34 @@ def principal_review(result: PrincipalPartExportResult) -> ReviewState:
                 form = (claim.candidate_id, claim.kind, *same)
                 refused.setdefault(form, bound)
     return review_state(tuple(bases), result.source_path, tuple(refused.values()))
+
+
+def nominal_readings(result: PrincipalPartExportResult) -> ReviewState:
+    """The claims of every note of ``result`` read as a noun and as an adjective, whatever its class says.
+
+    ``claims`` and ``diagnostics`` stay empty: this shows which decisions a missing class or a setting hides.
+    """
+    layout = result.profile.principal_parts
+    profiles = [result.profile.model_copy(update={"principal_parts": each}) for each in earlier_layouts(layout)]
+    identities: dict[str | None, str | None] = {
+        note.provenance.location: note.provenance.source_identity for note in result.generation.all_notes
+    }
+    # Notes of another type do not have the fields of the profile.
+    skips = (skip for skip in result.generation.skips if skip.code != "note_type_mismatch")
+    identities |= {skip.source_location: skip.source_identity for skip in skips}
+    bases: list[BoundClaim] = []
+    refused: list[BoundClaim] = []
+    for record in read_source_records(result.source_path):
+        source_identity = identities.get(record.provenance.location)
+        if source_identity is None:
+            continue
+        identity = derive_latinitas_id(source_identity, NOMINAL_OBJECT_KEY, source_scope=result.source_scope)
+        classes: tuple[NominalClass, ...] = ("noun", "adjective")
+        for word_class in classes:
+            for found, profile in ((bases, result.profile), *((refused, earlier) for earlier in profiles)):
+                with suppress(RefusedEntry):
+                    found += _nominal_claims(identity, word_class, record, profile)
+    return ReviewState(tuple(bases), (), (), refused=tuple(refused))
 
 
 def _note_claims(identity: str, record: CanonicalSourceRecord, profile: DeckProfile) -> list[BoundClaim]:
@@ -207,9 +243,10 @@ def _note_claims(identity: str, record: CanonicalSourceRecord, profile: DeckProf
     return bases
 
 
-def _nominal_claims(note: NominalNote, record: CanonicalSourceRecord, profile: DeckProfile) -> list[BoundClaim]:
-    """Every claim of a generated noun or adjective note; its labels also rest on the class evidence."""
-    word_class = note.content.word_class
+def _nominal_claims(
+    identity: str, word_class: NominalClass, record: CanonicalSourceRecord, profile: DeckProfile
+) -> list[BoundClaim]:
+    """Every claim of a noun or adjective note; its labels also rest on the class evidence."""
     raw = record.fields[profile.fields.principal_parts_field]
     entry = read_nominal_entry(raw, word_class, profile.principal_parts)
     support = Evidence("word-class", record.provenance.location, "1", word_class)
@@ -217,7 +254,7 @@ def _nominal_claims(note: NominalNote, record: CanonicalSourceRecord, profile: D
         claim
         for role, form in entry.by_role.items()
         for claim in _role_claims(
-            note.latinitas_id,
+            identity,
             role,
             form,
             record,

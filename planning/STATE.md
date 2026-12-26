@@ -1,14 +1,14 @@
 ---
 schema_version: 1
-updated_at: "2026-12-26T01:03:20Z"
+updated_at: "2026-12-26T01:49:51Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
-current_task: ""
-current_task_title: ""
-status_summary: blocked
+current_task: T-210-round-trip-individually-attested-claim-review
+current_task_title: Round trip individually attested claim review sheets
+status_summary: in_progress
 blockers:
     - 'T-291-approve-calibration-reference-and-evaluation: maintainer-only calibration approval: accept the exact T-290 reference, rights, evaluation criteria and judges, or record calibration as not evaluable'
-next_action: 'Start task T-210-round-trip-individually-attested-claim-review: Round trip individually attested claim review sheets'
+next_action: Implement T-210-round-trip-individually-attested-claim-review and run targeted tests
 last_verification_result: pass for T-209-generate-reviewed-nominal-completion-and at 2026-12-26T01:03:19Z
 relevant_artifacts: []
 continuation_notes:
@@ -23,11 +23,12 @@ continuation_notes:
 
 ## Current Focus
 
-- Task: none
+- Task: `T-210-round-trip-individually-attested-claim-review`
+- Title: Round trip individually attested claim review sheets
 
 ## Status
 
-- blocked
+- in_progress
 
 ## Blockers
 
@@ -39,7 +40,7 @@ continuation_notes:
 
 ## Next Action
 
-- Start task T-210-round-trip-individually-attested-claim-review: Round trip individually attested claim review sheets
+- Implement T-210-round-trip-individually-attested-claim-review and run targeted tests
 
 ## Relevant Artifacts
 
@@ -51,8 +52,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 19
-- in_progress: 0
+- todo: 18
+- in_progress: 1
 - completed: 282
 - blocked: 1
 - cancelled: 0

@@ -11,7 +11,14 @@ from latinitas_cards.acceptance_adapters import adapt_corpus, adapt_deck, verify
 from latinitas_cards.acceptance_policy import BOOTSTRAP
 from latinitas_cards.acceptance_records import Acceptance, Binding, Versions
 from latinitas_cards.claim_review import Claim, Evidence, ReviewDecision, review_claim
-from latinitas_cards.claim_sidecar import BoundClaim, Sidecar, StoredDecision
+from latinitas_cards.claim_sidecar import (
+    ArchivedDecision,
+    ArchivedSidecar,
+    BoundClaim,
+    PreviousFile,
+    Sidecar,
+    StoredDecision,
+)
 from latinitas_cards.principal_parts import parse_principal_part_value
 from latinitas_cards.profile import DeckProfile
 
@@ -60,15 +67,27 @@ def test_deck_projection_uses_the_one_decision_that_counts(tmp_path: Path) -> No
     )
     assert claim.fingerprint != claim.primary_fingerprint
 
+    def archived(fingerprint: str, status: Literal["accepted", "withheld"]) -> ArchivedDecision:
+        entry = StoredDecision(
+            base_fingerprint=fingerprint, decision=ReviewDecision(fingerprint, status, "Old", "Checked")
+        )
+        return ArchivedDecision(entry=entry, archived_at="2026-12-26T12:00:00Z", reason="duplicate")
+
     def project(
-        *decisions: tuple[str, Literal["accepted", "withheld"], str], extra: tuple[StoredDecision, ...] = ()
+        *decisions: tuple[str, Literal["accepted", "withheld"], str],
+        extra: tuple[StoredDecision, ...] = (),
+        archive: ArchivedDecision | None = None,
     ) -> Acceptance:
         entries = tuple(
             StoredDecision(base_fingerprint=f, decision=ReviewDecision(f, status, reviewer, "Checked"))
             for f, status, reviewer in decisions
         )
         sidecar = tmp_path / "claims.json"
-        sidecar.write_text(Sidecar(decisions=(*entries, *extra)).model_dump_json())
+        stored: Sidecar | ArchivedSidecar = Sidecar(decisions=(*entries, *extra))
+        if archive is not None:
+            previous = PreviousFile(name="old.json", sha256="0" * 64)
+            stored = ArchivedSidecar(decisions=stored.decisions, archived=(archive,), previous_file=previous)
+        sidecar.write_text(stored.model_dump_json())
         return adapt_deck(
             tmp_path / "store",
             sidecar=sidecar,
@@ -80,6 +99,13 @@ def test_deck_projection_uses_the_one_decision_that_counts(tmp_path: Path) -> No
     accepted = project((claim.primary_fingerprint, "accepted", "First"), (claim.fingerprint, "accepted", "Last"))
     assert accepted.human is not None and accepted.human.reviewer == "Last"
     verify_projection(tmp_path / "store", accepted, accepted.assertions)
+    # An archived entry never counts, neither against the current decision nor instead of one.
+    rejected = archived(claim.fingerprint, "withheld")
+    kept = project((claim.primary_fingerprint, "accepted", "First"), archive=rejected)
+    assert kept.human is not None and kept.human.reviewer == "First"
+    verify_projection(tmp_path / "store", kept, kept.assertions)
+    with pytest.raises(ValueError, match="incomplete projection"):
+        project(archive=archived(claim.fingerprint, "accepted"))
     with pytest.raises(ValueError, match="unreviewed content"):
         project((claim.fingerprint, "withheld", "First"), (claim.primary_fingerprint, "accepted", "Last"))
     # A rejection with a damaged binding cannot count, but it must not vanish behind an acceptance either.

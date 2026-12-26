@@ -300,8 +300,8 @@ def render_principal_part_preview(
     if result.stale_rejections:
         typer.echo(
             f"Stale rejections: {result.stale_rejections}; they do not count, so their cards can return. "
-            "Restoring the earlier setting or note makes them count again. Stale entries block new decisions; "
-            "keep a copy of the decision file before you remove any."
+            "Restoring the earlier setting or note makes them count again. Stale entries block no new decisions; "
+            "`claims archive-stale` lists them."
         )
     if result.rejected_before_separation:
         typer.echo(

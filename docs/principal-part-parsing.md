@@ -80,12 +80,12 @@ Profiles with [usage notes](#usage-notes) never cut markup open and refuse
 
 If you exported cards of a refused note, the checkpoint keeps their record and the whole note stops
 exporting. While the note is refused, recorded rejections are kept and do not block other
-decisions. An acceptance becomes stale, and a stale entry blocks new decisions in that file, so
-keep a copy of the file and take the entry out first.
+decisions. An acceptance becomes stale, which blocks no other decision either.
 
 **After you correct a refused note, make every decision on that note again.** The earlier ones,
 including rejections, are then stale and no longer count, so a form you rejected can get its
-cards back. Take their entries out of the file in the same way before you record new ones.
+cards back. The stale entries can stay in the file;
+[`claims archive-stale`](reviewed-claim-cli.md#stale-and-duplicate-entries) lists and archives them.
 
 ## Usage notes, compound pipes and deponents
 
@@ -164,8 +164,8 @@ changes:
 - an earlier rejection keeps withholding the role until you decide on the new form. Reports
   call this state `rejected_before_separation`;
 - an earlier acceptance becomes stale, because the form it accepted is gone. If the note had
-  exported cards that need this decision, the whole note waits for the new one. A stale entry
-  blocks new decisions in that file, so keep a copy of the file and take the entry out first.
+  exported cards that need this decision, the whole note waits for the new one. The stale entry
+  does not block it.
 
 On a note that the setting skips, a rejection is kept and counts again if the note makes
 cards later, but an acceptance becomes stale. Human and automatic decisions on pipeline

@@ -455,10 +455,10 @@ Phrase and form-parsing decisions bind the whole profile except `morphology`,
 All of them bind `language_tag`. Switching a profile from `de` to `en` therefore makes every
 reviewed claim of that profile stale, not only translations. Review each claim again, with
 English values, before cards become eligible, and repeat your rejections too: a stale one
-does not count. Keep the old sidecar. Its decisions count again only if you put them back
-when you return to the old language or use another profile with it. Stale decisions block
-new ones, so take them out of the working file first. Applying the switch to imported notes
-is a managed retained-slot update with renewed approval.
+does not count. The old decisions stay in the file, block no new ones and count again when you
+return to the old language, unless you
+[archive them](https://github.com/fmueller/latinitas-cards/blob/main/docs/reviewed-claim-cli.md#stale-and-duplicate-entries).
+Applying the switch to imported notes is a managed retained-slot update with renewed approval.
 
 ## Experimental and planned capabilities
 

@@ -38,7 +38,7 @@ from .claim_sidecar import (
     CorpusBinding,
     Sidecar,
     SidecarV2,
-    load_sidecar,
+    parse_sidecar,
     resolve_claims,
     resolve_decisions,
 )
@@ -122,7 +122,7 @@ def _project(proof: HumanProjection, sidecar_bytes: bytes) -> tuple[tuple[Assert
     assertions = []
     reviewers = []
     if proof.adapter_version == "human-claims/1":
-        original = Sidecar.model_validate_json(sidecar_bytes)
+        original = parse_sidecar(sidecar_bytes)
         subset = Sidecar.model_validate_json(canonical({"version": 1, "decisions": proof.original_decisions}))
         if proof.corpus_bindings or any(d not in original.decisions for d in subset.decisions):
             raise ValueError("unrepresentable_claim: foreign decisions")
@@ -256,8 +256,8 @@ def adapt_deck(
     binding: Binding,
     versions: Versions,
 ) -> Acceptance:
-    stored = load_sidecar(sidecar)
     source_bytes = sidecar.read_bytes()
+    stored = parse_sidecar(source_bytes)
     resolution = resolve_decisions(claims, stored)
     resolved = resolution.claims
     assertions = tuple(claim_assertion(b.claim, f"claim-{b.claim.fingerprint}") for b in resolved)

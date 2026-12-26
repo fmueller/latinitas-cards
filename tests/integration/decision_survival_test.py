@@ -407,7 +407,25 @@ def test_phrase_and_parsing_claims_keep_their_v0_5_0_fingerprints(tmp_path: Path
     assert claims("list", *exercise) == reviewed
     settings["tags"] = ["neu"]
     deck.write_text(json.dumps(settings))
-    assert {d["code"] for d in claims("list", source, "--phrase-input")["diagnostics"]} == {"stale"}
+    stale = claims("list", source, "--phrase-input")
+    assert {d["code"] for d in stale["diagnostics"]} == {"stale"}
+
+    # Stale entries stay in the file and block no decision, unless they name the same claim as it does.
+    batch.write_text(json.dumps([decide(stale["claims"][0])]))
+    phrase_file = Path(f"{source}.claims.json")
+    data = json.loads(phrase_file.read_text())
+    claims("record", source, "--phrase-input", "--batch", str(batch))
+    recorded = json.loads(phrase_file.read_text())
+    assert recorded["decisions"][:-1] == data["decisions"]
+    damaged = recorded["decisions"][-1]
+    damaged["decision"]["claim_fingerprint"] = "0" * 64
+    phrase_file.write_text(json.dumps({"version": 1, "decisions": [damaged]}))
+    arguments = ["claims", "record", source, "--phrase-input", "--batch", str(batch), "--json"]
+    refused = runner.invoke(app, arguments)
+    assert refused.exit_code == 1 and "Stored decision 0 is stale but names the same claim" in refused.stdout
+    # Only deck files can hold archived entries.
+    phrase_file.write_bytes((CONTRACT / "claim-archive.json").read_bytes())
+    assert "unsupported_version" in runner.invoke(app, arguments).stdout
 
     parsing = tmp_path / "parsing.json"
     data = json.loads((CLAIM_GOLDENS / "form-parsing/parsing.json").read_text())

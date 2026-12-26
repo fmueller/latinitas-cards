@@ -34,6 +34,10 @@ Notable user-facing changes to Latinitas Cards are documented here.
   how many notes it leaves out.
 - **Cards for nouns and adjectives** in a CSV file of their own, once `setup` knows your word-class tags
   or field. Notes without a word class are then skipped. See `docs/nominal-cards.md`.
+- **Review claims in a spreadsheet** with `claims export-review` and `claims import-review`, which
+  records all your decisions or, if a row has a problem, none. See `docs/reviewed-claim-cli.md`.
+- `claims archive-stale` lists stale and duplicate deck decisions and archives those you choose. Stale
+  rejections must be named one by one. v0.5.0 cannot read a decision file with archived entries.
 - `setup --reconfigure --no-include-source-tag` removes a saved source-tag filter.
 - Commands that report stale deck, phrase or form-parsing decisions now count stale
   rejections separately; such rejections do not withhold cards. `preview` and `generate`
@@ -41,6 +45,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Changed
 
+- **Stale decisions no longer block new ones** in deck, phrase and form-parsing files, nor phrase
+  selection and generation. They stay in the file and are still reported.
 - `setup --reconfigure` keeps every saved value that still fits the source and shows
   where a new proposal differs. It used to reset language, roles, deck, tags and recipes.
 - Principal-part decisions stay valid when you change recipes, the source-tag filter,
@@ -51,8 +57,7 @@ Notable user-facing changes to Latinitas Cards are documented here.
   ones are withheld. If a returning rejection covers a card you already exported, its
   whole note stops exporting, and `--approve-fresh-import` does not release it. To
   release it, accept the claim with its current value as `--value` and your own
-  `--evidence`. Stale entries block this. Keep a copy of the decision file before you
-  remove any: a removed rejection never counts again, even if its setting returns.
+  `--evidence`.
 - **A lone `-` is never a form.** You can no longer accept it, and an earlier acceptance is
   ignored and reported.
 - If you exported cards that show `-`, their whole note stops exporting, also with
@@ -63,8 +68,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
   separator, including its spaces, outside tags and character references.
 - After you correct such a note, make every decision on it again. Its earlier rejections no longer
   count, so rejected forms can get their cards back.
-- If you exported cards of such a note, the whole note stops exporting. An earlier acceptance on
-  it becomes stale and blocks new decisions; see `docs/principal-part-parsing.md`.
+- If you exported cards of such a note, the whole note stops exporting, and an earlier acceptance on
+  it becomes stale; see `docs/principal-part-parsing.md`.
 - A rejection keeps withholding its role when a new parsing setting changes the form, until
   you decide on the new form. An acceptance of the old form becomes stale. A rejection
   recorded with usage notes, compound pipes or `pipe_alternatives` on can stop counting when
