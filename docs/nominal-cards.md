@@ -120,13 +120,21 @@ then keep the old labels. The meaning settings and the terminology apply as for 
 the changed roles stop counting, and so can the others on that note. A form that you rejected can then get
 cards again. To repeat your decisions:
 
-1. Run `preview` or `generate`. Each decision that no longer counts is listed as `Stale or unmatched decision
-   ignored`. If only the labels changed, the line names the form, its old role, the entry and its row or
-   note ID.
+1. Run `preview`, not `generate`. Each decision that no longer counts is listed as `Stale or unmatched
+   decision ignored`. If only the labels changed, the line names the form, its old role, the entry and its
+   row or note ID.
 2. Write the open claims to a sheet with `claims export-review`, decide on the rows of that note and read the
    sheet with `claims import-review`. See [reviewing a deck in a
    spreadsheet](reviewed-claim-cli.md#review-a-deck-in-a-spreadsheet).
-3. Run `generate` again before you import the CSV file into Anki.
+3. Run `generate` and import the new CSV file into Anki.
+
+`generate` records the returned cards as exported. If you then reject them, the whole note leaves the CSV. If
+you ran it first and have not imported that CSV file, put back a copy of the nominal checkpoint from before
+that run, then continue with step 2. The checkpoint is `deck.csv.latinitas-nominal-cards.json` next to the
+source `deck.csv`.
+
+The old decisions stay listed after you have decided again. To clear them, run `claims archive-stale` and
+archive them with `--entry`.
 
 ## Export
 
