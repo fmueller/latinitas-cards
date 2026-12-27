@@ -1,13 +1,13 @@
 ---
 schema_version: 1
-updated_at: "2026-12-27T15:45:02Z"
+updated_at: "2026-12-27T16:39:29Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
 current_task_title: ""
 status_summary: idle
 blockers: []
-next_action: Select the next eligible task
+next_action: 'Start task T-301-build-the-usual-forms-of-meus-filia-and-dea: Build the usual forms of meus, filia and dea'
 last_verification_result: pass for T-211-propose-cited-morphology-and-reuse-reviewed at 2026-12-27T15:45:01Z
 relevant_artifacts: []
 continuation_notes:
@@ -38,7 +38,7 @@ continuation_notes:
 
 ## Next Action
 
-- Select the next eligible task
+- Start task T-301-build-the-usual-forms-of-meus-filia-and-dea: Build the usual forms of meus, filia and dea
 
 ## Relevant Artifacts
 
@@ -50,7 +50,7 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 13
+- todo: 14
 - in_progress: 0
 - completed: 292
 - blocked: 0

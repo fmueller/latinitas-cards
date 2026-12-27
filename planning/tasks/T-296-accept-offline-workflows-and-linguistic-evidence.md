@@ -13,6 +13,7 @@ dependencies:
     - T-301-build-the-usual-forms-of-meus-filia-and-dea
     - T-304-fix-setup-line-breaks-and-phrases-overwrite
     - T-306-read-newer-anki-packages-and-refuse-damaged
+    - T-307-keep-deck-decisions-when-rows-move
 updated_at: "2026-12-22T00:40:00Z"
 ---
 

@@ -9,6 +9,7 @@ dependencies:
     - T-195-track-export-receipts-and-installed-card
     - T-295-bridge-authored-cards-into-delegated-review
     - T-301-build-the-usual-forms-of-meus-filia-and-dea
+    - T-307-keep-deck-decisions-when-rows-move
 updated_at: "2026-12-22T00:40:00Z"
 ---
 
