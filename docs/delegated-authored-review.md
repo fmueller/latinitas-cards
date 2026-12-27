@@ -142,15 +142,18 @@ explains every key. If a reviewer objects, follow
 
 ## What your excerpts must show
 
-A packet also contains sections of Bennett's *New Latin Grammar* (1918), about 85 to 120 kB
+A packet also contains sections of Bennett's *New Latin Grammar* (1918), about 90 to 125 kB
 depending on the kind. They are in English and are not a dictionary. Whatever they do not state,
 **your excerpt must show**; otherwise a reviewer has nothing to quote and the card stays withheld.
 
 | Kind | The references cover | Your excerpt must show |
 | --- | --- | --- |
-| `vocab` | Declensions, pronouns, numerals, prepositions, irregular and defective verbs, how principal parts are formed | The meaning; the genitive and the gender of most nouns of the third declension; the principal parts of a verb that Bennett does not list; and that a noun is used in one number only |
-| `form` | The same, all regular conjugations and the comparison of adjectives and adverbs | The meaning, the base form, and the sentence in `context` if there is one |
-| `qa` | Basic terms of nouns and verbs, such as gender, case, voice, stem and principal parts; the uses of the cases; prepositions; agreement; participles, gerund and supine; tenses and moods in main clauses | The answer to any other question, for example about sounds, word formation, a single form, a subordinate clause, indirect speech or the content of a text |
+| `vocab` | Declensions, pronouns, numerals, prepositions, irregular and defective verbs, how principal parts are formed | The meaning; the genitive and the gender of most nouns of the third declension; the principal parts of a verb that Bennett does not list; and special features of a noun: that it lacks some cases, is not declined, mixes two declensions or is used in one number only, such as *impetus*, *fās*, *vās* and *aes*. Section 56 lists common nouns with only a plural |
+| `form` | The same, all regular conjugations, the comparison of adjectives and adverbs, and nouns that lack some cases or mix two declensions | The meaning, the base form, the sentence in `context` if there is one, and that a noun is not declined or is used in one number only, such as *fās* and *aes*. Section 56 lists common nouns with only a plural |
+| `qa` | Basic terms of nouns and verbs, such as gender, case, voice, stem and principal parts; the uses of the cases; prepositions; agreement; participles, gerund and supine; tenses of the indicative, and moods in main clauses | The answer to any other question, for example about sounds, word formation, a single form, a subordinate clause, indirect speech or the content of a text |
+
+Section 74 says that many adjectives, for example in *-idus* and *-ālis*, form the comparative with
+*magis*. It does not say all, so for a form such as *validior* your excerpt should show it.
 
 Bennett's text has a few [misprinted vowel lengths](delegated-review.md#what-the-references-cover),
 for example *vāsorōum* for *vāsōrum* in section 59. Compare an objection about a vowel length with
@@ -166,6 +169,8 @@ another place before you start an escalation.
 | The mandate was revoked, expired, or covers another file, namespace or kind | `mandate_revoked`, `mandate_expired`, `mandate_scope` |
 | The file was moved or copied together with its reviews | `run_mismatch` |
 | The item has a tag that starts with `latinitas::acceptance::` or `latinitas::basis::` | `reserved_tag` |
+
+[What the codes mean](delegated-review.md#what-the-codes-mean) explains the other reasons.
 
 If you undo the change, the review counts again, **except after a revocation**: that needs a new
 mandate. You can lengthen or widen a mandate that is not revoked with `delegation extend`. A file
@@ -199,7 +204,10 @@ latinitas-cards delegation reauthorize --input notes.jsonl --namespace my-course
 ```
 
 Once the current version of a card is accepted again, it is exported again. The old action stays in
-the list, because the tool cannot see whether you did it.
+the list, because the tool cannot see whether you did it. If you exported after the revocation, as
+above, its `reason` is now the list `["acceptance_or_rendering_changed","mandate_revoked"]`: the
+mandate was revoked, and another decision than the exported one accepts the card today. It is still
+one action for this card.
 
 ## Files
 
@@ -208,10 +216,19 @@ one file per export that changed something. Back up this directory together with
 `.latinitas/delegation/`. A missing file can go unnoticed.
 
 An export replaces a CSV only if this file's own earlier export wrote it. Choose a new directory
-if `--output-dir` contains other files named `vocab.csv`, `form.csv` or `qa.csv`.
+if `--output-dir` contains other files named `vocab.csv`, `form.csv` or `qa.csv`. Do not choose a
+directory among reviews or mandates; the tool refuses those that it recognizes.
 
 If a decision, receipt, mandate or revocation file is damaged, an export that could record a false
 manual action is refused and writes nothing. The preview still works. It names the files and lists
 cards whose state is unknown under `undetermined`. Restore the files from a backup and **do not
 delete them**: that can bring back a revoked card or lose an objection.
+
+**While a receipt is damaged, the manual actions are incomplete.** Only receipts name the exported
+cards. `manual_actions` and `undetermined` can then be empty although exported cards were revoked. The
+same applies if a file took the place of the review directory, or if the receipts belong to another
+directory. The preview says so under `manual_actions_incomplete` and names the files. Restore them, or
+move the file and its reviews back, and run the preview again. If the newest receipt is missing, the
+tool cannot notice it, so `null` in this field is no proof.
+
 [Damaged or missing files](delegated-review.md#damaged-or-missing-files) explains the codes.

@@ -1,0 +1,7 @@
+258. Tenses which denote Present or
+Future time are called Principal (or Primary) Tenses, those which
+denote Past time are called Historical (or Secondary).
+The Principal Tenses of the Indicative are: Present, Future, Present
+Perfect, Future Perfect.
+The Historical Tenses are: Imperfect, Historical Perfect,
+Pluperfect.

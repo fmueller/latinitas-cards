@@ -43,6 +43,7 @@ from .export_receipts import AnyExportReceipt
 from .pipeline_batches import _atomic
 
 POLICIES = Path(__file__).parent / "delegated_policies"
+DEFAULT_DIRECTORY = (".latinitas", "delegation")
 UNREADABLE = (OSError, ValueError, TypeError, RecursionError)
 
 
@@ -93,7 +94,7 @@ def produced_by() -> str:
 
 def default_directory(beside: Path) -> Path:
     """The delegation directory next to a pipeline profile or an authored input file."""
-    return beside.resolve().parent / ".latinitas" / "delegation"
+    return beside.resolve().parent.joinpath(*DEFAULT_DIRECTORY)
 
 
 @contextmanager

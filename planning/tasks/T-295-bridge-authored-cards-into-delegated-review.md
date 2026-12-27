@@ -52,8 +52,8 @@ mandate to the CSV of one card, and a test runs its commands.
 - `delegated_pipeline.py` keeps the parts that both inputs share. There is no second store
   and no changed stored format. An authored receipt is the existing version 2 with its own
   `run_id`.
-- `delegated_policies/authored-{vocab,form,qa}.json` name 85, 108 and 112 sections of the
-  bundled Bennett grammar (86, 117 and 87 kB). 143 section files are new.
+- `delegated_policies/authored-{vocab,form,qa}.json` name 92, 119 and 118 sections of the
+  bundled Bennett grammar (92, 124 and 92 kB).
 
 ### Conflict in the contract, resolved
 
@@ -87,6 +87,12 @@ approved this on 2026-12-27, and §14 now says `authored preview --delegated`.
   `record-delegated` still stores objections.
 - Through some chains of links, an export can put a CSV beside review files. It replaces
   nothing, and readers ignore the file.
+- A link whose target is missing and has no reviews is refused by `record-delegated`, also if
+  the link took the place of the reviewed file. Reviews beside the link can be older ones, so
+  storing there could hide the objection. The message says how to record it.
+- `pipeline export` does not check whether its output is among mandates. Only the authored
+  export does. Two reasons of `pipeline handoff`, `current_eligibility_unavailable` and
+  `legacy_receipt_missing_acceptance_commitments`, are explained in no guide.
 - If a missing review directory is restored while an export reads it, that one report can
   be outdated. Nothing is written, and the next command shows the true state.
 - T-216: installed Anki behaviour was not checked.
@@ -118,3 +124,37 @@ decided for this loop; it is left to CI, also for Python 3.13.
 - Every command of the guide ran in a terminal as printed. Front and back of the delegated
   German card were rendered from the CSV and inspected.
 - 2026-12-27T11:36:31Z: verification pass
+
+### Corrections after the acceptance check, 2026-12-27
+
+- `record-delegated` stores an objection also if the input cannot be read or a directory took
+  its place. Before, the check of the argument ended the command.
+- The authored policies gained the sections that the guide's table promised. `vocab`: 18, 27,
+  78, 81, 92, 118, 144. `form`: the same and 19, 67, 74, 75. `qa`: 144, 233, 235, 255, 258,
+  265. The table names what is left out on purpose: 55 and 58, and for `vocab` also 57 and 59.
+  Earlier authored decisions become `policy_changed`; pipeline decisions do not.
+- Preview and export report `manual_actions_incomplete` with the files if receipts are
+  damaged, missing or from another directory, or if the review directory is a file.
+- A delegated export refuses the default delegation directory also with `--delegation`, that
+  of any other file, and linked folders of mandates, revocations, decisions and receipts.
+- `docs/delegated-review.md` has a table of the codes with the next step for each.
+- `cli_test.py` lists the two new `authored` commands. Its missing update made the build of
+  f69030c red; the local runs had left this file out.
+
+Review at the medium tier: a code reviewer, a reviewer for guides and policies, then two
+passes over the corrections. They found two wrong next steps in the table and a first version
+of the link handling that could hide an objection. All are fixed. No blocking finding is open.
+
+Checks on the final code, Python 3.14; the full suite is left to CI:
+
+- `uv run ruff check` and `uv run mypy` pass.
+- Passed: 579 cases of the delegated, authored, receipt, policy, CLI, interaction and corpus
+  output tests; 212 of the CLI contract matrix, source stream and pipeline review tests; 14
+  E2E cases with the golden replays.
+- `grammar_pipeline_test.py` was stopped after 49 of 149 cases, because it needs about a
+  minute for each and uses neither authored cards nor mandates. The interrupt failed two of
+  them; both passed alone.
+- With terminal colours on, 205 cases passed in the changed test files, the guide test and the
+  policy test. This run used the final text of the guides; the others ran before two last
+  changes of wording in `docs/delegated-review.md`.
+- All commands of the authored guide ran in a terminal as printed.

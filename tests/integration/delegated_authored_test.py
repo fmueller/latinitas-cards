@@ -424,7 +424,9 @@ def test_a_moved_review_directory_is_another_run(exported: tuple[Course, str], t
     target = course.folder.rename(tmp_path / "elsewhere")
     course.folder, course.path, course.out = target, target / "notes.jsonl", target / "out"
     assert course.state() == ("withheld", "run_mismatch")
-    assert course.preview()["delegation"]["export_refused"]["code"] == "run_mismatch"
+    preview = course.preview()
+    assert preview["delegation"]["export_refused"]["code"] == "run_mismatch"
+    assert preview["manual_actions"] == [] and preview["manual_actions_incomplete"] is not None
     course.refuse_export("run_mismatch")
 
 
@@ -492,6 +494,7 @@ def test_damage_stops_the_export_and_leaves_no_trace_after_the_repair(
     assert preview["delegation"]["export_refused"] is not None
     # Damage is not a revocation, so nothing asks for manual work.
     assert preview["manual_actions"] == []
+    assert (preview["manual_actions_incomplete"] is not None) == (part in ("", "receipts"))
     accepted = [c["recipe"] for c in preview["cards"] if c["state"] == "accepted"]
     assert accepted == (["authored/vocab"] if part == "receipts" else [])
     if part == "card":
@@ -552,6 +555,29 @@ def test_a_damaged_card_without_an_export_waits_while_the_rest_is_exported(cours
     assert course.state("qa") == ("withheld", "digest_mismatch")
 
 
+def test_a_preview_without_every_receipt_says_that_its_actions_are_incomplete(exported: tuple[Course, str]) -> None:
+    course, mandate = exported
+    course.revoke(mandate)
+    assert course.preview()["manual_actions_incomplete"] is None
+    (receipt,) = (course.review / "receipts").iterdir()
+    good = receipt.read_bytes()
+
+    def incomplete(cause: Path) -> None:
+        shown = course.preview()
+        assert shown["manual_actions"] == shown["undetermined"] == []
+        assert shown["manual_actions_incomplete"]["causes"] == [str(cause)]
+
+    receipt.write_bytes(b"{")
+    incomplete(receipt)
+    receipt.write_bytes(good)
+    moved = course.review.rename(course.folder / "moved")
+    course.review.write_text("not a folder")
+    incomplete(course.review)
+    course.review.unlink()
+    moved.rename(course.review)
+    assert [a["reason"] for a in course.preview()["manual_actions"]] == ["mandate_revoked"]
+
+
 def test_a_revocation_counts_beside_damage(exported: tuple[Course, str]) -> None:
     course, mandate = exported
     course.revoke(mandate)
@@ -595,6 +621,7 @@ def test_two_newest_receipts_and_a_missing_one_stop_the_export(exported: tuple[C
     kept = lost.read_bytes()
     lost.unlink()
     course.refuse_export("missing")
+    assert str(lost) in course.preview()["manual_actions_incomplete"]["causes"][0]
     lost.write_bytes(kept)
     branch = {**{k: v for k, v in first.items() if k != "receipt_id"}, "created_at": "2026-01-01T00:00:00Z"}
     (folder / f"{digest(branch)}.json").write_text(json.dumps({**branch, "receipt_id": digest(branch)}))
@@ -633,8 +660,47 @@ def test_a_late_objection_is_stored_although_the_input_is_broken_or_gone(course:
     assert len(course.card()["open_objections"]) == 3 and course.state() == ("withheld", "escalation_missing")
     # A mistyped name must not create a review directory.
     args = ("--namespace", "course", "--mandate", mandate, "--submission", course.submission(late))
-    refused("does not exist", "authored", "record-delegated", str(course.folder / "typo.jsonl"), *args)
-    assert not (course.folder / "typo.jsonl.latinitas-review").exists()
+    (course.folder / "folder").mkdir()
+    for typo in ("typo.jsonl", "folder"):
+        refused("does not exist", "authored", "record-delegated", str(course.folder / typo), *args)
+        assert not (course.folder / f"{typo}.latinitas-review").exists()
+
+
+@pytest.mark.parametrize("kind", ["no permission", "directory", "link to itself"])
+def test_a_late_objection_is_stored_although_the_input_cannot_be_read(course: Course, kind: str) -> None:
+    mandate = create(course.store, scope())
+    course.record(mandate, course.item())
+    late, kept = course.item(objects_to="meaning"), course.folder / "kept.jsonl"
+    course.path.rename(kept)
+    if kind == "directory":
+        course.path.mkdir()
+    elif kind == "link to itself":
+        course.path.symlink_to(course.path.name)
+    else:
+        course.path.touch(mode=0o000)
+    args = course.args("--mandate", mandate, "--submission", course.submission(late))
+    shown = call("record-delegated", *args)
+    assert [(c["state"], c["reason"]) for c in shown["cards"]] == [("withheld", "projection_changed")]
+    assert shown["current_cards_unavailable"]
+    if kind == "directory":
+        course.path.rmdir()
+    kept.replace(course.path)
+    assert course.state() == ("withheld", "escalation_missing") and len(course.card()["open_objections"]) == 1
+
+
+def test_a_link_to_a_missing_file_never_stores_an_objection_among_other_reviews(course: Course) -> None:
+    mandate = create(course.store, scope())
+    course.record(mandate, course.item())
+    late = course.item(objects_to="meaning")
+    course.path.unlink()
+    course.path.symlink_to("unmounted.jsonl")
+    args = course.args("--mandate", mandate, "--submission", course.submission(late))
+    before = files(course.folder)
+    refused("remove the link", "authored", "record-delegated", *args)
+    assert files(course.folder) == before
+    # The step that the message names works.
+    course.path.unlink()
+    assert course.record(mandate, late) == [("withheld", "projection_changed")]
 
 
 def test_one_card_that_cannot_be_written_does_not_drop_the_others(
@@ -724,6 +790,39 @@ def test_every_command_uses_the_named_directory_and_only_its_namespace(course: C
     target = ("--input", str(course.path), "--namespace", "course", "--mandate", renewed)
     (copied,) = delegation("reauthorize", *target, *named)["cards"]
     assert copied["state"] == "accepted" and copied["note_id"] != card["note_id"]
+
+
+def test_no_export_goes_among_mandates_that_it_does_not_use(course: Course, tmp_path: Path) -> None:
+    named = tmp_path / "named"
+    path = os.path.relpath(course.path, named)
+    course.record(create(named, scope(path)), course.item(), extra=("--delegation", str(named)))
+    unused = create(course.store, scope())
+    assert (course.store / "mandates" / f"{unused}.json").is_file()
+    foreign = tmp_path / "other course" / ".latinitas" / "delegation"
+    foreign.mkdir(parents=True)
+    alias = tmp_path / "alias"
+    alias.symlink_to(course.store / "mandates")
+    foreign_alias = tmp_path / "foreign alias"
+    foreign_alias.symlink_to(foreign)
+    for out in (course.store / "mandates", course.store, alias, foreign, foreign_alias):
+        course.out = out
+        course.refuse_export("among reviews or mandates", "--delegation", str(named))
+    # The default directory can be a link to one with another name.
+    real = course.store.rename(tmp_path / "plain")
+    course.store.symlink_to(real)
+    course.out = real / "mandates"
+    course.refuse_export("among reviews or mandates", "--delegation", str(named))
+    # So can a folder inside it, or one inside the review directory.
+    course.out = tmp_path / "out"
+    course.out.mkdir()
+    course.export("--delegation", str(named))
+    course.revoke(create(named, scope("../other.jsonl")), "--delegation", str(named))
+    (card,) = (course.review / "decisions").iterdir()
+    folders = (named / "mandates", named / "revocations", card, course.review / "decisions", course.review / "receipts")
+    for folder in folders:
+        course.out = folder.rename(tmp_path / f"plain {folder.name}")
+        folder.symlink_to(course.out)
+        course.refuse_export("among reviews or mandates", "--delegation", str(named))
 
 
 def test_the_input_is_never_replaced(tmp_path: Path) -> None:

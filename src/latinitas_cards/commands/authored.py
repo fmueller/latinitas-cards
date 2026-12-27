@@ -166,8 +166,8 @@ def review_request_command(
 
 @app.command(name="record-delegated")
 def record_delegated_command(
-    # The file may be gone: an objection to one of its cards must still be stored.
-    input_path: Annotated[Path, typer.Argument(dir_okay=False)],
+    # The file may be gone, unreadable or replaced by a directory: an objection must still be stored.
+    input_path: Annotated[Path, typer.Argument(readable=False)],
     namespace: Namespace,
     mandate: Annotated[str, typer.Option("--mandate")],
     submission: Annotated[Path, typer.Option("--submission", help="JSON array with one object per card.")],

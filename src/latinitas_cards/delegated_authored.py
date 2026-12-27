@@ -52,6 +52,7 @@ from .delegation_records import (
     instant,
 )
 from .delegation_store import (
+    DEFAULT_DIRECTORY,
     UNREADABLE,
     DelegationStore,
     card_folder_name,
@@ -389,8 +390,14 @@ def record_delegated(
     if not namespace.strip():
         raise ValueError("nothing was stored: --namespace must not be empty")
     root = review_directory(path)
-    if not path.exists() and not os.path.lexists(root):
-        raise ValueError(f"nothing was stored: {path} does not exist")
+    if not path.is_file() and not os.path.lexists(root):
+        if path.is_symlink():
+            # Reviews beside the link may be older ones, so storing there could hide an objection.
+            raise ValueError(
+                f"nothing was stored: {path} is a link, and {path.resolve()} does not exist or is not a file. Restore "
+                "that file or, if the link took the place of the reviewed file, remove the link. Then record again"
+            )
+        raise ValueError(f"nothing was stored: {path} does not exist or is not a file")
     if os.path.lexists(root) and not root.is_dir():
         raise DelegationError("digest_mismatch", f"nothing was stored: {root} is not a directory; restore it")
     items = read_submission(submission.read_bytes(), "authored", utc_now())
@@ -400,7 +407,7 @@ def record_delegated(
         try:
             cards = _cards(run, path, namespace)
         except (OSError, ValueError) as error:
-            # A late objection must not be lost because the file changed meanwhile.
+            # A late objection must not be lost because the file changed or cannot be read meanwhile.
             unavailable, cards = str(error), ()
 
         def facts_of(item: SubmissionItem) -> rules.Card | None:
@@ -470,7 +477,7 @@ def _refusal(run: AuthoredRun, state: ExportState) -> Refusal | None:
         "manual actions.",
         "export_receipt_conflict": "There are two newest receipts, so two histories were mixed. Restore the receipts "
         "directory from before that.",
-        "digest_mismatch": "Restore the named decision files from a backup, or the permissions of a named folder.",
+        "digest_mismatch": "Restore the named files or folders from a backup, or the permissions of a named folder.",
         "delegation_store_damaged": "Restore the named files from a backup.",
         "mandate_missing": "Name the directory that contains these mandates with --delegation, or restore them. If "
         "they are in several directories, copy the files of mandates/ and of revocations/ into one of them; without "
@@ -565,10 +572,25 @@ def _today(path: Path, namespace: str, delegation: Path | None) -> Today:
     )
 
 
+def _incomplete_actions(run: AuthoredRun) -> dict[str, object] | None:
+    """Only receipts name the exported cards, so without them an empty list does not mean that nothing is to do."""
+    causes = [*run.unreadable_receipts, *run.foreign_receipts]
+    if str(run.root) in run.unlisted:
+        causes.append(str(run.root))
+    if not causes:
+        return None
+    return {
+        "causes": causes,
+        "next_step": "Exported cards can be missing from manual_actions and undetermined, also cards whose mandate "
+        "was revoked. Follow export_refused, then repeat this command to see every manual action.",
+    }
+
+
 def _report(today: Today) -> dict[str, object]:
     refusal = today.refusal
     return {
         "review_directory": str(today.run.root),
+        "manual_actions_incomplete": _incomplete_actions(today.run),
         "manual_actions": [a.model_dump(mode="json") for a in today.actions],
         "undetermined": [ref.model_dump() for ref in today.undetermined],
         "delegation": {
@@ -632,16 +654,30 @@ def _layout_sha256() -> str:
     )
 
 
-def _check_outputs(today: Today, payloads: Sequence[tuple[Path, bytes]]) -> None:
+def _among_records(path: Path) -> bool:
+    """Whether a path has the name of any file's review directory or default delegation directory."""
+    return any(p.name.endswith(REVIEW_SUFFIX) or p.parts[-2:] == DEFAULT_DIRECTORY for p in path.parents)
+
+
+def _check_outputs(today: Today, source: Path, payloads: Sequence[tuple[Path, bytes]]) -> None:
     """Refuse a destination that is not free and not an earlier export of this run."""
     own = {(f.path, f.sha256) for r in today.run.receipts for f in r.files}
     for path, payload in payloads:
         real = path.resolve()
         if leads_to_streams(path):
             raise ValueError(f"the output {path} is in a source stream; choose another directory")
-        # A review directory can be a link to one with another name.
-        inside = any(real.is_relative_to(d.resolve()) for d in (today.run.root, today.run.store.directory))
-        if inside or any(f.name.endswith(REVIEW_SUFFIX) for f in (*real.parents, *path.absolute().parents)):
+        # Each of these can be a link to a directory with another name. With --delegation, the default can exist too.
+        records = (
+            *(today.run.root / name for name in ("", "decisions", "receipts")),
+            *(folder.path for folder in today.run.folders.values()),
+            *(
+                store / name
+                for store in (today.run.store.directory, default_directory(source))
+                for name in ("", "mandates", "revocations")
+            ),
+        )
+        inside = any(real.is_relative_to(d.resolve()) for d in records)
+        if inside or _among_records(real) or _among_records(path.absolute()):
             raise ValueError(f"the output {path} is among reviews or mandates; choose another directory")
         if path.exists():
             existing = path.read_bytes()
@@ -671,7 +707,7 @@ def _plan(today: Today, source: Path, output_dir: Path, deck: str, filters: Auth
         if c.export_card is not None and filters.matches(c.note.item) and c.ref.note_id not in today.state.kept_out
     )
     payloads = csv_payloads([c.note for c in selected], source, output_dir, deck, extra_tag=DELEGATED_TAG)
-    _check_outputs(today, payloads)
+    _check_outputs(today, source, payloads)
     cards = tuple(c.export_card for c in selected if c.export_card is not None)
     newest = today.run.newest_receipts
     return Plan(

@@ -227,6 +227,42 @@ with an error of form stores nothing (`submission_invalid`). If a card cannot be
 example because the disk is full, its `state` is `not_stored`, the others are stored, and the
 command exits with status 1. Record the same file again after you fix the cause.
 
+## What the codes mean
+
+You see these codes as the `reason` of a card or a manual action, as the `code` of a
+warning or of `export_refused`, or at the start of an error. [Damaged or missing files](#damaged-or-missing-files)
+explains more. `evidence_not_in_source` is explained under
+[What a submission contains](#what-a-submission-contains), and `policy_changed` and
+`human_refused` under [Who decides](#who-decides).
+
+| Code | Meaning | Next step |
+| --- | --- | --- |
+| `independent_review_missing` | No review of this card is recorded yet, or the record has no first review | Print the packet, let a reviewer judge it and record the answers |
+| `projection_changed` | The card or its source changed after the review, the submission has other excerpts, or the card no longer exists or could not be read | Undo the change, or correct the excerpts or the input and record again. Otherwise review the new version |
+| `run_mismatch` | The reviews belong to another directory, because the run or the authored file was moved or copied | Move everything back. If no export ran yet, not even an empty one, you can review the cards again instead. After an export, starting again needs a new run or, for an authored file, a renamed review directory; both leave the earlier reviews, objections and manual actions behind |
+| `mandate_revoked` | The mandate was ended | Create a new mandate and use `delegation reauthorize` |
+| `mandate_expired`, `mandate_scope` | The mandate has expired, or it does not cover this card | Lengthen or widen it with `delegation extend` |
+| `escalation_missing` | An objection to this wording is open, and the record has no second review. It can also come from a later record | [Close the objection](#closing-an-objection) or correct the card |
+| `objection_unresolved` | There is a second review, but an objection is still open. Or `resolutions` has two entries for one objection, or an entry for one that is not open | Give one entry for each objection that the escalation request prints. Only `refuted` with a withdrawal closes it. If the second reviewer objected too, print the escalation request again and use another session |
+| `author_not_confident` | The author did not pass every assertion. This is also an objection | Correct the card. If the author was wrong, record new judgments and [close the objection](#closing-an-objection) |
+| `same_session` | One session acted in two roles for this card, here or in an earlier record, also a refused one | Repeat all work that this session did in the refused record, in new sessions. If it was author and reviewer there, both need a new one |
+| `review_input_mismatch` | A review does not belong to today's packet, for example because another objection was recorded meanwhile. From `review-request --stage escalation`: the card has no open objection | Print the packet again and repeat that review. Without an open objection, record no escalation |
+| `incomplete_coverage` | The author or a reviewer did not judge every assertion exactly once | Complete the judgments and record the card again |
+| `recorded_withheld` | The record was refused when it was stored, but nothing speaks against it now, for example after a repair | Record the same submission again |
+| `human_approval_required` | A curated card | A person must review it |
+| `required_cltk_analysis` | A person's review of this card would need a CLTK analysis too, and that analysis is missing, outdated or contradicts the card | Correct the card or repeat the analysis. After a change of the language models, this needs a new run |
+| `mandate_extension_invalid` | An extension names another project or person than the mandate that it extends. `delegation extend` never writes this | Restore the delegation directory from before that, or create a new mandate and use `delegation reauthorize` |
+| `material_invalid` | An error of `authored review-request`: the excerpts are not a JSON array with at least one `{name, text}`, one is blank, or a name occurs twice or is the name of a reference | Correct the material file |
+| `already_authorized` | From `delegation reauthorize`: the card already has an accepted review under this mandate | Nothing |
+| `export_receipt_conflict` | An authored file has two newest export receipts, so two histories were mixed | Restore the `receipts` directory from before that |
+| `acceptance_or_rendering_changed` | A manual action: the card is no longer the version that you exported. The decision, the wording or the exported fields differ | Do what `required_action` says. An accepted authored card is also exported again. The note of a pipeline card stays out of later exports of this run |
+| `review_input_unconfirmed` | A warning of `record-delegated`: the tool cannot rebuild the packet of this review. The record is stored, and its objections count for the wording in the submission | Check that the reviewer saw this wording. If not, print the packet and repeat the review |
+
+The `reason` of a manual action can also be a list, such as
+`["acceptance_or_rendering_changed","mandate_revoked"]`. It names today's cause and those that
+earlier exports recorded, in alphabetical order. It is still one action for this card. In the
+JSON output the list is text, so its quotation marks have backslashes.
+
 ## What the references cover
 
 A packet contains the text of every reference for its recipe, taken unchanged from Bennett's

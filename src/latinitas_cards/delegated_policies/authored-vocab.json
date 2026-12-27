@@ -39,6 +39,10 @@
       "file": "bennett-1918-17.txt"
     },
     {
+      "name": "Bennett, New Latin Grammar (1918), section 18",
+      "file": "bennett-1918-18.txt"
+    },
+    {
       "name": "Bennett, New Latin Grammar (1918), section 20",
       "file": "bennett-1918-20.txt"
     },
@@ -65,6 +69,10 @@
     {
       "name": "Bennett, New Latin Grammar (1918), section 26",
       "file": "bennett-1918-26.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 27",
+      "file": "bennett-1918-27.txt"
     },
     {
       "name": "Bennett, New Latin Grammar (1918), section 28",
@@ -203,12 +211,20 @@
       "file": "bennett-1918-70.txt"
     },
     {
+      "name": "Bennett, New Latin Grammar (1918), section 78",
+      "file": "bennett-1918-78.txt"
+    },
+    {
       "name": "Bennett, New Latin Grammar (1918), section 79",
       "file": "bennett-1918-79.txt"
     },
     {
       "name": "Bennett, New Latin Grammar (1918), section 80",
       "file": "bennett-1918-80.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 81",
+      "file": "bennett-1918-81.txt"
     },
     {
       "name": "Bennett, New Latin Grammar (1918), section 84",
@@ -243,6 +259,10 @@
       "file": "bennett-1918-91.txt"
     },
     {
+      "name": "Bennett, New Latin Grammar (1918), section 92",
+      "file": "bennett-1918-92.txt"
+    },
+    {
       "name": "Bennett, New Latin Grammar (1918), section 98",
       "file": "bennett-1918-98.txt"
     },
@@ -269,6 +289,10 @@
     {
       "name": "Bennett, New Latin Grammar (1918), section 117",
       "file": "bennett-1918-117.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 118",
+      "file": "bennett-1918-118.txt"
     },
     {
       "name": "Bennett, New Latin Grammar (1918), section 119",
@@ -361,6 +385,10 @@
     {
       "name": "Bennett, New Latin Grammar (1918), section 143",
       "file": "bennett-1918-143.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 144",
+      "file": "bennett-1918-144.txt"
     }
   ]
 }
