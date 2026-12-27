@@ -7,6 +7,7 @@ rendered assertion. Endings alone never establish a source identity or PPP role.
 from dataclasses import dataclass
 
 from .claim_review import Evidence
+from .cltk_library import lemma_key
 from .phrase_inputs import Features
 
 RULE_VERSION = "bounded-inflection/1"
@@ -108,13 +109,34 @@ SECOND_ENDINGS = {
 @dataclass(frozen=True)
 class DerivedForm:
     surface: str
-    stem: str
+    stem: str | None  # None where the regular stem does not explain the surface.
     rule: str
     evidence: Evidence
 
 
-def derive_form(pos: str, anchors: tuple[str, ...], target: Features) -> DerivedForm:
-    """Propose one explicitly requested regular cell, never expand a paradigm.
+def _usual_form(pos: str, anchors: tuple[str, ...], target: Features) -> tuple[str, str, str, str] | None:
+    """Surface, rule, reference page and evidence note where one of three words leaves the regular paradigm."""
+    word = lemma_key(anchors[0])
+    if (
+        pos == "noun"
+        and word in ("filia", "dea")
+        and target.number == "plural"
+        and target.case in ("dative", "ablative")
+    ):
+        return anchors[0][:-1] + "ābus", "usual-abus-plural/1", "1st-declension-case-forms", "§43e; "
+    if (pos, word) == ("adjective", "meus") and (target.case, target.number, target.gender) == (
+        "vocative",
+        "singular",
+        "masculine",
+    ):
+        return anchors[0][0] + "ī", "usual-mi-vocative/1", "possessive-pronouns-paradigm", "§145; "
+    return None
+
+
+def derive_form(pos: str, anchors: tuple[str, ...], target: Features, *, usual: bool = True) -> DerivedForm:
+    """Propose one explicitly requested cell, never expand a paradigm.
+
+    The cell is regular, except for the usual forms of meus, fīlia and dea unless `usual` is off.
 
     Applicability is a separate assertion at the full-card gate. These shape
     checks reject incompatible anchors even before that corroboration is read.
@@ -158,14 +180,18 @@ def derive_form(pos: str, anchors: tuple[str, ...], target: Features) -> Derived
         raise ValueError("unsupported paradigm")
     if ending is None:
         raise ValueError("unsupported cell")
+    surface, note = base + ending, ""
+    exception = _usual_form(pos, anchors, target) if usual else None
+    if exception:
+        surface, rule, reference, note = exception
     return DerivedForm(
-        base + ending,
-        stem,
+        surface,
+        None if exception else stem,
         rule,
         Evidence(
             "Allen and Greenough; DCC, Meagan Ayer",
             REFERENCE + reference,
             "2014",
-            f"{rule}; {anchors}; {target.model_dump(exclude_none=True)}",
+            f"{rule}; {note}{anchors}; {target.model_dump(exclude_none=True)}",
         ),
     )

@@ -1,12 +1,12 @@
 ---
 id: T-301-build-the-usual-forms-of-meus-filia-and-dea
 title: Build the usual forms of meus, filia and dea
-status: todo
+status: completed
 priority: medium
 spec_ref: specs/v0.5.1.md#verb-parsing-and-skip-reports
 dependencies:
     - T-213-retain-checkpoints-and-valid-reviews-across
-updated_at: "2026-12-25T07:42:07Z"
+updated_at: "2026-12-27T19:17:01Z"
 ---
 
 # T-301-build-the-usual-forms-of-meus-filia-and-dea Build the usual forms of meus, filia and dea
@@ -59,3 +59,41 @@ and for the controls. Update the rules in `docs/grammar-pipeline.md` and the cha
   refusing these words unless the source supplies the form. The question and the answer are
   in the [loop thread](https://ampcode.com/threads/T-01a2a44a-a72c-759d-9d58-ce95d886744a).
   An agent recorded this decision; it did not make it.
+
+### Result, 2026-12-27
+
+- `derive_form` recognizes the three words by the whole first anchor and the word class. Long
+  and short marks, decomposed accents and capitals make no difference. The new endings keep
+  their long mark beside unmarked anchors, as `filiīs` did: `filiābus`.
+- These forms have their own rule name and cite Allen and Greenough §43e or §145. Their cards
+  have no stem line and no stem claim, because `fīliā-` or `me-` does not explain the form.
+- A form of the same entry with exactly the target features wins over the usual form. A listed
+  `fīliīs`, `deīs` or `mee` gives the card of v0.5.0 unchanged. Any other listed form must be in
+  the source fields and is used without a rule. A listed vocative `meus` gives no card, because
+  the prompt shows it.
+- Participles always use the regular rule. `RULE_VERSION` and all stored formats are unchanged.
+- Old decisions do not accept the new form: human `stale_evidence`, automatic
+  `assertion_mismatch`, delegated `projection_changed`. After an export, the run asks for
+  `--reconcile-receipt`, exports nothing for the note and lists it in `pipeline handoff`.
+- Sections 21 and 86 of Bennett in the delegated policies are enough: a synthetic review that
+  quotes only them was accepted for `fīliābus` and `mī`.
+
+Compared with v0.5.0 and 8968599 through `pipeline adapt` and the card reader, in German and
+English and for profile versions 1 and 3: only the cells of the table changed. Prompt, answer,
+claims and evidence of all other cells and words are identical.
+
+Review at the medium tier: a coordinator, then a fresh verifier for its verdict and for the
+corrections. No blocking finding. Fixed: a listed `fīliīs` that the source fields lack made the
+card disappear, and four gaps in the tests.
+
+Checks on the final code, Python 3.14; the full suite is left to CI:
+
+- `uv run ruff check` and `uv run mypy` pass.
+- 752 cases of the affected unit, integration and golden tests pass, including
+  `interaction_test.py`, `corpus_output_test.py` and `cli_test.py`. One test was added after
+  this run; the 41 cases of the two changed test files then passed with terminal colours on.
+- 44 cases of `grammar_pipeline_test.py` on derivation, participles, review and handoff pass.
+  The other 105 were left out: they test batches, providers and reports and are slow. For the
+  same reason these are left to CI: `phrase_evidence_test.py`, `semantic_comparison_test.py`,
+  `meaning_evidence_test.py`, `adaptive_runtime_test.py`, `research_classification_test.py`.
+- 2026-12-27T19:17:01Z: verification pass

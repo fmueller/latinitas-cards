@@ -346,6 +346,25 @@ nominative/genitive singular, and regular `-us/-a/-um` adjective agreement from
 three gender anchors. Confirmed masculine nominative singular PPP can use the
 same regular adjective rule. The references are Allen and Greenough (DCC/Ayer
 2014), first conjugation, first declension and first/second-declension adjectives.
+
+Three words get their usual form where it differs from the regular one:
+
+| Anchors | Cell | Form | Evidence |
+| --- | --- | --- | --- |
+| `meus, mea, meum` | vocative singular masculine | `mī` | Allen and Greenough §145 |
+| `fīlia, fīliae` | dative and ablative plural | `fīliābus` | Allen and Greenough §43e |
+| `dea, deae` | dative and ablative plural | `deābus` | Allen and Greenough §43e |
+
+The whole word must match; long and short marks and a capital first letter make no
+difference. As with regular endings, the new ending keeps its long mark beside
+unmarked anchors: `filia` gives `filiābus`. These cards have no Stamm/Basis line and no
+stem claim, because the regular stem does not explain the form. If a form of the same
+entry in the phrase input has exactly the target features, the card uses that form
+instead. `fīliīs` and `deīs` then keep the regular rule and stem line. A vocative `meus`
+makes no card, because the prompt already shows it. Any other listed
+form, such as `filiis`, must occur in the source fields; otherwise there is no card, and
+preview names the form.
+
 These rules propose individual requested cells, not exhaustive paradigms. They
 require applicable evidence at acceptance; an ending alone is not authority.
 Unsupported or contradictory anchors/cells are reported. Targets need not already
@@ -521,7 +540,7 @@ never covers those siblings. See [the renderer](../src/latinitas_cards/pipeline_
 | --- | --- | --- |
 | `form_translation`, `form_recognition` / `source-form/1` | Confirmed selected source form; recognition excludes the infinitive role in the registry. Only active -ō citation `present_1s`, with no anchors, has the narrow rule target check. | Lexical/sense truth and rendered clauses; translation additionally needs sense, government and meaning equivalence. Other roles/features need independent morphology/applicability. |
 | `ppp_translation`, `ppp_recognition` / `confirmed-ppp/1` | Explicit confirmed PPP role plus role evidence, never supine/fourth position alone. Recognition retains isolated ambiguity. | Independently supported participial features, contextual number/gender/case/voice where asserted; translated participial meaning, not lemma gloss; all lexical/rendered siblings. |
-| `verb_production`, `noun_declension` / `source-form/1`; `adjective_declension` / `source-form/1` or `confirmed-ppp/1` | `form_recipes.derive_form` proposes finite regular cells with full feature tuples and anchor-shape checks. | Independent paradigm applicability, exceptions, generated surface, stem convention/sound changes and complete source/rendered coverage. A rule citation is not proof its paradigm applies to this lemma. |
+| `verb_production`, `noun_declension` / `source-form/1`; `adjective_declension` / `source-form/1` or `confirmed-ppp/1` | `form_recipes.derive_form` proposes finite regular cells and the usual forms of three words with full feature tuples and anchor-shape checks. | Independent paradigm applicability, exceptions, generated surface, stem convention/sound changes and complete source/rendered coverage. A rule citation is not proof its paradigm applies to this lemma. |
 | `form_cloze`, `phrase_form_cloze` / `target-cloze/1` | Explicit supported non-meaning target/distinction and context; cue must not disclose answer. Neither is enabled by the default or grammar-study preset. | Contextual applicability, supported alternatives and answerability, constituent evidence for phrases, plus all translation/explanation/rendered siblings. |
 | `phrase_translation`, `phrase_recognition` / `preposition-noun/1`, `noun-genitive/1`, `verb-noun/1`, `adjective-noun/1` | Explicit controlled selections and reviewed reference readings; not original-corpus role discovery. | Each constituent's bound morphology/sense, agreement/government/valency, contextual meaning and every reading's clauses. Pattern validation alone is insufficient. |
 | `rule_application`, `formation_rule_recall`, `component_explanation`, `mnemonic_recall` / `curated/1` | Separate curated consumer implements these recipes and shared-profile/production-run linkage; generic curated assertions are not produced by pipeline `_analyze`. | Genuine current rule, rendered-card and mnemonic approvals as applicable; checks can flag errors but cannot replace human approval or grant linked production cards authority. |

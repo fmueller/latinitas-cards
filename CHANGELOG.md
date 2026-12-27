@@ -112,6 +112,10 @@ Notable user-facing changes to Latinitas Cards are documented here.
   entry.
 - A new decision can store another claim fingerprint in the hidden review data. Cards,
   visible text and identities do not change.
+- **Pipeline cards now answer `mī`, `fīliābus` and `deābus`** instead of `mee`, `fīliīs` and `deīs`, without a
+  stem line. A form that your phrase input gives for that cell, such as `fīliīs`, is still used.
+- A card accepted with such an old form needs a new review. If you exported it, its run no longer exports the
+  note: correct or suspend the card in Anki by hand, as `pipeline handoff` says, or start a new run.
 - Human `pipeline review` decisions must be renewed after this upgrade.
 - `claims inspect` accepts packages with any published set of card backs.
 

@@ -539,6 +539,7 @@ def source_role_target(
 
 def _segmentation(derived: DerivedForm) -> dict[str, object]:
     """The stem record; it claims an ending only where the surface literally continues the stem."""
+    assert derived.stem is not None
     concatenates = derived.surface.startswith(derived.stem)
     # The derivation, not the entry, selects the convention: a PPP anchors an adjective derivation.
     convention, ending = {
@@ -709,7 +710,7 @@ def _render_form(
             ):
                 raise ValueError("unsupported PPP derivation anchor")
             base = selected.text[:-2]
-            derived = derive_form("adjective", (base + "us", base + "a", base + "um"), target)
+            derived = derive_form("adjective", (base + "us", base + "a", base + "um"), target, usual=False)
             surface = derived.surface
             evidence += (derived.evidence,)
         elif anchors:
@@ -729,9 +730,22 @@ def _render_form(
                 for gender in ("masculine", "feminine", "neuter")
             ):
                 raise ValueError("contradictory adjective gender anchors")
-            derived = derive_form(entry.pos, tuple(f.text for f in anchors), target)
+            texts = tuple(f.text for f in anchors)
+            derived = derive_form(entry.pos, texts, target)
             surface = derived.surface
-            evidence += (derived.evidence,)
+            if derived.stem is None:
+                # The usual form of an exceptional word yields to another form that the source gives for this cell.
+                named = (selected,) if selected and selected.features == target else entry.forms
+                given = {f.text: f for f in named if f.features == target}
+                if given and surface not in given:
+                    derived = derive_form(entry.pos, texts, target, usual=False)
+                    surface = derived.surface
+                    if surface not in given:
+                        derived, selected = None, _form(source, entry, next(iter(given.values())).key)
+                        surface = selected.text
+                        evidence += selected.role_evidence
+            if derived:
+                evidence += (derived.evidence,)
         elif selected and selected.features == target:
             required = (
                 ("person", "number", "tense", "mood", "voice") if entry.pos == "verb" else ("case", "number", "gender")
@@ -843,7 +857,7 @@ def _render_form(
                 alternatives=translations[1:],
             )
         )
-    if derived and production_presentation != "answer-only":
+    if derived and derived.stem is not None and production_presentation != "answer-only":
         answer += "\n" + presentation["stem_line"].format(stem=derived.stem)
         assertions.append(_assertion("stem", "segmentation", canonical(_segmentation(derived)).decode(), evidence))
     if objective.explanation and production_presentation is None:
