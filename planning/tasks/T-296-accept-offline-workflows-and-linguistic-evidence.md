@@ -12,6 +12,7 @@ dependencies:
     - T-287-enable-disabled-card-slots
     - T-301-build-the-usual-forms-of-meus-filia-and-dea
     - T-304-fix-setup-line-breaks-and-phrases-overwrite
+    - T-306-read-newer-anki-packages-and-refuse-damaged
 updated_at: "2026-12-22T00:40:00Z"
 ---
 
