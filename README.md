@@ -349,6 +349,20 @@ observation envelopes remain explicit JSON; the runnable fixture demonstrates th
 construction, and the format and full checklist are in
 [destination snapshots and file transport](https://github.com/fmueller/latinitas-cards/blob/main/docs/destination-snapshots-and-file-transport.md).
 
+## The note type in Anki
+
+Create the note type for the generated cards by hand before the first import. `reference-setup` prints its
+fields, card templates and styling; add `--layout nominal` for nouns and adjectives. `inspect` tells you how the
+note types in a package compare with them. Export the whole collection from Anki for that, with "Support older Anki
+versions" turned on:
+
+```sh
+latinitas-cards reference-setup --out note-type.md
+latinitas-cards inspect --input exported-collection.colpkg
+```
+
+See the [guide](https://github.com/fmueller/latinitas-cards/blob/main/docs/reference-note-type.md#print-the-setup-or-check-a-package).
+
 ## Explanations and themes
 
 Set the look of principal-part answers in the saved profile's `morphology` section;

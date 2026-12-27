@@ -166,7 +166,8 @@ Create the note type `Latinitas Nominal Forms` by hand before the first import, 
 templates below and the [shared styling](reference-note-type.md#shared-styling-paste-once-into-the-note-types-styling).
 Then follow the [import checklist](reference-note-type.md#first-and-repeat-import-checklist). To hide the
 meaning behind a control, see [switching to other card backs](reference-note-type.md#switching-to-other-card-backs);
-here all 19 backs change. Import, scheduling and keyboard use of this note type have not been checked in Anki
+here all 19 backs change. `latinitas-cards reference-setup --layout nominal` prints the whole setup with the styling.
+Import, scheduling and keyboard use of this note type have not been checked in Anki
 yet.
 
 <!-- latinitas-nominal-setup begin -->

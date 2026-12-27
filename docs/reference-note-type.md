@@ -134,11 +134,46 @@ Because of that split, keep the counts separate too. The CLI preview reports
 and `Ambiguous` as distinct numbers; do not read a CSV row count as a card
 count.
 
+## Print the setup or check a package
+
+`reference-setup` prints everything you need to create a note type by hand. It changes nothing in Anki.
+
+```bash
+latinitas-cards reference-setup                                            # verbs, meaning in line
+latinitas-cards reference-setup --meaning-back disclosure --language en    # meaning behind a control
+latinitas-cards reference-setup --layout nominal --out nominal-setup.md    # nouns and adjectives
+```
+
+`--format json` prints the same setup for programs, but without the usual name of the note type. `--out` writes
+only new files and never replaces one. It also refuses the usual names of decision files and checkpoints next to a
+deck, and any place in a [source stream](source-streams.md).
+
+`inspect`, and `preview` with a profile, compare the note types in the file you pass with this setup. **They see
+only that file, not the note types installed in your Anki.** To check those, export them from Anki with
+"Support older Anki versions" turned on. A deck export contains only note types that have notes, so export the whole
+collection to check a note type that you have just built. The result changes nothing and never stops a preview. The
+full reports of `preview` (`--json`, `--report-table`, `--report-csv`) do not include it.
+
+| Result | Meaning | What to do |
+| --- | --- | --- |
+| `current` | Published fields and card templates, current styling | Nothing |
+| `recognized_old` | Published fields and card templates, an older published styling | Paste the current styling if you want it |
+| `custom_or_unknown` | Published fields and card templates, any other styling | Leave your own styling as it is. Paste the published one only if you never added it |
+| `templates_differ` | Other fields, card names, order or fronts, or backs that are no published set. The styling is not compared | Keep backs that you changed yourself. Check any other difference before you import |
+| `not_present` | No note type with the published fields or the usual name | Nothing for a source deck. For a note type without notes, export the whole collection |
+| `unavailable` | A CSV file, or a package whose card templates cannot be read | Follow the printed reason |
+
+Line ends and empty lines at the end of the styling do not count. In card templates every character counts.
+Note types of phrase, form-parsing, corpus and grammar cards have a setup of their own and are not listed. New
+styling is a change to your presentation: if you use managed updates,
+finish every pending plan first, keep the old styling text, and
+[capture again](managed-capture-and-adoption.md#customized-presentation-after-adoption) before the next plan.
+
 ## The reference setup
 
 The block below is generated from the authoritative contract (note schema and
 frozen template registry, with the registry digest) and is verified verbatim by
-a test; it changes only when that contract changes.
+a test; it changes only when that contract changes. `reference-setup` prints the same fields, templates and styling.
 
 <!-- latinitas-reference-setup begin -->
 Reference setup for note schema `3` and template registry `v1` (digest `card-registry-sha256:b1e7709e3db8ac17645c0254d9cecfa2d558a105b9b40e87bfcc329ef0adb96d`).

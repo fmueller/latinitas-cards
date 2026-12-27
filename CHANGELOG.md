@@ -45,6 +45,10 @@ Notable user-facing changes to Latinitas Cards are documented here.
   show the stored files and undo an interrupted write. See `docs/source-streams.md`.
 - `preview` and `generate` accept `--checkpoint` and `--nominal-checkpoint` for a checkpoint
   stored elsewhere. A package needs a source stream for them.
+- **`reference-setup` prints the note type to create in Anki**, for verbs or for nouns and adjectives, as
+  instructions or JSON. See `docs/reference-note-type.md`.
+- `inspect` and `preview --profile` tell you whether the card templates and styling in a package are the published ones,
+  an older published styling or your own. They see only that file, not your installed collection.
 - `setup --reconfigure --no-include-source-tag` removes a saved source-tag filter.
 - Commands that report stale deck, phrase or form-parsing decisions now count stale
   rejections separately; such rejections do not withhold cards. `preview` and `generate`
@@ -121,6 +125,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 - Noun and adjective entries must spell out every form. Abbreviated endings such as `bonus, -a, -um`
   are skipped, and so are some correct entries, such as `Iuppiter, Iovis m.`.
+- `setup`, `preview` and `generate` can fail on packages in Anki's newer file format with "not a valid SQLite
+  database". Export them with "Support older Anki versions" turned on.
 - Opening the hidden meaning with Enter or Space is not yet checked in Anki itself.
 
 ## [0.5.0] - 2026-12-05

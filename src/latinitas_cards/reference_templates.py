@@ -5,14 +5,17 @@ never redefines a field or slot.  The reference field list, the guarded card
 templates, and the shared styling are derived from the authoritative note
 schema and the frozen template registry, so the published manual setup cannot
 drift from what the exporter emits.  This is manual reference material for the
-docs, not automated note-type provisioning (that is v0.6.0 roadmap work).
+docs, ``reference-setup`` and the package comparison, not automated note-type
+provisioning (that is v0.6.0 roadmap work).
 """
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
+from typing import Literal
 
 from .cards import TEMPLATE_REGISTRY, TEMPLATE_REGISTRY_DIGEST, TEMPLATE_REGISTRY_VERSION, CardSlot
 from .nominal_cards import (
@@ -23,6 +26,7 @@ from .nominal_cards import (
     NOMINAL_REGISTRY_VERSION,
 )
 from .notes import AUTHORITATIVE_NOTE_FIELDS, NOTE_SCHEMA_VERSION
+from .profile import DEFAULT_GENERATED_NOTE_TYPE, DEFAULT_NOMINAL_NOTE_TYPE
 from .terminology import CardLanguage, card_language
 
 #: The note type covers every authoritative field except transport metadata:
@@ -215,6 +219,134 @@ REFERENCE_CARD_CSS = """\
 """
 
 
+#: SHA-256 of every published ``REFERENCE_CARD_CSS``, by style version. A changed text needs a new version here.
+PUBLISHED_CSS_SHA256: Mapping[str, str] = MappingProxyType(
+    {
+        "1": "33537b058efb761197355cfa32fc66745eaf2c5bdb0ddb65eab0a4166f265bad",  # v0.1.0 and v0.1.1
+        "2": "a038b778ed678d932d44ec27714d387e9d5b786675a1c5d4d1e2f1d10649d752",  # v0.2.0
+        "3": "a8c7933902ec92d57d52579c9bb188b597241e8daf1ac82b9e8badee385033a8",  # commit 3937d89, never released
+        "4": "18cd5b7d2e5b50f90ac017db225d49f7ff11fa57a35058487300e4b56457945e",  # since v0.2.1
+    }
+)
+
+
+@dataclass(frozen=True, slots=True)
+class ReferenceLayout:
+    """One published note type with everything that a learner needs to build it."""
+
+    version: str
+    note_type: str
+    cards: str
+    registry_version: int
+    registry_digest: str
+    fields: tuple[str, ...]
+    templates: tuple[ReferenceCardTemplate, ...]
+    back_variants: Mapping[str, tuple[str, ...]]
+
+    def with_backs(self, variant: str) -> tuple[ReferenceCardTemplate, ...]:
+        backs = self.back_variants[variant]
+        return tuple(replace(template, back=back) for template, back in zip(self.templates, backs, strict=True))
+
+
+LayoutName = Literal["verb", "nominal"]
+REFERENCE_LAYOUTS: Mapping[LayoutName, ReferenceLayout] = MappingProxyType(
+    {
+        "verb": ReferenceLayout(
+            version=NOTE_SCHEMA_VERSION,
+            note_type=DEFAULT_GENERATED_NOTE_TYPE,
+            cards="verb cards",
+            registry_version=TEMPLATE_REGISTRY_VERSION,
+            registry_digest=TEMPLATE_REGISTRY_DIGEST,
+            fields=REFERENCE_NOTE_TYPE_FIELDS,
+            templates=REFERENCE_CARD_TEMPLATES,
+            back_variants=REFERENCE_BACK_VARIANTS,
+        ),
+        "nominal": ReferenceLayout(
+            version=NOMINAL_LAYOUT,
+            note_type=DEFAULT_NOMINAL_NOTE_TYPE,
+            cards="noun and adjective cards",
+            registry_version=NOMINAL_REGISTRY_VERSION,
+            registry_digest=NOMINAL_REGISTRY_DIGEST,
+            fields=NOMINAL_FIELDS,
+            templates=NOMINAL_CARD_TEMPLATES,
+            back_variants=NOMINAL_BACK_VARIANTS,
+        ),
+    }
+)
+
+
+def reference_setup_data(layout: ReferenceLayout, variant: str) -> dict[str, object]:
+    """The setup of one layout and one set of backs in the ``latinitas-reference-setup`` format."""
+    return {
+        "format": "latinitas-reference-setup",
+        "version": 1,
+        "layout": layout.version,
+        "back_variant": variant,
+        "css_version": str(REFERENCE_STYLE_VERSION),
+        "css": REFERENCE_CARD_CSS,
+        "css_sha256": hashlib.sha256(REFERENCE_CARD_CSS.encode()).hexdigest(),
+        "registry_digest": layout.registry_digest,
+        "fields": list(layout.fields),
+        "templates": [
+            {
+                "name": template.slot.template_name,
+                "ordinal": template.slot.ordinal,
+                "semantic_key": template.slot.semantic_key,
+                "front": template.front,
+                "back": template.back,
+            }
+            for template in layout.with_backs(variant)
+        ],
+    }
+
+
+def reference_setup_steps(layout: ReferenceLayout, variant: str) -> str:
+    """The same setup as instructions that a learner can follow in Anki without any other document."""
+    count, first = len(layout.templates), layout.templates[0].slot.template_name
+    where = "inside" if layout.version == NOMINAL_LAYOUT else "outside"
+    return "\n".join(
+        [
+            f"# Note type for {layout.cards}",
+            "",
+            "Create this note type in Anki yourself. This command changes nothing in Anki.",
+            "",
+            "1. Under Tools > Manage Note Types, add a note type based on Basic. Name it",
+            f"   `{layout.note_type}`. If your profile has another name in `generated_note_type`",
+            f"   {where} its `nominal` section, use that name.",
+            "2. Under Fields, create exactly the fields listed below, in this order, and no others.",
+            f"3. Under Cards, create exactly {count} card types in the order below. Rename `Card 1`, which Basic",
+            "   already has, to the first name and add the others. The name is the first text in each heading,",
+            f"   such as `{first}`; you do not need the rest. Paste the front and the back of each one.",
+            "4. Under Styling, replace the whole text with the styling below. All card types share it.",
+            "",
+            "If you already have cards of this note type, back up your collection before you change it.",
+            "Replace backs only as a complete set, and never change a field, a name, the order or a front.",
+            "",
+            f"### Fields ({len(layout.fields)}, exact order)",
+            "",
+            "```text",
+            *layout.fields,
+            "```",
+            "",
+            f"### Card templates ({count}, exact order)",
+            "",
+            *(block.replace("&#8212;", "-") for block in _template_blocks(layout.with_backs(variant))),
+            "### Styling",
+            "",
+            "```css",
+            REFERENCE_CARD_CSS.rstrip("\n"),
+            "```",
+            "",
+            "### Versions",
+            "",
+            "You need these only for questions about this setup.",
+            "",
+            f"Layout `{layout.version}`, template registry `v{layout.registry_version}` "
+            f"(`{layout.registry_digest}`), backs `{variant}`, styling version {REFERENCE_STYLE_VERSION}.",
+        ]
+    )
+
+
 def _template_blocks(templates: tuple[ReferenceCardTemplate, ...]) -> list[str]:
     lines = []
     for template in templates:
@@ -324,13 +456,19 @@ __all__ = [
     "DISCLOSURE_SUMMARY_ATTRIBUTES",
     "NOMINAL_BACK_VARIANTS",
     "NOMINAL_CARD_TEMPLATES",
+    "PUBLISHED_CSS_SHA256",
     "REFERENCE_BACK_VARIANTS",
     "REFERENCE_CARD_CSS",
     "REFERENCE_CARD_TEMPLATES",
+    "REFERENCE_LAYOUTS",
     "REFERENCE_NOTE_TYPE_FIELDS",
+    "LayoutName",
     "ReferenceCardTemplate",
+    "ReferenceLayout",
     "manual_back_step",
     "nominal_setup_markdown",
     "reference_back_variant",
+    "reference_setup_data",
     "reference_setup_markdown",
+    "reference_setup_steps",
 ]

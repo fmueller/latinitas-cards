@@ -1554,6 +1554,10 @@ def inspect_impl(
     head: Annotated[int, typer.Option(help="Number of sample rows to display")] = 5,
 ) -> None:
     """Inspect deck schema and show a head-like sample preview."""
+    from .commands.reference_setup import show_reference_comparison
+
+    show_reference_comparison(input)
+    typer.echo()
     suffix = input.suffix.lower()
     if suffix in {".apkg", ".colpkg"}:
         with zipfile.ZipFile(input, "r") as zf, tempfile.TemporaryDirectory() as td:
@@ -2048,6 +2052,7 @@ def _register_commands() -> None:
     from .commands.pipeline import app as pipeline_app
     from .commands.policy import app as policy_app
     from .commands.preview import preview
+    from .commands.reference_setup import reference_setup
     from .commands.setup import setup
     from .commands.split import split
     from .commands.streams import app as streams_app
@@ -2064,6 +2069,7 @@ def _register_commands() -> None:
     app.command()(cloze)
     app.command()(validate)
     app.command()(setup)
+    app.command(name="reference-setup")(reference_setup)
     app.add_typer(authored_app, name="authored")
     app.add_typer(managed_app, name="managed")
     app.add_typer(form_parsing_app, name="form-parsing")
