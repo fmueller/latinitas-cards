@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-12-27T04:36:12Z"
+updated_at: "2026-12-27T07:50:20Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
@@ -9,7 +9,7 @@ status_summary: blocked
 blockers:
     - 'T-291-approve-calibration-reference-and-evaluation: maintainer-only calibration approval: accept the exact T-290 reference, rights, evaluation criteria and judges, or record calibration as not evaluable'
 next_action: Resolve blocker on T-291-approve-calibration-reference-and-evaluation
-last_verification_result: pass for T-287-enable-disabled-card-slots at 2026-12-27T04:36:12Z
+last_verification_result: pass for T-290-design-calibration-reference-and-evaluation at 2026-12-27T07:50:20Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -35,7 +35,7 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-287-enable-disabled-card-slots at 2026-12-27T04:36:12Z
+- pass for T-290-design-calibration-reference-and-evaluation at 2026-12-27T07:50:20Z
 
 ## Next Action
 
@@ -51,8 +51,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 15
+- todo: 14
 - in_progress: 0
-- completed: 288
+- completed: 289
 - blocked: 1
 - cancelled: 0
