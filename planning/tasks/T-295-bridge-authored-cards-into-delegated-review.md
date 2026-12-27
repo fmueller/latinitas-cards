@@ -55,11 +55,11 @@ mandate to the CSV of one card, and a test runs its commands.
 - `delegated_policies/authored-{vocab,form,qa}.json` name 85, 108 and 112 sections of the
   bundled Bennett grammar (86, 117 and 87 kB). 143 section files are new.
 
-### Conflict in the contract
+### Conflict in the contract, resolved
 
-§14 says that `authored preview` also prints each card key. The task requires that the plain
-command keeps its exact output. The key is printed only with `--delegated`. Recommendation:
-change that sentence of §14 to `authored preview --delegated`.
+§14 said that `authored preview` also prints each card key. The task requires that the plain
+command keeps its exact output, so the key is printed only with `--delegated`. The maintainer
+approved this on 2026-12-27, and §14 now says `authored preview --delegated`.
 
 ### Choices the contract left open
 
