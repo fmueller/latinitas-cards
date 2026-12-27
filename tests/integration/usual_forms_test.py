@@ -2,6 +2,7 @@
 
 import csv
 import json
+import unicodedata
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from latinitas_cards.form_recipes import derive_form
 
 DATIVE = {"case": "dative", "number": "plural", "gender": "feminine"}
 VOCATIVE = {"case": "vocative", "number": "singular", "gender": "masculine"}
+nfd = partial(unicodedata.normalize, "NFD")
 
 
 def run_with(
@@ -24,10 +26,12 @@ def run_with(
     given: tuple[str, ...] = (),
     named: bool = False,
     in_deck: bool = True,
+    presentation: str | None = None,
 ) -> Path:
     """A run with one production card of these anchors; the phrase input may also give forms of the target cell.
 
     `named` puts the first given form into the objective; without `in_deck`, the deck row lacks the given forms.
+    `presentation` selects profile version 3.
     """
     profile, objectives, run = fixture(root)
     entry, recipe = ("n", "noun_declension") if len(words) == 2 else ("a", "adjective_declension")
@@ -45,6 +49,10 @@ def run_with(
     source = {"source": "given-form", "reference": "row", "version": "1", "text": "Synthetic"}
     for index, text in enumerate(given):
         forms.append({**forms[0], "key": f"given-{index}", "text": text, "features": target, "role_evidence": [source]})
+    if presentation:
+        settings = json.loads(profile.read_bytes())
+        processing = {**settings["processing"], "mode": "ordinary"}
+        write(profile, {**settings, "version": 3, "production_presentation": presentation, "processing": processing})
     rebind(profile, data)
     raw = json.loads(objectives.read_bytes())
     chosen = next(f for f in raw["forms"] if f["recipe"] == recipe)
@@ -74,6 +82,30 @@ def shown(run: Path) -> dict[str, Any]:
         (DATIVE, ("dea", "deae"), ("deīs",), False, "deīs\nStamm/Basis: deā", "regular-first-declension/1", "derived"),
         (DATIVE, ("filia", "filiae"), ("filiis",), False, "filiis", None, "other"),
         (DATIVE, ("fīlia", "fīliae"), ("fīliīs", "fīliābus"), False, "fīliābus", "usual-abus-plural/1", "derived"),
+        # An unusable listed form does not hide a usable one.
+        (VOCATIVE, ("meus", "mea", "meum"), ("meus", "mi"), False, "mi", None, "other"),
+        (DATIVE, ("fīlia", "fīliae"), ("-", "filiabus"), False, "filiabus", None, "other"),
+        # Decomposed accents are the same form, and the card keeps the spelling of the source.
+        (
+            *(DATIVE, ("fīlia", "fīliae"), ("fīliīs", nfd("fīliīs")), False),
+            *("fīliīs\nStamm/Basis: fīliā", "regular-first-declension/1", "derived"),
+        ),
+        (
+            *(DATIVE, ("fīlia", "fīliae"), (nfd("fīliīs"), "fīliīs"), False),
+            *("fīliīs\nStamm/Basis: fīliā", "regular-first-declension/1", "derived"),
+        ),
+        (
+            *(DATIVE, ("fīlia", "fīliae"), (nfd("fīliīs"),), True),
+            *(nfd("fīliīs") + "\nStamm/Basis: fīliā", "regular-first-declension/1", "other"),
+        ),
+        (
+            *(DATIVE, (nfd("fīlia"), nfd("fīliae")), ("fīliīs",), False),
+            *("fīliīs\nStamm/Basis: " + nfd("fīli") + "ā", "regular-first-declension/1", "derived"),
+        ),
+        (
+            *(DATIVE, (nfd("fīlia"), nfd("fīliae")), ("fīliābus", nfd("fīliābus")), False),
+            *("fīliābus", "usual-abus-plural/1", "derived"),
+        ),
     ],
 )
 def test_card_says_nothing_that_its_answer_contradicts(
@@ -99,18 +131,39 @@ def test_card_says_nothing_that_its_answer_contradicts(
 
 
 @pytest.mark.parametrize(
-    ("target", "words", "given", "in_deck", "reason"),
+    ("target", "words", "given", "named", "in_deck", "reason"),
     [
-        (VOCATIVE, ("meus", "mea", "meum"), "meus", True, "answer revealed by production prompt"),
-        (DATIVE, ("filia", "filiae"), "filiis", False, "form/meaning absent from confirmed source mapping: filiis"),
+        (VOCATIVE, ("meus", "mea", "meum"), ("meus", "-"), False, True, "answer revealed by production prompt"),
+        (VOCATIVE, ("meus", "mea", "meum"), ("meus", "mi"), True, True, "answer revealed by production prompt"),
+        (
+            *(DATIVE, ("filia", "filiae"), ("filiis",), False, False),
+            "form/meaning absent from confirmed source mapping: filiis",
+        ),
     ],
 )
 def test_given_form_that_cannot_make_a_card_is_reported_and_not_replaced(
-    tmp_path: Path, target: dict[str, str], words: tuple[str, ...], given: str, in_deck: bool, reason: str
+    tmp_path: Path,
+    target: dict[str, str],
+    words: tuple[str, ...],
+    given: tuple[str, ...],
+    named: bool,
+    in_deck: bool,
+    reason: str,
 ) -> None:
-    preview = call("preview", "--run", str(run_with(tmp_path, target, *words, given=(given,), in_deck=in_deck)))
+    run = run_with(tmp_path, target, *words, given=given, named=named, in_deck=in_deck)
+    preview = call("preview", "--run", str(run))
     assert preview["cards"] == []
     assert reason in {s["reason"] for s in preview["skipped"]}
+
+
+@pytest.mark.parametrize(("given", "used"), [("filiis", [("filiis", "Parts")]), ("filiābus", [])])
+def test_source_claim_names_the_field_of_a_form_that_no_rule_built(
+    tmp_path: Path, given: str, used: list[tuple[str, str]]
+) -> None:
+    card = shown(run_with(tmp_path, DATIVE, "filia", "filiae", given=(given,), named=True, presentation="answer-only"))
+    assert card["answer"] == given
+    source = json.loads(next(a["value"] for a in card["assertions"] if a["id"] == "source"))
+    assert [(a["text"], a["field"]) for a in source["anchors"]] == [("filia", "Lemma"), ("filiae", "Parts"), *used]
 
 
 def test_listed_regular_form_keeps_its_card_without_a_source_cell(tmp_path: Path) -> None:

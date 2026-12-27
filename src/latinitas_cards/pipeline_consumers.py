@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import hashlib
 import os
+import unicodedata
 from contextlib import suppress
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal, cast
@@ -661,6 +662,19 @@ def rule_checks(source: Source, card: Rendered, root: Path | None = None) -> tup
     return tuple(checks)
 
 
+def _first_usable(source: Source, entry: EntryV2, forms: tuple[FormV2, ...], prompt: str) -> FormV2:
+    """The first listed form that can answer the prompt; without one, the first reason is raised."""
+    reasons = []
+    for form in forms:
+        try:
+            if _form(source, entry, form.key).text in prompt:
+                raise ValueError("answer revealed by production prompt")
+            return form
+        except ValueError as error:
+            reasons.append(error)
+    raise reasons[0]
+
+
 def _render_form(
     source: Source, objective: FormObjective, language: str, production_presentation: str | None = None
 ) -> tuple[str, str, tuple[Assertion, ...], str, str]:
@@ -732,19 +746,26 @@ def _render_form(
                 raise ValueError("contradictory adjective gender anchors")
             texts = tuple(f.text for f in anchors)
             derived = derive_form(entry.pos, texts, target)
-            surface = derived.surface
             if derived.stem is None:
                 # The usual form of an exceptional word yields to another form that the source gives for this cell.
                 named = (selected,) if selected and selected.features == target else entry.forms
-                given = {f.text: f for f in named if f.features == target}
-                if given and surface not in given:
+                given = tuple(f for f in named if f.features == target)
+                spellings = {unicodedata.normalize("NFC", f.text): f.text for f in reversed(given)}
+                if given and unicodedata.normalize("NFC", derived.surface) not in spellings:
                     derived = derive_form(entry.pos, texts, target, usual=False)
-                    surface = derived.surface
-                    if surface not in given:
-                        derived, selected = None, _form(source, entry, next(iter(given.values())).key)
-                        surface = selected.text
-                        evidence += selected.role_evidence
+                spelling = spellings.get(unicodedata.normalize("NFC", derived.surface))
+                if spelling:
+                    if derived.surface not in {f.text for f in given}:
+                        derived = replace(derived, surface=spelling)
+                elif given:
+                    question = presentation["production_prompt"].format(
+                        cue=texts[0], features=_features(target, source.deck)
+                    )
+                    derived, selected = None, _first_usable(source, entry, given, question)
+                    surface = selected.text
+                    evidence += selected.role_evidence
             if derived:
+                surface = derived.surface
                 evidence += (derived.evidence,)
         elif selected and selected.features == target:
             required = (
@@ -818,7 +839,7 @@ def _render_form(
             "source",
             "label",
             canonical(
-                production_source_value(source, objective)
+                production_source_value(source, objective, selected if anchors and not derived else None)
                 if production_presentation is not None
                 else {"entry": entry, "sense": sense}
             ).decode(),

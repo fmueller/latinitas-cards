@@ -8,7 +8,7 @@ from .acceptance_records import canonical, decode_json
 from .form_evidence import attested_segmentation
 from .html_text import source_html_to_text
 from .latin_library import ProcessingUnavailable
-from .phrase_inputs import Features
+from .phrase_inputs import Features, FormV2
 from .phrase_recipes import _CANONICAL
 from .production_evidence import EvidenceView, production_cell
 from .terminology import feature_name, feature_value
@@ -17,7 +17,8 @@ if TYPE_CHECKING:
     from .pipeline_consumers import FormObjective, Rendered, Source
 
 
-def source_value(source: Source, objective: FormObjective) -> dict[str, object]:
+def source_value(source: Source, objective: FormObjective, supplied: FormV2 | None = None) -> dict[str, object]:
+    """The bound entry and anchors, then the source form that is the answer if no rule built it."""
     from .pipeline_consumers import _cell, _entry, _form
 
     entry, _ = _entry(source, objective.entry, objective.sense)
@@ -31,6 +32,8 @@ def source_value(source: Source, objective: FormObjective) -> dict[str, object]:
         cue = anchors[0].text
     else:
         cue = record.fields[source.deck.fields.lexical_entry_field]
+    if supplied:
+        anchors += (supplied,)
     return {
         "version": 2,
         "lemma": source_html_to_text(record.fields[source.deck.fields.lexical_entry_field]).strip(),

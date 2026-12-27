@@ -113,9 +113,14 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - A new decision can store another claim fingerprint in the hidden review data. Cards,
   visible text and identities do not change.
 - **Pipeline cards now answer `mī`, `fīliābus` and `deābus`** instead of `mee`, `fīliīs` and `deīs`, without a
-  stem line. A form that your phrase input gives for that cell, such as `fīliīs`, is still used.
-- A card accepted with such an old form needs a new review. If you exported it, its run no longer exports the
-  note: correct or suspend the card in Anki by hand, as `pipeline handoff` says, or start a new run.
+  stem line. Caveats that you wrote for these cells stay on the card, and explanations too unless the pipeline
+  profile has version 3 or 4. Check that they still fit.
+- v0.5.0 ignored forms that your phrase input lists for such a cell. The card now uses one, such as `filiis`. If
+  only `meus`, or a `deis` that your source fields lack, is listed, the card disappears; `preview` says why.
+- A card accepted with an old form needs a new review. If you exported it, correct or suspend the old card in Anki
+  by hand. Its run lists it in `pipeline handoff` and no longer exports the note.
+- A new run can export the new form after a new review, but it does not list the old card. Its row has the same
+  `LatinitasID`, so do not import it over the old note; see `docs/pipeline-export-handoff.md`.
 - Human `pipeline review` decisions must be renewed after this upgrade.
 - `claims inspect` accepts packages with any published set of card backs.
 

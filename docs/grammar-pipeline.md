@@ -358,12 +358,15 @@ Three words get their usual form where it differs from the regular one:
 The whole word must match; long and short marks and a capital first letter make no
 difference. As with regular endings, the new ending keeps its long mark beside
 unmarked anchors: `filia` gives `filiābus`. These cards have no Stamm/Basis line and no
-stem claim, because the regular stem does not explain the form. If a form of the same
-entry in the phrase input has exactly the target features, the card uses that form
-instead. `fīliīs` and `deīs` then keep the regular rule and stem line. A vocative `meus`
-makes no card, because the prompt already shows it. Any other listed
-form, such as `filiis`, must occur in the source fields; otherwise there is no card, and
-preview names the form.
+stem claim, because the regular stem does not explain the form.
+
+If the phrase input lists forms of the same entry with exactly the target features, the
+card uses one of them. The form that the objective names wins, even if it cannot make a
+card. Otherwise the usual form wins, then the regular one, then the first usable listed
+one. `fīliīs` and `deīs` keep the regular rule and stem line. Any other form, such as
+`filiis`, has no rule and must occur in the source fields. A vocative `meus` is not usable,
+because the prompt already shows it. If no listed form is usable, there is no card, and
+preview gives the reason for the first one.
 
 These rules propose individual requested cells, not exhaustive paradigms. They
 require applicable evidence at acceptance; an ending alone is not authority.

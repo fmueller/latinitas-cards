@@ -69,8 +69,8 @@ and for the controls. Update the rules in `docs/grammar-pipeline.md` and the cha
   have no stem line and no stem claim, because `fīliā-` or `me-` does not explain the form.
 - A form of the same entry with exactly the target features wins over the usual form. A listed
   `fīliīs`, `deīs` or `mee` gives the card of v0.5.0 unchanged. Any other listed form must be in
-  the source fields and is used without a rule. A listed vocative `meus` gives no card, because
-  the prompt shows it.
+  the source fields and is used without a rule. The follow-up below settles which listed form
+  is used. A vocative `meus` cannot make a card, because the prompt shows it.
 - Participles always use the regular rule. `RULE_VERSION` and all stored formats are unchanged.
 - Old decisions do not accept the new form: human `stale_evidence`, automatic
   `assertion_mismatch`, delegated `projection_changed`. After an export, the run asks for
@@ -86,7 +86,7 @@ Review at the medium tier: a coordinator, then a fresh verifier for its verdict 
 corrections. No blocking finding. Fixed: a listed `fīliīs` that the source fields lack made the
 card disappear, and four gaps in the tests.
 
-Checks on the final code, Python 3.14; the full suite is left to CI:
+Checks on the code of 111e305, Python 3.14; the full suite is left to CI:
 
 - `uv run ruff check` and `uv run mypy` pass.
 - 752 cases of the affected unit, integration and golden tests pass, including
@@ -97,3 +97,34 @@ Checks on the final code, Python 3.14; the full suite is left to CI:
   same reason these are left to CI: `phrase_evidence_test.py`, `semantic_comparison_test.py`,
   `meaning_evidence_test.py`, `adaptive_runtime_test.py`, `research_classification_test.py`.
 - 2026-12-27T19:17:01Z: verification pass
+
+### Follow-up, 2026-12-27
+
+Corrections to 111e305 after an independent check of the delivered result:
+
+- If the objective names no form, the card uses the first listed form that can make one. Before,
+  a listed `meus, mi` or `-, filiabus` gave no card. A named form is used or refused as it is. If
+  no form is usable, `preview` gives the reason for the first.
+- Listed forms are compared in NFC, and the card keeps the listed spelling. A decomposed `fīliīs`
+  or `fīliābus` now keeps its rule and citation, and `fīliīs` its stem line.
+- With profile version 3, the `source` claim also names a listed form that is the answer without
+  a rule, as its last anchor. The claim keeps its keys and version; other claims are unchanged.
+- The changelog now says that the old card must be corrected or suspended in Anki by hand, that a
+  new run does not list it, and that listed forms, which v0.5.0 ignored here, now change or remove
+  these cards. The guide gives the order: named, usual, regular, first usable listed form.
+- If both spellings of one form are listed, the card keeps the exact spelling that the rule
+  builds, otherwise the first listed one.
+
+Review of this diff at the medium tier, without a separate verifier: no blocking finding. Fixed:
+a named decomposed form failed the required CLTK analysis, the choice between two spellings of one
+form, gaps in the tests, and three statements in the changelog. The reviewer tested the last
+correction, the first listed spelling, on a copy before it was applied here.
+
+Checks of the follow-up on its final code, Python 3.14; the full suite is left to CI:
+
+- `uv run ruff check` and `uv run mypy` pass.
+- 763 cases of the same affected tests, with the golden replays, and 44 cases of
+  `grammar_pipeline_test.py` pass. The files named above as left to CI were left out again.
+- The 51 cases of `form_recipes_test.py` and `usual_forms_test.py` pass with terminal colours on.
+- Compared with 111e305 for 85 cells in German and English and for profile versions 1 and 3:
+  only the `source` claim of a listed `filiis` with version 3 differs.
