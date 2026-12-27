@@ -85,6 +85,7 @@ where = ["src"]
 latinitas_cards = [
   "references/*.html",
   "references/*.json",
+  "references/*.tsv",
   "references/*.txt",
   "delegated_policies/*.json",
   "delegated_policies/references/*.txt",

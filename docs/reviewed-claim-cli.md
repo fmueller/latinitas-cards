@@ -96,7 +96,9 @@ the last three columns:
 | `reviewer` | Your name, required with a decision |
 | `reason` | Optional; without one, a standard reason is stored |
 
-A claim with `no` under `acceptable` has no supported proposal. You can reject it. Unless the form is
+A claim with `no` under `acceptable` has no supported proposal, such as most splits, explanations and
+all translations; see [Suggested splits and explanations](#suggested-splits-and-explanations) for the
+others. You can reject it. Unless the form is
 `-` or unresolved in the source, you can also accept a value of your own with
 [`claims record`](#authored-corrections). `--all` also exports claims that
 already have a decision. A role that waits for a decision on a changed form is exported with the
@@ -122,6 +124,95 @@ You can delete rows, change their order and import the same sheet again; that ch
 The file may use commas, semicolons or tabs. A cell that a spreadsheet could read as a formula
 starts with `'`. Import the file as UTF-8 with commas: a program that splits at semicolons instead
 cuts cells apart, and this protection then no longer holds.
+
+## Suggested splits and explanations
+
+For regular verbs like `laudāre`, the review sheet suggests how three forms are split and explains the
+parts. **A suggestion is not an acceptance.** Nothing appears on a card until you accept its row.
+
+| Form | Suggested split | Suggested explanation (English profile) |
+| --- | --- | --- |
+| `laudāre` | `laudā- \| -re` | laudā- is the present stem, -re the infinitive ending. |
+| `laudō` | none | none |
+| `laudāvī` | `laudā- \| -v- \| -ī` | laudā- is the stem, -v- marks the perfect, -ī is the first person singular ending. |
+| `laudātum` | `laudā- \| -t- \| -um` | laudā- is the stem, -t- forms the participle, -um is the neuter singular ending. |
+
+The explanations are in the language of the profile, German or English. In other languages you get
+only the splits.
+
+**Where they come from.** *A Latin Dictionary* by Lewis and Short says that the verb is regular and
+transitive; the package contains a table of 1,185 such verbs. Bennett's *New Latin Grammar* says how the forms
+are built. The `evidence` cell names the dictionary entry and the sections of the grammar, and
+`claims list` with `--json` also shows the links and versions. No Latin expert has checked the suggestions
+or the wording of the explanations.
+
+**What to check before you accept a row:**
+
+1. The dictionary entry is the verb you mean. Two verbs can share a spelling, such as `parāre` (to prepare)
+   and another `parāre` (to make equal). `evidence` shows only the headword and the entry number, so look the
+   word up in an online edition of Lewis and Short if you are not sure.
+2. The long marks before the ending are right. `evidence` names each vowel under "Length not checked" if
+   the dictionary does not mark its length, or marks it as both long and short.
+3. The fourth form really is a perfect passive participle here, not a supine. The dictionary table does not
+   prove this.
+
+Then import the sheet and export the cards again:
+
+```sh
+uv run latinitas-cards claims import-review source.csv --profile profile.json --sheet review.csv
+uv run latinitas-cards generate --input source.csv --profile profile.json --output cards.csv
+```
+
+Import `cards.csv` into Anki afterwards, as after every change of the cards. The split and the explanation of
+the fourth form appear only if you also accept its `label` row, because that form makes no cards before.
+You can accept a split and reject its explanation, or the other way round.
+
+**Verbs without a suggestion.** `claims export-review` names each verb whose splits and explanations are still
+open, with the reason and its code. The normal output lists the first 20, `--json` all of them. Notes that
+make no cards at all are not listed; `generate` names them. Nouns and adjectives get no suggestions.
+
+| `code` | Reason |
+| --- | --- |
+| `irregular` | Bennett §120 lists the verb among those with special forms, such as `domāre` |
+| `other_pattern` | Another conjugation, such as `monēre`, a form that does not belong to the others, or a character other than letters with long and short marks |
+| `deponent` | A deponent or semi-deponent verb |
+| `long_marks_missing` | An ending has no long marks, as in `laudavi` instead of `laudāvī`. Check the vowels before it too, as in `dōnāre` |
+| `long_marks_contradict` | A long mark is where none belongs, the forms mark the same vowel differently, or the dictionary marks another length |
+| `missing_form`, `alternatives` | A form is missing, or one part has several forms |
+| `not_in_table` | **The table does not mark the verb as transitive and regular**, such as `ambulāre`. The verb can still be both, because the table leaves out entries that are written differently or share their spelling, such as `levāre` |
+| `profile_roles` | The profile does not have infinitive, present, perfect and perfect passive participle |
+| `explanation_language` | The profile is in neither German nor English, so only splits are suggested |
+| `earlier_decision` | A decision of yours that no longer counts seems to be about this verb, so none of its open claims has a suggestion |
+| `reference_unavailable` | The table or the grammar in the installed package is damaged. Reinstall the package, and archive nothing before: your decisions on suggestions then count again |
+
+Translations are never suggested, because the references contain no translations of single Latin
+forms. [Write your own](#principal-part-translations).
+
+**Your own decisions come first.** If you have already accepted or rejected something for a split or an
+explanation, there is no suggestion in its place, and your decision keeps its effect. To use your own text instead
+of a suggestion, record it with [`--value` and `--evidence`](#authored-corrections).
+
+A sheet that you exported before the suggestions existed can still be imported. If you have decided on a
+suggestion in the meantime, the import refuses the old sheet and names the row: delete that row, or export a new
+sheet. `claims record` needs a fingerprint that `claims list` shows now. In rare cases, such as after going back
+to an older version of the package, the file holds a decision on a suggestion and another one on the same split
+without it. If a new decision would not count because of that, `claims record` refuses it: archive the entry that
+[`claims archive-stale`](#stale-and-duplicate-entries) lists, then decide again.
+
+**When a reference changes.** A new version of the package can correct an entry of the table, a cited section of
+the grammar or a text. Only the decisions on suggestions that this changes become stale, also rejections and
+your own text in place of such a suggestion. `claims inspect --check` then fails and the changed suggestions are
+open again. If your own text is stale and contains a form or the stem of the verb, the verb gets no suggestions
+until you archive that text. To solve this:
+
+1. List the old entries with `claims archive-stale source.csv --profile profile.json`. Archive each one with
+   `--entry`, or all except rejections with `--all`. Archived text stays in the decision file.
+2. Export a new sheet with `claims export-review` and decide on the open rows, or record your own text again.
+3. Export the cards again.
+
+If you change the text of a note, its decisions become stale too, as before. The decision file does not say
+which claim a stale entry was about. A suggestion can therefore appear for a split that you rejected earlier, or
+where your own stale text does not name the verb.
 
 ## Stale and duplicate entries
 

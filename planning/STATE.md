@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-12-27T11:36:31Z"
+updated_at: "2026-12-27T15:45:02Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
@@ -8,7 +8,7 @@ current_task_title: ""
 status_summary: idle
 blockers: []
 next_action: Select the next eligible task
-last_verification_result: pass for T-295-bridge-authored-cards-into-delegated-review at 2026-12-27T11:36:31Z
+last_verification_result: pass for T-211-propose-cited-morphology-and-reuse-reviewed at 2026-12-27T15:45:01Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -34,7 +34,7 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-295-bridge-authored-cards-into-delegated-review at 2026-12-27T11:36:31Z
+- pass for T-211-propose-cited-morphology-and-reuse-reviewed at 2026-12-27T15:45:01Z
 
 ## Next Action
 
@@ -50,8 +50,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 14
+- todo: 13
 - in_progress: 0
-- completed: 291
+- completed: 292
 - blocked: 0
 - cancelled: 0

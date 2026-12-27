@@ -27,6 +27,21 @@ redistributed. The conflicting magnus entry remains research-only, not adopted.
 Source material retains its own license; this notice does not relicense it under
 GPL-3.0-or-later or claim legal compatibility clearance or learning approval.
 
+## Bundled Lewis and Short verb table
+
+`src/latinitas_cards/references/lewis-short-verbs.tsv` is an extract from *A Latin
+Dictionary* by Charlton T. Lewis and Charles Short (Oxford: Clarendon Press, 1879), in
+the digital text of the [Perseus Digital Library](http://www.perseus.tufts.edu/),
+Gregory Crane, principal; Trustees of Tufts University. The source is
+[`lat.ls.perseus-eng2.xml`](https://github.com/PerseusDL/lexica/blob/1c34cdf756c63cf37db61bd366d733431dbd7aa0/CTS_XML_TEI/perseus/pdllex/lat/ls/lat.ls.perseus-eng2.xml)
+in the repository PerseusDL/lexica, licensed by its publisher under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The table lists the
+entry number, headword and part of speech of 1,185 verbs. Its header repeats the full
+credit, the terms that the publisher adds, the source digest and the changes made.
+`scripts/build-verb-table.py` builds it. The table stays a separate file under its own
+license; this notice does not relicense it under GPL-3.0-or-later or claim legal
+compatibility clearance.
+
 ## Package dependency inventory
 
 Latinitas Cards (`latinitas-cards`) is licensed under GPL-3.0-or-later. This notice is

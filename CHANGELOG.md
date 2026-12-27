@@ -42,6 +42,9 @@ Notable user-facing changes to Latinitas Cards are documented here.
   or field. Notes without a word class are then skipped. See `docs/nominal-cards.md`.
 - **Review claims in a spreadsheet** with `claims export-review` and `claims import-review`, which
   records all your decisions or, if a row has a problem, none. See `docs/reviewed-claim-cli.md`.
+- **The review sheet suggests splits and explanations for regular verbs like `laudāre`**, with a dictionary entry
+  and grammar sections as evidence. Nothing counts until you accept it. For other verbs, `claims export-review`
+  says why there is no suggestion. See `docs/reviewed-claim-cli.md`.
 - `claims archive-stale` lists stale and duplicate deck decisions and archives those you choose. Stale
   rejections must be named one by one. v0.5.0 cannot read a decision file with archived entries.
 - **Keep your checkpoint and decisions when you export a collection under a new name.** `streams

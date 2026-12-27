@@ -1,0 +1,1212 @@
+# Regular transitive verbs of the first conjugation: an extract from Lewis and Short, A Latin Dictionary
+#
+# Source: https://github.com/PerseusDL/lexica/blob/1c34cdf756c63cf37db61bd366d733431dbd7aa0/CTS_XML_TEI/perseus/pdllex/lat/ls/lat.ls.perseus-eng2.xml
+# Source SHA-256: 933ba8fde0ef06823f69a130c95ba6f345ece3cb1603514b17972d1edd421d32
+# Work: A Latin Dictionary. Founded on Andrews' edition of Freund's Latin dictionary. Revised, enlarged, and in
+#   great part rewritten by Charlton T. Lewis, Ph.D. and Charles Short, LL.D. Oxford: Clarendon Press, 1879.
+# Digital text: Perseus Digital Library, http://www.perseus.tufts.edu/. Machine readable text, published by the
+#   Trustees of Tufts University, Medford, MA; authority: Perseus Project; 1997-10-28. Sponsor: Perseus Project,
+#   Tufts University. Principal: Gregory Crane. Prepared under the supervision of Lisa Cerrato, William Merrill
+#   and David Smith. Funder: The National Endowment for the Humanities. Later changes by Lisa Cerrato, Nitin
+#   Prasad and others are listed in the source file.
+# License: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0),
+#   https://creativecommons.org/licenses/by-sa/4.0/. This file keeps that license; it is not under the license of
+#   the program.
+# Terms stated by the source: Available under a Creative Commons Attribution-ShareAlike (CC BY-SA) license
+#   (https://creativecommons.org/licenses/by-sa/4.0/). Reuse must credit the Perseus Digital Library in a standard
+#   bibliographic format, including a link to http://www.perseus.tufts.edu/. Each text reused should be
+#   individually identified and linked to its source GitHub repository whenever possible, either in its citation or
+#   in an accompanying source list. All corrections must be offered to the Perseus Digital Library.
+# Notices: the source file contains no separate copyright or warranty notice.
+# Extract: this is not the dictionary. It lists the entry number, headword and part of speech of each entry whose
+#   first inflection is exactly "āvi, ātum, 1", whose first part of speech starts with "v" and contains "a.", and
+#   whose spelling no other such entry shares. A verb that is not listed can still be regular or transitive.
+# Changes: "^" and "_" after a letter are written as a breve and a macron on it, and one Cyrillic letter as y.
+#   Nothing else in the listed text was changed or corrected.
+# Built by: scripts/build-verb-table.py
+entry	headword	part_of_speech
+n18	ăb-ălĭēno	v. a.
+n47	ab-dĭco	v. a.
+n97	ab-jūdĭco	v. a.
+n102	ab-jurgo	v. a.
+n103	ab-jūro	v. a.
+n107	ab-lăquĕo	v. a.
+n114	ab-lēgo	v. a.
+n119	ab-lŏco	v. a.
+n131	ab-nĕgo	v. a.
+n182	ab-rŏgo	v. a.
+n338	accepto	v. freq. a.
+n376	ac-clāro	v. a.
+n378	ac-clīno	v. a.
+n413	ac-cŭmŭlo	v. a.
+n417	ac-cūro	v. a.
+n428	ac-cūso	v. a.
+n440	ăcerbo	v. a.
+n453	ăcervo	v. a.
+n646	ăcūmĭno	v. a.
+n673	ăd-aequo	v. a. and n.
+n677	ăd-aggĕro	v. a.
+n691	ăd-ămo	v. a.
+n700	ăd-apto	v. a.
+n701	ăd-ăquo	v. a.
+n742	ad-dŭbĭto	v. n. and a.
+n840	ad-jūdĭco	v. a.
+n852	ad-jūro	v. a.
+n872	admĭnĭcŭlo	v. a.
+n882	ad-mĭnistro	v. a.
+n932	ad-mŭtĭlo	v. a.
+n967	ăd-opto	v. a.
+n980	ăd-orno	v. a.
+n981	ăd-ōro	v. a.
+n1027	ădūlo	v. a.
+n1038	ădultĕro	v. n. and a.
+n1042	ăd-umbro	v. a.
+n1047	ăd-ūno	v. a.
+n1105	ad-vŏco	v. a.
+n1140	aedĭfĭco	v. a.
+n1310	aequĭpăro	v. a. and n.
+n1320	aequo	v. a. and n.
+n1392	aestĭmo	v. a.
+n1465	af-fĭgūro	v. a.
+n1473	af-firmo	v. a.
+n1485	afflicto	v. a.
+n1490	af-flo	v. a. and n.
+n1545	aggĕro	v. a.
+n1551	ag-glŏmĕro	v. a.
+n1552	ag-glūtĭno	v. a.
+n1554	ag-grăvo	v. a.
+n1557	ag-grĕgo	v. a.
+n1575	ăgĭto	v. freq. a.
+n1841	ălĭēno	v. a.
+n1901	al-lăbōro	v. a.
+n1907	al-lā̆tro	v. a.
+n1921	al-lēgo	v. a.
+n1931	al-lĕvio	v. a.
+n1932	al-lĕvo	v. a.
+n1947	al-lĭgo	v. a.
+n2027	alterno	v. a. and n.
+n2212	āmento	v. a.
+n2280	ămo	v. a.
+n2356	amplĭfĭco	v. a.
+n2358	amplĭo	v. a.
+n2372	am-pŭto	v. a.
+n2585	angustĭo	v. a.
+n2587	angusto	v. a.
+n2592	ănhēlo	v. n. and a.
+n2628	ănĭmo	v. a. and n.
+n2672	an-nōdo	v. a.
+n2686	an-nŏto	v. a.
+n2692	an-nŭmĕro	v. a.
+n2850	antĭ-cĭpo	v. a.
+n2897	antīquo	v. a.
+n3196	ap-prĕtĭo	v. a.
+n3203	ap-prŏbo	v. a.
+n3484	arcŭo	v. a.
+n3625	ărĭĕto	v. a. and n.
+n3697	armo	v. a.
+n3715	ăro	v. a.
+n3809	artĭcŭlo	v. a.
+n3821	arto	v. a.
+n3978	aspĕro	v. a.
+n3995	as-porto	v. a.
+n4040	as-servo	v. a.
+n4067	assigno	v. a.
+n4086	as-sŏcĭo	v. a.
+n4423	auctōro	v. a.
+n4724	ā-vŏco	v. a.
+n4924	baptīzo	v. a.
+n5018	bāsĭo	v. a.
+n5128	bellĭgĕro	v. a.
+n5200	bĕo	v. a.
+n5475	blătĕro	v. a.
+n5683	brĕvĭo	v. a.
+n5965	căcūmĭno	v. a.
+n6003	caeco	v. a.
+n6040	caelo	v. a.
+n6186	calceo	v. a.
+n6200	calco	v. a.
+n6448	cancello	v. a.
+n6571	canto	v. n. and a.
+n6596	căpĕro	v. a. and n.
+n6805	cărīno	v. a.
+n6823	carmĭno	v. a.
+n6967	casso	v. a.
+n6988	castīgo	v. a.
+n7011	castro	v. a.
+n7262	căvo	v. a.
+n7317	cĕlĕro	v. a. and n.
+n7338	cēlo	v. a.
+n7447	centŭrĭo	v. a.
+n7558	cernŭo	v. a. and n.
+n7561	cēro	v. a.
+n7588	certĭōro	v. a.
+n7590	certo	v. freq. a.
+n8098	circĭno	v. a.
+n8200	circum-gĕlo	v. a.
+n8230	circum-lĭgo	v. a.
+n8251	circum-nŏto	v. a.
+n8271	circum-pŭto	v. a.
+n8320	circum-stīpo	v. a.
+n8352	circum-vallo	v. a.
+n8374	circum-vŏlo	v. a.
+n8478	clāmo	v. n. and a.
+n8726	cŏ-ăcervo	v. a.
+n8743	cŏ-ădūno	v. a.
+n8748	cŏ-aequo	v. a.
+n8758	cŏagmento	v. a.
+n8780	cŏ-arto	v. a.
+n8886	coepto	v. freq. a. and n.
+n8918	cōgĭto	v. a.
+n8934	cognōmĭno	v. a.
+n8955	cŏ-hŏnesto	v. a.
+n8974	cŏ-inquĭno	v. a.
+n9034	col-laudo	v. a.
+n9073	col-lĭgo	v. a.
+n9093	col-lŏco	v. a.
+n9119	col-lustro	v. a.
+n9162	cŏlōro	v. a.
+n9281	cŏmĭtĭo	v. n. and a.
+n9290	com-măcŭlo	v. a.
+n9325	com-mĕmŏro	v. a.
+n9335	com-mendo	v. a.
+n9421	commŏdo	v. a.
+n9443	com-monstro	v. a.
+n9473	commūnĭco	v. a.
+n9489	com-mūto	v. a.
+n9513	compāgĭno	v. a.
+n9558	compello	v. a.
+n9561	compendĭo	v. a.
+n9569	com-penso	v. a.
+n9574	compĕrendĭno	v. a.
+n9597	com-pīlo	v. a.
+n9608	com-plāno	v. a.
+n9625	complexo	v. freq. a.
+n9635	com-plōro	v. a.
+n9650	com-porto	v. a.
+n9692	com-prŏbo	v. a.
+n9724	com-pŭto	v. a.
+n9741	con-căco	v. a.
+n9752	con-cămĕro	v. a.
+n9790	con-certo	v. a.
+n9822	concĭlĭo	v. a.
+n9855	concĭto	v. freq. a.
+n9865	con-clāmo	v. n. and a.
+n9899	concordo	v. n. and a.
+n9903	con-corpŏro	v. a.
+n9912	con-crĕmo	v. a.
+n9941	con-culco	v. a.
+n9980	con-dĕcŏro	v. a.
+n9988	con-demno	v. a.
+n10038	con-dōno	v. a.
+n10138	con-firmo	v. a.
+n10153	con-flā̆gro	v. n. and a.
+n10164	conflicto	v. freq. a.
+n10170	con-flo	v. a.
+n10191	con-formo	v. a.
+n10207	con-frĭco	v. a.
+n10227	con-fūto	v. a.
+n10235	con-gĕlo	v. a. and n.
+n10237	con-gĕmĭno	v. a.
+n10278	con-glūtĭno	v. a.
+n10292	con-grĕgo	v. a.
+n10333	conjecto	v. freq. a.
+n10350	con-jŭgo	v. a.
+n10381	con-quā̆dro	v. a. and n.
+n10409	con-sălūto	v. a.
+n10418	con-saucĭo	v. a.
+n10421	con-scĕlĕro	v. a.
+n10492	con-servo	v. a.
+n10503	con-sīdĕro	v. a.
+n10508	con-signo	v. a.
+n10541	con-sŏcĭo	v. a.
+n10556	con-sōlo	v. a.
+n10596	con-spīro	v. a.
+n10628	consterno	v. a.
+n10630	con-stīpo	v. a.
+n10657	con-stū̆pro	v. a.
+n10688	consulto	v. freq. a.
+n10700	con-summo	v. a.
+n10719	con-tăbŭlo	v. a.
+n10732	con-tāmĭno	v. a.
+n10746	con-tempĕro	v. a.
+n10756	contemplo	v. a.
+n10773	con-tĕnē̆bro	v. a.
+n10788	con-terno	v. a.
+n10833	contĭnŭo	v. a. and n.
+n10894	con-trecto	v. a.
+n10905	con-tristo	v. a.
+n10914	con-trŭcīdo	v. a.
+n10916	con-trunco	v. a.
+n10941	con-turbo	v. a.
+n10963	con-vallo	v. a.
+n10965	con-vāso	v. a.
+n10972	con-vēlo	v. a.
+n10989	con-verbĕro	v. a.
+n11011	con-vexo	v. a.
+n11037	convīvĭfĭco	v. a.
+n11044	con-vŏco	v. a.
+n11054	con-vulnĕro	v. a.
+n11068	cŏ-opto	v. a.
+n11110	cōpŭlo	v. a.
+n11251	cŏrōno	v. a.
+n11264	corpŏro	v. a.
+n11287	cor-rĕsuscĭto	v. a.
+n11297	cor-rīvo	v. a.
+n11299	cor-rōbŏro	v. a.
+n11303	cor-rŏgo	v. a.
+n11305	cor-rŏtundo	v. a.
+n11468	crassĭfĭco	v. a.
+n11534	crĕmo	v. a.
+n11543	crĕo	v. a.
+n11598	crībro	v. a.
+n11709	crŭcĭo	v. a.
+n11725	crŭento	v. a.
+n11741	crusto	v. a.
+n11855	culpo	v. a.
+n11893	cŭmŭlo	v. a.
+n11919	cŭnĕo	v. a.
+n12048	curto	v. a.
+n12057	curvo	v. a.
+n12301	damno	v. a.
+n12367	dĕ-albo	v. a.
+n12372	dĕ-ămo	v. a.
+n12378	dĕ-ascĭo	v. a.
+n12380	dĕ-auro	v. a.
+n12386	dē-bello	v. n. and a.
+n12393	dēbĭlĭto	v. a.
+n12398	dē-blătĕro	v. a.
+n12413	dē-calvo	v. a.
+n12418	dē-canto	v. a.
+n12471	dē-certo	v. n. and a.
+n12492	dĕcĭmo	v. a.
+n12510	dē-clāmo	v. n. and a.
+n12514	dē-clāro	v. a.
+n12519	dē-clīno	v. a. and n.
+n12530	dē-collo	v. a.
+n12535	dē-cŏlōro	v. a.
+n12547	dĕcŏro	v. a.
+n12582	dĕcŭrĭo	v. a.
+n12601	dĕcusso	v. a.
+n12612	dē-dĕcŏro	v. a.
+n12619	dē-dĭco	v. a.
+n12632	dē-dŏlo	v. a.
+n12649	dē-faeco	v. a.
+n12655	dē-fătīgo	v. a.
+n12665	dē-fēnĕro	v. a.
+n12673	dēfenso	v. a. intens.
+n12702	dēflā̆gro	v. n. and a.
+n12753	dē-frusto	v. a.
+n12770	dēgĕnĕro	v. n. and a.
+n12784	dē-gŭlo	v. a.
+n12787	dē-gusto	v. a.
+n12797	dĕ-hŏnōro	v. a.
+n12855	dē-lasso	v. a.
+n12867	dēlecto	v. intens. a.
+n12875	dē-lēgo	v. a.
+n12898	dē-lībĕro	v. a.
+n12899	dē-lībo	v. a.
+n12920	dē-lĭgo	v. a.
+n12924	dē-līmĭto	v. a.
+n12981	dē-mando	v. a.
+n13047	dē-monstro	v. a.
+n13074	dē-mūto	v. a. and n.
+n13086	dē-nĕgo	v. a.
+n13095	dē-nōmĭno	v. a.
+n13099	dē-nŏto	v. a.
+n13131	dē-nūdo	v. a.
+n13135	dē-nuntĭo	v. a.
+n13140	dĕ-ŏnĕro	v. a.
+n13152	dē-pālo	v. a.
+n13183	dē-plāco	v. a.
+n13185	dē-plāno	v. a.
+n13186	dē-planto	v. a.
+n13211	dē-porto	v. a.
+n13229	dē-prāvo	v. a.
+n13250	dēprĕtĭo	v. a.
+n13265	dē-pugno	v. n. and a.
+n13276	dē-pŭto	v. a.
+n13312	dē-rīvo	v. a.
+n13318	dē-rŏgo	v. a.
+n13325	dē-sā̆cro	v. a.
+n13336	dē-scŏbīno	v. a.
+n13370	dē-sīdĕro	v. a.
+n13397	dē-sōlo	v. a.
+n13415	dē-spēro	v. n. and a.
+n13428	dē-spŏlĭo	v. a.
+n13436	dē-spūmo	v. a. and n.
+n13445	dē-stillo	v. a. and n.
+n13454	dē-stĭno	v. a.
+n13479	dē-sūdo	v. n. and a.
+n13515	dētĕrĭōro	v. a.
+n13520	dē-termĭno	v. a.
+n13559	dē-trĭumpho	v. a.
+n13562	dē-trunco	v. a.
+n13568	dē-turbo	v. a.
+n13587	dē-vĕnusto	v. a.
+n13588	dē-verbĕro	v. a.
+n13617	dē-virgĭno	v. a.
+n13619	dē-vīto	v. a.
+n13621	dē-vŏco	v. a.
+n13630	dē-vŏro	v. a.
+n13637	dē-vōto	v. intens. a.
+n13803	dĭco	v. a.
+n13822	dictĭto	v. intens. a.
+n13823	dicto	v. freq. a.
+n13854	dif-fāmo	v. a.
+n13880	dif-flo	v. a.
+n13949	dī-jūdĭco	v. a.
+n13956	dī-lăcĕro	v. a.
+n13959	dī-lănĭo	v. a.
+n13968	dīlāto	v. freq. a. and n.
+n14012	dī-mēto	v. a.
+n14044	dī-nŭmĕro	v. a.
+n14150	discepto	v. a.
+n14227	discrīmĭno	v. a.
+n14292	dis-păro	v. a.
+n14312	dis-penso	v. freq. a.
+n14335	dis-plĭco	v. a.
+n14339	di-spŏlĭo	v. a.
+n14361	dis-pŭto	v. n. and a.
+n14376	dis-sēmĭno	v. a.
+n14394	disserto	v. freq. a.
+n14410	dissĭmŭlo	v. a.
+n14422	dis-sŏcĭo	v. a.
+n14460	dis-termĭno	v. a.
+n14500	dis-turbo	v. a.
+n14538	dī-ventĭlo	v. a.
+n14572	dīvīno	v. a.
+n14594	dīvulgo	v. a.
+n14666	dŏlo	v. a.
+n14735	dōno	v. a.
+n14771	dōto	v. a.
+n14854	ducto	v. freq. a.
+n14957	dū̆plĭco	v. a.
+n14988	dūro	v. a. and n.
+n15134	ē-dento	v. a.
+n15149	ē-disserto	v. a.
+n15161	ē-dŏlo	v. a.
+n15175	ēdŭco	v. a.
+n15209	ef-fēmĭno	v. a.
+n15217	ef-fĕro	v. a.
+n15239	effĭgĭo	v. a.
+n15247	ef-flāgĭto	v. a.
+n15253	ef-flo	v. a. and n.
+n15288	ef-fŭgo	v. a.
+n15352	ējecto	v. freq. a.
+n15374	ē-lăbōro	v. n. and a.
+n15487	ē-līmo	v. a.
+n15498	ē-lĭquo	v. a.
+n15506	ēlixo	v. a.
+n15518	ē-lŏco	v. a.
+n15523	ēlŏgĭo	v. a.
+n15526	ēlongo	v. a. and n.
+n15545	ē-lūcubro	v. a.
+n15555	ē-lusco	v. a.
+n15575	ē-măcŭlo	v. a.
+n15579	ē-mancĭpo	v. a.
+n15618	ē-mendo	v. a.
+n15638	ē-mī̆gro	v. n. and a.
+n15699	emptĭto	v. freq. a.
+n15733	ē-narro	v. a.
+n15739	ē-nāvĭgo	v. n. and a.
+n15779	ē-nervo	v. a.
+n15821	ē-nōdo	v. a.
+n15827	ē-nŏto	v. a.
+n15846	ē-nūbĭlo	v. a.
+n15851	ē-nūclĕo	v. a.
+n15855	ē-nŭmĕro	v. a.
+n15863	ē-nuntĭo	v. a.
+n16012	ĕpĭtŏmo	v. a.
+n16070	ĕquĭto	v. n. and a.
+n16081	ē-rādīco	v. a.
+n16100	ē-rēmĭgo	v. a.
+n16164	ē-rŏgo	v. a.
+n16181	erro	v. n. and a.
+n16254	ēsĭto	v. freq. a.
+n16442	ēvangĕlīzo	v. a. and n.
+n16450	ē-vasto	v. a.
+n16464	ē-verbĕro	v. a.
+n16484	ē-vĭgĭlo	v. n. and a.
+n16490	ēvĭŏlo	v. a.
+n16494	ē-vĭro	v. a.
+n16498	ē-vīto	v. a.
+n16506	ē-vŏco	v. a.
+n16516	ē-vulgo	v. a.
+n16525	ex-ăcerbo	v. a.
+n16540	ex-aedĭfĭco	v. a.
+n16542	ex-aequo	v. a.
+n16545	ex-aestŭo	v. n. and a.
+n16549	ex-aggĕro	v. a.
+n16552	ex-ăgĭto	v. freq. a.
+n16562	ex-alto	v. a.
+n16573	exāmĭno	v. n. and a.
+n16578	ex-anclo	v. a.
+n16584	ex-ănĭmo	v. a.
+n16602	ex-armo	v. a.
+n16603	ex-ăro	v. a.
+n16608	ex-aspĕro	v. a.
+n16610	ex-auctōro	v. a.
+n16617	ex-augŭro	v. a.
+n16624	ex-caeco	v. a.
+n16625	ex-calcĕo	v. a.
+n16627	ex-caldo	v. a.
+n16657	excepto	v. freq. a.
+n16690	excĭto	v. freq. a.
+n16694	ex-clāmo	v. n. and a.
+n16708	ex-cōgĭto	v. a.
+n16713	ex-commūnĭco	v. a.
+n16733	ex-crŭcĭo	v. a.
+n16766	ex-cūso	v. a.
+n16819	exercĭto	v. freq. a.
+n16842	ex-hālo	v. a. and n.
+n16850	exhērēdo	v. a.
+n16858	ex-hĭlăro	v. a.
+n16893	exintĕro	v. a.
+n16897	ex-istĭmo	v. a.
+n16917	ex-ŏcŭlo	v. a.
+n16929	ex-ŏnĕro	v. a.
+n16934	ex-opto	v. a.
+n16944	ex-orbĭto	v. n. and a.
+n16956	ex-orno	v. a.
+n16957	ex-ōro	v. a.
+n16968	exosso	v. a.
+n17046	ex-pīlo	v. a.
+n17049	ex-pĭo	v. a.
+n17058	ex-plāno	v. a.
+n17085	ex-plōro	v. a.
+n17096	ex-porto	v. a.
+n17106	ex-postŭlo	v. a. and n.
+n17120	ex-prō̆bro	v. a.
+n17132	ex-pugno	v. a.
+n17135	expulso	v. freq. a.
+n17148	ex-purgo	v. a.
+n17150	ex-pŭto	v. a.
+n17168	ex-sătio	v. a.
+n17170	ex-sătŭro	v. a.
+n17211	ex-sībĭlo	v. a.
+n17215	ex-sicco	v. a.
+n17217	ex-signo	v. a.
+n17221	ex-sĭnŭo	v. a.
+n17239	ex-specto	v. a.
+n17244	ex-spīro	v. a. and n.
+n17248	ex-spŏlĭo	v. a.
+n17255	ex-sterno	v. a.
+n17258	ex-stĭmŭlo	v. a.
+n17268	ex-stirpo	v. a.
+n17279	ex-sūdo	v. n. and a.
+n17289	exsŭlo	v. n. and a.
+n17306	ex-surdo	v. a.
+n17310	ex-suscĭto	v. a.
+n17338	ex-tĕnŭo	v. a.
+n17349	ex-termĭno	v. a.
+n17397	ex-trīco	v. a.
+n17409	ex-tūbĕro	v. n. and a.
+n17414	ex-turbo	v. a.
+n17418	ex-ūbĕro	v. n. and a.
+n17426	ex-ulcĕro	v. a.
+n17429	ex-ŭlŭlo	v. n. and a.
+n17529	factĭto	v. freq. a.
+n17769	fastīgo	v. a.
+n17787	fătīgo	v. a.
+n17921	fĕnestro	v. a.
+n17962	fermento	v. a.
+n17994	ferrūumĭno	v. a.
+n18034	festīno	v. n. and a.
+n18078	fībŭlo	v. a.
+n18143	fīdūcĭo	v. a.
+n18157	fĭgŭlo	v. a.
+n18170	fĭgūro	v. a.
+n18223	firmo	v. a.
+n18276	flăgello	v. a.
+n18284	flāgĭto	v. freq. a.
+n18329	flammo	v. n. and a.
+n18475	fŏcillo	v. a.
+n18488	foedĕro	v. a.
+n18491	foedo	v. a.
+n18588	formīdo	v. a. and n.
+n18596	formo	v. a.
+n18620	fŏro	v. a.
+n18648	fortūno	v. a.
+n18661	fosso	v. freq. a.
+n18726	fraudo	v. a.
+n18752	frēno	v. a.
+n18765	frĕquento	v. a.
+n18822	frĭo	v. a.
+n18928	fūco	v. a.
+n18947	fŭgĭto	v. freq. a. and n.
+n18949	fŭgo	v. a.
+n19022	fūmĭgo	v. a. and n.
+n19049	fundo	v. a.
+n19062	fūnesto	v. a.
+n19109	fŭrĭo	v. a.
+n19140	fusco	v. a. and n.
+n19226	gălĕo	v. a.
+n19308	gargărīzo	v. n. and a.
+n19371	gĕlo	v. a. and n.
+n19386	gĕmĭno	v. a. and n.
+n19400	gemmo	v. n. and a.
+n19424	gĕnĕro	v. a.
+n19511	germĭno	v. n. and a.
+n19546	gestĭto	v. freq. a.
+n19547	gesto	v. freq. a. and n.
+n19598	glăcĭo	v. a. and n.
+n19658	glŏbo	v. a.
+n19672	glŏmĕro	v. a.
+n19680	glōrĭfĭco	v. a.
+n19708	glūtĭno	v. a.
+n19935	grăvĭdo	v. a.
+n19944	grăvo	v. a.
+n19948	grĕgo	v. a.
+n20000	gŭberno	v. a.
+n20034	gusto	v. a.
+n20064	gypso	v. a.
+n20068	gȳro	v. a. and n.
+n20088	hăbĭto	v. freq. a. and n.
+n20176	hālo	v. n. and a.
+n20245	harpăgo	v. a.
+n20307	hĕbĕto	v. a.
+n20524	hērēdĭto	v. a.
+n20649	hĭĕmo	v. n. and a.
+n20686	hĭlăro	v. a.
+n20709	hĭo	v. n. and a.
+n20839	hŏlĕro	v. a.
+n20888	hŏnesto	v. a.
+n20900	hŏnōrĭfĭco	v. a.
+n20906	hŏnōro	v. a.
+n20968	horrĭfĭco	v. a.
+n21057	hŭmĭlĭo	v. a.
+n21062	hŭmo	v. a.
+n21422	ignōro	v. a. and n.
+n21481	illăquĕo	v. a.
+n21502	illecto	v. freq. a.
+n21533	illĭgo	v. a.
+n21574	illūmĭno	v. a.
+n21589	illustro	v. a.
+n21695	immendo	v. a.
+n21752	immŏlo	v. a.
+n21790	immūto	v. a.
+n21886	impĕro	v. a. and n.
+n21916	impĕtro	v. a.
+n21933	impĭo	v. a.
+n21942	implāno	v. a.
+n21966	implōro	v. a.
+n21985	importo	v. a.
+n22036	imprŏbo	v. a.
+n22052	imprŏpĕro	v. n. and a.
+n22082	impugno	v. a.
+n22106	impŭto	v. a.
+n22140	ĭn-aedĭfĭco	v. a.
+n22163	ĭn-alto	v. a.
+n22197	ĭnarcto	v. a.
+n22202	ĭn-argento	v. a.
+n22206	ĭn-armo	v. a.
+n22207	ĭn-ăro	v. a.
+n22230	ĭn-augŭro	v. n. and a.
+n22239	ĭn-auro	v. a.
+n22265	in-canto	v. a. and n.
+n22271	incarno	v. a.
+n22372	in-cĭto	v. a.
+n22381	in-clāmo	v. a. and n.
+n22396	in-clīno	v. a. and n.
+n22426	incoho	v. a. and n.
+n22452	incommŏdo	v. n. and a.
+n22481	in-concĭlĭo	v. a.
+n22571	in-corpŏro	v. a.
+n22585	in-crasso	v. a.
+n22625	in-crusto	v. a.
+n22927	in-dulco	v. a.
+n22945	in-dūro	v. a. and n.
+n22970	ĭn-ēbrĭo	v. a.
+n23032	ĭn-esco	v. a.
+n23107	in-fāmo	v. a.
+n23128	infătŭo	v. a.
+n23183	infesto	v. a.
+n23185	in-fībŭlo	v. a.
+n23202	infĭmo	v. a.
+n23238	in-flammo	v. a.
+n23256	in-flo	v. a.
+n23273	in-formo	v. a.
+n23296	in-frēno	v. a.
+n23307	in-frīgĭdo	v. a.
+n23309	in-frĭo	v. a.
+n23326	in-fūmo	v. a.
+n23331	in-fusco	v. a.
+n23340	in-gĕmĭno	v. a. and n.
+n23346	in-gĕnĕro	v. a.
+n23349	in-gĕnĭcŭlo	v. a.
+n23393	in-grăvo	v. a.
+n23404	ingurgĭto	v. a.
+n23407	in-gusto	v. a.
+n23415	ĭn-hăbĭto	v. a.
+n23421	ĭn-hālo	v. n. and a.
+n23431	ĭn-hĭo	v. n. and a.
+n23437	ĭnhŏnesto	v. a.
+n23444	ĭn-hŏnōro	v. a.
+n23492	ĭnĭtĭo	v. a.
+n23500	injecto	v. freq. a.
+n23523	in-jūro	v. a.
+n23542	in-năto	v. a.
+n23562	in-nōdo	v. a.
+n23567	in-nŏto	v. a.
+n23569	in-nŏvo	v. a.
+n23616	ĭn-occo	v. a.
+n23620	ĭn-ŏcŭlo	v. a.
+n23666	ĭn-ōro	v. a.
+n23682	in-quĭēto	v. a.
+n23695	inquĭno	v. a.
+n23768	insecto	v. a.
+n23858	in-sĭmŭlo	v. a.
+n23863	in-sĭnŭo	v. a. and n.
+n23892	in-sōlo	v. a.
+n23918	inspecto	v. freq. a.
+n23933	in-spīco	v. a.
+n23939	in-spīro	v. a. and n.
+n23946	in-spūto	v. a. freq.
+n23961	in-stauro	v. a.
+n23967	instīgo	v. a.
+n23969	instillo	v. a.
+n23971	in-stĭmŭlo	v. a.
+n24039	in-sufflo	v. a.
+n24058	insulto	v. n. and a.
+n24078	in-sŭsurro	v. n. and a.
+n24087	in-tardo	v. n. and a.
+n24100	intē̆gro	v. a.
+n24149	intento	v. a.
+n24175	inter-călo	v. a.
+n24328	inter-mĕo	v. a.
+n24366	inter-nĕco	v. a.
+n24391	inter-pello	v. a.
+n24400	interpŏlo	v. a.
+n24423	inter-purgo	v. a.
+n24445	inter-rŏgo	v. a.
+n24524	inter-vŏlo	v. n. and a.
+n24549	intĭmo	v. a.
+n24596	in-trĕpĭdo	v. a.
+n24602	in-trīco	v. a.
+n24665	ĭn-umbro	v. a.
+n24666	ĭn-unco	v. a.
+n24670	ĭn-undo	v. a. and n.
+n24746	in-vestīgo	v. a.
+n24751	in-vĕtĕro	v. a.
+n24772	in-vĭo	v. a.
+n24779	in-viscĕro	v. a.
+n24800	invīto	v. a.
+n24808	in-vŏco	v. a.
+n24814	in-vŏlo	v. n. and a.
+n24829	in-vulgo	v. a.
+n24978	irrĭgo	v. a.
+n25000	irrīto	v. a.
+n25007	irrōro	v. n. and a.
+n25012	irrūfo	v. a.
+n25018	irrŭmo	v. a.
+n25113	ĭtĕro	v. a.
+n25269	jūbĭlo	v. n. and a.
+n25294	jūdĭco	v. a.
+n25314	jŭgo	v. a.
+n25320	jŭgŭlo	v. a.
+n25390	jūro	v. n. and a.
+n25473	lăbĕfacto	v. freq. a.
+n25504	lăbōro	v. n. and a.
+n25534	lăcĕro	v. a.
+n25593	lacto	v. freq. a.
+n25609	lăcūno	v. a.
+n25645	laetĭfĭco	v. a.
+n25650	laeto	v. a.
+n25756	lancĭno	v. a.
+n25792	lănĭo	v. a.
+n25842	lăpĭdo	v. a. and n.
+n25945	lasso	v. a.
+n26033	lātro	v. n. and a.
+n26064	laudo	v. a.
+n26119	laxo	v. a.
+n26141	lectĭto	v. freq. a.
+n26253	lento	v. a.
+n26339	lēto	v. a.
+n26479	lībĕro	v. a.
+n26502	lībo	v. a.
+n26524	lībro	v. a.
+n26594	lĭgo	v. a.
+n26641	līmĭto	v. a.
+n26686	līnĕo	v. a.
+n26783	lĭquo	v. a.
+n26796	līro	v. a.
+n26824	lĭto	v. n. and a.
+n26848	lĭtūro	v. a.
+n26891	lŏco	v. a.
+n26902	lŏcū̆plēto	v. a.
+n27002	lōrīco	v. a.
+n27028	lūbrĭco	v. a.
+n27127	lūcū̆bro	v. n. and a.
+n27197	lūmĭno	v. a.
+n27206	lūno	v. a.
+n27272	lustro	v. a.
+n27292	lŭto	v. a.
+n27306	luxo	v. a.
+n27382	lympho	v. a. and n.
+n27390	ly̆o	v. a.
+n27453	mācĕro	v. a.
+n27515	macto	v. freq. a.
+n27522	măcŭlo	v. a.
+n27536	mădĭdo	v. a. and n.
+n27573	maestĭfĭco	v. a.
+n27636	magnĭfĭco	v. a.
+n27826	mancĭpo	v. a.
+n27841	mando	v. a.
+n27862	mangōnico	v. a.
+n27885	mănĭfesto	v. a.
+n27902	māno	v. n. and a.
+n28033	margĭno	v. a.
+n28053	mărīto	v. a.
+n28068	marmŏro	v. a.
+n28247	mātūro	v. a. and n.
+n28327	mĕdĭco	v. a.
+n28654	mendico	v. n. and a.
+n28814	mĕrĭto	v. freq. a.
+n28831	merso	v. freq. a.
+n29030	mī̆gro	v. n. and a.
+n29155	mĭnistro	v. a.
+n29164	mĭno	v. a. and n.
+n29286	missĭto	v. freq. a.
+n29312	mītĭfĭco	v. a.
+n29319	mītĭgo	v. a.
+n29365	mŏdĕro	v. a.
+n29775	mōto	v. freq. a.
+n29924	multĭplĭco	v. a.
+n29942	multo	v. a.
+n29985	mūnĕro	v. a.
+n30059	mūro	v. a.
+n30130	musso	v. n. and a.
+n30166	mŭtĭlo	v. a.
+n30406	narro	v. a.
+n30567	nāvĭgo	v. a. and n.
+n30575	nāvo	v. a.
+n30681	nĕgo	v. n. and a.
+n30952	nī̆gro	v. n. and a.
+n31031	nĭtĭdo	v. a.
+n31068	nōbĭlĭto	v. a.
+n31105	nōdo	v. a.
+n31145	nōmĭnĭto	v. freq. a.
+n31146	nōmĭno	v. a.
+n31204	normo	v. a.
+n31211	noscĭto	v. freq. a.
+n31234	nōtĭfĭco	v. a.
+n31241	nŏto	v. a.
+n31268	nŏvello	v. a.
+n31304	nŏvo	v. a.
+n31363	nūdo	v. a.
+n31413	nŭmĕro	v. a.
+n31452	nuncŭpo	v. a.
+n31472	nuntĭo	v. a.
+n31571	ŏb-ambŭlo	v. n. and a.
+n31575	ŏb-armo	v. a.
+n31606	ob-dūro	v. a. and n.
+n31644	objecto	v. freq. a.
+n31674	ob-lecto	v. a.
+n31683	ob-lĭgo	v. a.
+n31686	oblīmo	v. a.
+n31693	oblīquo	v. a.
+n31702	oblittĕro	v. a.
+n31753	ob-nūbĭlo	v. a.
+n31757	ob-nuntio	v. a.
+n31790	ob-rŏgo	v. a.
+n31812	obscūro	v. a.
+n31817	ob-sĕcro	v. a.
+n31837	obsĕro	v. a.
+n31849	ob-servo	v. a.
+n31869	ob-signo	v. a.
+n31886	obsōno	v. a.
+n31905	obstĭno	v. a.
+n31921	obstrĭgillo	v. a.
+n31952	ob-tempĕro	v. a.
+n31986	ob-trecto	v. n. and a.
+n31992	ob-trunco	v. a.
+n32004	ob-turbo	v. a.
+n32006	obtūro	v. a.
+n32016	ŏb-umbro	v. a.
+n32028	ob-vallo	v. a.
+n32055	occaeco	v. a.
+n32062	occanto	v. a.
+n32077	occento	v. a.
+n32108	occo	v. a.
+n32113	occulco	v. a.
+n32119	occulto	v. freq. a.
+n32127	occŭpo	v. a.
+n32286	ŏdōro	v. a.
+n32369	offenso	v. freq. a.
+n32396	offirmo	v. a. and n.
+n32475	olfacto	v. freq. a.
+n32609	ŏnĕro	v. a.
+n32654	ŏpāco	v. a.
+n32669	ŏpercŭlo	v. a.
+n32736	ŏpīmo	v. a.
+n32798	oppignĕro	v. a.
+n32800	oppīlo	v. a.
+n32852	opto	v. a.
+n32907	orbo	v. a.
+n32944	ordĭno	v. a.
+n33028	orno	v. a.
+n33030	ōro	v. a. and n.
+n33306	pācĭfĭco	v. a.
+n33518	pālo	v. a.
+n33535	palpo	v. a.
+n33574	pampĭno	v. a.
+n33620	pando	v. a. and n.
+n33850	părento	v. a.
+n33878	părĭo	v. a. and n.
+n33902	păro	v. a.
+n33967	partĭcĭpo	v. a. and n.
+n34061	pastĭno	v. a.
+n34156	pā̆tro	v. a.
+n34200	paupĕro	v. a.
+n34237	păvĭmento	v. a.
+n34265	pecco	v. n. and a.
+n34274	pectĭno	v. a.
+n34300	pĕcūlĭo	v. a.
+n34359	pĕdo	v. a.
+n34500	pĕnē̆tro	v. a. and n.
+n34539	pensĭto	v. freq. a.
+n34541	penso	v. freq. a.
+n34616	pĕr-aequo	v. a.
+n34618	pĕr-ăgĭto	v. a.
+n34624	pĕr-ā̆gro	v. a.
+n34629	pĕr-ambŭlo	v. a.
+n34645	pĕr-armo	v. a.
+n34646	pĕr-ăro	v. a.
+n34684	per-cĕlĕbro	v. a.
+n34703	per-cĭto	v. a.
+n34717	per-cōlo	v. a.
+n34741	per-crībro	v. a.
+n34757	per-cūro	v. a.
+n34809	per-dŏlo	v. a.
+n34826	per-dūro	v. a. and n.
+n34867	pĕrenno	v. a. and n.
+n34870	pĕr-ĕquĭto	v. n. and a.
+n34871	pĕr-erro	v. a.
+n34931	per-flo	v. a. and n.
+n34943	per-fŏro	v. a.
+n35158	per-lībro	v. a.
+n35181	per-lustro	v. a.
+n35210	per-mĕo	v. a.
+n35263	per-mūto	v. a.
+n35271	per-nĕgo	v. a.
+n35299	per-nŭmĕro	v. a.
+n35319	pĕr-orno	v. a.
+n35320	pĕr-ōro	v. a.
+n35323	per-pāco	v. a.
+n35362	per-pĕtro	v. a.
+n35405	per-purgo	v. a.
+n35422	perrepto	v. freq. a.
+n35430	per-rŏgo	v. a.
+n35445	per-sălūto	v. a.
+n35448	per-sāno	v. a.
+n35496	per-servo	v. a.
+n35506	persĕvēro	v. n. and a.
+n35549	perspecto	v. freq. a.
+n35592	per-sulto	v. a. and n.
+n35604	per-tento	v. a.
+n35607	per-tĕrĕbro	v. a.
+n35638	per-tracto	v. a.
+n35665	per-turbo	v. a.
+n35695	per-vasto	v. a.
+n35715	per-vestīgo	v. a.
+n35755	pervulgo	v. a.
+n36076	phlĕbŏtŏmo	v. a.
+n36249	pĭco	v. a.
+n36284	pignĕro	v. a.
+n36319	pillĕo	v. a.
+n36323	pĭlo	v. n. and a.
+n36380	pĭo	v. a.
+n36449	pisto	v. freq. a.
+n36517	plāco	v. a.
+n36581	plasmo	v. a.
+n36695	plōro	v. n. and a.
+n36716	plumbo	v. a.
+n36724	plūmo	v. a. and n.
+n37003	pondĕro	v. a.
+n37260	postŭlo	v. a.
+n37415	praecĭpĭto	v. a. and n.
+n37442	prae-cōgĭto	v. a.
+n37487	prae-damno	v. a.
+n37503	prae-destĭno	v. a.
+n37517	prae-dĭco	v. a.
+n37550	prae-dūro	v. a.
+n37585	prae-festīno	v. a.
+n37592	prae-fĭgūro	v. a.
+n37599	prae-flōro	v. a.
+n37604	prae-fōco	v. a.
+n37611	prae-formo	v. a.
+n37649	prae-grăvo	v. a.
+n37656	prae-gusto	v. a.
+n37673	prae-jūdĭco	v. a.
+n37690	prae-lēgo	v. a.
+n37700	prae-lĭgo	v. a.
+n37704	prae-lŏco	v. a.
+n37720	prae-mando	v. a.
+n37771	prae-monstro	v. a.
+n37783	prae-narro	v. a.
+n37796	prae-nŏto	v. a.
+n37806	prae-nuntĭo	v. a.
+n37811	prae-occŭpo	v. a.
+n37815	prae-opto	v. a.
+n37829	prae-păro	v. a.
+n37893	prae-rŏgo	v. a.
+n37908	praesāgo	v. a.
+n37912	prae-sāno	v. a.
+n38007	praestĭno	v. a.
+n38064	prae-tento	v. a.
+n38155	prae-văpōro	v. a.
+n38185	prae-vĭtĭo	v. a.
+n38248	prĕhenso	v. freq. a.
+n38381	prīvo	v. a.
+n38472	pro-clāmo	v. a.
+n38475	prō-clīno	v. a.
+n38493	prōcrastĭno	v. a.
+n38498	prō-crĕo	v. a.
+n38510	prō-culco	v. a.
+n38523	prō-cūro	v. a. and n.
+n38597	prōfāno	v. a.
+n38629	prō-flīgo	v. a.
+n38631	prō-flo	v. a.
+n38708	prōlāto	v. freq. a.
+n38712	prōlecto	v. freq. a.
+n38807	prōmulgo	v. a.
+n38828	prōno	v. a.
+n38844	prō-nuntĭo	v. n. and a.
+n38888	prŏpĕro	v. a. and n.
+n38907	prŏpīno	v. a.
+n38910	prŏpinquo	v. a. and n.
+n38920	prŏpĭtĭo	v. a.
+n38963	prō-pugno	v. n. and a.
+n38966	prōpulso	v. freq. a.
+n38987	prō-rŏgo	v. a.
+n39035	prō-sēmĭno	v. a.
+n39065	prospecto	v. freq. a.
+n39076	prospĕro	v. a.
+n39125	prō-tēlo	v. a.
+n39183	prō-turbo	v. a.
+n39228	prō-vŏco	v. a. and n.
+n39234	pro-vulgo	v. a.
+n39397	pūblĭco	v. a.
+n39509	pullŭlo	v. n. and a.
+n39571	pūmĭco	v. a.
+n39630	purgo	v. a.
+n39633	pūrĭfĭco	v. a.
+n39653	purpŭro	v. a. and n.
+n39672	pustŭlo	v. a. and n.
+n39703	pŭto	v. a.
+n39919	quā̆dro	v. a. and n.
+n39933	quā̆drŭplĭco	v. a.
+n39940	quaerĭto	v. freq. a.
+n40043	quasso	v. freq. a. and n.
+n40575	rĕ-cĭpĕro	v. a.
+n40582	rĕcī̆prŏco	v. a. and n.
+n40589	rĕ-cĭto	v. a.
+n40592	rē̆-clāmo	v. n. and a.
+n40597	rē̆-clīno	v. a.
+n40621	rĕ-concĭlĭo	v. a.
+n40674	rĕ-cūro	v. a.
+n40685	rĕ-cūso	v. a.
+n40700	rĕd-ănĭmo	v. a.
+n40738	rĕd-intĕgro	v. a.
+n40815	rĕ-flo	v. n. and a.
+n40821	rĕ-fŏcillo	v. a.
+n40829	rĕ-formo	v. a.
+n40842	rē̆-frēno	v. a.
+n40848	rē̆-frīgĕro	v. a.
+n40872	rĕfūto	v. a.
+n40877	rĕgĕlo	v. a.
+n40880	rĕ-gĕnĕro	v. a.
+n40911	regno	v. n. and a.
+n40915	rĕ-grădo	v. a.
+n40927	rĕ-gusto	v. a.
+n40954	rĕ-laxo	v. a.
+n40958	rĕ-lēgo	v. a.
+n40963	rĕ-lĕvo	v. a.
+n40980	rĕ-lĭgo	v. a.
+n40992	rĕ-lŏco	v. a.
+n41006	rĕ-mancĭpo	v. a.
+n41021	rĕmĕdĭo	v. a.
+n41113	rĕ-no	v. n. and a.
+n41123	rĕ-nŏvo	v. a.
+n41125	rĕ-nūdo	v. a.
+n41127	rĕ-nŭmĕro	v. a.
+n41131	rĕ-nuntĭo	v. a.
+n41148	rĕ-păro	v. a.
+n41164	rĕpenso	v. freq. a.
+n41212	rĕ-porto	v. a.
+n41227	rĕ-praesento	v. a.
+n41256	rĕpŭdĭo	v. a.
+n41279	rĕ-purgo	v. a.
+n41282	rĕ-pŭto	v. a.
+n41297	rĕ-sălūto	v. a.
+n41329	rĕ-sĕro	v. a.
+n41330	rĕ-servo	v. a.
+n41339	rĕ-signo	v. a.
+n41384	rē-spīro	v. a. and n.
+n41404	rē-stauro	v. a.
+n41459	rĕ-tardo	v. a. and n.
+n41514	rē̆-tracto	v. a.
+n41562	rĕ-vēlo	v. a.
+n41613	rĕ-vŏco	v. a.
+n41760	rĭgo	v. a.
+n41819	rōbŏro	v. a.
+n41838	rŏgo	v. a.
+n41854	rōro	v. n. and a.
+n41891	rŏto	v. a. and n.
+n41898	rŏtundo	v. a.
+n41940	ructo	v. n. and a.
+n41950	rūdĕro	v. a.
+n41981	rūgo	v. n. and a.
+n42094	rŭtĭlo	v. a. and n.
+n42192	să̄crĭfĭco	v. n. and a.
+n42201	să̄cro	v. a.
+n42262	săgīno	v. a.
+n42441	salvo	v. a.
+n42462	sămĭo	v. a.
+n42490	sanctĭfĭco	v. a.
+n42546	sāno	v. a.
+n42613	sarcŭlo	v. a.
+n42700	sătĭo	v. a.
+n42746	sătŭro	v. a.
+n42759	saucĭo	v. a.
+n42855	scandălizo	v. a.
+n42891	scărīfo	v. a.
+n43101	scriptĭto	v. freq. a.
+n43315	sēdo	v. a. and n.
+n43361	sē-grĕgo	v. a.
+n43373	sē-jŭgo	v. a.
+n43521	sēmĭno	v. a.
+n43701	sē-păro	v. a.
+n43820	sĕquestro	v. a.
+n43842	sĕrēno	v. a.
+n43885	sēro	v. a.
+n43947	servo	v. a.
+n44047	sē-vŏco	v. a.
+n44130	sicco	v. a. and n.
+n44223	signĭfĭco	v. a.
+n44226	signo	v. a.
+n44312	sīmo	v. a.
+n44347	sĭmŭlo	v. a.
+n44361	sincēro	v. a.
+n44415	sĭnŭo	v. a.
+n44560	sŏcĭo	v. a.
+n44624	sŏlĭdo	v. a.
+n44657	sollĭcĭto	v. a.
+n44664	sōlo	v. a.
+n44708	somnĭo	v. a.
+n44934	specto	v. freq. a.
+n44970	spēro	v. a.
+n45008	spīcŭlo	v. a.
+n45054	spīro	v. n. and a.
+n45063	spisso	v. a.
+n45094	spŏlĭo	v. a.
+n45153	spūmo	v. n. and a.
+n45346	stercŏro	v. a.
+n45414	stĭmŭlo	v. a.
+n45430	stīpo	v. a.
+n45511	strangŭlo	v. a.
+n45679	stū̆pro	v. a.
+n45789	sŭb-ausculto	v. a.
+n45863	sŭb-hasto	v. a.
+n45924	subjŭgo	v. a.
+n45948	sub-lĕvo	v. a.
+n45954	sub-lĭgo	v. a.
+n45963	sublīmo	v. a.
+n45994	sub-nŏto	v. a.
+n46011	sŭb-orno	v. a.
+n46062	sub-signo	v. a.
+n46205	subvecto	v. freq. a.
+n46290	suc-clāmo	v. a.
+n46297	suc-collo	v. a.
+n46371	sūdo	v. n. and a.
+n46397	suf-farcĭno	v. a.
+n46437	suf-flo	v. a. and n.
+n46440	suf-fōco	v. a.
+n46496	sūgillo	v. a.
+n46511	sulco	v. a.
+n46562	sum-mĭnistro	v. a.
+n46824	sŭpĕro	v. n. and a.
+n46861	sŭper-sēmĭno	v. a.
+n46929	sŭpīno	v. a.
+n46959	sup-planto	v. a.
+n46973	supplĭco	v. n. and a.
+n46983	sup-porto	v. a.
+n47001	sup-pūro	v. n. and a.
+n47007	sup-pŭto	v. a.
+n47069	sur-rŏgo	v. a.
+n47103	suscĭto	v. a.
+n47111	suspecto	v. freq. a. and n.
+n47138	suspīro	v. n. and a.
+n47144	sustento	v. freq. a.
+n47509	tardo	v. a. and n.
+n47597	taxo	v. freq. a.
+n47693	tĕmĕro	v. a.
+n47717	tempĕro	v. a. and n.
+n47796	tento	v. freq. a.
+n47812	tĕnŭo	v. a.
+n47885	termĭno	v. a.
+n48440	tītillo	v. a.
+n48449	tĭtŭbo	v. n. and a.
+n48450	tĭtŭlo	v. a.
+n48484	tŏlĕro	v. a.
+n48571	torno	v. a.
+n48582	torpōro	v. a.
+n48733	trāno	v. a. and n.
+n48780	trans-fĭgūro	v. a.
+n48788	trans-formo	v. a.
+n48793	trans-frĕto	v. n. and a.
+n48845	trans-mĕo	v. a. and n.
+n48870	trans-porto	v. a.
+n48905	trans-verbĕro	v. a.
+n48912	trans-vŏlo	v. a. and n.
+n48964	trĕpĭdo	v. n. and a.
+n49170	trī̆plĭco	v. a.
+n49240	trĭumpho	v. n. and a.
+n49303	trŭcīdo	v. a.
+n49318	trunco	v. a.
+n49368	tŭdĭcŭlo	v. a.
+n49407	tŭmŭlo	v. a.
+n49445	turbĭdo	v. a.
+n49451	turbo	v. a.
+n49502	turpo	v. a.
+n49633	ulcĕro	v. a.
+n49683	ŭlŭlo	v. n. and a.
+n49706	umbro	v. a. and n.
+n49798	undo	v. n. and a.
+n49811	unguento	v. a.
+n49950	ustŭlo	v. a.
+n49971	usurpo	v. a.
+n50070	văcŭo	v. a.
+n50143	vallo	v. a.
+n50180	văpōro	v. n. and a.
+n50213	vărĭĕgo	v. a. and n.
+n50216	vărĭo	v. a.
+n50250	vasto	v. a.
+n50310	vĕgĕto	v. a.
+n50368	vellĭco	v. a.
+n50371	vēlo	v. a.
+n50407	vendĭto	v. freq. a.
+n50419	vĕnēno	v. a.
+n50454	ventĭlo	v. a.
+n50513	verbĕro	v. a.
+n50622	versĭfĭco	v. a.
+n50629	verso	v. freq. a.
+n50763	vĕtĕro	v. a.
+n50792	vexo	v. freq. a.
+n50818	vī̆bro	v. a. and n.
+n50890	vĭdŭo	v. a.
+n50915	vĭgĭlo	v. n. and a.
+n50922	vĭgōro	v. a. and n.
+n50974	vincŭlo	v. a.
+n50990	vindĭco	v. a.
+n51027	vĭŏlo	v. a.
+n51122	visco	v. a.
+n51134	vīsĭto	v. freq. a.
+n51183	vĭtĭo	v. a.
+n51191	vīto	v. a. and n.
+n51233	vīvĭfĭco	v. a.
+n51264	vŏcĭto	v. freq. a. and n.
+n51359	vŏlūto	v. freq. a. and n.
+n51392	vŏro	v. a. and n.
+n51418	vulgo	v. a.
+n51424	vulnĕro	v. a.

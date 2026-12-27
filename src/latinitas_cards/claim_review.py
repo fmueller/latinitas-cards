@@ -116,6 +116,10 @@ def _json(value: object) -> str:
     return json.dumps(value, sort_keys=True, ensure_ascii=False)
 
 
+# A search for a stale decision comes back to every note once per setting, so the caches must hold a whole deck.
+_NOTES = 2**14
+
+
 # A stale decision makes every claim try every accepted profile, so the parts that
 # these attempts share are serialized once and joined in the order of ``sort_keys``.
 @lru_cache(maxsize=256)
@@ -125,7 +129,7 @@ def _profile_json(profile: DeckProfile) -> str:
     return _json(profile.model_dump(mode="json", exclude={**unrelated, "principal_parts": parsing}))
 
 
-@lru_cache(maxsize=256)
+@lru_cache(maxsize=_NOTES)
 def _extraction_json(extraction: SourceExtraction | _RoleExtraction | None) -> str:
     return _json(asdict(extraction) if extraction is not None else None)
 
@@ -198,7 +202,7 @@ def _role(claim: Claim) -> str:
     return claim.candidate_id.partition(":")[2]
 
 
-@lru_cache(maxsize=256)
+@lru_cache(maxsize=_NOTES)
 def _reading(raw: str, layout: PrincipalPartLayout) -> ParsedPrincipalParts | None:
     # The lexical field decides nothing about the parts; it only has to be readable.
     result = parse_principal_part_value(raw, layout, lexical_entry="baseline")

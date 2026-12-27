@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 import json
+import shlex
 import sys
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from collections import Counter
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
+from ..atomic_io import atomic_replace
+from ..cited_morphology import ANALYZER
 from ..claim_archive import ListedEntry, archive_entries, input_digests, list_entries, readings
-from ..claim_sidecar import HeldWriter, claim_report, load_sidecar, record_batch, sidecar_path
+from ..claim_sidecar import HeldWriter, claim_report, decisions_lock, load_sidecar, record_batch, sidecar_path
 from ..cli_contract import ContractError
 from ..corpus_claims import corpus_claim_report, record_corpus_batch
 from ..phrase_inputs import load_inputs
@@ -27,9 +32,9 @@ from ..preview_export import (
 )
 from ..profile import load_profile
 from ..profile_setup import safe_source_value
-from ..review_adapters import ReviewState, principal_review
+from ..review_adapters import ReviewState, principal_review, refuse_contested
 from ..review_inspection import inspect_artifact, inspect_workspace, workspace
-from ..review_sheet import import_sheet, sheet_bytes, sheet_notes
+from ..review_sheet import SheetNote, import_sheet, sheet_bytes, sheet_fingerprints, sheet_notes
 from ..source_streams import Stream, StreamError, changed_meanwhile, held_stream
 
 app = typer.Typer(help="List, individually attest and inspect claims; not destination/export approval.")
@@ -113,16 +118,20 @@ def _listing(entries: Sequence[ListedEntry]) -> dict[str, object]:
 
 @contextmanager
 def _held(source: Path, profile: Path) -> Iterator[Stream | None]:
-    """Hold the locks of the source stream, if the deck has one; without one, the writer takes today's lock."""
+    """Hold the locks of the source stream, or of the decision file: which claims a deck has depends on that file."""
     saved = load_profile(profile)
-    with held_stream(lambda: stream_of(source, saved, profile)) as stream:
+    with (
+        held_stream(lambda: stream_of(source, saved, profile)) as stream,
+        # A missing source gets no lock file.
+        decisions_lock(sidecar_path(source)) if stream is None and source.is_file() else nullcontext(),
+    ):
         yield stream
 
 
-def _writer(stream: Stream | None, result: PrincipalPartExportResult) -> HeldWriter | None:
+def _writer(stream: Stream | None, result: PrincipalPartExportResult) -> HeldWriter:
     if result.stream != stream:
         raise changed_meanwhile()
-    return None if stream is None else stream.write_decisions
+    return partial(atomic_replace, result.decisions_path) if stream is None else stream.write_decisions
 
 
 def _deck(source: Path, profile: Path) -> PrincipalPartExportResult:
@@ -133,6 +142,62 @@ def _deck(source: Path, profile: Path) -> PrincipalPartExportResult:
     if result.scope_pending:
         raise ValueError("The source scope is not confirmed; run generate with --approve-scope first")
     return result
+
+
+_NO_TRANSLATIONS = (
+    "Translations are never suggested, because the references contain no translations of single Latin forms."
+)
+_NO_NOMINALS = "Nouns and adjectives get no suggestions, because the rule covers verbs only."
+# The most verbs without a suggestion that the text report names; --json names all of them.
+_NAMED = 20
+
+
+def _suggestions(state: ReviewState, notes: Mapping[str, SheetNote]) -> dict[str, Any]:
+    """How many open claims have a cited suggestion, and why the open splits and explanations of others have none."""
+    undecided = [bound for bound in state.claims if bound.decision is None]
+    suggested = Counter(bound.claim.kind for bound in undecided if bound.claim.analyzer == ANALYZER)
+    empty = {
+        bound.identity
+        for bound in undecided
+        if bound.claim.kind in ("segmentation", "explanation") and not bound.claim.supported
+    }
+    return {
+        "suggested": {kind: suggested[kind] for kind in ("segmentation", "explanation")},
+        "without_suggestion": [
+            {**asdict(notes[identity]), **asdict(reason)}
+            for identity, reason in state.unsuggested.items()
+            if identity in empty
+        ],
+        "translations": _NO_TRANSLATIONS,
+        **({"stale_rejections": state.stale_rejections} if state.stale_rejections else {}),
+    }
+
+
+def _explain_suggestions(report: dict[str, Any], source: Path, profile: Path) -> None:
+    splits, explanations = report["suggested"].values()
+    without = report["without_suggestion"]
+    lines = []
+    if splits or explanations:
+        lines.append(
+            f"Suggested from the references: {splits} splits, {explanations} explanations. Accept or reject each one."
+        )
+    if without:
+        lines.append(f"Verbs without a suggestion, or with only some: {len(without)}")
+        lines += (
+            f"  {each['location']}, {each['lemma']} ({each['code']}): {each['message']}" for each in without[:_NAMED]
+        )
+        if len(without) > _NAMED:
+            lines.append(f"  and {len(without) - _NAMED} more; --json lists all of them")
+    if "stale_rejections" in report:
+        count = report["stale_rejections"]
+        lines.append(f"Stored rejections that no longer count: {count}. They can be about claims in this sheet.")
+    if "stale_rejections" in report or any(each["code"] == "earlier_decision" for each in without):
+        command = ("uv", "run", "latinitas-cards", "claims", "archive-stale", str(source), "--profile", str(profile))
+        lines.append(f"List the decisions that no longer count: {shlex.join(command)}")
+    if "nominals" in report:
+        lines.append(report["nominals"])
+    for line in (*lines, report["translations"]):
+        typer.echo(_plain(line))
 
 
 @app.command(name="list")
@@ -214,7 +279,7 @@ def record(
                 work = workspace(source, profile)
                 if work.principal is None:
                     raise ValueError("the deck cannot be read")
-                diagnostics = record_batch(
+                diagnostics = refuse_contested(work.state, items) or record_batch(
                     work.principal.decisions_path,
                     work.state.bases,
                     items,
@@ -253,12 +318,18 @@ def export_review(
     try:
         result = _deck(source, profile)
         reject_protected(out, result)
-        data, rows = sheet_bytes(principal_review(result).claims, sheet_notes(result), decided=decided)
+        state, notes = principal_review(result), sheet_notes(result)
+        data, rows = sheet_bytes(state.claims, notes, decided=decided)
         try:
             commit_csv_artifacts(((out, data),), create_only=True)
         except FileExistsError as error:
             raise ValueError("The output already exists and may hold decisions; choose a new path") from error
-        _emit({"diagnostics": [], "exported": rows}, machine)
+        suggestions = _suggestions(state, notes) if result.generation.notes else {}
+        if suggestions and result.generation.nominal_notes:
+            suggestions["nominals"] = _NO_NOMINALS
+        _emit({"diagnostics": [], "exported": rows, **(suggestions if machine else {})}, machine)
+        if suggestions and not machine:
+            _explain_suggestions(suggestions, source, profile)
     except (OSError, ValueError, ContractError) as error:
         _error(error, machine)
 
@@ -275,7 +346,7 @@ def import_review(
         data = sheet.read_bytes()
         with _held(source, profile) as stream:
             result = _deck(source, profile)
-            state = principal_review(result)
+            state = principal_review(result, shown=sheet_fingerprints(data))
             imported = import_sheet(
                 result.decisions_path,
                 state.bases,

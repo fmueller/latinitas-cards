@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from collections.abc import Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass
@@ -98,6 +99,11 @@ def sheet_bytes(
         writer.writerow([SHEET_FORMAT, *map(escape_cell, shown), fingerprint, *("" for _ in _TYPED)])
         rows += 1
     return output.getvalue().encode("utf-8-sig"), rows
+
+
+def sheet_fingerprints(data: bytes) -> frozenset[str]:
+    """Every fingerprint in the sheet, also if the sheet has other problems."""
+    return frozenset(match.decode() for match in re.findall(rb"sha256:([0-9a-f]{64})", data))
 
 
 def import_sheet(

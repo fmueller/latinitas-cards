@@ -1,7 +1,7 @@
 ---
 id: T-211-propose-cited-morphology-and-reuse-reviewed
 title: Propose cited morphology and reuse reviewed calibrations
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.1.md#evidence-proposals-and-reviewed-calibration
 dependencies:
@@ -10,7 +10,7 @@ dependencies:
     - T-291-approve-calibration-reference-and-evaluation
     - T-188-check-mapped-deck-evidence-with-latin-rules-and
     - T-190-gate-complete-card-assertions-on-accepted-evidence
-updated_at: "2026-12-22T00:40:00Z"
+updated_at: "2026-12-27T15:45:02Z"
 ---
 
 # T-211-propose-cited-morphology-and-reuse-reviewed Propose cited morphology and reuse reviewed calibrations
@@ -51,3 +51,62 @@ Run the mandatory ruff → mypy → pytest chain. Follow the spec's compatibilit
 evidence and permission requirements.
 
 ## Implementation Notes
+
+Delivered 2026-12-27: suggestions only. Calibration stays off, as T-291 decided; nothing of
+decisions 5 to 8 or of the "Receipt path" additions was built.
+
+- `references/lewis-short-verbs.tsv` holds the 1,185 verbs with their entry numbers and the
+  licence header. `scripts/build-verb-table.py SOURCE --check` compares it with the pinned
+  source. The first build gave 1,180, because five headwords such as `rē̆-clāmo` have a hyphen
+  after a vowel with two marks; reading such headwords was corrected, the rule was not.
+- `cited_morphology.py` applies the rule and gives the splits and explanations, or a reason.
+  The evidence names the entry with the source digest, and each section of Bennett with the
+  digest of that section.
+- `principal_review` keeps the empty claims with their fingerprints and shows a suggestion in
+  their place if no stored entry names the claim. A decision on a suggestion is stored under
+  the fingerprint of the suggestion. No stored format changed.
+- If a parsing setting changes another form of the verb, a decided suggestion stays. If both
+  the empty claim and the suggestion are decided, a rejection counts; `claims record` refuses
+  an acceptance that would not count.
+- `claims record`, `import-review` and `archive-stale` now read the deck under the lock of the
+  decision file, because the file decides which claims a deck shows.
+- `claims export-review` reports the number of suggestions and the reasons. With `--json` it
+  has the new keys `suggested`, `without_suggestion` and `translations`, and `nominals` and
+  `stale_rejections` where they apply. Decks with nouns and adjectives only keep their output.
+
+Known limits, in the guide: a stale entry does not record its claim (contract D23), so a
+suggestion can appear where a stale rejection, or a stale text that does not name the verb,
+was meant. A stale text holds back a verb whose stem is also another word in it, such as
+`para`; archiving the text releases the verb.
+
+Left open: if a file merged by hand holds two different acceptances of an empty claim, which
+cancel each other, and a decision on its suggestion, then archiving only one of the two lets
+the other count instead. `archive-stale --all` avoids it, and a rejected suggestion still wins.
+A warning would belong in `claim_archive.py`.
+
+### Review
+
+Independent `conventional-review` at the high risk tier: a coordinator, five specialists and
+an adversarial verifier on the final code, who refuted none of seven claims. Fixed: a decision
+on a suggestion was lost if a setting changed another form; `claims record` reported success
+for a decision that did not count; an old rejection won over a newer decision on the current
+form; the deck was read before the lock; stale texts were matched too widely and too
+narrowly; and a message recommended `donāre` where the table has `dōno`. No blocking finding
+is open. The comment-hygiene pass was skipped because `uncomment` is not installed.
+
+### Checks
+
+On the final code, Python 3.14. The full suite did not run locally, as the maintainer decided
+for this loop; it is left to CI, also for Python 3.13.
+
+- `uv run ruff check` and `uv run mypy` pass.
+- 2,978 cases passed: all unit tests and 37 integration and E2E files, among them the golden
+  replays, the nominal, verb parsing, stream, checkpoint, sheet and relationship tests, and
+  `interaction_test.py`, `corpus_output_test.py` and `cli_test.py`.
+- With terminal colours on, the 109 cases of the three changed test files passed.
+- `scripts/check-dist.sh` passed; the wheel contains the table.
+- Every command of the new guide section ran as printed. Front and back of the `laudāvī` card
+  were rendered in German and English from the CSV and inspected.
+- On 1,185 regular verbs, `claims export-review` takes 9.2 s (9.0 s before), and 23 s (20 s
+  before) if the file holds a stale entry.
+- 2026-12-27T15:45:01Z: verification pass

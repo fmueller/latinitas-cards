@@ -27,7 +27,7 @@ from .claim_sidecar import (
     write_sidecar,
 )
 from .preview_export import PrincipalPartExportResult, prepare_principal_part_export
-from .review_adapters import ReviewState, nominal_readings, principal_review
+from .review_adapters import ReviewState, nominal_readings, principal_review, with_settings
 
 _NOTES = {
     "acceptance": (
@@ -113,14 +113,17 @@ def readings(result: PrincipalPartExportResult) -> tuple[ReviewState, ...]:
             f"repair them in the source first: {', '.join(unreadable)}"
         )
 
-    def restored(claims: Sequence[BoundClaim]) -> tuple[BoundClaim, ...]:
-        # Fingerprints of v0.5.0 can contain the tag, so the claims keep the settings of the profile.
-        return tuple(
-            replace(b, claim=replace(b.claim, profile=b.claim.profile.model_copy(update=settings))) for b in claims
-        )
-
-    states = (principal_review(result), principal_review(verbs), nominal_readings(verbs))
-    return tuple(replace(s, bases=restored(s.bases), refused=restored(s.refused)) for s in states)
+    # Fingerprints of v0.5.0 can contain the tag, so the claims keep the settings of the profile.
+    nominal = nominal_readings(verbs)
+    return (
+        principal_review(result),
+        principal_review(verbs, settings=settings),
+        replace(
+            nominal,
+            bases=tuple(with_settings(bound, settings) for bound in nominal.bases),
+            refused=tuple(with_settings(bound, settings) for bound in nominal.refused),
+        ),
+    )
 
 
 def _claim(entry: ListedEntry) -> tuple[str | None, ...]:

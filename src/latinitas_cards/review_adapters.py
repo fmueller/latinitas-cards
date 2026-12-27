@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import re
+import unicodedata
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import suppress
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
+from .cited_morphology import ANALYZER, CitedMorphology, Reason, basic_spelling, cited_morphology
 from .claim_review import (
     NOMINAL_CLAIM_VERSION,
     ROLE_CLAIM_VERSION,
@@ -15,15 +18,20 @@ from .claim_review import (
     ClaimAssessment,
     ClaimKind,
     Evidence,
+    ReviewStatus,
+    claims_before_separation,
     earlier_layouts,
     is_current,
 )
 from .claim_sidecar import (
     BoundClaim,
+    DeckSidecar,
     Diagnostic,
     RematchedDecision,
+    StoredDecision,
     assessments,
     load_decisions,
+    match_claims,
     resolve_decisions,
     sidecar_path,
 )
@@ -39,6 +47,33 @@ from .profile import DeckProfile
 from .source_extraction import SourceExtraction
 from .sources import CanonicalSourceRecord, read_source_records
 
+_EARLIER_DECISION = Reason(
+    "earlier_decision",
+    "A stored decision that no longer counts seems to be about this verb. Archive it to get the suggestion, or "
+    "record your own value.",
+)
+
+
+@dataclass(frozen=True)
+class _Offer:
+    """A cited suggestion that can stand in place of an empty claim."""
+
+    bound: BoundClaim
+    # Only a decision on it brings it back; see ``CitedMorphology.kept``.
+    kept: bool
+    names: frozenset[str]
+
+
+@dataclass(frozen=True)
+class _Choice:
+    claims: tuple[BoundClaim, ...]
+    # The notes whose suggestions are held back by an entry that does not count.
+    held_back: tuple[str, ...] = ()
+    # The positions of ``ReviewState.contested``.
+    contested: tuple[int, ...] = ()
+    # Rejected claims on an earlier reading of a form whose suggestion has been decided since.
+    superseded: tuple[BoundClaim, ...] = ()
+
 
 @dataclass(frozen=True)
 class ReviewState:
@@ -53,6 +88,11 @@ class ReviewState:
     # Claims on notes that make none now: those of earlier parsing settings, and those that the parser
     # read before it refused the note.
     refused: tuple[BoundClaim, ...] = ()
+    # Why a verb gets no cited suggestion, or only some, by note identity.
+    unsuggested: Mapping[str, Reason] = field(default_factory=dict)
+    # Claims for which an acceptance would not count, because the file also decides the empty claim or the
+    # suggestion that this one stands for.
+    contested: tuple[BoundClaim, ...] = ()
 
     @property
     def rejected_before_separation(self) -> int:
@@ -136,12 +176,27 @@ def _open_features(case: ParsingCase) -> ParsingCase:
     return case.model_copy(update={"proposals": (*case.proposals, *missing)})
 
 
-def principal_review(result: PrincipalPartExportResult) -> ReviewState:
+def principal_review(
+    result: PrincipalPartExportResult, *, shown: Collection[str] = (), settings: Mapping[str, object] | None = None
+) -> ReviewState:
+    """The claims of a deck with its stored decisions, and a cited suggestion where nobody has decided yet.
+
+    ``shown`` holds the fingerprints of a sheet: a claim that it shows without a suggestion stays without one.
+    ``settings`` replaces profile settings in the claims only, not in how the notes are read.
+    """
     profile = result.profile
     records = {r.provenance.location: r for r in read_source_records(result.source_path)}
     bases: list[BoundClaim] = []
+    offers: dict[int, _Offer] = {}
+    unsuggested: dict[str, Reason] = {}
     for note in result.generation.notes:
-        bases += _note_claims(note.latinitas_id, records[note.provenance.location], profile)
+        claims, offered = _read_note(note.latinitas_id, records[note.provenance.location], profile)
+        for position, bound in enumerate(claims, start=len(bases)):
+            if (offer := _offer(bound, offered)) is not None:
+                offers[position] = offer
+        bases += claims
+        if offered.reason is not None:
+            unsuggested[note.latinitas_id] = offered.reason
     for nominal in result.generation.nominal_notes:
         record = records[nominal.provenance.location]
         bases += _nominal_claims(nominal.latinitas_id, nominal.content.word_class, record, profile)
@@ -167,14 +222,173 @@ def principal_review(result: PrincipalPartExportResult) -> ReviewState:
         own = isinstance(parsed, PrincipalPartParseFailure) and parsed.refused_reading is not None
         layouts = ((profile.principal_parts,) if own else ()) + tuple(earlier_layouts(profile.principal_parts))
         for layout in layouts:
-            for bound in _note_claims(identity, record, profile.model_copy(update={"principal_parts": layout})):
+            claims, offered = _read_note(identity, record, profile.model_copy(update={"principal_parts": layout}))
+            offers_then = (_offer(bound, offered) for bound in claims)
+            for bound in (*claims, *(offer.bound for offer in offers_then if offer is not None)):
                 claim = bound.claim
                 # Claims on the same form have the same fingerprints under every layout, unless only one of
                 # them leaves the role unresolved, as for ``ab|x`` without compound pipes.
                 same = (claim.candidate_text, claim.alternatives, claim.supported, bound.authorable)
                 form = (claim.candidate_id, claim.kind, *same)
                 refused.setdefault(form, bound)
-    return review_state(tuple(bases), result.decisions_path, tuple(refused.values()))
+    if settings is not None:
+        bases = [with_settings(bound, settings) for bound in bases]
+        refused = {key: with_settings(bound, settings) for key, bound in refused.items()}
+    choice = _choose(bases, offers, load_decisions(result.decisions_path, bases), shown)
+    state = review_state(choice.claims, result.decisions_path, (*refused.values(), *choice.superseded))
+    return replace(
+        state,
+        unsuggested=unsuggested | dict.fromkeys(choice.held_back, _EARLIER_DECISION),
+        contested=tuple(state.claims[position] for position in choice.contested),
+    )
+
+
+def refuse_contested(state: ReviewState, items: Sequence[object]) -> tuple[Diagnostic, ...]:
+    """The acceptances among ``items`` that would be stored without counting, as problems."""
+    accepting = {
+        fingerprint: index
+        for index, item in enumerate(items)
+        if isinstance(item, dict)
+        and item.get("status") == "accepted"
+        and isinstance(fingerprint := item.get("fingerprint"), str)
+    }
+    message = (
+        "The file holds another decision on this statement, which would count instead. Find it with claims "
+        "archive-stale, archive it with --entry, and decide again"
+    )
+    found = match_claims(state.contested, accepting)
+    return tuple(Diagnostic("conflict", message, accepting[fingerprint]) for fingerprint in found)
+
+
+def with_settings(bound: BoundClaim, settings: Mapping[str, object]) -> BoundClaim:
+    return replace(bound, claim=replace(bound.claim, profile=bound.claim.profile.model_copy(update=settings)))
+
+
+def _offer(bound: BoundClaim, offered: CitedMorphology) -> _Offer | None:
+    """The claim with the cited value in place of the empty one, if there is a suggestion for it."""
+    key = (bound.feature, bound.claim.kind)
+    suggestion = offered.suggestions.get(key) or offered.kept.get(key)
+    if suggestion is None:
+        return None
+    evidence = (*bound.claim.evidence, *suggestion.evidence)
+    claim = replace(bound.claim, value=suggestion.value, analyzer=ANALYZER, evidence=evidence, supported=True)
+    return _Offer(replace(bound, claim=claim), key not in offered.suggestions, offered.names)
+
+
+def _choose(
+    bases: Sequence[BoundClaim], offers: Mapping[int, _Offer], sidecar: DeckSidecar, shown: Collection[str]
+) -> _Choice:
+    """Put each suggestion in place of its empty claim, unless the learner has decided on that claim already.
+
+    The two have different fingerprints, so an entry of the decision file belongs to one of them. If both are
+    decided, a rejection counts; otherwise the decision on the empty claim does.
+    """
+    entries = sidecar.decisions
+    chosen = list(bases)
+    if not offers or (not entries and not shown):
+        for position, offer in offers.items():
+            if not offer.kept:
+                chosen[position] = offer.bound
+        return _Choice(tuple(chosen))
+    # Every claim that an entry can name, with the suggestions after the claims that they would replace.
+    claims = (*bases, *(offer.bound for offer in offers.values()))
+    wanted = {*(entry.base_fingerprint for entry in entries), *shown}
+    found = {fingerprint: position for fingerprint, (position, _) in match_claims(bases, wanted).items()}
+    # v0.5.0 made no suggestions, so only these two of ``claim_fingerprints`` can name one.
+    for position, claim in enumerate((offer.bound.claim for offer in offers.values()), start=len(bases)):
+        found |= dict.fromkeys({claim.primary_fingerprint, claim.fingerprint} & wanted, position)
+    named = {found[entry.base_fingerprint] for entry in entries if entry.base_fingerprint in found}
+    displayed = {found[fingerprint] for fingerprint in shown if fingerprint in found}
+    decided = _statuses(claims, named.intersection((*offers, *range(len(bases), len(claims)))), sidecar)
+    unmatched = tuple(entry for entry in entries if entry.base_fingerprint not in found)
+    earlier = _decided_before_separation(bases, offers, unmatched)
+    longest = max((len(name) for offer in offers.values() for name in offer.names), default=0)
+    texts = {
+        spelling
+        for entry in unmatched
+        if entry.value is not None and entry.selected_sense is None
+        for spelling in _spellings(entry.value, longest)
+    }
+    held_back: dict[str, None] = {}
+    contested: list[int] = []
+    superseded: list[BoundClaim] = []
+    for offer_position, (position, offer) in enumerate(offers.items(), start=len(bases)):
+        empty, suggested = decided.get(position), decided.get(offer_position)
+        if suggested == "withheld" and empty is not None:
+            contested.append(position)
+        if suggested is not None:
+            if empty is None or (suggested == "withheld" and empty != "withheld"):
+                chosen[position] = offer.bound
+                if earlier.get(position) == "withheld":
+                    superseded += _before_separation(bases[position])
+        elif offer.kept and offer_position not in displayed:
+            continue
+        elif position in named:
+            if empty is None:
+                held_back[offer.bound.identity] = None
+        elif earlier.get(position) == "withheld" or (position in displayed and offer_position not in named):
+            continue
+        elif offer_position not in named and (position in earlier or not texts.isdisjoint(offer.names)):
+            held_back[offer.bound.identity] = None
+        else:
+            chosen[position] = offer.bound
+    return _Choice(tuple(chosen), tuple(held_back), tuple(contested), tuple(superseded))
+
+
+def _statuses(
+    claims: Sequence[BoundClaim], positions: Collection[int], sidecar: DeckSidecar
+) -> dict[int, ReviewStatus]:
+    """The stored decision that counts for each of the claims at ``positions``, if one does."""
+    if not positions:
+        return {}
+    resolved = resolve_decisions([claims[position] for position in positions], sidecar).claims
+    return {
+        position: bound.decision.status
+        for position, bound in zip(positions, resolved, strict=True)
+        if bound.decision is not None
+    }
+
+
+def _decided_before_separation(
+    bases: Sequence[BoundClaim], positions: Collection[int], unmatched: Sequence[StoredDecision]
+) -> dict[int, ReviewStatus]:
+    """The claims that were decided for the form that an earlier parsing setting gave them; a rejection wins."""
+    if not unmatched:
+        return {}
+    earlier = [(position, bound) for position in positions for bound in _before_separation(bases[position])]
+    found = match_claims([bound for _, bound in earlier], {entry.base_fingerprint for entry in unmatched})
+    decided: dict[int, ReviewStatus] = {}
+    for entry in unmatched:
+        if (match := found.get(entry.base_fingerprint)) is not None:
+            position = earlier[match[0]][0]
+            if decided.get(position) != "withheld":
+                decided[position] = entry.decision.status
+    return decided
+
+
+def _before_separation(bound: BoundClaim) -> Iterator[BoundClaim]:
+    """The claims on the same role with the form that an earlier parsing setting gave it."""
+    for claim in claims_before_separation(bound.claim):
+        if claim.candidate_id == bound.claim.candidate_id:
+            yield replace(bound, claim=claim)
+
+
+def _spellings(text: str, longest: int) -> set[str]:
+    """Every run of neighbouring words, joined in basic spelling: a split divides a form into several words.
+
+    The file does not say which claim a stale entry was about, so only its text can tell which verb it names.
+    """
+    letters = "".join(char for char in unicodedata.normalize("NFD", text) if unicodedata.category(char) != "Mn")
+    words = [word for word in map(basic_spelling, re.split(r"[\W\d_]+", letters)) if word]
+    found: set[str] = set()
+    for start in range(len(words)):
+        joined = ""
+        for word in words[start:]:
+            joined += word
+            if len(joined) > longest:
+                break
+            found.add(joined)
+    return found
 
 
 def nominal_readings(result: PrincipalPartExportResult) -> ReviewState:
@@ -205,12 +419,17 @@ def nominal_readings(result: PrincipalPartExportResult) -> ReviewState:
     return ReviewState(tuple(bases), (), (), refused=tuple(refused))
 
 
-def _note_claims(identity: str, record: CanonicalSourceRecord, profile: DeckProfile) -> list[BoundClaim]:
-    """Every claim that ``profile`` gives one note, also if it refuses what it read; none if it cannot read it."""
+def _read_note(
+    identity: str, record: CanonicalSourceRecord, profile: DeckProfile
+) -> tuple[list[BoundClaim], CitedMorphology]:
+    """Every claim that ``profile`` gives one note, and the cited suggestions for them.
+
+    A note that is refused after it was read has claims too; one that cannot be read has none.
+    """
     result = parse_principal_parts(record, profile)
     parsed = result.refused_reading if isinstance(result, PrincipalPartParseFailure) else result.value
     if parsed is None:
-        return []
+        return [], CitedMorphology()
     bases: list[BoundClaim] = []
     if parsed.verb_class is not None:
         claim = Claim(
@@ -240,7 +459,7 @@ def _note_claims(identity: str, record: CanonicalSourceRecord, profile: DeckProf
             extraction=parsed.evidence,
             resolved=not part.unresolved,
         )
-    return bases
+    return bases, cited_morphology(parsed, profile.language_tag)
 
 
 def _nominal_claims(
@@ -285,7 +504,7 @@ def _role_claims(
     resolved: bool = True,
     label_support: tuple[Evidence, ...] = (),
 ) -> list[BoundClaim]:
-    """The four claims on one role: its label, and three analyses that only a reviewer can supply."""
+    """The four claims on one role: its label, and three analyses that are empty until someone supplies a value."""
     meaning = record.fields.get(profile.fields.meaning_field or "", "")
     translated = Evidence(
         "source-meaning", record.provenance.location, "1", meaning if meaning.strip() else "No source meaning"

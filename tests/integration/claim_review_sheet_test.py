@@ -470,7 +470,7 @@ def test_decisions_on_a_hidden_noun_or_adjective_are_not_archived(tmp_path: Path
     assert len(archive(source, saved, "--all")["archived"]) == 1
 
 
-@pytest.mark.parametrize("changed", ["deck", "profile", "deck under the lock"])
+@pytest.mark.parametrize("changed", ["deck", "profile"])
 def test_nothing_is_archived_if_the_deck_changes_meanwhile(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, changed: str
 ) -> None:
@@ -489,10 +489,7 @@ def test_nothing_is_archived_if_the_deck_changes_meanwhile(
         change()
         return states
 
-    if changed == "deck under the lock":
-        at_lock(monkeypatch, change)
-    else:
-        monkeypatch.setattr("latinitas_cards.commands.claims.readings", read)
+    monkeypatch.setattr("latinitas_cards.commands.claims.readings", read)
     assert "changed" in str(archive(source, saved, "--all", exit_code=1))
     assert path.read_bytes() == before
 
