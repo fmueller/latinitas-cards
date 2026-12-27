@@ -286,11 +286,17 @@ has the form, you can add exactly these cards. The note, its other cards and the
    them. A card that cannot be added is listed with the reason. If the output does not mention new
    cards, the export has no additional card, for example because the form is still withheld.
 
-   **If you have studied or edited any managed note since the journal last recorded a capture**, run
-   `managed reconcile` with the new capture first. Otherwise the plan cannot check the cards of that
-   note, and `managed emit` refuses plans for the others too. Follow the
-   [managed handoff contract](destination-snapshots-and-file-transport.md#managed-csv-handoff-and-observation),
-   then put the updated `baseline.json` into `request.json` and plan.
+   Very long texts are shortened there; `plan.json` has them in full.
+
+   **If you have studied or edited anything in Anki since the journal last recorded a capture**,
+   [reconcile first](#after-studying-or-editing).
+
+   **The deck that `target_deck` names must exist in Anki**, also if your cards are in another deck.
+   The import would create a missing deck, and then no card could be confirmed. `managed plan` warns
+   you and `managed emit` refuses. Create the deck in Anki, or set `target_deck` in
+   `effective_profile`, and `deck` in `handoff.json`, to an existing deck. Then capture and plan
+   again. After creating a deck, [reconcile](#after-studying-or-editing) before you plan. A filtered
+   deck does not count.
 3. Run the printed `managed approve` command. Each `--operation` adds one card, so remove those you
    do not want. **Approving other changes never adds a card.** If the note's list of forms would
    still mark the new form as unreviewed, the output also names the operation that corrects it, if
@@ -325,26 +331,40 @@ has the form, you can add exactly these cards. The note, its other cards and the
 
 **If the result is `Not confirmed`, do not import the file again.** If you captured too early or
 the wrong copy, capture again and repeat `managed observe`. If you never imported the file, run
-`managed reconcile` with a fresh capture, then plan and approve again. If cards are missing, extra
-or different after the import, restore the backup from step 1, capture the restored collection
-and reconcile it before you plan again.
+`managed reconcile` with a fresh capture, then plan and approve again. Otherwise look at the cards:
+
+- **All approved cards are there, and you only studied or edited since the import.** Do not restore the
+  backup, because that deletes these reviews. [Reconcile](#after-studying-or-editing) with a new
+  capture. The next plan does not offer the cards again. The output says "All approved cards are
+  there" if the fields, tags, cards and earlier reviews fit, and says so if Personal Notes changed. If
+  you did not edit them, the import replaced them because a column was mapped to them. Copy your text
+  back from the backup, opened in a separate Anki profile, before you capture.
+- **Approved cards are missing, there are extra cards, or an earlier card is gone** that you did not
+  remove yourself. Restore the backup from step 1, capture the restored collection and reconcile it before you plan again. This deletes
+  every review and edit since step 1.
+- **A field has other text than you approved.** If you edited it, reconcile as in the first case. If the
+  import put it there, restore the backup.
 
 A plan does not offer a card if:
 
 - its form is withheld in the new export
+- the review stored in the note cannot be read, for example after an edit of its HTML, and the new
+  export does not contain an acceptance of the form
 - the note or its journal contains the rejection of an earlier form in the same place, and the new
   export does not contain an acceptance. Only decisions on the form itself count, not those on its
   segmentation or translation
 - the note has or would get the tag `latinitas::retired`, or one of its cards is recorded as retired
 - you keep one of the card's fields as your own, or its text is still in the note although the
-  card is switched off, which means that someone switched it off in Anki
+  card is switched off, which means that someone switched it off in Anki. If you emptied all three
+  fields, removed the card and reconciled, nothing shows that anymore, and the card is offered as new
 - the card is switched on but missing in Anki
 - the same proposal would take away another card of the note; switching cards off is unsupported
 
 A rejection counts even if a source change made it stale or a later update replaced the note's list
-of forms. The tool no longer knows it if you start a new journal after such an update, or if you
-delete the stored review from the note in Anki and then reconcile or approve an update of that note. Then the
-card is offered again if the new export contains it, and still needs your approval.
+of forms. The tool no longer knows it if you start a new journal after such an update. It also forgets a
+rejection that no emitted plan of the journal recorded, if you delete the stored review from the note in
+Anki, or change its decision, and then reconcile or replace the list of forms. Then the card is offered
+again if the new export contains it, and still needs your approval.
 
 Suspended cards do not matter: they block nothing and stay suspended. In the tested import, Anki
 put the new cards into the deck that holds the note's other cards, not into the deck named in the file.
@@ -359,6 +379,39 @@ Plans that could add a card have version 2. An earlier version of this tool refu
 for a new approval. Older plans and approvals keep working, but offer no new cards. A journal gets
 an additional `additions` entry only if you approved a card. For such a plan, `managed observe` of an
 earlier version ends with an error and never confirms the new cards; use this version to observe them.
+
+### After studying or editing
+
+The journal describes your collection at the last recorded capture. What happens if you plan without
+reconciling depends on what you did since:
+
+- **After any review**, also of another note type in another deck, `managed plan` stops, because Anki
+  changes its decks with every review. The same happens after you create or change a deck.
+- After you suspend, flag or remove a card of a managed note, `managed plan` names the notes whose new
+  cards it could not check.
+- After you edit only the text of a note, such as Personal Notes, planning and approving still work,
+  but `managed emit` may stop before it writes anything.
+- After you add notes of the managed note type, neither this journal nor `managed reconcile` accepts the
+  new set. Add the notes to `selection.json`, capture, and
+  [adopt](#explicit-ownership-review-and-adoption) the capture into a new journal. Pass the new file as
+  `--state` in every later command, also in the printed ones.
+
+In the other cases capture the collection and write `reconciliation.json` with `binding`, that capture as
+`snapshot`, `ownership` and `review`. `ownership` has the format of
+[`ownership.json`](#explicit-ownership-review-and-adoption) and must cover every tag, so add a tag of
+your own, and Anki's `leech`, to `keep_tags`. Then run:
+
+```bash
+uv run latinitas-cards managed reconcile reconciliation.json --state baseline.json
+```
+
+Put the updated `baseline.json` into `request.json` and plan. If an emitted plan is still open, observe
+it first, with the `plan_id` that the message names, unless `managed observe` already told you to reconcile. Reconciling closes the plan without a
+confirmation.
+
+**Reconciling accepts your edits of managed fields as the new starting point.** A later plan lists such
+a field as an ordinary change instead of a conflict. To keep your text, add the field to `keep_fields`,
+or do not approve that change.
 
 ## Executable sanitized walkthrough
 

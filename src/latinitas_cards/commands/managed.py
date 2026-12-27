@@ -15,11 +15,12 @@ from ..destination_state import (
     _object,
     adopt,
     load_state,
+    open_plan_advice,
     read_snapshot,
     review_reconciliation,
     save_state,
 )
-from ..managed_application import emit_updates, observe_updates
+from ..managed_application import emit_updates, missing_target_deck, observe_updates
 from ..managed_layouts import captured_backs
 from ..managed_plans import approve_plan, compose_plan
 from ..nominal_cards import NOMINAL_LAYOUT
@@ -115,6 +116,11 @@ def review_plan(request: InputPath) -> None:
                 f"To change the backs, finish this plan first, then replace all {count} in Anki by hand ({guide}).",
                 err=True,
             )
+        if (baseline := data.get("baseline")) is not None and (advice := open_plan_advice(baseline)):
+            typer.echo(f"Before you approve anything: {encode_unsafe_controls(advice)}.", err=True)
+        if (missing := missing_target_deck(snapshot, result["effective_profile"])) is not None:
+            notice = encode_unsafe_controls(missing, preserve_line_breaks=False)
+            typer.echo(f"Before you approve anything: {notice}.", err=True)
         _summarize(plan_summary(result))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         _error(exc)

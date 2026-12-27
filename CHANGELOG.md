@@ -52,6 +52,9 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - **Add missing cards to notes you already study**, such as the two PPP cards of a verb whose PPP you
   accepted later. `managed plan` lists each new card, and you approve each one. Existing cards keep their
   schedule and reviews. v0.5.0 refuses such plans. See `docs/managed-capture-and-adoption.md`.
+- `managed emit` refuses an update if the target deck does not exist in Anki, because its result could not be
+  confirmed. `managed plan` warns about it, and also says what to do if you studied since the journal's last
+  capture.
 - `setup --reconfigure --no-include-source-tag` removes a saved source-tag filter.
 - Commands that report stale deck, phrase or form-parsing decisions now count stale
   rejections separately; such rejections do not withhold cards. `preview` and `generate`

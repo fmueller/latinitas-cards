@@ -4,6 +4,7 @@ import csv
 import hashlib
 import io
 import json
+import re
 import shlex
 from collections.abc import Callable
 from copy import deepcopy
@@ -19,6 +20,7 @@ from withheld_analysis_test import APPROVE, decide, review_data, save
 from latinitas_cards.cards import render_cards
 from latinitas_cards.cli import app
 from latinitas_cards.destination_state import _digest, adopt, load_state, save_state, schema_contract
+from latinitas_cards.managed_application import missing_target_deck
 from latinitas_cards.managed_layouts import layout_version
 from latinitas_cards.managed_plans import approve_plan, compose_plan
 from latinitas_cards.nominal_cards import NOMINAL_LAYOUT
@@ -90,7 +92,8 @@ class Handoff:
         backup.write_bytes(b"synthetic")
         handoff = {
             **{"binding": self.binding, "snapshot": self.data, "plan": plan, "approval": approval},
-            **{"backup": str(backup), "recovery": "restore", "note_type": "Latinitas", "deck": "Latin"},
+            **{"backup": str(backup), "recovery": "restore", "note_type": "Latinitas"},
+            "deck": self.profile["target_deck"],
         }
         options = ("--state", str(self.journal), "--output", str(self.root / "updates.csv"))
         return self.run("emit", handoff, *options, ok=ok)
@@ -415,6 +418,21 @@ def test_a_rejection_outlives_the_text_that_stored_it(ducere: Handoff, rewritten
     assert all(op["supported"] for op in operations(ducere.plan()))
 
 
+def test_a_rejection_outlives_a_restored_backup(ducere: Handoff) -> None:
+    """An approved update wrote the rejection into the note, and then the learner went back to the older note."""
+    restored, cards = deepcopy(ducere.data), dict(ducere.proposed)
+    ducere.proposed.update({name: "" for name in cards if "PPP" in name})
+    review(ducere.proposed, *REJECTED)
+    plan = ducere.plan()
+    approval = json.loads(ducere.approve(plan, f"{ducere.identity}/field/Principal Parts").stdout)
+    ducere.emit(plan, approval)
+    ducere.observe(plan, ducere.imported(approval))
+    request = {"binding": ducere.binding, "snapshot": restored, "ownership": {ducere.identity: NO_OWNERS}}
+    ducere.run("reconcile", {**request, "review": "restored"}, "--state", str(ducere.journal))
+    ducere.proposed = cards
+    assert [op["reason"] for op in operations(ducere.plan())] == [REJECTION] * 2
+
+
 def test_a_kept_field_is_never_filled_by_an_addition(ducere: Handoff) -> None:
     ducere.adopt({**NO_OWNERS, "keep_fields": ["CompletionPPPEnabled"]})
     completion, recognition = operations(ducere.plan())
@@ -569,6 +587,194 @@ def test_note_types_without_a_lemma_or_forms_pass_every_step(tmp_path: Path, ver
     assert all(name in step.stderr for step in (handoff.planned, emitted, observed))
 
 
+def decks(*names: str, filtered: str = "") -> dict[str, Any]:
+    """Deck rows as capture stores them: levels joined by U+001F, and a filtered deck by its kind."""
+    rows = [{"id": 1700000000000 + index, "name": name, "kind": "0a020801"} for index, name in enumerate(names)]
+    return {"decks": [*rows, {"id": 5, "name": filtered, "kind": "1200"}] if filtered else rows, "deck_config": []}
+
+
+@pytest.mark.parametrize(
+    ("target", "existing"),
+    [
+        ("Latin::Latinitas", ["Latin", "Latin\x1fLatinitas"]),
+        ("latin :: LATINITAS", ["Latin", "Latin\x1fLatinitas"]),
+        ("STRASSE", ["Straße"]),
+        ("U\u0308bung", ["\u00dcbung"]),
+        ("Latin::::x", ["Latin\x1fblank\x1fx"]),
+        ("02024", ["2024"]),
+        ("007", ["007"]),
+        ("Latin:", ["Latin"]),
+        ("1700000000000", ["Other"]),
+    ],
+)
+def test_a_target_deck_is_found_as_anki_finds_it(ducere: Handoff, target: str, existing: list[str]) -> None:
+    ducere.data["deck_options"] = decks(*existing)
+    assert missing_target_deck(ducere.snapshot(), {"target_deck": target}) is None
+
+
+@pytest.mark.parametrize(
+    ("target", "evidence"),
+    [
+        ("Latin::Latinitas", decks("Latin", "Latinitas", "Latin\x1fLatinitas\x1fOld")),
+        ("Latin", decks("Default", filtered="Latin")),
+        ("7", decks("007")),
+    ],
+)
+def test_a_missing_target_deck_is_refused_before_anything_is_written(
+    ducere: Handoff, target: str, evidence: Any
+) -> None:
+    """The import would create the deck, and the changed deck evidence would leave every card unconfirmed."""
+    ducere.data["deck_options"] = evidence
+    ducere.profile = {**PROFILE, "target_deck": target}
+    ducere.adopt()
+    plan = ducere.plan()
+    expected = f'no normal deck named "{target}"'
+    assert expected in ducere.planned.stderr.partition("New cards:")[0]
+    approval = json.loads(ducere.approve(plan, *(op["id"] for op in operations(plan))).stdout)
+    before = ducere.journal.read_bytes()
+    output = ducere.emit(plan, approval, ok=False).output
+    assert expected in output and "set target_deck" in output and "wrote nothing" in output
+    assert ducere.journal.read_bytes() == before and not (ducere.root / "updates.csv").exists()
+
+
+def test_study_before_planning_names_the_step_that_helps(ducere: Handoff) -> None:
+    """A review of any card changes the deck rows; an edit of Personal Notes changes only the note."""
+    ducere.data["deck_options"] = {"bury": False}
+    request: dict[str, Any] = {"binding": ducere.binding, "snapshot": ducere.data}
+    request["baseline"] = load_state(ducere.journal)
+    request |= {"proposals": [], "effective_profile": PROFILE}
+    assert "Run managed reconcile with this capture" in ducere.run("plan", request, ok=False).output
+    elsewhere = {**ducere.data, "destination": "other"}
+    request |= {"binding": {**ducere.binding, "destination": "other"}, "snapshot": elsewhere}
+    output = ducere.run("plan", request, ok=False).output
+    assert "wrong destination" in output and "reconcile" not in output
+    assert "adopt this capture into a new journal" in output
+
+    ducere.adopt()
+    ducere.note["personal_digest"] = "edited"
+    plan = ducere.plan()
+    approval = json.loads(ducere.approve(plan, operations(plan)[0]["id"]).stdout)
+    assert "Run managed reconcile with this capture" in ducere.emit(plan, approval, ok=False).output
+
+
+def test_study_while_a_plan_is_open_asks_to_observe_it_first(ducere: Handoff) -> None:
+    plan = ducere.plan()
+    ducere.emit(plan, json.loads(ducere.approve(plan, operations(plan)[0]["id"]).stdout))
+    ducere.data["deck_options"] = {"bury": False}
+    request = {"binding": ducere.binding, "snapshot": ducere.data, "baseline": load_state(ducere.journal)}
+    output = ducere.run("plan", {**request, "proposals": [], "effective_profile": PROFILE}, ok=False).output
+    assert "An emitted plan is still open" in output and "observe the result" in output
+
+
+def test_a_forgotten_observation_or_confirmation_is_named(ducere: Handoff) -> None:
+    plan = ducere.plan()
+    approval = json.loads(ducere.approve(plan, *(op["id"] for op in operations(plan))).stdout)
+    ducere.emit(plan, approval)
+    after = ducere.imported(approval)
+    request = {"binding": ducere.binding, "snapshot": after, "plan_id": plan["plan_id"], "report": "imported"}
+    unconfirmed = ducere.run("observe", request, "--state", str(ducere.journal)).stderr
+    assert "repeat managed observe with --interval-confirmed" in unconfirmed
+    ducere.data = after
+    ducere.plan()
+    assert f"observe the result with plan_id {plan['plan_id']}." in ducere.planned.stderr
+
+
+def _study(after: dict[str, Any]) -> None:
+    rows(after)[-1].update(type=1, queue=1, reps=1)
+    after["notes"][0]["history"]["rows"].append({"id": "log-new", "cid": "new-8"})
+    after["deck_options"] = {"bury": False}
+
+
+# Whether the learner also studied, what else differs, and whether reconciling is the right advice.
+LATER: dict[str, tuple[bool, Callable[[dict[str, Any]], object], bool]] = {
+    "study": (True, lambda after: None, True),
+    "tag": (False, lambda after: after["notes"][0]["tags"].append("mine"), True),
+    "personal-notes": (False, lambda after: after["notes"][0].update(personal_digest="edited"), True),
+    "study-and-missing-card": (True, lambda after: rows(after).pop(), False),
+    "study-and-extra-card": (True, UNEXPECTED["extra"], False),
+    "study-and-lost-earlier-card": (True, lambda after: rows(after).pop(0), False),
+    "lost-review": (False, lambda after: after["notes"][0]["history"]["rows"].clear(), False),
+    "wrong-field": (False, lambda after: after["notes"][0]["fields"].update(Meaning="from another column"), False),
+    "lost-tag": (False, lambda after: after["notes"][0].update(tags=[]), False),
+}
+
+
+@pytest.mark.parametrize("change", LATER)
+def test_only_a_complete_import_with_later_work_is_kept(ducere: Handoff, change: str) -> None:
+    ducere.note["tags"] = ["own"]
+    ducere.adopt({**NO_OWNERS, "keep_tags": ["own"]})
+    plan = ducere.plan()
+    approval = json.loads(ducere.approve(plan, *(op["id"] for op in operations(plan))).stdout)
+    ducere.emit(plan, approval)
+    after = ducere.imported(approval)
+    studied, alter, kept = LATER[change]
+    if studied:
+        _study(after)
+    alter(after)
+    stderr = ducere.observe(plan, after).stderr
+    assert "Not confirmed: 2 new cards." in stderr
+    assert ("Do not restore a backup" in stderr) is kept
+    assert ("Personal Notes also changed: dūcere." in stderr) is (change == "personal-notes")
+    if kept:
+        owners = {ducere.identity: {**NO_OWNERS, "keep_tags": after["notes"][0]["tags"]}}
+        request = {"binding": ducere.binding, "snapshot": after, "ownership": owners, "review": "studied"}
+        ducere.run("reconcile", request, "--state", str(ducere.journal))
+        ducere.data = after
+        assert operations(ducere.plan()) == []
+
+
+@pytest.mark.parametrize(
+    "opening",
+    [
+        '<span class="principal-part-review" hidden="">',
+        "<SPAN HIDDEN CLASS='principal-part-review'>",
+        '<span hidden="hidden" style="color: red" class="x principal-part-review">',
+    ],
+)
+def test_a_rejection_is_read_however_the_editor_writes_its_markup(ducere: Handoff, opening: str) -> None:
+    fields = ducere.note["fields"]
+    fields["Principal Parts"] += f" {card_text('part_review_required', 'de')}"
+    review(fields, *REJECTED)
+    text = fields["Principal Parts"].replace('<span hidden class="principal-part-review">', opening)
+    text = text.replace(": ", ":&nbsp;")
+    fields["Principal Parts"] = text.replace("</span>", "</SPAN>") if opening.startswith("<SPAN") else text
+    ducere.adopt()
+    assert [op["reason"] for op in operations(ducere.plan())] == [REJECTION] * 2
+
+
+REVIEW = '<span hidden class="principal-part-review">'
+UNREADABLE = "a review stored for this note cannot be read; accept the current form to get this card"
+
+
+@pytest.mark.parametrize(
+    ("damage", "reason"),
+    [
+        (lambda text: text.replace(REVIEW, f"<span hidden>lost end tag{REVIEW}"), REJECTION),
+        (lambda text: text.replace(REVIEW, f'{REVIEW}{{"roles": []}}</span>{REVIEW}'), REJECTION),
+        # The generator writes a control character of the source so, which JSON does not know.
+        (lambda text: text.replace("ductum", r"ductum\x93"), REJECTION),
+        (lambda text: f"<!-- {text}", UNREADABLE),
+        (lambda text: text.replace('{"roles"', "[" * 200_000), UNREADABLE),
+        (lambda text: text.replace("{", "", 1), UNREADABLE),
+        (lambda text: re.sub(r'"role": ("[^"]+")', r'"role": [\1]', text), UNREADABLE),
+    ],
+)
+def test_a_damaged_review_never_hides_a_rejection(ducere: Handoff, damage: Callable[[str], str], reason: str) -> None:
+    review(ducere.note["fields"], *REJECTED)
+    ducere.note["fields"]["Principal Parts"] = damage(ducere.note["fields"]["Principal Parts"])
+    ducere.adopt()
+    assert [op["reason"] for op in operations(ducere.plan())] == [reason] * 2
+
+
+def test_long_texts_are_shortened_but_not_the_command(ducere: Handoff) -> None:
+    ducere.proposed.update(CompletionPPPPrompt="p" * 200_000, CompletionPPPAnswer="a" * 200_000)
+    plan = ducere.plan()
+    assert len(ducere.planned.stderr) < 6_000
+    assert ducere.planned.stderr.count("shortened from 200000 characters") == 2
+    assert all(f"--operation {op['id']} " in ducere.planned.stderr for op in operations(plan))
+    assert operations(plan)[0]["values"]["CompletionPPPPrompt"] == "p" * 200_000
+
+
 def test_import_advice_needs_a_safely_recorded_emission(ducere: Handoff, monkeypatch: pytest.MonkeyPatch) -> None:
     plan = ducere.plan()
     approval = json.loads(ducere.approve(plan, operations(plan)[0]["id"]).stdout)
@@ -594,6 +800,8 @@ def test_an_existing_output_file_is_reported_and_kept(ducere: Handoff) -> None:
     result = ducere.emit(plan, approval, ok=False)
     assert "was not written safely" in result.stderr and "another --output name" in result.stderr
     assert output.read_text() == "earlier file"
+    error = json.loads(result.stdout)["emission"]["error"]
+    assert error == f"File exists: {output}" and ".updates.csv." not in result.output
 
 
 def test_generated_notes_offer_the_marker_update_and_never_a_rejected_card(tmp_path: Path) -> None:

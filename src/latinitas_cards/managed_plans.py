@@ -14,6 +14,7 @@ from .card_additions import addition_operation, known_rejections, note_refusal, 
 from .card_lifecycle import plan_card_lifecycle
 from .destination_reconciliation import ORIGINS, reconcile_note
 from .destination_state import (
+    RECONCILE_FIRST,
     RETIRED_TAG,
     DestinationSnapshot,
     ReconciliationRequired,
@@ -26,6 +27,7 @@ from .destination_state import (
     _strings,
     _text,
     approved_slots,
+    open_plan_advice,
     presentation_difference,
     require_content_only_card_set,
     slot_fields,
@@ -73,12 +75,20 @@ def compose_plan(
     data = snapshot.payload
     layout = layout_version(data["schema"]["version"])
     baseline = _state(state) if state is not None else None
-    if baseline is not None and (
-        baseline["binding"] != _binding(data) or baseline["deck_options"] != data["deck_options"]
-    ):
+    if baseline is not None and baseline["binding"] != _binding(data):
         raise ReconciliationRequired(
-            "wrong destination or changed deck options"
-            + presentation_difference(baseline["binding"], "journal", _binding(data))
+            "wrong destination"
+            + (
+                presentation_difference(baseline["binding"], "journal", _binding(data))
+                or ": the journal belongs to another collection, profile, note type or set of notes. "
+                "Use the journal and selection of this collection. If you added notes to Anki since, "
+                "adopt this capture into a new journal and pass that one as --state from then on"
+            )
+        )
+    if baseline is not None and baseline["deck_options"] != data["deck_options"]:
+        raise ReconciliationRequired(
+            "the decks or their options are not as the journal last recorded them. Every review changes them, "
+            "also one of another note type. " + (open_plan_advice(baseline) or RECONCILE_FIRST)
         )
     notes = {note["identity"]: note for note in data["notes"]}
     members = {member[0]: member for member in data["managed_set"]["members"]}
@@ -419,14 +429,9 @@ def verify_approval(plan: object, approval: object, snapshot: DestinationSnapsho
     ):
         advice = ""
         if data["version"] == 2:
-            unfinished = baseline is not None and any(
-                saved["status"] not in ("complete", "abandoned") for saved in baseline["plans"].values()
-            )
             advice = ". The collection or the journal changed since the plan. This command wrote nothing. " + (
-                "An emitted plan is still open: do not import its file twice. Capture again and observe the result, "
-                "or reconcile if you never imported the file"
-                if unfinished
-                else "Capture again, plan again and approve the new plan"
+                (baseline is not None and open_plan_advice(baseline))
+                or "Capture again, plan again and approve the new plan"
             )
         raise ReconciliationRequired(
             "stale snapshot/baseline; replan and renew approval"

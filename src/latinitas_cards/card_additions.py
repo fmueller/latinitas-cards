@@ -9,19 +9,22 @@ import json
 import re
 import shlex
 from collections.abc import Collection, Mapping, Sequence
+from functools import lru_cache
+from html.parser import HTMLParser
 from typing import Any
 
 from .cards import GUARD_VALUE, CardSlot
-from .destination_state import RETIRED_TAG, slot_binding, slot_fields
+from .destination_state import RETIRED_TAG, only_later_work_differs, open_plan_advice, slot_binding, slot_fields
 from .html_text import generated_html_to_text
 from .managed_layouts import layout_fields
 from .profile_setup import encode_unsafe_controls
 from .terminology import card_text
 
 GUIDE = "docs/managed-capture-and-adoption.md#adding-cards-for-disabled-slots"
-# A browser engine, such as the one of Anki's editor, may write the attribute as hidden="".
-_REVIEW = re.compile(r'<span hidden(?:="")? class="principal-part-review">(.*?)</span>', re.DOTALL)
-_HIDDEN = re.compile(r"<span hidden.*?</span>", re.DOTALL)
+_SHOWN = 500
+_REVIEW_CLASS = "principal-part-review"
+# The generator writes a control character of the source as \xNN, which is no JSON escape.
+_JSON_ESCAPE = re.compile(r"\\(?:x([0-9a-f]{2})|.)", re.DOTALL)
 # Anki creates no card for a front of only such markup, and one of only &nbsp; would be blank.
 _BLANK = re.compile(r"(?:\s|&nbsp;|</?(?:br|div)\s*/?>)*", re.IGNORECASE)
 
@@ -31,15 +34,76 @@ def forms_field(fields: Mapping[str, str]) -> str | None:
     return next((name for name in ("Principal Parts", "Dictionary Form") if name in fields), None)
 
 
-def _reviewed_role(fields: Mapping[str, str], role: str) -> dict[str, Any] | None:
-    """The review data that the generator stored in the note for one form, if it can be read."""
+class _FieldParser(HTMLParser):
+    """Split a stored field into the visible markup and the hidden review data of the generator.
+
+    Anki's editor can rewrite a tag, so attribute order, quoting and case say nothing.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.visible: list[str] = []
+        self.reviews: list[list[str]] = []
+        self._depth = 0  # Open spans, counted from the outermost hidden one.
+        self._review_depth = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        review = tag == "span" and _REVIEW_CLASS in (values.get("class") or "").split()
+        if not self._depth and not review and not (tag == "span" and "hidden" in values):
+            self.visible.append(self.get_starttag_text() or "")
+            return
+        self._depth += tag == "span"
+        if review:
+            self.reviews.append([])
+            self._review_depth = self._depth
+
+    def handle_endtag(self, tag: str) -> None:
+        if not self._depth:
+            self.visible.append(f"</{tag}>")
+            return
+        self._depth -= tag == "span"
+        if self._depth < self._review_depth:
+            self._review_depth = 0
+
+    def handle_data(self, data: str) -> None:
+        if not self._depth:
+            self.visible.append(html.escape(data, quote=False))
+        elif self._review_depth:
+            self.reviews[-1].append(data)
+
+
+@lru_cache(maxsize=64)
+def _split_field(markup: str) -> tuple[str, tuple[str, ...]]:
+    parser = _FieldParser()
+    parser.feed(markup)
+    parser.close()
+    return "".join(parser.visible), tuple("".join(parts) for parts in parser.reviews)
+
+
+def _stored_review(fields: Mapping[str, str]) -> tuple[list[dict[str, Any]], bool]:
+    """The form decisions that the generator stored in the note, and whether none of them is unreadable."""
     name = forms_field(fields)
-    match = _REVIEW.search(fields[name]) if name else None
-    try:
-        roles = json.loads(html.unescape(match[1]))["roles"] if match else []
-        return next((dict(entry) for entry in roles if entry["role"] == role), None)
-    except (ValueError, KeyError, TypeError):
-        return None
+    markup = fields[name] if name else ""
+    roles: list[dict[str, Any]] = []
+    readable = 0
+    for review in _split_field(markup)[1]:
+        text = _JSON_ESCAPE.sub(lambda match: f"\\u00{match[1]}" if match[1] else match[0], review)
+        try:
+            # The editor can turn a space into &nbsp;, which JSON does not accept between values.
+            entries = [dict(entry) for entry in json.loads(text.replace("\xa0", " "))["roles"]]
+            if not all(isinstance(entry["role"], str) for entry in entries):
+                continue
+        except (ValueError, KeyError, TypeError, RecursionError):
+            continue
+        roles += entries
+        readable += 1
+    # A comment or a broken tag can hide a review from the parser.
+    return roles, readable == markup.count(_REVIEW_CLASS)
+
+
+def _reviewed_role(fields: Mapping[str, str], role: str) -> dict[str, Any] | None:
+    return next((entry for entry in _stored_review(fields)[0] if entry["role"] == role), None)
 
 
 def _label_decided(reviewed: Mapping[str, Any] | None, status: str) -> bool:
@@ -55,28 +119,34 @@ def _label_decided(reviewed: Mapping[str, Any] | None, status: str) -> bool:
     )
 
 
-def known_rejections(baseline: Mapping[str, Any], identity: str, destination: Mapping[str, str]) -> frozenset[str]:
-    """Roles of which the note or its journal ever stored a rejected form.
+def known_rejections(baseline: Mapping[str, Any], identity: str, destination: Mapping[str, str]) -> dict[str, str]:
+    """Why each role needs an accepted form: the note or its journal stored a rejection, or an unreadable review.
 
     A new list of forms replaces the stored review, so the note alone forgets a rejection. The journal keeps
-    the note as it was before each emitted plan.
+    the note as it was before each emitted plan, and as the plan wanted it.
     """
     texts = [destination, baseline["anchors"][identity]["fields"]]
     texts += [
-        plan["operations"][identity]["before"]["fields"]
+        plan["operations"][identity][side]["fields"]
         for plan in baseline["plans"].values()
         if identity in plan["operations"]
+        for side in ("before", "target")
     ]
-    roles = {slot.role for slot in layout_fields(destination).slots}
-    return frozenset(
-        role for fields in texts for role in roles if _label_decided(_reviewed_role(fields, role), "withheld")
-    )
+    reviews = [_stored_review(fields) for fields in texts]
+    reasons: dict[str, str] = {}
+    if not all(readable for _, readable in reviews):
+        unreadable = "a review stored for this note cannot be read; accept the current form to get this card"
+        reasons = {slot.role: unreadable for slot in layout_fields(destination).slots}
+    rejected = "an earlier review rejected a form in this place; accept the current form to get this card"
+    return reasons | {
+        entry["role"]: rejected for roles, _ in reviews for entry in roles if _label_decided(entry, "withheld")
+    }
 
 
 def shows_review_marker(fields: Mapping[str, str], role: str) -> bool:
     """Whether the visible list of forms still marks this one as withheld."""
     name = forms_field(fields)
-    visible = _HIDDEN.sub("", fields[name]) if name else ""
+    visible = _split_field(fields[name])[0] if name else ""
     markers = [card_text(key, tag) for key in ("part_review_required", "part_unresolved") for tag in ("de", "en")]
     if not any(marker in visible for marker in markers):
         return False
@@ -111,7 +181,7 @@ def slot_refusal(
     proposed: Mapping[str, str],
     resolved: Mapping[str, str],
     conflicts: Sequence[str],
-    rejections: Collection[str],
+    rejections: Mapping[str, str],
 ) -> str | None:
     """Why this one slot is not offered although the proposal enables it."""
     names = slot_fields(slot)
@@ -126,7 +196,7 @@ def slot_refusal(
     if reviewed is not None and reviewed.get("status") == "withheld":
         return "the review of the proposed note withholds this form"
     if slot.role in rejections and not _label_decided(reviewed, "accepted"):
-        return "an earlier review rejected a form in this place; accept the current form to get this card"
+        return rejections[slot.role]
     return None
 
 
@@ -168,12 +238,15 @@ def review_marker(fields: Mapping[str, str], slot: CardSlot, operations: Sequenc
 
 def _plain(markup: str) -> str:
     text = " / ".join(line for line in generated_html_to_text(markup).split("\n") if line.strip())
-    return encode_unsafe_controls(text, preserve_line_breaks=False)
+    text = encode_unsafe_controls(text, preserve_line_breaks=False)
+    if len(text) <= _SHOWN:
+        return text
+    return f"{text[:_SHOWN]}… [shortened from {len(text)} characters; the plan file has the full text]"
 
 
 def _answer(markup: str) -> str:
     """The tested answer; its explanation starts with a section, which is all that some cards have."""
-    return _plain(markup.partition("<section")[0]) or _plain(_HIDDEN.sub("", markup))
+    return _plain(markup.partition("<section")[0]) or _plain(_split_field(markup)[0])
 
 
 def _label(fields: Mapping[str, str]) -> str:
@@ -210,9 +283,9 @@ def _unchecked(plan: Mapping[str, Any]) -> list[str]:
     return [
         "New cards that this plan could not check:",
         *lines,
-        "Before you approve anything: if an earlier plan is open, observe it, or reconcile it if you never imported",
-        "its file. If you have studied or edited since the last recorded capture, run managed reconcile with this one.",
-        f"For any other reason, correct the request. Then plan again ({GUIDE}).",
+        "Before you approve anything: if no emitted plan is open and you have studied or edited since the last",
+        "recorded capture, run managed reconcile with this one. For any other reason, correct the request.",
+        f"Then plan again ({GUIDE}).",
     ]
 
 
@@ -308,9 +381,9 @@ def emission_summary(plan: Mapping[str, Any], emission: Mapping[str, Any]) -> li
 def observation_summary(state: Mapping[str, Any], plan_id: str) -> list[str]:
     """Report the approved cards of each note as confirmed or not; one note is confirmed only as a whole."""
     plan = state["plans"][plan_id]
-    unresolved = {i: op["target"] for i, op in plan["operations"].items() if op["status"] == "unresolved"}
+    unresolved = {i: op for i, op in plan["operations"].items() if op["status"] == "unresolved"}
     confirmed_cards = _cards({i: op["target"] for i, op in plan["operations"].items() if op["status"] == "confirmed"})
-    unresolved_cards = _cards(unresolved)
+    unresolved_cards = _cards({i: op["target"] for i, op in unresolved.items()})
     if not confirmed_cards and not unresolved_cards:
         return []
     lines: list[str] = []
@@ -321,7 +394,7 @@ def observation_summary(state: Mapping[str, Any], plan_id: str) -> list[str]:
             "The existing cards of these notes are still there, with the same schedule and reviews.",
         ]
     if not unresolved:
-        if any(other["status"] not in ("complete", "abandoned") for other in state["plans"].values()):
+        if open_plan_advice(state):
             return [
                 *lines,
                 "Another plan is still open. Do not review, edit or sync before you have observed or reconciled it.",
@@ -335,8 +408,29 @@ def observation_summary(state: Mapping[str, Any], plan_id: str) -> list[str]:
         ]
     else:
         lines.append("Not confirmed: other changes of this plan.")
+    warning = "Do not review, edit or sync yet"
+    if all(only_later_work_differs(state, identity, op) for identity, op in unresolved.items()):
+        seen = [(op["before"], op["observations"][-1]) for op in unresolved.values()]
+        lines.append("All approved cards are there, and no earlier card or review of these notes is missing.")
+        if not all(last["interval_confirmed"] for _, last in seen):
+            lines.append("If nothing else changed since the import, repeat managed observe with --interval-confirmed.")
+        lines += [
+            "Do not restore a backup: that deletes later reviews. If you only studied or edited since the import,",
+            "run managed reconcile with a new capture instead.",
+        ]
+        personal = [
+            _label(last["actual"]["fields"])
+            for before, last in seen
+            if before["personal_digest"] != last["actual"]["personal_digest"]
+        ]
+        if personal:
+            lines += [
+                f"Personal Notes also changed: {', '.join(personal)}. If you did not edit them, the import replaced",
+                "them. Copy them from the backup, opened in a separate Anki profile, before you capture.",
+            ]
+            warning = "Apart from that, do not review, edit or sync yet"
     return [
         *lines,
-        "Do not review, edit or sync yet, and do not import the CSV file again.",
+        f"{warning}, and do not import the CSV file again.",
         f"Capture a new backup and follow {GUIDE}.",
     ]

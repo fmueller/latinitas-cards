@@ -438,7 +438,9 @@ def test_replaced_backs_make_earlier_evidence_stale_and_say_what_to_do() -> None
             verify_approval(broken, approval, after, state)
     # Another collection is not explained as a changed back.
     elsewhere = after.payload | {"destination": "other"}
-    with pytest.raises(ReconciliationRequired, match="wrong destination or changed deck options$"):
+    with pytest.raises(
+        ReconciliationRequired, match="wrong destination.*Use the journal and selection of this collection"
+    ):
         compose_plan(DestinationSnapshot(json.dumps(elsewhere)), state, [proposal], {})
 
 

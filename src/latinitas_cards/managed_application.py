@@ -2,7 +2,10 @@
 
 import hashlib
 import os
+import re
 import tempfile
+import unicodedata
+from collections.abc import Mapping
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -19,6 +22,36 @@ from .destination_state import (
 from .managed_plans import verify_approval
 from .nominal_cards import NOMINAL_LAYOUT
 from .preview_export import serialize_anki_csv
+
+
+def _deck_key(name: str) -> str:
+    """The stored form of a deck name, compared as Anki does: by level, without case, outer spaces and colons."""
+    levels = (re.sub(r"^[\s:]+|[\s:]+$", "", unicodedata.normalize("NFC", level)) for level in name.split("::"))
+    return "\x1f".join(level or "blank" for level in levels).casefold()
+
+
+def missing_target_deck(snapshot: DestinationSnapshot, profile: Mapping[str, Any]) -> str | None:
+    """Explain that the captured collection lacks the target deck; None if it has it or shows no decks.
+
+    An import creates a missing deck. That changes the deck evidence, so no result could be confirmed.
+    """
+    evidence, name = snapshot.payload["deck_options"], profile.get("target_deck")
+    rows = evidence.get("decks") if isinstance(evidence, dict) else None
+    if not isinstance(rows, list) or not isinstance(name, str):
+        return None
+    # The stored kind is a protobuf choice whose first byte names it: 0x12 is a filtered deck.
+    normal = [row for row in rows if isinstance(row, dict) and not str(row.get("kind", "")).startswith("12")]
+    known = {str(row.get("name")).casefold() for row in normal} | {str(row.get("id")) for row in normal}
+    # Anki also reads a whole number as a deck ID, without leading zeros.
+    number = int(name) if re.fullmatch(r"[+-]?[0-9]{1,30}", name) else None
+    if _deck_key(name) in known or (number is not None and abs(number) < 2**63 and str(number) in known):
+        return None
+    return (
+        f'Anki has no normal deck named "{name}" in this capture. The import would create it, and then no result '
+        "could be confirmed. Create this deck in Anki, or set target_deck in effective_profile, and deck in "
+        "handoff.json, to an existing deck that is not a filtered deck. Then capture and plan again. After creating "
+        "a deck, run managed reconcile with the new capture before you plan"
+    )
 
 
 def application_report(state: dict[str, Any], plan_id: str) -> dict[str, Any]:
@@ -82,6 +115,8 @@ def emit_updates(
             raise ReconciliationRequired("the approved effective profile has no nominal settings")
     if settings.get("generated_note_type") != note_type or profile.get("target_deck") != deck:
         raise ReconciliationRequired("import mapping differs from approved effective profile; renew approval")
+    if (missing := missing_target_deck(snapshot, profile)) is not None:
+        raise ReconciliationRequired(f"{missing}. This command wrote nothing")
     _text(recovery)
     if output.resolve() in (state_path.resolve(), backup_path.resolve()):
         raise ReconciliationRequired("output must not overwrite baseline or backup")
@@ -173,7 +208,7 @@ def emit_updates(
             os.link(name, output)
             pending["emission"]["status"] = "emitted"
         except OSError as exc:
-            pending["emission"].update(status="failed", error=str(exc))
+            pending["emission"].update(status="failed", error=f"{exc.strerror or exc}: {output}")
         try:
             save_state(state_path, journal)
         except OSError:

@@ -98,3 +98,26 @@ evidence and permission requirements.
   The full suite did not run locally; it is left to CI, as the maintainer's loop asks.
 - Not done here: `phrases plan` prints no summary of new cards, only its JSON.
 - 2026-12-27T04:36:12Z: verification pass
+
+### Follow-up after the independent check
+
+- `managed emit` refuses, and `managed plan` warns, if the target deck is missing in the
+  capture. Anki would create it, and the changed deck rows would leave every result
+  unconfirmed. Names match as in Anki 26.9.3. This also applies to updates without new
+  cards. Creating the deck or naming an existing one leads to a confirmed import.
+- After study or edits, `plan` and `emit` name the step that helps, with the ID of a plan
+  that is still open. `observe` says not to restore a backup only if exactly the approved
+  cards were added and no earlier card, review, managed field or tag of these notes is
+  lost. It names notes whose Personal Notes changed.
+- Stored reviews are read with an HTML parser. If one cannot be read, the card needs an
+  accepted form. A rejection that an emitted plan wrote also survives a restored backup.
+- Card texts in the terminal are shortened to 500 characters; the approval command and
+  the plan are complete. A failed emission names the learner's file, also in the
+  journal's `emission.error`. No stored format changed.
+- Risk tier high: general, data-integrity and claims reviews, one adversarial check of
+  the outcome, then scoped checks of the fixes. All confirmed findings are fixed.
+  A review whose class name was removed or respelled by hand in the HTML is still not
+  recognized.
+- Tests on the final follow-up code: the same 23 test files, ruff, mypy, the native
+  script and learner scenarios with Anki 26.9.3 (import API only). The changed test files
+  also passed with GitHub-like colours. The full suite is left to CI.

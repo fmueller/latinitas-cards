@@ -27,6 +27,10 @@ from .notes import AUTHORITATIVE_NOTE_FIELDS, NOTE_SCHEMA_VERSION
 
 MANAGED_FIELDS = tuple(field.name for field in AUTHORITATIVE_NOTE_FIELDS if field.ownership == "managed")
 RETIRED_TAG = "latinitas::retired"
+RECONCILE_FIRST = (
+    "Run managed reconcile with this capture, then plan and approve again with the updated journal "
+    "(docs/managed-capture-and-adoption.md#after-studying-or-editing)"
+)
 # Native columns that are all 0 for a card that was never studied, suspended, moved or flagged.
 _NEW_CARD_COLUMNS = ("type", "queue", "ivl", "factor", "reps", "lapses", "left", "odue", "odid", "flags")
 
@@ -557,6 +561,19 @@ def _state(value: object) -> dict[str, Any]:
     return state
 
 
+def open_plan_advice(state: Mapping[str, Any]) -> str | None:
+    """What to do first while the result of an emitted plan is unknown; None if there is no such plan."""
+    plan_id = next(
+        (key for key, plan in state["plans"].items() if plan["status"] not in ("complete", "abandoned")), None
+    )
+    if plan_id is None:
+        return None
+    return (
+        "An emitted plan is still open: do not import its file twice. Capture again and observe the result with "
+        f"plan_id {plan_id}. Reconcile instead if you never imported the file, or if managed observe told you to"
+    )
+
+
 def _reference(value: object) -> None:
     reference = _object(value)
     for name in ("snapshot_id", "fingerprint", "artifact_sha256"):
@@ -624,8 +641,12 @@ def begin_observation(
                 or any(actual[key] != anchor[key] for key in ("source", "guid", "local_id", "note_type_id"))
                 or _preservation(actual) != _preservation(anchor)
             ):
-                raise ReconciliationRequired("inconsistent anchors; reacquire/reconcile before replanning")
-    if any(plan["status"] not in ("complete", "abandoned") for plan in result["plans"].values()):
+                raise ReconciliationRequired(
+                    "the journal is inconsistent with this capture: a managed note was changed or removed in Anki "
+                    "since the journal last recorded one, for example by an edit of Personal Notes. "
+                    f"No file was written. {RECONCILE_FIRST}"
+                )
+    if open_plan_advice(result) is not None:
         raise ReconciliationRequired("pending effects require observation/reconciliation, never blind replay")
     if plan_id in result["plans"]:
         raise ReconciliationRequired("plan already recorded")
@@ -694,6 +715,46 @@ def begin_observation(
     return result
 
 
+def _card_owners(state: Mapping[str, Any]) -> dict[str, str]:
+    """The note of each card that the journal knows."""
+    return {
+        row["id"]: identity
+        for identity, anchor in state["anchors"].items()
+        for row in (anchor.get("cards") or {}).get("rows", [])
+    }
+
+
+def only_later_work_differs(state: Mapping[str, Any], identity: str, operation: Mapping[str, Any]) -> bool:
+    """Whether the last capture shows the complete approved result, apart from what study and edits change.
+
+    Then reconciling keeps everything, while restoring a backup would delete the later work. A changed
+    managed field does not count, because a wrong import can cause it too.
+    """
+    actual, target = operation["observations"][-1]["actual"], operation["target"]
+    if actual is None:
+        return False
+    old, new = _preservation(operation["before"]), _preservation(actual)
+    if old is None or new is None:
+        return False
+    names = ("semantic_key", "template_name", "ordinal")
+    before, after = (
+        {row["id"]: _encoded({name: row.get(name) for name in names}) for row in note["cards"]["rows"]}
+        for note in (old, new)
+    )
+    added = {card_id: slot for card_id, slot in after.items() if card_id not in before}
+    logs = {row["id"]: row for row in new["history"]["rows"]}
+    owners = _card_owners(state)
+    return (
+        all(old[name] == new[name] for name in ("source", "note_type_id", "guid", "local_id"))
+        and actual["fields"] == target["fields"]
+        and set(target["tags"]) <= set(actual["tags"])
+        and all(after.get(card_id) == slot for card_id, slot in before.items())
+        and sorted(added.values()) == sorted(map(_encoded, target.get("additions", [])))
+        and all(owners.get(card_id, identity) == identity for card_id in added)
+        and all(logs.get(row["id"]) == row for row in old["history"]["rows"])
+    )
+
+
 def _only_approved_cards_added(
     actual: dict[str, Any], before: dict[str, Any], additions: list[dict[str, Any]], owners: Mapping[str, str]
 ) -> bool:
@@ -749,11 +810,7 @@ def observe(
             )
         notes = {note["identity"]: note for note in observed_data["notes"]}
     advanced = False
-    owners = {
-        row["id"]: identity
-        for identity, anchor in result["anchors"].items()
-        for row in (anchor.get("cards") or {}).get("rows", [])
-    }
+    owners = _card_owners(result)
     for identity, operation in plan["operations"].items():
         actual = notes.get(identity)
         target = operation["target"]
