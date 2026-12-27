@@ -17,13 +17,12 @@ from skip_report_test import GUID, NOMINAL, package
 from typer.testing import CliRunner
 from verb_parsing_test import cards, cli, label, profile, record, write_deck
 
-from latinitas_cards.claim_archive import readings
 from latinitas_cards.claim_review import claim_fingerprints
 from latinitas_cards.claim_sidecar import BoundClaim, load_sidecar, record_batch
 from latinitas_cards.cli import app
 from latinitas_cards.preview_export import PrincipalPartExportResult
 from latinitas_cards.profile import DeckProfile
-from latinitas_cards.review_adapters import ReviewState
+from latinitas_cards.review_adapters import ReviewState, readings
 from latinitas_cards.review_sheet import SheetImport, SheetNote, import_sheet, sheet_bytes
 
 CONTRACT = Path(__file__).resolve().parents[2] / "docs/examples/v0.5.1-contracts"

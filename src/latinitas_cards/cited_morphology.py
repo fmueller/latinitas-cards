@@ -10,7 +10,6 @@ import hashlib
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping
-from contextlib import suppress
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -21,6 +20,9 @@ from .principal_parts import ParsedPrincipalParts, PrincipalPartValue
 
 ANALYZER = "cited-morphology/v1"
 VERB_TABLE = Path(__file__).parent / "references" / "lewis-short-verbs.tsv"
+# scripts/build-verb-table.py writes this line. It shows damage only and is not evidence: a changed table makes
+# the suggestions stale whose own entry has changed.
+VERB_TABLE_SHA256 = "fbcea816ed6baa7e5c55cebe105b157874da25a3b0388c630bd9535fa5a985d7"
 VERB_COLUMNS = ("entry", "headword", "part_of_speech")
 #: What every entry of the table prints as its inflection.
 INFLECTION = "āvi, ātum, 1"
@@ -89,6 +91,16 @@ type ReasonCode = Literal[
 class ReferenceUnavailable(RuntimeError):
     """A bundled reference is missing or damaged, which says nothing about a verb."""
 
+    def __init__(self, reference: str) -> None:
+        super().__init__(f"the bundled {reference} is missing or damaged")
+
+    @property
+    def advice(self) -> str:
+        return (
+            f"Suggestions cannot be checked, because {self}. Archive nothing until you have reinstalled the package: "
+            "your decisions on suggestions then count again."
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class Reason:
@@ -117,6 +129,8 @@ class CitedMorphology:
     kept: Suggestions = field(default_factory=dict)
     # What a text about this verb can call it, in basic spelling: its forms, and its stem with more letters.
     names: frozenset[str] = frozenset()
+    # Set if a damaged reference may hide suggestions of this verb, so that decisions on them look stale.
+    unavailable: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,22 +212,25 @@ def basic_spelling(text: str) -> str:
 @lru_cache(maxsize=2)
 def read_verb_table(path: Path) -> VerbTable:
     """The verbs of the bundled table by basic spelling, with the source that its header names."""
+    try:
+        content = path.read_bytes()
+    except OSError as error:
+        raise ReferenceUnavailable("verb table") from error
+    if hashlib.sha256(content).hexdigest() != VERB_TABLE_SHA256:
+        raise ReferenceUnavailable("verb table")
     header: dict[str, str] = {}
     rows: list[VerbEntry] = []
-    try:
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if line.startswith("#"):
-                key, _, value = line.removeprefix("#").partition(":")
-                header.setdefault(key.strip(), value.strip())
-            elif tuple(cells := line.split("\t")) != VERB_COLUMNS:
-                rows.append(VerbEntry(*cells))
-        return VerbTable(
-            f"{header['Source']}#",
-            f"1879; Perseus Digital Library; sha256:{header['Source SHA-256']}",
-            {basic_spelling(row.headword): row for row in rows},
-        )
-    except (OSError, UnicodeDecodeError, KeyError, TypeError) as error:
-        raise ReferenceUnavailable("the bundled verb table is missing or damaged") from error
+    for line in content.decode("utf-8").splitlines():
+        if line.startswith("#"):
+            key, _, value = line.removeprefix("#").partition(":")
+            header.setdefault(key.strip(), value.strip())
+        elif tuple(cells := line.split("\t")) != VERB_COLUMNS:
+            rows.append(VerbEntry(*cells))
+    return VerbTable(
+        f"{header['Source']}#",
+        f"1879; Perseus Digital Library; sha256:{header['Source SHA-256']}",
+        {basic_spelling(row.headword): row for row in rows},
+    )
 
 
 @lru_cache(maxsize=1)
@@ -226,7 +243,7 @@ def _grammar() -> Mapping[str, tuple[Evidence, ...]]:
     try:
         found = dict(zip(sections, bennett_sections(*sections), strict=True))
     except ProcessingUnavailable as error:
-        raise ReferenceUnavailable("the bundled grammar is missing or damaged") from error
+        raise ReferenceUnavailable("grammar") from error
 
     def cite(section: int, words: str) -> Evidence:
         text = found[section].text
@@ -234,6 +251,15 @@ def _grammar() -> Mapping[str, tuple[Evidence, ...]]:
         return Evidence(found[section].source, found[section].reference, version, f"§{section}: {words}")
 
     return {role: tuple(cite(*item) for item in cited) for role, cited in GRAMMAR.items()}
+
+
+def reference_damaged() -> bool:
+    try:
+        read_verb_table(VERB_TABLE)
+        _grammar()
+    except ReferenceUnavailable:
+        return True
+    return False
 
 
 def _marked(letters: tuple[Letter, ...]) -> tuple[tuple[str, frozenset[str]], ...]:
@@ -293,7 +319,10 @@ def cited_morphology(parsed: ParsedPrincipalParts, language_tag: str) -> CitedMo
     texts = _EXPLANATIONS.get(language_tag.lower().split("-")[0])
     forms = _regular_forms(parsed)
     if isinstance(forms, Reason):
-        return CitedMorphology(reason=forms, kept=_kept(parsed, texts))
+        try:
+            return CitedMorphology(reason=forms, kept=_kept(parsed, texts))
+        except ReferenceUnavailable as error:
+            return CitedMorphology(reason=forms, unavailable=error.advice)
     try:
         dictionary = _dictionary(forms["present_1s"])
         if isinstance(dictionary, Reason):
@@ -302,7 +331,8 @@ def cited_morphology(parsed: ParsedPrincipalParts, language_tag: str) -> CitedMo
         for role in GRAMMAR:
             suggestions |= _suggest(role, forms[role], dictionary, texts)
     except ReferenceUnavailable as error:
-        return CitedMorphology(reason=Reason("reference_unavailable", f"No suggestion is possible: {error}."))
+        unknown = Reason("reference_unavailable", f"No suggestion is possible: {error}.")
+        return CitedMorphology(reason=unknown, unavailable=error.advice)
     reason = None
     if texts is None:
         reason = Reason("explanation_language", "Explanations can only be suggested in German and English.")
@@ -402,14 +432,14 @@ def _suggest(role: str, form: _Form, dictionary: Evidence, texts: Mapping[str, s
 def _kept(parsed: ParsedPrincipalParts, texts: Mapping[str, str] | None) -> Suggestions:
     """The suggestions for each form that fits the rule and the table, whatever the other forms look like."""
     kept: Suggestions = {}
-    with suppress(ReferenceUnavailable):
-        for part in parsed.parts:
-            form = _divide(part.role, part.display or "") if part.role in GRAMMAR else None
-            if form is None or not _has_regular_marks(form):
-                continue
-            dictionary = _dictionary(form)
-            if isinstance(dictionary, Evidence):
-                kept |= _suggest(part.role, form, dictionary, texts)
+    for part in parsed.parts:
+        form = _divide(part.role, part.display or "") if part.role in GRAMMAR else None
+        # No setting suggests anything for the verbs of Bennett §120.
+        if form is None or not _has_regular_marks(form) or f"{form.beginning}o" in IRREGULAR:
+            continue
+        dictionary = _dictionary(form)
+        if isinstance(dictionary, Evidence):
+            kept |= _suggest(part.role, form, dictionary, texts)
     return kept
 
 

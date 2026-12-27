@@ -17,7 +17,7 @@ import typer
 
 from ..atomic_io import atomic_replace
 from ..cited_morphology import ANALYZER
-from ..claim_archive import ListedEntry, archive_entries, input_digests, list_entries, readings
+from ..claim_archive import ListedEntry, archive_entries, input_digests, list_entries, unavailable_reference
 from ..claim_sidecar import HeldWriter, claim_report, decisions_lock, load_sidecar, record_batch, sidecar_path
 from ..cli_contract import ContractError
 from ..corpus_claims import corpus_claim_report, record_corpus_batch
@@ -32,7 +32,7 @@ from ..preview_export import (
 )
 from ..profile import load_profile
 from ..profile_setup import safe_source_value
-from ..review_adapters import ReviewState, principal_review, refuse_contested
+from ..review_adapters import ReviewState, principal_review, readings, refuse_contested, with_hidden_entries
 from ..review_inspection import inspect_artifact, inspect_workspace, workspace
 from ..review_sheet import SheetNote, import_sheet, sheet_bytes, sheet_fingerprints, sheet_notes
 from ..source_streams import Stream, StreamError, changed_meanwhile, held_stream
@@ -111,9 +111,21 @@ def _stale(state: ReviewState) -> dict[str, object]:
     return {"stale_rejections": state.stale_rejections} | state.stale_report()
 
 
-def _listing(entries: Sequence[ListedEntry]) -> dict[str, object]:
+def _listing(entries: Sequence[ListedEntry], states: Sequence[ReviewState]) -> dict[str, object]:
     rejections = sum(entry.why == "stale" and entry.status == "withheld" for entry in entries)
-    return {"entries": [asdict(entry) for entry in entries], "stale_rejections": rejections}
+    report: dict[str, object] = {"entries": [asdict(entry) for entry in entries], "stale_rejections": rejections}
+    if (cause := unavailable_reference(entries, states)) is not None:
+        report["reference_unavailable"] = cause
+    return report
+
+
+def _listed_rejections(result: PrincipalPartExportResult, state: ReviewState) -> int:
+    """How many rejections ``archive-stale`` would list; the others are about notes that a setting leaves out."""
+    if not state.stale_rejections:
+        return 0
+    decisions = load_sidecar(result.decisions_path).decisions
+    hidden = with_hidden_entries(result, state).hidden or ()
+    return state.stale_rejections - sum(decisions[i].decision.status == "withheld" for i in hidden)
 
 
 @contextmanager
@@ -152,7 +164,7 @@ _NO_NOMINALS = "Nouns and adjectives get no suggestions, because the rule covers
 _NAMED = 20
 
 
-def _suggestions(state: ReviewState, notes: Mapping[str, SheetNote]) -> dict[str, Any]:
+def _suggestions(state: ReviewState, notes: Mapping[str, SheetNote], stale_rejections: int) -> dict[str, Any]:
     """How many open claims have a cited suggestion, and why the open splits and explanations of others have none."""
     undecided = [bound for bound in state.claims if bound.decision is None]
     suggested = Counter(bound.claim.kind for bound in undecided if bound.claim.analyzer == ANALYZER)
@@ -169,7 +181,8 @@ def _suggestions(state: ReviewState, notes: Mapping[str, SheetNote]) -> dict[str
             if identity in empty
         ],
         "translations": _NO_TRANSLATIONS,
-        **({"stale_rejections": state.stale_rejections} if state.stale_rejections else {}),
+        **({"stale_rejections": stale_rejections} if stale_rejections else {}),
+        **({"reference_unavailable": state.unavailable} if state.unavailable else {}),
     }
 
 
@@ -191,7 +204,9 @@ def _explain_suggestions(report: dict[str, Any], source: Path, profile: Path) ->
     if "stale_rejections" in report:
         count = report["stale_rejections"]
         lines.append(f"Stored rejections that no longer count: {count}. They can be about claims in this sheet.")
-    if "stale_rejections" in report or any(each["code"] == "earlier_decision" for each in without):
+    if "reference_unavailable" in report:
+        lines.append(report["reference_unavailable"])
+    elif "stale_rejections" in report or any(each["code"] == "earlier_decision" for each in without):
         command = ("uv", "run", "latinitas-cards", "claims", "archive-stale", str(source), "--profile", str(profile))
         lines.append(f"List the decisions that no longer count: {shlex.join(command)}")
     if "nominals" in report:
@@ -324,7 +339,11 @@ def export_review(
             commit_csv_artifacts(((out, data),), create_only=True)
         except FileExistsError as error:
             raise ValueError("The output already exists and may hold decisions; choose a new path") from error
-        suggestions = _suggestions(state, notes) if result.generation.notes else {}
+        suggestions = (
+            _suggestions(state, notes, _listed_rejections(result, state))
+            if result.generation.notes or state.unavailable
+            else {}
+        )
         if suggestions and result.generation.nominal_notes:
             suggestions["nominals"] = _NO_NOMINALS
         _emit({"diagnostics": [], "exported": rows, **(suggestions if machine else {})}, machine)
@@ -391,25 +410,27 @@ def archive_stale(
         inputs = input_digests((source, profile, Path(f"{source}.latinitas.json")))
         if not every_stale and not entry:
             result = _deck(source, profile)
-            _emit(_listing(list_entries(load_sidecar(result.decisions_path), readings(result))), machine)
+            states = readings(result)
+            _emit(_listing(list_entries(load_sidecar(result.decisions_path), states), states), machine)
             return
 
         def announce(entries: Sequence[ListedEntry]) -> None:
             # Standard output holds one JSON document, which repeats the list and says what was archived.
-            _emit(_listing(entries), machine, err=machine)
+            _emit(_listing(entries, states), machine, err=machine)
 
         with _held(source, profile) as stream:
             result = _deck(source, profile)
+            states = readings(result)
             done = archive_entries(
                 result.decisions_path,
-                readings(result),
+                states,
                 inputs=inputs,
                 every_stale=every_stale,
                 named=entry or (),
                 announce=announce,
                 held=_writer(stream, result),
             )
-        report = _listing(done.listed) if machine else {}
+        report = _listing(done.listed, states) if machine else {}
         previous = done.previous_file and done.previous_file.model_dump()
         _emit({**report, "archived": [i.entry_sha256 for i in done.entries], "previous_file": previous}, machine)
     except (OSError, ValueError, ContractError) as error:

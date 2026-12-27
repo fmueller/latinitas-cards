@@ -1,6 +1,7 @@
 """Cited splits and explanations from the review sheet to the cards, and what earlier decisions do to them."""
 
 import fcntl
+import hashlib
 import json
 import unicodedata
 from collections.abc import Callable, Iterator
@@ -11,11 +12,11 @@ from typing import Any
 
 import pytest
 from claim_review_sheet_test import archive, export, fill
-from skip_report_test import GUID, package
+from skip_report_test import GUID, NOMINAL, package
 from verb_parsing_test import cards, claims, cli, profile, write_deck
 
 from latinitas_cards import cited_morphology as rule
-from latinitas_cards import claim_archive, latin_library, review_adapters, review_inspection
+from latinitas_cards import latin_library, review_adapters, review_inspection
 from latinitas_cards.checkpoint import CHECKPOINT_SUFFIX
 from latinitas_cards.claim_review import Evidence
 from latinitas_cards.commands import claims as commands
@@ -86,6 +87,7 @@ def change_table(monkeypatch: pytest.MonkeyPatch, folder: Path, change: Callable
     changed = folder / f"verbs-{len(list(folder.glob('verbs-*')))}.tsv"  # A table is read once per path.
     changed.write_text(change(rule.VERB_TABLE.read_text(encoding="utf-8")), encoding="utf-8")
     monkeypatch.setattr(rule, "VERB_TABLE", changed)
+    monkeypatch.setattr(rule, "VERB_TABLE_SHA256", hashlib.sha256(changed.read_bytes()).hexdigest())
 
 
 def test_only_an_accepted_suggestion_reaches_a_card(tmp_path: Path) -> None:
@@ -377,26 +379,211 @@ def test_stored_entries_that_do_not_count_are_reported(tmp_path: Path, damage: s
     assert state(source, saved, "laudāvī") == ("accepted", "V3")
 
 
+@pytest.mark.parametrize("damage", ["table", "cut", "grammar"])
+def test_nothing_is_archived_while_a_reference_is_damaged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, damage: str
+) -> None:
+    source, saved = deck(tmp_path, LAUDARE)
+    sheet = export(source, saved)
+    fill(source, saved, [pick(sheet, "laudāvī") | ACCEPT, pick(sheet, "laudāvī", "explanation") | REJECT])
+    decisions = Path(f"{source}.claims.json")
+    stored = decisions.read_bytes()
+    with monkeypatch.context() as patch:
+        damaged = tmp_path / "damaged"
+        if damage == "cut":  # At the end of a line, before the first verb.
+            damaged.write_text(rule.VERB_TABLE.read_text(encoding="utf-8").partition("n18\t")[0], encoding="utf-8")
+        if damage == "grammar":
+            patch.setattr(latin_library, "BENNETT_PATH", damaged)
+            rule._grammar.cache_clear()
+        else:
+            patch.setattr(rule, "VERB_TABLE", damaged)
+        cause = "the bundled grammar" if damage == "grammar" else "the bundled verb table"
+        assert check(source, saved, exit_code=1) == ["stale", "stale", "reference_unavailable"]
+        shown = cli("generate", "--input", source, "--profile", saved, "--output", tmp_path / "cards.csv")
+        assert cause in shown and "Archive nothing" in shown
+        text = cli("claims", "export-review", source, "--profile", saved, "--out", tmp_path / "text.csv")
+        assert "(reference_unavailable)" in text and "Archive nothing" in text and "claims archive-stale" not in text
+        listed = archive(source, saved)
+        assert cause in listed["reference_unavailable"] and len(listed["entries"]) == 2
+        assert not any("--all" in each["note"] for each in listed["entries"])
+        for options in (["--all"], ["--entry", listed["entries"][1]["entry_sha256"]]):
+            refused = cli("claims", "archive-stale", source, "--profile", saved, *options, exit_code=1)
+            assert cause in refused and decisions.read_bytes() == stored
+    rule._grammar.cache_clear()
+    assert state(source, saved, "laudāvī") == ("accepted", SPLIT) and check(source, saved) == []
+
+
+@pytest.mark.parametrize(
+    "tag,forms,parsing,settings",
+    [
+        ("Kurs2", LAUDARE[1], {}, {"include_source_tag": "Kurs1"}),
+        ("Kurs1", "laudāre, laudō, laudāvī, -", {}, {}),
+        ("Kurs1", "laudāre, laudō, laudāvī, - / laudātum", {"usage_notes": "usage-notes/1"}, {}),
+    ],
+    ids=["hidden", "kept", "refused"],
+)
+def test_a_damaged_reference_is_named_for_verbs_without_a_suggestion_now(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tag: str,
+    forms: str,
+    parsing: dict[str, Any],
+    settings: dict[str, Any],
+) -> None:
+    """A setting or another form hides the suggestion, but a decision on it can still count again."""
+    source, saved = package(tmp_path, [("n1", "Kurs1", *LAUDARE)], profile({}, **GUID))
+    fill(source, saved, [pick(export(source, saved), "laudāvī") | REJECT])
+    package(tmp_path, [("n1", tag, LAUDARE[0], forms)], profile(parsing, **GUID, **settings))
+    monkeypatch.setattr(rule, "VERB_TABLE", tmp_path / "absent.tsv")
+    assert check(source, saved, exit_code=1) == ["stale", "reference_unavailable"]
+    output = ("--output", tmp_path / "cards.csv", "--approve-fresh-import")
+    shown = cli("generate", "--input", source, "--profile", saved, *output)
+    text = cli("claims", "export-review", source, "--profile", saved, "--out", tmp_path / "text.csv")
+    assert "Archive nothing" in shown and "Archive nothing" in text and "claims archive-stale" not in text
+    (entry,) = archive(source, saved)["entries"]
+    archive(source, saved, "--entry", entry["entry_sha256"], exit_code=1)
+
+
+def test_a_damaged_reference_does_not_block_a_deck_that_does_not_need_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monere = ("monēre", "monēre, moneō, monuī, monitum")
+    source, saved = deck(tmp_path, ("domāre", "domāre, domō, domuī, domitum"), monere)
+    write_own(source, saved, "domuī", "dom-uī")
+    write_deck(tmp_path, [("domāre", "domāre, domō, domuī, domitus"), monere], {})
+    monkeypatch.setattr(rule, "VERB_TABLE", tmp_path / "absent.tsv")
+    assert check(source, saved, exit_code=1) == ["stale"]
+    assert len(archive(source, saved, "--all")["archived"]) == 1
+
+
+@pytest.mark.parametrize(
+    "first,second,own,before,after",
+    [
+        (
+            LAUDARE,
+            LAUDARE,
+            ("laudāvī", "laudāv-ī"),
+            ("Kurs1", "Kurs2", {"include_source_tag": "Kurs1"}),
+            ("Kurs1", "Kurs2", {"include_source_tag": "Kurs2"}),
+        ),
+        # Only one of the notes is a verb at first, or both notes would have the same forms.
+        (
+            LAUDARE,
+            LAUDARE,
+            ("laudāvī", "laudāv-ī"),
+            ("Verb", "Substantiv", {"nominal": NOMINAL}),
+            ("Substantiv", "Verb", {"nominal": NOMINAL}),
+        ),
+        (
+            ("fōrma", "fōrma, fōrmae f."),
+            ("fōrmāre", "fōrmāre, fōrmō, fōrmāvī, fōrmātum"),
+            ("fōrma", "fōrm-a"),
+            ("Substantiv", "Verb", {"nominal": NOMINAL}),
+            ("Substantiv", "Verb", {"include_source_tag": "Verb"}),
+        ),
+    ],
+    ids=["tag", "class", "nominal"],
+)
+def test_a_decision_that_a_setting_hides_holds_no_suggestion_back(
+    tmp_path: Path,
+    first: tuple[str, str],
+    second: tuple[str, str],
+    own: tuple[str, str],
+    before: tuple[str, str, dict[str, Any]],
+    after: tuple[str, str, dict[str, Any]],
+) -> None:
+    """``archive-stale`` does not list such a decision, so the advice to archive it could not be followed."""
+
+    def write(first_tag: str, second_tag: str, settings: dict[str, Any]) -> tuple[Path, Path]:
+        notes = [("n1", first_tag, *first), ("n2", second_tag, *second)]
+        return package(tmp_path, notes, profile({}, **GUID, **settings))
+
+    source, saved = write(*before)
+    write_own(source, saved, *own)
+    write(*after)
+    assert archive(source, saved)["entries"] == []
+    found = report(source, saved)
+    assert found["without_suggestion"] == [] and found["suggested"] == {"segmentation": 3, "explanation": 3}
+
+
+def test_a_hidden_rejection_gives_no_advice_to_archive_it(tmp_path: Path) -> None:
+    notes = [("n1", "Kurs1", *LAUDARE), ("n2", "Kurs2", *DONARE)]
+    source, saved = package(tmp_path, notes, profile({}, **GUID, include_source_tag="Kurs1"))
+    fill(source, saved, [pick(export(source, saved), "laudāvī") | REJECT])
+    package(tmp_path, notes, profile({}, **GUID, include_source_tag="Kurs2"))
+    text = cli("claims", "export-review", source, "--profile", saved, "--out", tmp_path / "text.csv")
+    assert archive(source, saved)["entries"] == [] and "archive-stale" not in text
+
+
+def test_archiving_one_of_two_cancelled_texts_does_not_replace_a_suggestion(tmp_path: Path) -> None:
+    source, saved = deck(tmp_path, LAUDARE)
+    decisions = Path(f"{source}.claims.json")
+    entries = []
+    for value in ("V1", "V2"):
+        with before_suggestions():
+            write_own(source, saved, "laudāvī", value)
+        entries += json.loads(decisions.read_text())["decisions"]
+        decisions.unlink()
+    fill(source, saved, [pick(export(source, saved), "laudāvī") | ACCEPT])
+    entries += json.loads(decisions.read_text())["decisions"]
+    entries.append(entries[0] | {"value": "V3"})  # Edited by hand, so it never counts and cancels nothing.
+    decisions.write_text(json.dumps({"version": 1, "decisions": entries}))
+    stored = decisions.read_bytes()
+    *listed, broken = archive(source, saved)["entries"]
+    assert [each["value"] for each in listed] == ["V1", "V2"] and all("together" in each["note"] for each in listed)
+    assert broken["value"] == "V3" and "together" not in broken["note"]
+    digests = [each["entry_sha256"] for each in listed]
+    refused = cli("claims", "archive-stale", source, "--profile", saved, "--entry", digests[0], exit_code=1)
+    assert f"--entry {digests[0]} --entry {digests[1]}" in refused and decisions.read_bytes() == stored
+    archive(source, saved, "--entry", digests[0], "--entry", digests[1])
+    assert state(source, saved, "laudāvī") == ("accepted", SPLIT) and check(source, saved, exit_code=1) == ["stale"]
+
+
+def test_archiving_one_of_two_cancelled_acceptances_does_not_replace_an_earlier_rejection(tmp_path: Path) -> None:
+    source, saved = deck(tmp_path, ("laudāre", "laudāre, laudō, laudāvī, laudātum + Dat."))
+    decisions = Path(f"{source}.claims.json")
+    fill(source, saved, [pick(export(source, saved), "laudātum + Dat.") | REJECT])
+    entries = json.loads(decisions.read_text())["decisions"]
+    decisions.unlink()
+    profile({"usage_notes": "usage-notes/1"}).save(saved)
+    fill(source, saved, [pick(export(source, saved), "laudātum") | ACCEPT])
+    entries += json.loads(decisions.read_text())["decisions"]
+    write_own(source, saved, "laudātum", "V1")
+    entries += json.loads(decisions.read_text())["decisions"]
+    decisions.write_text(json.dumps({"version": 1, "decisions": entries}))
+    assert state(source, saved, "laudātum") == ("rejected_before_separation", None)
+    digests = [each["entry_sha256"] for each in archive(source, saved)["entries"]]
+    refused = cli("claims", "archive-stale", source, "--profile", saved, "--entry", digests[0], exit_code=1)
+    assert f"--entry {digests[0]} --entry {digests[1]}" in refused
+    archive(source, saved, "--all")
+    assert state(source, saved, "laudātum") == ("rejected_before_separation", None)
+
+
 def test_the_claims_are_read_under_the_lock_of_the_decision_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     source, saved = deck(tmp_path, LAUDARE)
-    read = review_adapters.principal_review
     held: list[bool] = []
 
-    def watched(*args: Any, **options: Any) -> Any:
-        with Path(f"{source}.claims.json.lock").open("a+b") as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                held.append(True)
-            else:
-                held.append(False)
-        return read(*args, **options)
+    def watch(module: Any, name: str) -> None:
+        read = getattr(module, name)
+
+        def watched(*args: Any, **options: Any) -> Any:
+            with Path(f"{source}.claims.json.lock").open("a+b") as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    held.append(True)
+                else:
+                    held.append(False)
+            return read(*args, **options)
+
+        monkeypatch.setattr(module, name, watched)
 
     row = pick(export(source, saved), "laudāvī")
-    for module in (commands, review_inspection, claim_archive):
-        monkeypatch.setattr(module, "principal_review", watched)
+    watch(commands, "principal_review")
+    watch(commands, "readings")
+    watch(review_inspection, "principal_review")
     fill(source, saved, [row | ACCEPT])
     assert held == [True]
     write_own(source, saved, "laudāvī", "V1", "explanation")

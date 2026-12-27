@@ -1,2 +1,4 @@
 # Preserve the acquired reference's exact bytes, encoding and CRLF line endings.
 src/latinitas_cards/references/bennett-1918.html binary
+# The program checks the digest of this table.
+src/latinitas_cards/references/lewis-short-verbs.tsv -text

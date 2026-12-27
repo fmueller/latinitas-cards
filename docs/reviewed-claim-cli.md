@@ -177,16 +177,20 @@ make no cards at all are not listed; `generate` names them. Nouns and adjectives
 | `other_pattern` | Another conjugation, such as `monēre`, a form that does not belong to the others, or a character other than letters with long and short marks |
 | `deponent` | A deponent or semi-deponent verb |
 | `long_marks_missing` | An ending has no long marks, as in `laudavi` instead of `laudāvī`. Check the vowels before it too, as in `dōnāre` |
-| `long_marks_contradict` | A long mark is where none belongs, the forms mark the same vowel differently, or the dictionary marks another length |
+| `long_marks_contradict` | A long mark is where none belongs, the forms mark the same vowel differently, or the dictionary marks another length. **The dictionary can be wrong**; see below |
 | `missing_form`, `alternatives` | A form is missing, or one part has several forms |
 | `not_in_table` | **The table does not mark the verb as transitive and regular**, such as `ambulāre`. The verb can still be both, because the table leaves out entries that are written differently or share their spelling, such as `levāre` |
 | `profile_roles` | The profile does not have infinitive, present, perfect and perfect passive participle |
 | `explanation_language` | The profile is in neither German nor English, so only splits are suggested |
-| `earlier_decision` | A decision of yours that no longer counts seems to be about this verb, so none of its open claims has a suggestion |
-| `reference_unavailable` | The table or the grammar in the installed package is damaged. Reinstall the package, and archive nothing before: your decisions on suggestions then count again |
+| `earlier_decision` | A decision of yours that no longer counts seems to be about this verb, so some or all of its open claims have no suggestion |
+| `reference_unavailable` | The table or the grammar in the installed package is missing or damaged; see [below](#a-damaged-reference) |
 
 Translations are never suggested, because the references contain no translations of single Latin
 forms. [Write your own](#principal-part-translations).
+
+**You need not change a correct deck.** The dictionary and its digital text contain mistakes. The table has
+`sēro` ("to bolt") for `serāre`, for example, although the same dictionary writes `obsĕro` and `rĕ-sĕro`. If you
+are sure of your long marks, keep them and [record your own split](#authored-corrections).
 
 **Your own decisions come first.** If you have already accepted or rejected something for a split or an
 explanation, there is no suggestion in its place, and your decision keeps its effect. To use your own text instead
@@ -203,16 +207,31 @@ without it. If a new decision would not count because of that, `claims record` r
 the grammar or a text. Only the decisions on suggestions that this changes become stale, also rejections and
 your own text in place of such a suggestion. `claims inspect --check` then fails and the changed suggestions are
 open again. If your own text is stale and contains a form or the stem of the verb, the verb gets no suggestions
-until you archive that text. To solve this:
+until you archive that text. A decision that only the tag filter or the word class hides holds nothing back.
+To solve this:
 
-1. List the old entries with `claims archive-stale source.csv --profile profile.json`. Archive each one with
-   `--entry`, or all except rejections with `--all`. Archived text stays in the decision file.
+1. List the old entries with `claims archive-stale source.csv --profile profile.json`. Archive the acceptances
+   with `--all` and each rejection with `--entry`. While a stale rejection remains, `claims inspect --check` still
+   fails. Text that you wrote yourself stays in the decision file. The text of a suggestion that you accepted was
+   never stored there, so copy it from the card or from the old sheet first if you want to keep it.
 2. Export a new sheet with `claims export-review` and decide on the open rows, or record your own text again.
 3. Export the cards again.
 
 If you change the text of a note, its decisions become stale too, as before. The decision file does not say
 which claim a stale entry was about. A suggestion can therefore appear for a split that you rejected earlier, or
 where your own stale text does not name the verb.
+
+### A damaged reference
+
+If the table or the grammar in the installed package is missing or damaged, the program cannot tell which
+decisions are about suggestions. They look stale and their text is missing on the cards. `generate`,
+`claims inspect --check`, `claims export-review` and `claims archive-stale` then name the cause. Do this:
+
+1. **Archive nothing.** `claims archive-stale` still lists the entries, but refuses to archive any.
+2. Reinstall the package. Your decisions on suggestions then count again.
+3. Export the cards again.
+
+In a deck without a verb that the reference could support, you can still archive as usual.
 
 ## Stale and duplicate entries
 
@@ -226,7 +245,11 @@ ignored entries show the same digest. Nothing changes until you choose:
   note or setting returns, and so do duplicates. If a newer version labels a
   note differently or skips it, its old rejections cannot count again; `preview` names the relabelled ones.
 - `--entry DIGEST` archives one listed entry, also a rejection or a duplicate. You can repeat it, but
-  one entry of each claim must stay.
+  one entry of each claim must stay. If you merged decision files by hand, two acceptances can
+  cancel each other. If you archived only one, the other would count, also over an accepted suggestion or a
+  rejection from before you changed a parsing setting. If a suggestion is involved, the command refuses that and
+  names the entries to archive together. For two texts of your own without a suggestion, only the `note` of the
+  entry warns you, so check the claim with `claims list` afterwards.
 
 **An archived entry never counts again**, even if its exact text returns. Another profile of the
 same source may still need it. It stays in the file under `archived`, which then has version 3 and

@@ -26,8 +26,7 @@ from .claim_sidecar import (
     resolve_decisions,
     write_sidecar,
 )
-from .preview_export import PrincipalPartExportResult, prepare_principal_part_export
-from .review_adapters import ReviewState, nominal_readings, principal_review, with_settings
+from .review_adapters import ReviewState, stale_positions
 
 _NOTES = {
     "acceptance": (
@@ -46,10 +45,13 @@ _NOTES = {
     "counting_rejection": (
         "This rejection decides the claim. If you archive it, another entry can count and its cards can return."
     ),
+    "cancelled": (
+        "Stale acceptance that another one cancels, so another decision counts. Archive them only "
+        "together, because one that is left would count instead: {}"
+    ),
+    "unavailable": "Archive nothing now: entries can look stale only because a reference is missing or damaged.",
     "undecided": "The entries of this claim cancel each other. If you archive one, another can count.",
 }
-# Notes that the program cannot read, so their decisions match no claim although the note is still there.
-_UNREADABLE = ("invalid_source_tags", "source_identity_unresolved", "duplicate_source_identity")
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,53 +89,38 @@ def input_digests(paths: Iterable[Path]) -> dict[Path, str | None]:
     return {path: hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None for path in paths}
 
 
-def readings(result: PrincipalPartExportResult) -> tuple[ReviewState, ...]:
-    """The claims of the deck, then those of every note read as a verb, and as a noun and an adjective.
-
-    The last two ignore the source-tag filter and the word classes. An entry that is current in one of the
-    readings can count again. Refuses while a note cannot be read.
-    """
-    if result.manifest_reviews:
-        raise ValueError("Some rows wait for an identity decision, so their decisions only look stale; decide first")
-    profile = result.profile
-    settings = {"include_source_tag": profile.include_source_tag, "nominal": profile.nominal}
-    verbs = prepare_principal_part_export(
-        result.source_path,
-        profile.model_copy(update=dict.fromkeys(settings)),
-        profile_path=result.profile_path,
-        read_review_sidecar=False,
-        require_checkpoint=False,
-    )
-    unreadable = [
-        f"{skip.source_location} ({skip.code})" for skip in verbs.generation.skips if skip.code in _UNREADABLE
-    ]
-    if unreadable:
-        raise ValueError(
-            "Some notes cannot be read, so their decisions only look stale; "
-            f"repair them in the source first: {', '.join(unreadable)}"
-        )
-
-    # Fingerprints of v0.5.0 can contain the tag, so the claims keep the settings of the profile.
-    nominal = nominal_readings(verbs)
-    return (
-        principal_review(result),
-        principal_review(verbs, settings=settings),
-        replace(
-            nominal,
-            bases=tuple(with_settings(bound, settings) for bound in nominal.bases),
-            refused=tuple(with_settings(bound, settings) for bound in nominal.refused),
-        ),
-    )
-
-
 def _claim(entry: ListedEntry) -> tuple[str | None, ...]:
     return entry.identity, entry.role, entry.kind
+
+
+def unavailable_reference(listed: Sequence[ListedEntry], states: Sequence[ReviewState]) -> str | None:
+    """Why no entry can be archived now: a damaged reference may be the only reason why one looks stale."""
+    if all(entry.why != "stale" for entry in listed):
+        return None
+    return next((state.unavailable for state in states if state.unavailable), None)
+
+
+def _cancelled(sidecar: DeckSidecar, states: Sequence[ReviewState]) -> list[tuple[int, ...]]:
+    """The entries that cancel each other, so that another decision counts; one that is left would replace it."""
+    return [
+        positions
+        for state in states
+        for positions in resolve_decisions(state.cancelled, sidecar).positions.values()
+        if len(positions) > 1
+    ]
+
+
+def _options(sidecar: DeckSidecar, positions: Iterable[int]) -> str:
+    return " ".join(
+        f"--entry {digest}" for digest in dict.fromkeys(entry_sha256(sidecar.decisions[i]) for i in positions)
+    )
 
 
 def list_entries(sidecar: DeckSidecar, states: Sequence[ReviewState]) -> tuple[ListedEntry, ...]:
     """Every entry that is stale in all readings, or that shares its claim with another one."""
     resolutions = [resolve_decisions(state.bases, sidecar, state.refused) for state in states]
-    stale = set.intersection(*({d.item for d in r.diagnostics if d.code == "stale"} for r in resolutions))
+    stale = set.intersection(*(stale_positions(resolution.diagnostics) for resolution in resolutions))
+    together = {position: group for group in _cancelled(sidecar, states) for position in group}
     # The claim of each duplicate, and the entry that counts for it.
     duplicates: dict[int, tuple[BoundClaim, StoredDecision | None]] = {}
     for state, resolution in zip(states, resolutions, strict=True):
@@ -151,6 +138,9 @@ def list_entries(sidecar: DeckSidecar, states: Sequence[ReviewState]) -> tuple[L
             note = "undecided"
         elif bound:
             note = f"counting_{note}" if entry is counting else "duplicate"
+        text = _NOTES[note]
+        if position in together:
+            text = _NOTES["cancelled"].format(_options(sidecar, together[position]))
         listed.append(
             ListedEntry(
                 entry_sha256=entry_sha256(entry),
@@ -165,9 +155,11 @@ def list_entries(sidecar: DeckSidecar, states: Sequence[ReviewState]) -> tuple[L
                 form=bound.claim.candidate_text if bound else None,
                 role=bound.feature if bound else None,
                 kind=bound.claim.kind if bound else None,
-                note=_NOTES[note],
+                note=text,
             )
         )
+    if unavailable_reference(listed, states) is not None:
+        return tuple(replace(entry, note=_NOTES["unavailable"]) for entry in listed)
     return tuple(listed)
 
 
@@ -191,6 +183,8 @@ def archive_entries(
         sidecar = Sidecar() if payload is None else parse_sidecar(payload)
         listed = list_entries(sidecar, states)
         announce(listed)
+        if (cause := unavailable_reference(listed, states)) is not None:
+            raise ValueError(cause)
         chosen = {e.position: e for e in listed if every_stale and e.why == "stale" and e.status == "accepted"}
         for name in named:
             matching = [entry for entry in listed if entry.entry_sha256 == name]
@@ -206,6 +200,12 @@ def archive_entries(
         kept = {_claim(entry) for entry in listed if entry.position not in chosen}
         if any(entry.why == "duplicate" and _claim(entry) not in kept for entry in chosen.values()):
             raise ValueError("One entry of each claim must stay; name fewer of its duplicates")
+        for group in _cancelled(sidecar, states):
+            if 0 < sum(position in chosen for position in group) < len(group):
+                raise ValueError(
+                    "An entry that is left could replace the decision that counts now. Archive these entries "
+                    f"together: {_options(sidecar, group)}"
+                )
         if payload is None or not chosen:
             return Archived(listed, (), None)
         if input_digests(inputs) != inputs:

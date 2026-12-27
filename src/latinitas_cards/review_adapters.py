@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
-from .cited_morphology import ANALYZER, CitedMorphology, Reason, basic_spelling, cited_morphology
+from .cited_morphology import ANALYZER, CitedMorphology, Reason, basic_spelling, cited_morphology, reference_damaged
 from .claim_review import (
     NOMINAL_CLAIM_VERSION,
     ROLE_CLAIM_VERSION,
@@ -31,6 +31,7 @@ from .claim_sidecar import (
     StoredDecision,
     assessments,
     load_decisions,
+    load_sidecar,
     match_claims,
     resolve_decisions,
     sidecar_path,
@@ -40,7 +41,7 @@ from .generation import SINGLE_LEXEME_OBJECT_KEY
 from .identity import derive_latinitas_id
 from .nominal_cards import NOMINAL_OBJECT_KEY
 from .nominal_forms import NominalClass, RefusedEntry, read_nominal_entry
-from .preview_export import PrincipalPartExportResult
+from .preview_export import PrincipalPartExportResult, prepare_principal_part_export
 from .principal_parts import PrincipalPartParseFailure, parse_principal_parts
 from .principal_relationships import VERB_CLASS_FEATURE, class_claim_text
 from .profile import DeckProfile
@@ -52,6 +53,8 @@ _EARLIER_DECISION = Reason(
     "A stored decision that no longer counts seems to be about this verb. Archive it to get the suggestion, or "
     "record your own value.",
 )
+# Notes that the program cannot read, so their decisions match no claim although the note is still there.
+_UNREADABLE = ("invalid_source_tags", "source_identity_unresolved", "duplicate_source_identity")
 
 
 @dataclass(frozen=True)
@@ -73,6 +76,8 @@ class _Choice:
     contested: tuple[int, ...] = ()
     # Rejected claims on an earlier reading of a form whose suggestion has been decided since.
     superseded: tuple[BoundClaim, ...] = ()
+    # See ``ReviewState.cancelled``.
+    cancelled: tuple[BoundClaim, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -93,6 +98,14 @@ class ReviewState:
     # Claims for which an acceptance would not count, because the file also decides the empty claim or the
     # suggestion that this one stands for.
     contested: tuple[BoundClaim, ...] = ()
+    # Claims whose stored entries cancel each other, so that another decision counts instead: an accepted
+    # suggestion, or a rejection from before a parsing setting changed the form.
+    cancelled: tuple[BoundClaim, ...] = ()
+    # Set if a damaged reference may hide suggestions of this deck, so that decisions on them look stale.
+    unavailable: str | None = None
+    # The positions of stale entries about notes that only the tag filter or the word class leaves out, which
+    # ``archive-stale`` does not list; None if nobody has looked for them.
+    hidden: frozenset[int] | None = None
 
     @property
     def rejected_before_separation(self) -> int:
@@ -176,12 +189,31 @@ def _open_features(case: ParsingCase) -> ParsingCase:
     return case.model_copy(update={"proposals": (*case.proposals, *missing)})
 
 
-def principal_review(
-    result: PrincipalPartExportResult, *, shown: Collection[str] = (), settings: Mapping[str, object] | None = None
-) -> ReviewState:
+def principal_review(result: PrincipalPartExportResult, *, shown: Collection[str] = ()) -> ReviewState:
     """The claims of a deck with its stored decisions, and a cited suggestion where nobody has decided yet.
 
     ``shown`` holds the fingerprints of a sheet: a claim that it shows without a suggestion stays without one.
+    """
+    state = _review(result, shown=shown)
+    # Only an entry that ``archive-stale`` would list holds a suggestion back. It takes long to find out, as it does
+    # whether a note that a setting leaves out needs a damaged reference.
+    held_back = _EARLIER_DECISION in state.unsuggested.values()
+    if held_back or (state.unavailable is None and reference_damaged()):
+        state = with_hidden_entries(result, state)
+        if held_back and state.hidden:
+            return replace(_review(result, shown=shown, hidden=state.hidden), hidden=state.hidden)
+    return state
+
+
+def _review(
+    result: PrincipalPartExportResult,
+    *,
+    shown: Collection[str] = (),
+    settings: Mapping[str, object] | None = None,
+    hidden: Collection[int] = (),
+) -> ReviewState:
+    """One reading of the deck. An entry at a position in ``hidden`` holds no suggestion back.
+
     ``settings`` replaces profile settings in the claims only, not in how the notes are read.
     """
     profile = result.profile
@@ -189,12 +221,14 @@ def principal_review(
     bases: list[BoundClaim] = []
     offers: dict[int, _Offer] = {}
     unsuggested: dict[str, Reason] = {}
+    unavailable: str | None = None
     for note in result.generation.notes:
         claims, offered = _read_note(note.latinitas_id, records[note.provenance.location], profile)
         for position, bound in enumerate(claims, start=len(bases)):
             if (offer := _offer(bound, offered)) is not None:
                 offers[position] = offer
         bases += claims
+        unavailable = unavailable or offered.unavailable
         if offered.reason is not None:
             unsuggested[note.latinitas_id] = offered.reason
     for nominal in result.generation.nominal_notes:
@@ -223,6 +257,7 @@ def principal_review(
         layouts = ((profile.principal_parts,) if own else ()) + tuple(earlier_layouts(profile.principal_parts))
         for layout in layouts:
             claims, offered = _read_note(identity, record, profile.model_copy(update={"principal_parts": layout}))
+            unavailable = unavailable or offered.unavailable
             offers_then = (_offer(bound, offered) for bound in claims)
             for bound in (*claims, *(offer.bound for offer in offers_then if offer is not None)):
                 claim = bound.claim
@@ -232,12 +267,13 @@ def principal_review(
                 form = (claim.candidate_id, claim.kind, *same)
                 refused.setdefault(form, bound)
     if settings is not None:
-        bases = [with_settings(bound, settings) for bound in bases]
-        refused = {key: with_settings(bound, settings) for key, bound in refused.items()}
-    choice = _choose(bases, offers, load_decisions(result.decisions_path, bases), shown)
+        bases = [_with_settings(bound, settings) for bound in bases]
+        refused = {key: _with_settings(bound, settings) for key, bound in refused.items()}
+    choice = _choose(bases, offers, load_decisions(result.decisions_path, bases), shown, hidden)
     state = review_state(choice.claims, result.decisions_path, (*refused.values(), *choice.superseded))
     return replace(
-        state,
+        _with_unavailable(state, unavailable),
+        cancelled=choice.cancelled,
         unsuggested=unsuggested | dict.fromkeys(choice.held_back, _EARLIER_DECISION),
         contested=tuple(state.claims[position] for position in choice.contested),
     )
@@ -260,7 +296,7 @@ def refuse_contested(state: ReviewState, items: Sequence[object]) -> tuple[Diagn
     return tuple(Diagnostic("conflict", message, accepting[fingerprint]) for fingerprint in found)
 
 
-def with_settings(bound: BoundClaim, settings: Mapping[str, object]) -> BoundClaim:
+def _with_settings(bound: BoundClaim, settings: Mapping[str, object]) -> BoundClaim:
     return replace(bound, claim=replace(bound.claim, profile=bound.claim.profile.model_copy(update=settings)))
 
 
@@ -276,7 +312,11 @@ def _offer(bound: BoundClaim, offered: CitedMorphology) -> _Offer | None:
 
 
 def _choose(
-    bases: Sequence[BoundClaim], offers: Mapping[int, _Offer], sidecar: DeckSidecar, shown: Collection[str]
+    bases: Sequence[BoundClaim],
+    offers: Mapping[int, _Offer],
+    sidecar: DeckSidecar,
+    shown: Collection[str],
+    hidden: Collection[int],
 ) -> _Choice:
     """Put each suggestion in place of its empty claim, unless the learner has decided on that claim already.
 
@@ -300,7 +340,9 @@ def _choose(
     named = {found[entry.base_fingerprint] for entry in entries if entry.base_fingerprint in found}
     displayed = {found[fingerprint] for fingerprint in shown if fingerprint in found}
     decided = _statuses(claims, named.intersection((*offers, *range(len(bases), len(claims)))), sidecar)
-    unmatched = tuple(entry for entry in entries if entry.base_fingerprint not in found)
+    unmatched = tuple(
+        entry for i, entry in enumerate(entries) if entry.base_fingerprint not in found and i not in hidden
+    )
     earlier = _decided_before_separation(bases, offers, unmatched)
     longest = max((len(name) for offer in offers.values() for name in offer.names), default=0)
     texts = {
@@ -312,10 +354,15 @@ def _choose(
     held_back: dict[str, None] = {}
     contested: list[int] = []
     superseded: list[BoundClaim] = []
+    cancelled: list[BoundClaim] = []
     for offer_position, (position, offer) in enumerate(offers.items(), start=len(bases)):
         empty, suggested = decided.get(position), decided.get(offer_position)
         if suggested == "withheld" and empty is not None:
             contested.append(position)
+        if suggested == "accepted" and empty is None and position in named:
+            cancelled.append(bases[position])
+        if suggested is None and offer_position in named and earlier.get(position) == "withheld":
+            cancelled.append(offer.bound)
         if suggested is not None:
             if empty is None or (suggested == "withheld" and empty != "withheld"):
                 chosen[position] = offer.bound
@@ -332,7 +379,13 @@ def _choose(
             held_back[offer.bound.identity] = None
         else:
             chosen[position] = offer.bound
-    return _Choice(tuple(chosen), tuple(held_back), tuple(contested), tuple(superseded))
+    return _Choice(
+        tuple(chosen),
+        held_back=tuple(held_back),
+        contested=tuple(contested),
+        superseded=tuple(superseded),
+        cancelled=tuple(cancelled),
+    )
 
 
 def _statuses(
@@ -417,6 +470,89 @@ def nominal_readings(result: PrincipalPartExportResult) -> ReviewState:
                 with suppress(RefusedEntry):
                     found += _nominal_claims(identity, word_class, record, profile)
     return ReviewState(tuple(bases), (), (), refused=tuple(refused))
+
+
+def readings(result: PrincipalPartExportResult) -> tuple[ReviewState, ...]:
+    """The claims of the deck, then those of every note read as a verb, and as a noun and an adjective.
+
+    The last two ignore the source-tag filter and the word classes. An entry that is current in one of the
+    readings can count again. Refuses while a note cannot be read.
+    """
+    current = _review(result)
+    return (current, *_wider_readings(result, current))
+
+
+def _wider_readings(result: PrincipalPartExportResult, current: ReviewState) -> tuple[ReviewState, ReviewState]:
+    if result.manifest_reviews:
+        raise ValueError("Some rows wait for an identity decision, so their decisions only look stale; decide first")
+    profile = result.profile
+    settings = {"include_source_tag": profile.include_source_tag, "nominal": profile.nominal}
+    # Without these settings every note is already read as a verb, and reading a large deck again takes long.
+    limited = any(value is not None for value in settings.values())
+    verbs = result
+    if limited:
+        verbs = prepare_principal_part_export(
+            result.source_path,
+            profile.model_copy(update=dict.fromkeys(settings)),
+            profile_path=result.profile_path,
+            manifest_path=result.manifest_path,
+            read_review_sidecar=False,
+            require_checkpoint=False,
+        )
+        # A caller can have read the deck for a stream that is not saved yet.
+        verbs = replace(verbs, stream=result.stream)
+    unreadable = [
+        f"{skip.source_location} ({skip.code})" for skip in verbs.generation.skips if skip.code in _UNREADABLE
+    ]
+    if unreadable:
+        raise ValueError(
+            "Some notes cannot be read, so their decisions only look stale; "
+            f"repair them in the source first: {', '.join(unreadable)}"
+        )
+
+    # Fingerprints of v0.5.0 can contain the tag, so the claims keep the settings of the profile.
+    nominal = nominal_readings(verbs)
+    return (
+        _review(verbs, settings=settings) if limited else current,
+        replace(
+            nominal,
+            bases=tuple(_with_settings(bound, settings) for bound in nominal.bases),
+            refused=tuple(_with_settings(bound, settings) for bound in nominal.refused),
+        ),
+    )
+
+
+def stale_positions(diagnostics: Iterable[Diagnostic]) -> set[int]:
+    """The positions of the stored entries that match no claim."""
+    return {each.item for each in diagnostics if each.code == "stale" and each.item is not None}
+
+
+def with_hidden_entries(result: PrincipalPartExportResult, state: ReviewState) -> ReviewState:
+    """``state`` with ``hidden``, and with the damaged reference that a note needs which a setting leaves out.
+
+    If a note cannot be read, ``archive-stale`` refuses and names it, and nothing is known here.
+    """
+    stale = stale_positions(state.diagnostics)
+    if state.hidden is not None or not stale:
+        return state
+    try:
+        verbs, nominal = _wider_readings(result, state)
+    except ValueError:
+        return replace(state, hidden=frozenset())
+    listed = stale & stale_positions(verbs.diagnostics)
+    if listed:
+        found = resolve_decisions(nominal.bases, load_sidecar(result.decisions_path), nominal.refused)
+        listed &= stale_positions(found.diagnostics)
+    state = replace(state, hidden=frozenset(stale - listed))
+    return state if state.unavailable else _with_unavailable(state, verbs.unavailable)
+
+
+def _with_unavailable(state: ReviewState, cause: str | None) -> ReviewState:
+    """``state`` with the damaged reference, which is a problem only if decisions look stale."""
+    diagnostics = state.diagnostics
+    if cause is not None and stale_positions(diagnostics):
+        diagnostics += (Diagnostic("reference_unavailable", cause),)
+    return replace(state, unavailable=cause, diagnostics=diagnostics)
 
 
 def _read_note(

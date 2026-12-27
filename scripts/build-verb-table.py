@@ -7,7 +7,7 @@ The source is large and stays outside the repository. raw.githubusercontent.com 
       -H 'Accept: application/vnd.github.raw' > /tmp/lat.ls.perseus-eng2.xml
     uv run python scripts/build-verb-table.py /tmp/lat.ls.perseus-eng2.xml --check
 
-``--check`` compares the result with the bundled table; without it, the table is written.
+``--check`` compares the result with the bundled table and its digest; without it, both are written.
 """
 
 from __future__ import annotations
@@ -20,7 +20,8 @@ from collections import Counter
 from pathlib import Path
 from xml.etree import ElementTree
 
-from latinitas_cards.cited_morphology import INFLECTION, VERB_COLUMNS, VERB_TABLE, basic_spelling
+from latinitas_cards import cited_morphology
+from latinitas_cards.cited_morphology import INFLECTION, VERB_COLUMNS, VERB_TABLE, VERB_TABLE_SHA256, basic_spelling
 
 COMMIT = "1c34cdf756c63cf37db61bd366d733431dbd7aa0"
 SHA256 = "933ba8fde0ef06823f69a130c95ba6f345ece3cb1603514b17972d1edd421d32"
@@ -93,13 +94,18 @@ def main() -> None:
     verbs = select_verbs(options.source)
     lines = ("\t".join(row) for row in (VERB_COLUMNS, *verbs))
     table = (HEADER + "\n".join(lines) + "\n").encode()
+    digest = hashlib.sha256(table).hexdigest()
+    module = Path(cited_morphology.__file__)
     if options.check:
         if VERB_TABLE.read_bytes() != table:
             sys.exit(f"error: {VERB_TABLE} differs from the table built from this source")
+        if digest != VERB_TABLE_SHA256:
+            sys.exit(f"error: VERB_TABLE_SHA256 in {module} is not the digest of the table, {digest}")
         print(f"{VERB_TABLE.name} is up to date: {len(verbs)} verbs")
     else:
         VERB_TABLE.write_bytes(table)
-        print(f"wrote {len(verbs)} verbs to {VERB_TABLE}")
+        module.write_text(module.read_text(encoding="utf-8").replace(VERB_TABLE_SHA256, digest), encoding="utf-8")
+        print(f"wrote {len(verbs)} verbs to {VERB_TABLE}, and the digest to {module}")
 
 
 if __name__ == "__main__":

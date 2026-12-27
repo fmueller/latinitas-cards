@@ -79,10 +79,38 @@ suggestion can appear where a stale rejection, or a stale text that does not nam
 was meant. A stale text holds back a verb whose stem is also another word in it, such as
 `para`; archiving the text releases the verb.
 
-Left open: if a file merged by hand holds two different acceptances of an empty claim, which
-cancel each other, and a decision on its suggestion, then archiving only one of the two lets
-the other count instead. `archive-stale --all` avoids it, and a rejected suggestion still wins.
-A warning would belong in `claim_archive.py`.
+### Follow-up after the independent check
+
+Changed 2026-12-27, after 493288b:
+
+- `VERB_TABLE_SHA256` checks the whole table, so a table that is cut off is damaged and not merely
+  shorter. `scripts/build-verb-table.py` writes the table and this digest. The digest is not part
+  of the evidence, so one changed row still affects only its verb.
+- While a reference that the suggestions of a deck need is missing or damaged,
+  `claims archive-stale` lists the stale entries but archives none. This command, `generate`,
+  `claims inspect --check` and `claims export-review` name the cause (`reference_unavailable`).
+- An entry that only the tag filter, the word class or disabled nominal cards hide no longer holds
+  a suggestion back, because `archive-stale` does not list it. `export-review` no longer counts
+  such rejections. `readings` moved to `review_adapters.py`, which needs it for this.
+- If two acceptances cancel each other, so that an accepted suggestion or a rejection from before
+  a parsing setting changed counts instead, `archive-stale` refuses to archive only one of them
+  and names the entries to archive together.
+- The guide says which text an archived entry keeps, that some claims of a verb can still have a
+  suggestion, that a stale rejection needs `--entry`, and that the dictionary can be wrong.
+
+Review of the follow-up, again at the high tier with an independent verifier: no blocking
+finding. Fixed: the cause was not named for verbs that a setting hides or refuses; the notes were
+read twice; archiving one of two cancelled acceptances could replace an earlier rejection; and a
+custom `--manifest` was ignored. The last two fixes were checked by the review coordinator only.
+Left as it was: two own texts on a claim without a suggestion can still be archived one by one,
+also below an earlier rejection. The note of the entry warns, and the guide says so.
+
+Checks of the follow-up on its final code, Python 3.14: Ruff and mypy pass; 2,991 cases passed
+in the files listed under "Checks"; with terminal colours on, the 79 cases of the two changed
+test files passed; `scripts/check-dist.sh` and `build-verb-table.py --check` passed. The guide was
+reworded after that run; no test reads it. The full suite is left to CI. On 1,185 verbs with a
+stale entry, `claims export-review` still takes 22 s. With a tag filter and stale entries,
+`generate` and `export-review` take about twice as long as before (300 verbs: 13 s and 11 s).
 
 ### Review
 
