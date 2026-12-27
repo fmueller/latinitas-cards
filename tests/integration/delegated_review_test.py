@@ -629,7 +629,7 @@ def test_a_required_analysis_survives_upgrades_but_not_other_language_models(
     assert states(run)[ref] == ("withheld", "required_cltk_analysis")
 
 
-def test_mandate_commands_need_a_statement_and_refuse_authored_files(tmp_path: Path) -> None:
+def test_mandate_commands_need_a_statement_and_an_intact_store(tmp_path: Path) -> None:
     store, scope = tmp_path / "delegation", tmp_path / "scope.json"
     write(scope, [scope_entry()])
     named = ("--project", "P", "--commissioned-by", "Someone", "--reference", "message", "--scope", str(scope))
@@ -641,7 +641,7 @@ def test_mandate_commands_need_a_statement_and_refuse_authored_files(tmp_path: P
     made = delegation("create", *named, "--delegation", str(store), "--confirm-statement")
     mandate, path = made["mandate"]["mandate_id"], Path(made["path"])
     authored = ("--input", str(tmp_path / "cards.jsonl"), "--namespace", "synthetic")
-    refused("unsupported_input", "delegation", "reauthorize", "--mandate", mandate, *authored)
+    refused("no reviews to reuse", "delegation", "reauthorize", "--mandate", mandate, *authored)
     revoke = ("--revoked-by", "Someone", "--reason", "Done", "--delegation", str(store))
     refused("mandate_missing", "delegation", "revoke", digest("other"), *revoke)
     # A damaged mandate can still be ended, but nothing else is written beside it.

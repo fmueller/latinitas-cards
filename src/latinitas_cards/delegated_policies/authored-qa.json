@@ -1,0 +1,474 @@
+{
+  "criteria": [
+    {
+      "id": "support",
+      "text": "Each quote supports the assertion it is given for. A quote that merely occurs in the source is not enough."
+    },
+    {
+      "id": "answer",
+      "text": "The answer is correct and complete for the question as it is worded. An exception that the source names is not denied."
+    },
+    {
+      "id": "question",
+      "text": "The question has one expected answer, does not reveal it, and presupposes nothing that the source or a reference contradicts."
+    },
+    {
+      "id": "form",
+      "text": "Every Latin word in the question or answer is spelled as the source or a reference requires, including vowel lengths, and every translation fits."
+    },
+    {
+      "id": "limits",
+      "text": "The card states no more than the source or a reference shows. A rule without its exceptions is objected to if the wording claims that there are none."
+    }
+  ],
+  "references": [
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 12",
+      "file": "bennett-1918-12.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 13",
+      "file": "bennett-1918-13.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 14",
+      "file": "bennett-1918-14.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 15",
+      "file": "bennett-1918-15.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 16",
+      "file": "bennett-1918-16.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 17",
+      "file": "bennett-1918-17.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 18",
+      "file": "bennett-1918-18.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 19",
+      "file": "bennett-1918-19.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 43",
+      "file": "bennett-1918-43.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 94",
+      "file": "bennett-1918-94.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 95",
+      "file": "bennett-1918-95.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 96",
+      "file": "bennett-1918-96.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 97",
+      "file": "bennett-1918-97.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 98",
+      "file": "bennett-1918-98.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 99",
+      "file": "bennett-1918-99.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 112",
+      "file": "bennett-1918-112.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 141",
+      "file": "bennett-1918-141.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 142",
+      "file": "bennett-1918-142.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 143",
+      "file": "bennett-1918-143.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 166",
+      "file": "bennett-1918-166.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 167",
+      "file": "bennett-1918-167.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 168",
+      "file": "bennett-1918-168.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 169",
+      "file": "bennett-1918-169.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 170",
+      "file": "bennett-1918-170.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 171",
+      "file": "bennett-1918-171.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 172",
+      "file": "bennett-1918-172.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 173",
+      "file": "bennett-1918-173.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 174",
+      "file": "bennett-1918-174.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 175",
+      "file": "bennett-1918-175.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 176",
+      "file": "bennett-1918-176.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 177",
+      "file": "bennett-1918-177.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 178",
+      "file": "bennett-1918-178.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 179",
+      "file": "bennett-1918-179.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 180",
+      "file": "bennett-1918-180.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 181",
+      "file": "bennett-1918-181.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 182",
+      "file": "bennett-1918-182.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 183",
+      "file": "bennett-1918-183.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 184",
+      "file": "bennett-1918-184.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 185",
+      "file": "bennett-1918-185.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 186",
+      "file": "bennett-1918-186.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 187",
+      "file": "bennett-1918-187.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 188",
+      "file": "bennett-1918-188.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 189",
+      "file": "bennett-1918-189.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 190",
+      "file": "bennett-1918-190.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 191",
+      "file": "bennett-1918-191.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 192",
+      "file": "bennett-1918-192.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 193",
+      "file": "bennett-1918-193.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 194",
+      "file": "bennett-1918-194.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 195",
+      "file": "bennett-1918-195.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 196",
+      "file": "bennett-1918-196.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 197",
+      "file": "bennett-1918-197.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 198",
+      "file": "bennett-1918-198.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 199",
+      "file": "bennett-1918-199.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 200",
+      "file": "bennett-1918-200.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 201",
+      "file": "bennett-1918-201.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 202",
+      "file": "bennett-1918-202.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 203",
+      "file": "bennett-1918-203.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 204",
+      "file": "bennett-1918-204.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 205",
+      "file": "bennett-1918-205.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 206",
+      "file": "bennett-1918-206.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 207",
+      "file": "bennett-1918-207.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 208",
+      "file": "bennett-1918-208.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 209",
+      "file": "bennett-1918-209.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 210",
+      "file": "bennett-1918-210.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 211",
+      "file": "bennett-1918-211.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 212",
+      "file": "bennett-1918-212.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 213",
+      "file": "bennett-1918-213.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 214",
+      "file": "bennett-1918-214.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 215",
+      "file": "bennett-1918-215.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 216",
+      "file": "bennett-1918-216.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 217",
+      "file": "bennett-1918-217.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 218",
+      "file": "bennett-1918-218.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 219",
+      "file": "bennett-1918-219.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 220",
+      "file": "bennett-1918-220.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 221",
+      "file": "bennett-1918-221.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 222",
+      "file": "bennett-1918-222.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 223",
+      "file": "bennett-1918-223.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 224",
+      "file": "bennett-1918-224.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 225",
+      "file": "bennett-1918-225.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 226",
+      "file": "bennett-1918-226.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 227",
+      "file": "bennett-1918-227.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 228",
+      "file": "bennett-1918-228.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 229",
+      "file": "bennett-1918-229.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 230",
+      "file": "bennett-1918-230.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 231",
+      "file": "bennett-1918-231.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 232",
+      "file": "bennett-1918-232.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 234",
+      "file": "bennett-1918-234.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 250",
+      "file": "bennett-1918-250.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 254",
+      "file": "bennett-1918-254.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 257",
+      "file": "bennett-1918-257.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 259",
+      "file": "bennett-1918-259.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 260",
+      "file": "bennett-1918-260.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 261",
+      "file": "bennett-1918-261.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 262",
+      "file": "bennett-1918-262.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 263",
+      "file": "bennett-1918-263.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 264",
+      "file": "bennett-1918-264.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 271",
+      "file": "bennett-1918-271.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 272",
+      "file": "bennett-1918-272.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 273",
+      "file": "bennett-1918-273.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 274",
+      "file": "bennett-1918-274.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 275",
+      "file": "bennett-1918-275.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 276",
+      "file": "bennett-1918-276.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 277",
+      "file": "bennett-1918-277.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 278",
+      "file": "bennett-1918-278.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 279",
+      "file": "bennett-1918-279.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 280",
+      "file": "bennett-1918-280.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 281",
+      "file": "bennett-1918-281.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 336",
+      "file": "bennett-1918-336.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 337",
+      "file": "bennett-1918-337.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 338",
+      "file": "bennett-1918-338.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 339",
+      "file": "bennett-1918-339.txt"
+    },
+    {
+      "name": "Bennett, New Latin Grammar (1918), section 340",
+      "file": "bennett-1918-340.txt"
+    }
+  ]
+}

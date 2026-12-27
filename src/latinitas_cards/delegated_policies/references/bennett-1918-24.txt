@@ -1,0 +1,60 @@
+24. Nouns ending in the Nominative
+Singular in -vus, -vum, -quus, exhibited two types
+of inflection in the classical Latin,—an earlier and a
+later,—as follows:—
+Earlier Inflection (including Caesar and Cicero).
+Servos, m., slave.
+Aevom, n., age.
+Equos, m., horse.
+SINGULAR.
+Nom.
+servos
+aevom
+equos
+Gen.
+servī
+aevī
+equī
+Dat.
+servō
+aevō
+equō
+Acc.
+servom
+aevom
+equom
+Voc.
+serve
+aevom
+eque
+Abl.
+servō
+aevō
+equō
+Later inflection (after Cicero).
+SINGULAR.
+Nom.
+servus
+aevum
+equus
+Gen.
+servī
+aevī
+equī
+Dat.
+servō
+aevō
+equō
+Act.
+servum
+aevum
+equum
+Voc.
+serve
+aevum
+eque
+Abl.
+servō
+aevō
+equō
+1. The Plural of these nouns is regular, and always uniform.

@@ -134,7 +134,13 @@ shown then are diagnostic only, with no exportable selection.
 Neither command creates output files or modifies the input. The internal typed
 `AuthoredPreviewResult` is separate from terminal formatting; consumers must call
 `require_valid_selection()` before using notes as an exportable selection. There
-is no stable JSON preview API in this release.
+is no stable JSON API for this plain preview in this release.
+
+## Ask agents to review the cards
+
+With `--delegated`, `preview` shows the review state of each card, and `export` writes only
+cards that agents accepted for you under a mandate. See [Delegated agent review of authored cards](delegated-authored-review.md).
+Without it, no command checks whether the content is correct.
 
 ## Export selected notes and import into Anki
 

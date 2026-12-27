@@ -26,6 +26,7 @@ from .delegated_rules import Authority, Card, Stored, card_code, record_code
 from .delegation_records import (
     ACCEPTED_REASON,
     ORIGIN,
+    AuthoredFile,
     CheckingPolicy,
     Criterion,
     DelegatedAcceptance,
@@ -38,6 +39,7 @@ from .delegation_records import (
     SubmissionItem,
     instant,
 )
+from .export_receipts import AnyExportReceipt
 from .pipeline_batches import _atomic
 
 POLICIES = Path(__file__).parent / "delegated_policies"
@@ -184,6 +186,8 @@ def read_scope(data: bytes) -> tuple[ScopeEntry, ...]:
     for entry in entries:
         if (entry.inventory.kind == "authored-file") != (entry.input_kind == "authored"):
             raise ValueError(f"inventory {entry.inventory.kind} does not fit input_kind {entry.input_kind}")
+        if isinstance(entry.inventory, AuthoredFile) and Path(entry.inventory.path).is_absolute():
+            raise ValueError("path must be relative to the delegation directory, such as ../../notes.jsonl")
     return entries
 
 
@@ -281,13 +285,18 @@ def read_submission(data: bytes, input_kind: str, now: str) -> tuple[SubmissionI
     return items
 
 
-def next_time(records: Sequence[Acceptance | DelegatedAcceptance], now: str) -> str:
-    """`now`, or a time later than every given record of the card if the clock was set back."""
+def next_time(records: Sequence[Acceptance | DelegatedAcceptance | AnyExportReceipt], now: str) -> str:
+    """`now`, or a time later than every given record if the clock was set back."""
     newest = max((instant(r.created_at) for r in records), default=None)
     if newest is None or instant(now) > newest:
         return now
     later = newest[0] + timedelta(microseconds=int(newest[1] * 1_000_000) + 1)
     return later.isoformat() + "Z"
+
+
+def refused_code(card: Card, stored: Stored, authority: Authority) -> str:
+    """Why a card that the learner refuses in the input itself is withheld; only a card code comes first."""
+    return card_code(card, stored, authority) or "human_refused"
 
 
 def decide(
@@ -300,8 +309,12 @@ def decide(
     mandate_id: str,
     policy_sha256: str,
     reauthorized_from: str | None = None,
+    refused: bool = False,
 ) -> DelegatedAcceptance:
-    """Build the record that would be stored now, with the state that today's rules give it."""
+    """Build the record that would be stored now, with the state that today's rules give it.
+
+    `refused` says that the learner refuses this card without a stored human decision.
+    """
 
     def record(state: str, reason: str) -> DelegatedAcceptance:
         return DelegatedAcceptance.create(
@@ -319,6 +332,8 @@ def decide(
     accepted = record("accepted", ACCEPTED_REASON)
     if card is None:
         code: str | None = "projection_changed"
+    elif refused:
+        code = refused_code(card, folder.stored, authority)
     else:
         code = card_code(card, folder.stored, authority) or record_code(accepted, card, folder.stored, authority)
     return accepted if code is None else record("withheld", code)

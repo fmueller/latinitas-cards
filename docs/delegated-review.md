@@ -10,7 +10,8 @@ your own tools and give their answers to `pipeline record-delegated`. Names, ses
 mandates are self-asserted: the tool cannot prove them, and it cannot see what else a
 reviewer received.
 
-Authored files (`authored ...`) are not supported yet.
+For cards in the authored JSONL format, see
+[Delegated agent review of authored cards](delegated-authored-review.md).
 
 ## From mandate to CSV
 
@@ -76,7 +77,7 @@ Each object has these keys:
 | Key | Content |
 | --- | --- |
 | `projection` | Copied unchanged from `packet.projection` |
-| `excerpts` | Always `[]` for a pipeline card |
+| `excerpts` | Always `[]` for a pipeline card; the source excerpts for an [authored card](delegated-authored-review.md) |
 | `author` | `agent`, `judgments`, `completed_at` |
 | `reviews` | One `blind` review and, after an objection, one `escalation`; each also has `stage` and the `input_sha256` that `review-request` printed |
 | `resolutions` | One entry per open objection, otherwise `[]` |

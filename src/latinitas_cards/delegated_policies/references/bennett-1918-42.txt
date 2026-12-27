@@ -1,0 +1,68 @@
+42.
+Senex, m.,
+old
+man.
+Carō, f., flesh.
+Os, n., bone.
+SINGULAR.
+Nom.
+senex
+carō
+os
+Gen.
+senis
+carnis
+ossis
+Dat.
+senī
+carnī
+ossī
+Acc.
+senem
+carnem
+os
+Voc.
+senex
+carō
+os
+Abl.
+sene
+carne
+osse
+PLURAL.
+Nom.
+senēs
+carnēs
+ossa
+Gen.
+senum
+carnium
+ossium
+Dat.
+senibus
+carnibus
+ossibus
+Acc.
+senēs
+carnēs
+ossa
+Voc.
+senēs
+carnēs
+ossa
+Abl.
+senibus
+carnibus
+ossibus
+1. Iter, itineris, n., way, is inflected
+regularly throughout from the stem itiner-.
+2. Supellex, supellectilis, f., furniture, is
+confined to the Singular. The oblique cases are formed from the stem
+supellectil-. The ablative has both -ī and
+-e.
+3. Jecur, n., liver, forms its oblique cases from two
+stems,—jecor- and jecinor-. Thus, Gen. jecoris
+or jecinoris.
+4. Femur, n., thigh, usually forms its oblique cases
+from the stem femor-, but sometimes from the stem femin-.
+Thus, Gen. femoris or feminis.

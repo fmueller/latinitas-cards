@@ -10,6 +10,7 @@ from typing import Annotated
 import typer
 
 from .. import interaction
+from ..delegated_authored import reauthorize as reauthorize_authored
 from ..delegated_pipeline import reauthorize, require_stored
 from ..delegated_rules import mandate_code, mandate_family
 from ..delegation_records import DelegationError, Mandate, Revocation, instant
@@ -184,7 +185,8 @@ def revoke_command(
                 "path": str(path),
                 "directory": str(directory),
                 "requires": "A copy of this directory does not contain the revocation; revoke there too. "
-                "Installed cards do not change: export or pipeline handoff lists the manual actions.",
+                "Installed cards do not change: export, pipeline handoff and authored preview --delegated list the "
+                "manual actions.",
             },
             machine,
         )
@@ -256,9 +258,12 @@ def reauthorize_command(
     try:
         if (run is None) == (source is None) or (source is None) != (namespace is None):
             raise ValueError("choose --run, or --input with --namespace")
-        if run is None:
-            raise DelegationError("unsupported_input", "delegated review of authored files is not available yet")
-        result = reauthorize(run, mandate_id=mandate, profile_path=profile, delegation=delegation)
+        if source is not None and namespace is not None:
+            if profile is not None:
+                raise ValueError("--profile belongs to --run; use --delegation with --input")
+            result = reauthorize_authored(source, namespace, mandate_id=mandate, delegation=delegation)
+        elif run is not None:
+            result = reauthorize(run, mandate_id=mandate, profile_path=profile, delegation=delegation)
         _emit(result, machine)
         require_stored(result)
     except (OSError, ValueError) as error:

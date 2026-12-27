@@ -1,6 +1,7 @@
 """Submission files, export refusals, receipts and packaged policies of delegated review."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,7 @@ import pytest
 
 import latinitas_cards.delegated_rules as rules
 from latinitas_cards.acceptance_records import canonical, digest
+from latinitas_cards.authored_notes import AUTHORED_NOTE_TYPES
 from latinitas_cards.curated_cards import CURATED_RECIPES
 from latinitas_cards.delegated_export import DamagedDecision, export_state, row_tag
 from latinitas_cards.delegated_pipeline import RunDelegation
@@ -32,7 +34,8 @@ from latinitas_cards.delegation_store import (
     read_submission,
 )
 from latinitas_cards.export_receipts import Assessment, invalidated_cards, read_receipt
-from latinitas_cards.latin_library import bennett_sections
+from latinitas_cards.html_text import source_html_to_text
+from latinitas_cards.latin_library import BENNETT_PATH, bennett_sections
 from latinitas_cards.pipeline_batches import CardRef
 from latinitas_cards.pipeline_profile import RECIPES
 
@@ -133,10 +136,12 @@ def test_unchanged_v1_card_is_not_a_change_in_a_v2_history() -> None:
             read_receipt({**value, "receipt_id": digest(value)})
 
 
+AGENT_RECIPES = (set(RECIPES) - set(CURATED_RECIPES)) | {f"authored/{kind}" for kind in AUTHORED_NOTE_TYPES}
+
+
 def test_every_agent_recipe_has_a_packaged_policy_with_readable_references() -> None:
-    recipes = set(RECIPES) - set(CURATED_RECIPES)
-    assert recipes >= {"noun_declension", "form_translation"}
-    for recipe in recipes:
+    assert {"noun_declension", "form_translation", "authored/vocab"} <= AGENT_RECIPES
+    for recipe in AGENT_RECIPES:
         policy, texts = load_policy(recipe)
         assert policy.recipe == recipe and policy.criteria, recipe
         assert [r.name for r in policy.references] == [t.name for t in texts]
@@ -146,60 +151,30 @@ def test_every_agent_recipe_has_a_packaged_policy_with_readable_references() -> 
         assert load_policy(unknown)[0].criteria == ()
 
 
-# Only these headings, which lead to the next section, may be missing at the end of a packaged section.
-NEXT_HEADINGS = {
-    17: "THE FIVE DECLENSIONS.",
-    20: "Peculiarities of Nouns of the First Declension.",
-    21: "Greek Nouns.",
-    23: "Nouns in -vus, -vum, -quus.",
-    25: "Exceptions to Gender in the Second Declension.",
-    31: "2. STEMS IN A GUTTURAL MUTE (g, c).",
-    32: "3. STEMS IN A DENTAL MUTE (d, t).",
-    33: "B. Liquid Stems.",
-    34: "C. Nasal Stems.",
-    35: "D. s-Stems.",
-    36: "II. ĭ-Stems.\nA. Masculine and Feminine ĭ-Stems.",
-    38: "B. Neuter ĭ-Stems.",
-    39: "III. Consonant-Stems that have partially adapted themselves\nto the Inflection of ĭ-Stems.",
-    40: "IV. Stems in -ī, -ū, and Diphthongs.",
-    48: "Peculiarities of Nouns of the Fourth Declension.",
-    50: "FIFTH DECLENSION.\nē-Stems.",
-    51: "Peculiarities of Nouns of the Fifth Declension.",
-    52: "Gender in the Fifth Declension.",
-    53: "DEFECTIVE NOUNS.",
-    65: "Nine Irregular Adjectives.",
-    68: "Adjectives of Two Terminations.",
-    69: "Adjectives of One Termination.",
-    70: "COMPARISON OF ADJECTIVES.",
-    86: "IV. DEMONSTRATIVE PRONOUNS.",
-    96: "VERB STEMS.",
-    97: "THE FOUR CONJUGATIONS.",
-    99: "CONJUGATION OF SUM.",
-    100: "FIRST (OR Ā-) CONJUGATION.",
-    102: "SECOND (OR Ē-) CONJUGATION.",
-    104: "THIRD (OR CONSONANT-) CONJUGATION.",
-    106: "FOURTH (OR Ī-) CONJUGATION.",
-    108: "VERBS IN -IŌ OF THE THIRD CONJUGATION.",
-    111: "DEPONENT VERBS.",
-    114: "PERIPHRASTIC CONJUGATION.",
-    117: "Formation of the Perfect Stem.",
-    119: "LIST OF THE MOST IMPORTANT VERBS, WITH PRINCIPAL PARTS.\nFirst (Ā-) Conjugation.",
+HEADING = (
+    r'<h\d[^>]*>(?:(?!</h\d>).)*</h\d>|<p[^>]*class="center"[^>]*>(?:(?!</p>).)*</p>'
+    r"|<hr[^>]*>|<br[^>]*>|</?(?:div|blockquote)[^>]*>|<a name[^>]*>(?:</a>)?"
+)
+# This introduction to the next section is an ordinary paragraph.
+INTRODUCTIONS = {
     132: "DEFECTIVE VERBS.\nDefective Verbs lack certain forms. The following are the most\nimportant:—",
-    166: "PREDICATE NOUNS.",
-    168: "APPOSITIVES.",
-    187: "Dative of Reference.",
-    232: "CHAPTER III.—Syntax of Adjectives.",
-    254: "With Two or More Subjects.",
-    340: "CHAPTER VI.—Particles.\nCOÖRDINATE CONJUNCTIONS.",
 }
 
 
+def next_heading(section: int) -> str:
+    """The headings at the end of a section, which belong to the next one."""
+    document = BENNETT_PATH.read_bytes().decode("latin1")
+    raw = document[document.index(f'<a name="sect{section}">') : document.index(f'<a name="sect{section + 1}">')]
+    found = re.search(rf"(?:\s*(?:{HEADING}))+\s*(?:<p[^>]*>)?\s*(?:<b>)?\s*$", raw, re.DOTALL)
+    return source_html_to_text(found[0]) if found else ""
+
+
 def test_every_reference_is_the_unchanged_text_of_the_bundled_grammar() -> None:
-    used = {t.name: t.text for recipe in set(RECIPES) - set(CURATED_RECIPES) for t in load_policy(recipe)[1]}
+    used = {t.name: t.text for recipe in AGENT_RECIPES for t in load_policy(recipe)[1]}
     for name, text in used.items():
         section = int(name.removeprefix("Bennett, New Latin Grammar (1918), section "))
         (original,) = bennett_sections(section)
-        assert text + NEXT_HEADINGS.get(section, "") == original.text, name
+        assert text + (INTRODUCTIONS.get(section) or next_heading(section)) == original.text, name
     assert len(list((POLICIES / "references").glob("*"))) == len(used)
 
 

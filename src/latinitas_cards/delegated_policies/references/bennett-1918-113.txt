@@ -1,0 +1,181 @@
+113. Paradigms of Deponent Verbs
+are—
+I. Conj.
+mīror, mīrārī, mīrātus
+sum, admire.
+II. Conj.
+vereor, vererī, veritus sum, fear.
+III. Conj.
+sequor, sequī, secūtus sum,
+follow.
+IV. Conj.
+largior, largīrī, largītus sum,
+give.
+III. (in -ior)
+patior, patī, passus sum, suffer.
+INDICATIVE MOOD.
+I.
+II.
+III.
+IV.
+III (in -ior)
+Pres.
+mīror
+vereor
+sequor
+largior
+patior
+mīrāris
+verēris
+sequeris
+largiris
+pateris
+mīrātur
+verētur
+sequitur
+largītur
+patitur
+mīramur
+verēmur
+sequimur
+largīmur
+patimur
+mīrāminī
+verēminī
+sequiminī
+largīminī
+patiminī
+mīrantur
+verentur
+sequuntur
+largiuntur
+patiuntur
+Impf.
+mīrābar
+verēbar
+sequēbar
+largiēbar
+patiēbar
+Fut.
+mīrābor
+verēbor
+sequar
+largiar
+patiar
+Perf.
+mirātus sum
+veritus sum
+secūtus sum
+largītus sum
+passus sum
+Plup.
+mīrātus eram
+veritus eram
+secūtus eram
+largītus eram
+passus eram
+F.P.
+mīrātus erō
+veritus erō
+secūtus erō
+largītus erō
+passus erō
+SUBJUNCTIVE.
+Pres.
+mīrer
+verear
+sequar
+largiar
+patiar
+Impf.
+mīrārer
+verērer
+sequerer
+largīrer
+paterer
+Perf.
+mīrātus sim
+veritus sim
+secūtus sim
+largītus sim
+passus sim
+Plup.
+mīrātus essem
+veritus essem
+sectūtus essem
+largītus essem
+passus essem
+IMPERATIVE.
+Pres.
+mīrāre, etc.
+verēre, etc.
+sequere, etc.
+largīre, etc.
+patere, etc.
+Fut.
+mīrātor, etc.
+verētor, etc.
+sequitor, etc.
+largītor, etc.
+patitor, etc.
+INFINITIVE.
+Pres.
+mīrāri
+verērī
+sequī
+largīrī
+patī
+Perf.
+mīrātus esse
+veritus esse
+secūtus esse
+largītus esse
+passus esse
+Fut.
+mīrātūrus esse
+veritūrus esse
+secūtūrus esse
+largītūrus esse
+passūrus esse
+PARTICIPLES.
+Pres.
+mīrāns
+verēns
+sequēns
+largiēns
+patiēns
+Fut.
+mīrātūrus
+veritūrus
+secūtūrus
+largitūrus
+passūrus
+Perf.
+mīrātus
+veritus
+secūtus
+largitus
+passus
+Ger.
+mīrandus
+verendus
+sequendus
+largiendus
+patiendus
+GERUND.
+mīrandī
+verendī
+sequendī
+largiendī
+patiendī
+mirandō, etc.
+verendō, etc.
+sequendō, etc.
+largiendō, etc.
+patiendō, etc.
+SUPINE.
+mīrātum, -tū
+veritum, -tū
+secūtum, -tū
+largītum, -tū
+passum, -sū

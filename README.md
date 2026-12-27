@@ -537,6 +537,8 @@ uv run latinitas-cards authored export notes.jsonl --namespace my-course \
 Validation and preview write nothing; export writes one CSV per selected kind and
 never changes the input. See the [authored import guide](https://github.com/fmueller/latinitas-cards/blob/main/docs/authored-note-import.md) for combined filters,
 whole-file diagnostics, and first/repeat Anki import with Personal Notes unmapped.
+To let agents review these cards within a scope that you name, see
+[delegated review of authored cards](https://github.com/fmueller/latinitas-cards/blob/main/docs/delegated-authored-review.md).
 
 For loosely structured Markdown, ask your repository agent to use
 [`extracting-authored-notes`](https://github.com/fmueller/latinitas-cards/blob/main/.agents/skills/extracting-authored-notes/SKILL.md)

@@ -219,7 +219,9 @@ def packet(root: Path, note_id: str, card_key: str) -> dict[str, object]:
             # A person must be able to refuse the card although an earlier export cannot be read.
             delegated["installed_handoff_unavailable"] = str(error)
     if card.claims.delegated is not None:
-        delegated["delegated_review"] = card_report(card.claims.delegated)
+        delegated["delegated_review"] = card_report(
+            card.claims.delegated.run, card.claims.note_id, card.claims.card_key, card.claims.delegated.verdict
+        )
     review, guidance = describe(card, installed_content_unresolved=unresolved)
     return {
         "format": "latinitas-human-review-packet",

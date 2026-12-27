@@ -23,9 +23,12 @@ class AuthoredFilters:
     tags: tuple[str, ...] = ()
 
     def matches(self, item: AuthoredItem) -> bool:
+        return item.status == "include" and self.selects(item)
+
+    def selects(self, item: AuthoredItem) -> bool:
+        """The same for an item of either status."""
         return (
-            item.status == "include"
-            and (not self.kinds or item.kind in self.kinds)
+            (not self.kinds or item.kind in self.kinds)
             and (not self.sections or item.provenance.section in self.sections)
             and (not self.references or item.provenance.reference in self.references)
             and (not self.tags or bool(set(self.tags).intersection(item.tags)))
@@ -71,6 +74,16 @@ def _render_template(template: str, fields: dict[str, str]) -> str:
     return re.sub(r"\{\{([^}]+)\}\}", lambda match: fields.get(match[1], ""), template)
 
 
+def render_authored_card(note: IdentifiedAuthoredItem) -> AuthoredCardPreview:
+    """The front and back of one note, as the fixed templates show it in Anki."""
+    # Authored previews need no corpus profile or principal-part field mapping.
+    rendered = render_authored_note(note, GenerationMetadata(profile_digest="authored-preview"))
+    fields = dict(rendered.managed_fields)
+    front = _render_template(rendered.note_type.front_template, fields)
+    back = _render_template(rendered.note_type.back_template, {**fields, "FrontSide": front})
+    return AuthoredCardPreview(note.latinitas_id, note.item.kind, note.item.key, front, back)
+
+
 def preview_authored_import(
     path: Path, namespace: str, filters: AuthoredFilters | None = None
 ) -> AuthoredPreviewResult:
@@ -79,19 +92,13 @@ def preview_authored_import(
     notes = reconciled.diagnostic_notes
     matching = tuple(note for note in notes if filters.matches(note.item))
     cards = []
-    # Authored previews need no corpus profile or principal-part field mapping.
-    metadata = GenerationMetadata(profile_digest="authored-preview")
     # One representative card per selected kind, in reconciliation's stable order.
     seen: set[str] = set()
     for note in matching:
         if note.item.kind in seen:
             continue
         seen.add(note.item.kind)
-        rendered = render_authored_note(note, metadata)
-        fields = dict(rendered.managed_fields)
-        front = _render_template(rendered.note_type.front_template, fields)
-        back = _render_template(rendered.note_type.back_template, {**fields, "FrontSide": front})
-        cards.append(AuthoredCardPreview(note.latinitas_id, note.item.kind, note.item.key, front, back))
+        cards.append(render_authored_card(note))
     references = Counter(note.item.provenance.reference for note in notes)
     return AuthoredPreviewResult(
         filters=filters,

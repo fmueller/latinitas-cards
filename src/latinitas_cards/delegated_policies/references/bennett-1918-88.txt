@@ -1,0 +1,46 @@
+88. The Intensive Pronoun in Latin is
+ipse. It corresponds to the English myself, etc., in
+'I myself, he himself.'
+SINGULAR
+PLURAL.
+MASCULINE.
+FEMININE.
+NEUTER.
+MASCULINE.
+FEMININE.
+NEUTER.
+Nom.
+ipse
+ipsa
+ipsum
+ipsī
+ipsae
+ipsa
+Gen.
+ipsīus
+ipsīus
+ipsīus
+ipsōrum
+ipsārum
+ipsōrum
+Dat.
+ipsī
+ipsī
+ipsī
+ipsīs
+ipsīs
+ipsīs
+Acc.
+ipsum
+ipsam
+ipsum
+ipsōs
+ipsās
+ipsa
+Abl.
+ipsō
+ipsā
+ipsō
+ipsīs
+ipsīs
+ipsīs

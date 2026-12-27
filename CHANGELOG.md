@@ -10,6 +10,10 @@ Notable user-facing changes to Latinitas Cards are documented here.
   `pipeline review-request` prints the exact input for a reviewer and `pipeline
   record-delegated` stores the answers. Accepted cards can be exported and are marked as
   `agent-delegated`, never as human or automatic. See `docs/delegated-review.md`.
+- **Agents can also review authored cards.** `authored review-request` and `authored record-delegated`
+  work like the pipeline commands. With `--delegated`, `authored preview` shows the review state of each
+  card and `authored export` writes only accepted ones. Both list what needs manual work in Anki. See
+  `docs/delegated-authored-review.md`.
 - `delegation extend`, `revoke`, `show` and `reauthorize` manage these mandates. These
   commands never contact a model or change Anki.
 - `--meaning-front hide` in `setup`, `preview` and `generate` leaves the source meaning

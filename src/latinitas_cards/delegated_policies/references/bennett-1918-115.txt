@@ -1,0 +1,67 @@
+115. There are two Periphrastic
+Conjugations,—the Active and the Passive. The Active is formed by
+combining the Future Active Participle with the auxiliary sum, the
+Passive by combining the Gerundive with the same auxiliary.
+Active Periphrastic Conjugation.
+INDICATIVE
+MOOD.
+Pres.
+amātūrus (-a, -um) sum, I am
+about to love.
+Inf.
+amātūrus eram, I was about to love.
+Fut.
+amātūrus erō, I shall be about to love.
+Perf.
+amātūrus fuī, I have been (was) about to
+love.
+Plup.
+amātūrus fueram, I had been about to love.
+Fut. P.
+amātūrus fuerō, I shall have been about to
+love.
+SUBJUNCTIVE.
+Pres.
+amātūrus sim, may I be about to love.
+Imp.
+amātūrus essem, I should be about to love.
+Perf.
+amātūrus fuerim, I may have been about to
+love.
+Plup.
+amātūrus fuissem, I should have been about to
+love.
+INFINITIVE.
+Pres.
+amātūrus esse, to be about to love.
+Perf.
+amātūrus fuisse, to have been about to love.
+Passive Periphrastic Conjugation.
+INDICATIVE.
+Pres.
+amandus (-a, -um) sum, I am to be
+loved, must be loved.
+Imp.
+amandus eram, I was to be loved.
+Fut.
+amandus erō, I shall deserve to be loved.
+Perf.
+amandus fuī, I was to be loved.
+Plup.
+amandus fueram, I had deserved to be loved.
+Fut. P.
+amandus fuerō, I shall have deserved to be loved.
+SUBJUNCTIVE.
+Pres.
+amandus sim, may I deserve to be loved.
+Imp.
+amandus essem, I should deserve to be loved.
+Perf.
+amandus fuerim, I may have deserved to be loved.
+Plup.
+amendus fuissem, I should have deserved to be loved.
+INFINITIVE.
+Pres.
+amandus esse, to deserve to be loved.
+Perf.
+amantus fuisse, to have deserved to be loved.

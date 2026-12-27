@@ -9,7 +9,8 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence, Set
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
@@ -36,6 +37,7 @@ from .delegation_records import (
     Objection,
     Projection,
     SourceStream,
+    SubmissionItem,
     instant,
 )
 from .delegation_store import (
@@ -50,6 +52,7 @@ from .delegation_store import (
     load_store,
     locked,
     read_submission,
+    refused_code,
     save_decision,
     utc_now,
 )
@@ -112,17 +115,21 @@ class RunDelegation:
         name = card_folder_name(note_id, card_key)
         return self.folders.get(name) or load_folder(self.root / "decisions" / name)
 
+    @cached_property
+    def _exports(self) -> dict[tuple[str, str], list[tuple[AnyExportReceipt, AnyExportCard]]]:
+        """Every exported version of each card, in the order of the receipts."""
+        exports: dict[tuple[str, str], list[tuple[AnyExportReceipt, AnyExportCard]]] = {}
+        for receipt in self.receipts:
+            for card in receipt.cards:
+                exports.setdefault((card.note_id, card.card_key), []).append((receipt, card))
+        return exports
+
     def exported_decision(self, note_id: str, card_key: str) -> str | None:
         """The delegated decision that the newest receipt with this card names."""
-        named = [
-            (instant(receipt.created_at), card)
-            for receipt in self.receipts
-            for card in receipt.cards
-            if (card.note_id, card.card_key) == (note_id, card_key)
-        ]
-        if not named:
+        named = self._exports.get((note_id, card_key))
+        if named is None:
             return None
-        newest = max(named, key=lambda item: item[0])[1]
+        newest = max(named, key=lambda item: instant(item[0].created_at))[1]
         return newest.decision_ids[0] if newest.acceptance == ORIGIN else None
 
 
@@ -185,7 +192,7 @@ def _mentions_delegation(root: Path) -> bool:
     return any(ORIGIN.encode() in p.read_bytes() for p in root.glob("selection/*.json") if p.is_file())
 
 
-def _folder_names(root: Path, receipts: tuple[AnyExportReceipt, ...]) -> tuple[list[str], tuple[str, ...]]:
+def folder_names(root: Path, receipts: tuple[AnyExportReceipt, ...]) -> tuple[list[str], tuple[str, ...]]:
     """Every card folder, or those of the exported cards and the `decisions` folder if that cannot be listed."""
     decisions = root / "decisions"
     try:
@@ -207,7 +214,7 @@ def _folder_names(root: Path, receipts: tuple[AnyExportReceipt, ...]) -> tuple[l
 def _read_run(root: Path, directory: Path) -> RunDelegation:
     store = load_store(directory)
     receipts, unreadable = _receipts(root)
-    names, unlisted = _folder_names(root, receipts)
+    names, unlisted = folder_names(root, receipts)
     return RunDelegation(
         root=root,
         run_id=digest(str(root.resolve())),
@@ -366,22 +373,24 @@ def _analysis_facts(run: RunDelegation, card: Rendered) -> rules.AnalysisFacts |
         return rules.AnalysisFacts(None, None, False)
 
 
-def _damaged(run: RunDelegation, cards: tuple[Rendered, ...]) -> tuple[DamagedDecision, ...]:
+def damaged_decisions(run: RunDelegation, accepted: Mapping[CardRef, str | None]) -> tuple[DamagedDecision, ...]:
+    """Every unreadable decision file; `accepted` gives each current card the origin that accepts it today."""
+    origins = {card_folder_name(ref.note_id, ref.card_key): origin for ref, origin in accepted.items()}
     notes = {
         card_folder_name(c.note_id, c.card_key): c.note_id
-        for c in (*(c for r in run.receipts for c in r.cards), *(c.claims for c in cards))
+        for c in (*(c for r in run.receipts for c in r.cards), *accepted)
     }
     notes |= {name: f.records[0].projection.note_id for name, f in run.folders.items() if f.records}
-    accepted = {
-        card_folder_name(c.claims.note_id, c.claims.card_key): c.claims.assess().origin
-        for c in cards
-        if c.claims.assess().eligible
-    }
     return tuple(
-        DamagedDecision(notes.get(name, ""), u.origin, str(u.path), u.decision_id, accepted.get(name))
+        DamagedDecision(notes.get(name, ""), u.origin, str(u.path), u.decision_id, origins.get(name))
         for name, folder in run.folders.items()
         for u in folder.unreadable
     )
+
+
+def _damaged(run: RunDelegation, cards: tuple[Rendered, ...]) -> tuple[DamagedDecision, ...]:
+    today = {CardRef(note_id=c.claims.note_id, card_key=c.claims.card_key): c.claims.assess() for c in cards}
+    return damaged_decisions(run, {ref: a.origin if a.eligible else None for ref, a in today.items()})
 
 
 def _needed_streams(run: RunDelegation, facts: rules.Card, record: DelegatedAcceptance) -> tuple[str, ...]:
@@ -424,17 +433,23 @@ def _stream_refusal(run: RunDelegation, cards: tuple[Rendered, ...], source: Sou
     return ExportState("source_stream_unconfirmed", (*causes, *([] if problem is None else [str(problem)])))
 
 
-def run_export_state(run: RunDelegation, cards: tuple[Rendered, ...], source: Source | None) -> ExportState:
-    """What keeps the run from exporting; without ``source``, its streams are not checked."""
+def stored_state(run: RunDelegation, damaged: Sequence[DamagedDecision]) -> ExportState:
+    """What the stored files alone keep from exporting."""
     records = [r for folder in run.folders.values() for r in folder.records]
-    state = export_state(run.receipts, records, _damaged(run, cards), run.authority, run.store.damaged)
+    state = export_state(run.receipts, records, damaged, run.authority, run.store.damaged)
     if not run.unlisted:
-        if state.code is not None or source is None:
-            return state
-        return _stream_refusal(run, cards, source) or state
+        return state
     # Any card might have a record there, so no part of the run can be exported.
     causes = state.causes if state.code == "digest_mismatch" else ()
     return ExportState("digest_mismatch", (*run.unlisted, *causes))
+
+
+def run_export_state(run: RunDelegation, cards: tuple[Rendered, ...], source: Source | None) -> ExportState:
+    """What keeps the run from exporting; without ``source``, its streams are not checked."""
+    state = stored_state(run, _damaged(run, cards))
+    if state.code is not None or source is None:
+        return state
+    return _stream_refusal(run, cards, source) or state
 
 
 def _refusal_text(run: RunDelegation, state: ExportState) -> str:
@@ -592,25 +607,37 @@ def _own_cause(
         if any(d.origin != ORIGIN for d in damaged):
             return None
         return changed if now.card is not None else card.claims.assess_decisions().reason
-    if rules.is_revoked(old.mandate_id, run.authority):
+    delegated = card.claims.delegated
+    return delegated_cause(run, None if delegated is None else delegated.facts, old, now, damaged, reworded=reworded)
+
+
+def delegated_cause(
+    run: RunDelegation,
+    facts: rules.Card | None,
+    old: ExportCardV2,
+    now: Assessment,
+    damaged: Sequence[DamagedDecision],
+    *,
+    reworded: bool,
+) -> str | None:
+    """The same for a card that was exported under a mandate."""
+    changed = "acceptance_or_rendering_changed"
+    if old.mandate_id is not None and rules.is_revoked(old.mandate_id, run.authority):
         return "mandate_revoked"
     folder = run.folder(old.note_id, old.card_key)
     record = next((r for r in folder.records if r.decision_id in old.decision_ids), None)
     if record is None:
         is_damaged = any(u.decision_id in old.decision_ids for u in folder.unreadable)
         return changed if reworded or (is_damaged and now.card is not None) else None
-    delegated = card.claims.delegated
-    waits = delegated is not None and bool(_needed_streams(run, delegated.facts, record))
+    waits = facts is not None and bool(_needed_streams(run, facts, record))
     if now.card is not None:
         # An acceptance by a person stands whether or not the stream comes back.
         return None if waits and not reworded and as_v2(now.card).mandate_id is not None else changed
-    if delegated is None:
+    if facts is None:
         return now.reason
     stored = replace(folder.stored, damaged=False)
     authority = replace(run.authority, damaged=False)
-    code = rules.card_code(delegated.facts, stored, authority) or rules.record_code(
-        record, delegated.facts, stored, authority
-    )
+    code = rules.card_code(facts, stored, authority) or rules.record_code(record, facts, stored, authority)
     # A damaged file could be the missing extension, the human acceptance that lifts a refusal, or
     # the record that first held an answered objection or a copied review.
     unknown = set(DAMAGE_CODES)
@@ -648,14 +675,14 @@ def split_objections(verdict: rules.Verdict) -> tuple[list[Objection], list[Obje
     return still_open, [o for o in verdict.objections if digest(o) in answered]
 
 
-def card_report(delegated: DelegatedCard) -> dict[str, object]:
-    verdict, decision = delegated.verdict, delegated.verdict.decision
+def card_report(run: RunDelegation, note_id: str, card_key: str, verdict: rules.Verdict) -> dict[str, object]:
+    decision = verdict.decision
     still_open, closed = split_objections(verdict)
-    mandate = delegated.run.store.mandates.get(decision.mandate_id) if decision else None
+    mandate = run.store.mandates.get(decision.mandate_id) if decision else None
     refusal = verdict.human_refusal
     return {
-        "note_id": delegated.rendered.claims.note_id,
-        "card_key": delegated.rendered.claims.card_key,
+        "note_id": note_id,
+        "card_key": card_key,
         "delegated_state": "accepted" if decision else "withheld",
         "delegated_reason": verdict.reason,
         "decision_id": decision.decision_id if decision else None,
@@ -684,6 +711,18 @@ def card_report(delegated: DelegatedCard) -> dict[str, object]:
     }
 
 
+def stored_report(run: RunDelegation, state: ExportState) -> dict[str, object]:
+    """The notes that wait for a repair and every file that cannot be read."""
+    return {
+        "notes_kept_out_until_repair": sorted(state.kept_out),
+        "unreadable_decision_files": list(
+            dict.fromkeys([*run.unlisted, *(str(u.path) for f in run.folders.values() for u in f.unreadable)])
+        ),
+        "unreadable_delegation_files": list(run.store.damaged),
+        "unreadable_export_receipts": list(run.unreadable_receipts),
+    }
+
+
 def run_report(run: RunDelegation, cards: tuple[Rendered, ...], source: Source | None) -> dict[str, object]:
     """What every report of a run with delegated review adds, whatever today's state is."""
     state = run_export_state(run, cards, source)
@@ -692,13 +731,12 @@ def run_report(run: RunDelegation, cards: tuple[Rendered, ...], source: Source |
         "notice": NOTICES["en"],
         "limits": list(LIMITS),
         "export_refused": _export_refused(run, state),
-        "notes_kept_out_until_repair": sorted(state.kept_out),
-        "unreadable_decision_files": list(
-            dict.fromkeys([*run.unlisted, *(str(u.path) for f in run.folders.values() for u in f.unreadable)])
-        ),
-        "unreadable_delegation_files": list(run.store.damaged),
-        "unreadable_export_receipts": list(run.unreadable_receipts),
-        "cards": [card_report(c.claims.delegated) for c in cards if c.claims.delegated is not None],
+        **stored_report(run, state),
+        "cards": [
+            card_report(run, c.claims.note_id, c.claims.card_key, c.claims.delegated.verdict)
+            for c in cards
+            if c.claims.delegated is not None
+        ],
     }
 
 
@@ -731,10 +769,16 @@ def review_request(root: Path, note_id: str, card_key: str, stage: Literal["blin
         raise ValueError("unknown_card: not a current card of this run")
     if card.material == "curated/1":
         raise DelegationError("human_approval_required", "curated cards use curated review")
-    folder = run.folder(note_id, card_key)
-    facts = card_facts(run, card, source)
-    projection = facts.project(())
-    objections = [o for o, _ in rules.open_objections(folder.records, card.prompt, card.answer).values()]
+    return review_input(run, card_facts(run, card, source), (), stage)
+
+
+def review_input(
+    run: RunDelegation, facts: rules.Card, excerpts: tuple[NamedText, ...], stage: Literal["blind", "escalation"]
+) -> dict[str, object]:
+    """One reviewer's packet with its digest, and the objections that an escalation must answer."""
+    projection = facts.project(excerpts)
+    folder = run.folder(projection.note_id, projection.card_key)
+    objections = [o for o, _ in rules.open_objections(folder.records, projection.prompt, projection.answer).values()]
     if stage == "escalation":
         if any(u.origin == ORIGIN for u in folder.unreadable):
             raise DelegationError(
@@ -743,7 +787,7 @@ def review_request(root: Path, note_id: str, card_key: str, stage: Literal["blin
         if not objections:
             raise DelegationError("review_input_mismatch", "this card has no open objection to escalate")
     packet = rules.review_packet(
-        stage, run.run_id, projection, facts.material(()), facts.policy, facts.references, objections
+        stage, run.run_id, projection, facts.material(excerpts), facts.policy, facts.references, objections
     )
     return {
         "packet": packet.model_dump(mode="json"),
@@ -762,19 +806,22 @@ def _input_warnings(
     for review in record.reviews:
         own = digest(review)
         expected = None
-        # Another source row means other packet material, which can no longer be rebuilt.
-        if facts is not None and facts.project(()).source_sha256 == projection.source_sha256:
-            expected = digest(
-                rules.review_packet(
-                    review.stage,
-                    facts.source.run_id,
-                    projection,
-                    facts.material(()),
-                    facts.policy,
-                    facts.references,
-                    [o for o, _ in objections.values() if o.judged_in_sha256 != own],
+        # Another source row or excerpt means other packet material, which can no longer be rebuilt.
+        if facts is not None and facts.project(record.excerpts).source_sha256 == projection.source_sha256:
+            others = [o for o, _ in objections.values() if o.judged_in_sha256 != own]
+            # Material with repeated names never was a packet.
+            with suppress(DelegationError):
+                expected = digest(
+                    rules.review_packet(
+                        review.stage,
+                        facts.source.run_id,
+                        projection,
+                        facts.material(record.excerpts),
+                        facts.policy,
+                        facts.references,
+                        others,
+                    )
                 )
-            )
         if expected != review.input_sha256:
             warnings.append(
                 {
@@ -807,53 +854,74 @@ def record_delegated(
             # A late objection must not be lost because the source file changed meanwhile.
             unavailable, cards = str(error), ()
         (root / MARKER).touch()
-        rows: list[dict[str, object]] = []
-        for item in items:
-            note_id, card_key = item.projection.note_id, item.projection.card_key
-            identity: dict[str, object] = {"note_id": note_id, "card_key": card_key}
-            try:
-                card = _find(cards, note_id, card_key)
-                facts = card_facts(run, card, source) if card is not None else None
-                policy = facts.policy if facts else load_policy(item.projection.recipe)[0]
-                path = root / "decisions" / card_folder_name(note_id, card_key)
-                with locked(path):
-                    folder = load_folder(path)
-                    record = decide(
-                        item,
-                        facts,
-                        folder,
-                        run.authority,
-                        run_id=run.run_id,
-                        mandate_id=mandate_id,
-                        policy_sha256=digest(policy),
-                    )
-                    warnings = _input_warnings(record, facts, folder)
-                    saved = save_decision(folder, record)
-            except (OSError, ValueError) as error:
-                # The other cards' objections must still be stored.
-                rows.append({**identity, "state": NOT_STORED, "reason": str(error)})
-                continue
-            rows.append(
-                {
-                    **identity,
-                    "decision_id": record.decision_id,
-                    "decision_path": str(saved),
-                    "state": record.state,
-                    "reason": record.reason,
-                    "warnings": warnings,
-                }
-            )
+
+        def facts_of(item: SubmissionItem) -> rules.Card | None:
+            card = _find(cards, item.projection.note_id, item.projection.card_key)
+            return card_facts(run, card, source) if card is not None else None
+
         return {
-            "recorded": sum(row["state"] != NOT_STORED for row in rows),
-            "accepted": sum(row["state"] == "accepted" for row in rows),
-            "origin": ORIGIN,
-            "mandate_id": mandate_id,
-            "directory": str(run.store.directory),
-            "cards": rows,
+            **store_items(run, items, mandate_id, facts_of),
             "current_cards_unavailable": unavailable,
             "limits": list(LIMITS),
             "applied_to_anki": False,
         }
+
+
+def store_items(
+    run: RunDelegation,
+    items: Sequence[SubmissionItem],
+    mandate_id: str,
+    facts_of: Callable[[SubmissionItem], rules.Card | None],
+    refused: Set[str] = frozenset(),
+) -> dict[str, object]:
+    """Decide and store each card separately; `facts_of` gives None for a card that no longer exists.
+
+    `refused` has the folder names of the cards that the learner refuses in the input itself.
+    """
+    rows: list[dict[str, object]] = []
+    for item in items:
+        note_id, card_key = item.projection.note_id, item.projection.card_key
+        identity: dict[str, object] = {"note_id": note_id, "card_key": card_key}
+        try:
+            facts = facts_of(item)
+            policy = facts.policy if facts else load_policy(item.projection.recipe)[0]
+            path = run.root / "decisions" / card_folder_name(note_id, card_key)
+            with locked(path):
+                folder = load_folder(path)
+                record = decide(
+                    item,
+                    facts,
+                    folder,
+                    run.authority,
+                    run_id=run.run_id,
+                    mandate_id=mandate_id,
+                    policy_sha256=digest(policy),
+                    refused=path.name in refused,
+                )
+                warnings = _input_warnings(record, facts, folder)
+                saved = save_decision(folder, record)
+        except (OSError, ValueError) as error:
+            # The other cards' objections must still be stored.
+            rows.append({**identity, "state": NOT_STORED, "reason": str(error)})
+            continue
+        rows.append(
+            {
+                **identity,
+                "decision_id": record.decision_id,
+                "decision_path": str(saved),
+                "state": record.state,
+                "reason": record.reason,
+                "warnings": warnings,
+            }
+        )
+    return {
+        "recorded": sum(row["state"] != NOT_STORED for row in rows),
+        "accepted": sum(row["state"] == "accepted" for row in rows),
+        "origin": ORIGIN,
+        "mandate_id": mandate_id,
+        "directory": str(run.store.directory),
+        "cards": rows,
+    }
 
 
 def reauthorize(
@@ -862,35 +930,59 @@ def reauthorize(
     """Copy each card's oldest accepted record that qualifies under a new mandate; no review is repeated."""
     with run_lock(root):
         run = _read_for_command(root, profile_path, delegation)
-        run.store.require_intact()
-        code, _ = rules.mandate_code(mandate_id, run.authority)
-        if code is not None:
-            raise DelegationError(code, f"mandate {mandate_id} in {run.store.directory} cannot authorize a review")
-        family = rules.mandate_family(mandate_id, run.store.mandates)
+        # Refused before the source is read, which can take long.
+        family = usable_family(run, mandate_id)
         source, cards = _load_cards(root, run)
-        rows: list[dict[str, object]] = []
-        for folder_name, listed in run.folders.items():
-            if not listed.uses_delegation:
-                continue
-            card = next(
-                (c for c in cards if card_folder_name(c.claims.note_id, c.claims.card_key) == folder_name), None
-            )
-            try:
-                facts = card_facts(run, card, source) if card is not None else None
-                with locked(listed.path):
-                    folder = load_folder(listed.path)
-                    rows.append(_reauthorize_card(run, folder, facts, mandate_id, family))
-            except (OSError, ValueError) as error:
-                rows.append({"decision_folder": folder_name, "state": NOT_STORED, "reason": str(error)})
+        by_folder = {card_folder_name(c.claims.note_id, c.claims.card_key): c for c in cards}
+
+        def facts_of(name: str) -> rules.Card | None:
+            return card_facts(run, by_folder[name], source) if name in by_folder else None
+
         return {
-            "reauthorized": sum(row["state"] == "accepted" for row in rows),
-            "origin": ORIGIN,
-            "mandate_id": mandate_id,
-            "directory": str(run.store.directory),
-            "cards": rows,
+            **reauthorize_folders(run, mandate_id, family, run.folders, facts_of),
             "limits": list(LIMITS),
             "applied_to_anki": False,
         }
+
+
+def usable_family(run: RunDelegation, mandate_id: str) -> frozenset[str]:
+    """The chain of a mandate that can authorize a review today; any other mandate is refused."""
+    run.store.require_intact()
+    code, _ = rules.mandate_code(mandate_id, run.authority)
+    if code is not None:
+        raise DelegationError(code, f"mandate {mandate_id} in {run.store.directory} cannot authorize a review")
+    return rules.mandate_family(mandate_id, run.store.mandates)
+
+
+def reauthorize_folders(
+    run: RunDelegation,
+    mandate_id: str,
+    family: frozenset[str],
+    folders: Mapping[str, DecisionFolder],
+    facts_of: Callable[[str], rules.Card | None],
+    refused: Set[str] = frozenset(),
+) -> dict[str, object]:
+    rows: list[dict[str, object]] = []
+    for name, listed in folders.items():
+        if not listed.uses_delegation:
+            continue
+        try:
+            facts = facts_of(name)
+            with locked(listed.path):
+                folder = load_folder(listed.path)
+                rows.append(_reauthorize_card(run, folder, facts, mandate_id, family, refused=name in refused))
+        except (OSError, ValueError) as error:
+            rows.append({"decision_folder": name, "state": NOT_STORED, "reason": str(error)})
+    # Only the exported cards are known then; the others must not be left out without a word.
+    unlisted = "digest_mismatch: this folder cannot be listed, so cards may be missing here; restore it and repeat"
+    rows += [{"decision_folder": path, "state": NOT_STORED, "reason": unlisted} for path in run.unlisted]
+    return {
+        "reauthorized": sum(row["state"] == "accepted" for row in rows),
+        "origin": ORIGIN,
+        "mandate_id": mandate_id,
+        "directory": str(run.store.directory),
+        "cards": rows,
+    }
 
 
 def require_stored(result: Mapping[str, object]) -> None:
@@ -906,11 +998,16 @@ def _reauthorize_card(
     facts: rules.Card | None,
     mandate_id: str,
     family: frozenset[str],
+    *,
+    refused: bool,
 ) -> dict[str, object]:
     ordered = sorted(folder.records, key=lambda r: (instant(r.created_at), r.decision_id))
     identity: dict[str, object] = {"decision_folder": folder.path.name}
     if ordered:
         identity = {"note_id": ordered[0].projection.note_id, "card_key": ordered[0].projection.card_key}
+    if facts is not None and refused:
+        code = refused_code(facts, folder.stored, run.authority)
+        return {**identity, "state": "withheld", "reason": code, "decision_id": None}
     if facts is not None and rules.card_code(facts, folder.stored, run.authority) is None:
         for record in (r for r in ordered if r.mandate_id in family):
             if rules.record_code(record, facts, folder.stored, run.authority) is None:
