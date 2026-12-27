@@ -120,6 +120,7 @@ Notable user-facing changes to Latinitas Cards are documented here.
   sources with an empty source scope.
 - A meaning that contains only spaces now counts as no meaning. It used to stop `claims`
   for the whole deck, and `preview` and `generate` once a decision file existed.
+- `corpus-cards export` no longer leaves a new CSV behind when it reports an error.
 
 ### Limitations
 

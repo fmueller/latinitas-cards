@@ -2,8 +2,10 @@
 
 import hashlib
 import json
+import os
 import re
 import sqlite3
+import stat
 import tempfile
 import zipfile
 from collections.abc import Iterator, Mapping, Sequence
@@ -151,6 +153,11 @@ def test_out_never_replaces_a_file_or_takes_the_place_of_deck_state(tmp_path: Pa
         tmp_path / "new.csv.claims.json",
         tmp_path / "new.csv.claims.json.lock",
         tmp_path / f"new.csv.claims.json.{'0' * 64}.json",
+        tmp_path / "new.csv.CLAIMS.json",  # The deck's own file on a disk that ignores case.
+        tmp_path / f"New.CSV.Claims.JSON.{'0' * 64}.json",
+        tmp_path / "New.STREAMS",
+        tmp_path / "New.STREAMS/setup.md",
+        tmp_path / "new.csv.Latinitas-Cards.JSON.LOCK",
         tmp_path / "new.csv.latinitas.json",
         tmp_path / "new.csv.latinitas-cards.json",
         tmp_path / "new.csv.latinitas-nominal-cards.json",
@@ -162,10 +169,40 @@ def test_out_never_replaces_a_file_or_takes_the_place_of_deck_state(tmp_path: Pa
     before = sorted(tmp_path.rglob("*"))
     for path in (*kept, *absent):
         message = run("reference-setup", "--out", path, exit_code=2)
-        assert message.startswith("Error: "), path
+        assert message.startswith("Error: ") and "folder" not in message, path
     assert sorted(tmp_path.rglob("*")) == before
     assert {path.read_text() for path in kept} == {"keep"}
     assert "missing does not exist" in run("reference-setup", "--out", tmp_path / "missing/setup.md", exit_code=2)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can open every folder")
+def test_a_reported_failure_leaves_no_new_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = tmp_path / "wx"
+    folder.mkdir()
+    folder.chmod(0o333)
+    try:
+        assert "Permission denied" in run("reference-setup", "--out", folder / "a.md", exit_code=2)
+    finally:
+        folder.chmod(0o755)
+    assert not list(folder.iterdir())
+
+    # The disk fails after the file has its name; the second time another program has taken that name.
+    flush, taken = os.fsync, False
+
+    def fail(descriptor: int) -> None:
+        if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
+            return flush(descriptor)
+        if taken:
+            (folder / "a.md").unlink()
+            (folder / "a.md").write_text("theirs")
+        raise OSError("disk failure")
+
+    monkeypatch.setattr(os, "fsync", fail)
+    assert "disk failure" in run("reference-setup", "--out", folder / "a.md", exit_code=2)
+    assert not list(folder.iterdir())
+    taken = True
+    assert "disk failure" in run("reference-setup", "--out", folder / "a.md", exit_code=2)
+    assert [path.read_text() for path in folder.iterdir()] == ["theirs"]
 
 
 # Comparing a supplied file ---------------------------------------------------------------------------
@@ -201,6 +238,12 @@ def report(text: str) -> str:
     return "\n".join(lines[start:end])
 
 
+def run_advised(text: str, source: Path) -> list[str]:
+    """The output of every command in the text, run as printed on a file that the learner puts in."""
+    commands = re.findall(r"`(?:uv run --with anki==\S+ )?latinitas-cards ([^`]+)`", text)
+    return [run(*(source if part == "FILE" else part for part in command.split())) for command in commands]
+
+
 def findings(source: Path) -> list[str]:
     """What both commands say about a file, one text for each note type; they must agree and change nothing."""
     before = {path: path.read_bytes() for path in source.parent.iterdir() if path.is_file()}
@@ -229,6 +272,7 @@ def test_an_older_published_css_is_named_with_the_way_to_the_current_one(
     assert "recognized_old" in found and f"version {version[1:]}" in found and "version 4" in found
     assert "back up your collection" in found and "finish every pending plan first" in found
     assert "save the old text" in found
+    assert found.index("the printed one") < found.index("capture your collection again and adopt it into a new journal")
     assert "reference-setup" in found and ("--layout nominal" in found) == (layout == "nominal")
 
 
@@ -288,8 +332,31 @@ def test_other_templates_are_named_and_their_css_is_not_judged(tmp_path: Path, p
     assert "templates_differ" in found and named in found
     # The styling of these note types is an older one, which must not be mentioned.
     assert "version" not in found and "older" not in found and "styling was not compared" in found
-    only_backs = "back" in part
-    assert ("keep them" in found, "Do not import" in found) == (only_backs, not only_backs)
+    assert ("keep them" in found, "Do not import" in found) == (part == "back", "back" not in part)
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_an_unfinished_switch_between_published_backs_can_be_finished(tmp_path: Path, layout: str) -> None:
+    backs = LAYOUTS[layout][2]
+    note_type = model(layout, "disclosure-de-1")
+    for index in (1, 4, 7):
+        note_type["tmpls"][index]["afmt"] = backs["inline-1"][index]
+    (found,) = findings(add(tmp_path, note_type))
+    assert "templates_differ" in found and "mixed from 2 published sets" in found
+    # In the order of the published sets, whichever has more backs.
+    assert "3 from `inline-1` (meaning shown at once)" in found
+    assert f", {len(note_type['tmpls']) - 3} from `disclosure-de-1` (meaning behind a control)" in found
+    assert "the backs that you had when you made it" in found and "adopt it into a new journal" in found
+    assert "keep them" not in found and "disclosure-en-1" not in found
+    # Either set can be the one that the learner wants.
+    printed = [[t["afmt"] for t in from_markdown(text)["tmpls"]] for text in run_advised(found, tmp_path)]
+    assert printed == [list(backs["inline-1"]), list(backs["disclosure-de-1"])]
+
+    # A published back on another card, or one own back, is not an unfinished switch.
+    for back in (backs["inline-1"][2], "{{Meaning}}"):
+        note_type["tmpls"][1]["afmt"] = back
+        (found,) = findings(add(tmp_path, note_type))
+        assert "templates_differ" in found and "mixed" not in found and "keep them" in found
 
 
 @pytest.mark.parametrize("variant", OPTIONS)
@@ -364,7 +431,9 @@ def test_what_cannot_be_compared_is_unavailable_with_the_reason(tmp_path: Path) 
     table = tmp_path / "deck.csv"
     table.write_text('ID,Latein,Konstruktion_Hinweise,Deutsch\n1,amāre,"amāre, amō, amāvī, amātum",lieben\n')
     (found,) = findings(table)
-    assert "unavailable" in found and "CSV" in found
+    assert "unavailable" in found and "CSV" in found and "not the source deck" in found
+    (advised,) = run_advised(found, add(tmp_path, model()))
+    assert "current" in report(advised)
 
     source.write_bytes(source.read_bytes()[:200])
     inspected = CliRunner().invoke(app, ["inspect", "--input", str(source)])
@@ -426,8 +495,10 @@ def test_a_newer_package_needs_the_anki_package_only_for_a_reference_note_type(
 ) -> None:
     monkeypatch.setattr(destination_capture, "DECODER_VERSION", "0")  # Whatever is installed does not fit.
     for models, result in (({}, "not_present"), ({VERBS: REFERENCE_NOTE_TYPE_FIELDS}, "unavailable")):
-        inspected = report(run("inspect", "--input", newer(tmp_path, models)))
+        source = newer(tmp_path, models)
+        inspected = report(run("inspect", "--input", source))
         assert result in inspected
+    assert [report(text) for text in run_advised(inspected, source)] == [inspected]
     assert "Support older Anki versions" in inspected and "--with anki==" in inspected
 
 

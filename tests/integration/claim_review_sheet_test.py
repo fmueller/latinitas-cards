@@ -384,6 +384,20 @@ def test_stale_entries_block_nothing_and_are_archived_only_as_chosen(tmp_path: P
         cli("preview", "--input", source, "--profile", saved, "--report-csv", f"{path}.report.json")
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can open every folder")
+def test_a_sheet_that_is_reported_as_failed_is_not_there(tmp_path: Path) -> None:
+    source, saved = stale_deck(tmp_path)
+    folder = tmp_path / "wx"
+    folder.mkdir()
+    folder.chmod(0o333)
+    try:
+        out = ("claims", "export-review", source, "--profile", saved, "--all", "--out", folder / "sheet.csv")
+        assert "Permission denied" in cli(*out, exit_code=1)
+    finally:
+        folder.chmod(0o755)
+    assert not list(folder.iterdir())
+
+
 def test_every_entry_is_listed_before_a_write(tmp_path: Path) -> None:
     source, saved = stale_deck(tmp_path)
     base = ["claims", "archive-stale", str(source), "--profile", str(saved)]

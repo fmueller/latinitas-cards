@@ -36,6 +36,9 @@ from .sources import CanonicalSourceError, _pick_collection_database_name, _read
 Result = Literal["not_present", "unavailable", "templates_differ", "current", "recognized_old", "custom_or_unknown"]
 _MAX_DATABASE_BYTES = 512 * 1024 * 1024
 _MAX_SECONDS = 10
+_CAPTURE_AGAIN = (
+    "With managed updates, then capture your collection again and adopt it into a new journal before the next plan."
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,8 +76,9 @@ def compare_reference_note_types(path: Path) -> tuple[Finding, ...]:
             Finding(
                 "unavailable",
                 "A CSV file contains no card templates and no styling.",
-                'To compare them, export the deck from Anki as an .apkg file with "Support older Anki versions" '
-                "turned on, and run `latinitas-cards inspect` on that file.",
+                "To compare them, export the deck with your generated Latinitas cards from Anki, not the source deck. "
+                'Save it as an .apkg file with "Support older Anki versions" turned on, and run '
+                "`latinitas-cards inspect --input FILE` with the name of that file.",
             ),
         )
     try:
@@ -213,15 +217,30 @@ def _compare(note_type: _NoteType, name: LayoutName) -> Finding:
             "unavailable",
             "This package has Anki's newer file format, in which its card templates and styling cannot be read here.",
             'Export it from Anki again with "Support older Anki versions" turned on. Or, in a checkout of this '
-            f"project, run `uv run --with anki=={destination_capture.DECODER_VERSION} latinitas-cards inspect` on it.",
+            f"project, run `uv run --with anki=={destination_capture.DECODER_VERSION} latinitas-cards inspect "
+            "--input FILE` with the name of this file.",
         )
     except Exception:  # As above; the other note types of the file can still be compared.
         return found("unavailable", "Its card templates or its styling cannot be read.", "Export it from Anki again.")
-    command = "latinitas-cards reference-setup" + (" --layout nominal" if name == "nominal" else "")
-    if variant != "inline-1":
-        command += f" --meaning-back disclosure --language {variant.split('-')[1]}"
+    command = _setup_command(name, variant)
     if differences := _differences(note_type.fields, content.templates, layout, variant):
-        if all(difference.startswith("the back of ") for difference in differences):
+        only_backs = all(difference.startswith("the back of ") for difference in differences)
+        if only_backs and (sets := _mixed_sets(content.templates, layout)):
+            shown = {"inline-1": "shown at once"}
+            counts = ", ".join(
+                f"{count} from `{published}` (meaning {shown.get(published, 'behind a control')})"
+                for published, count in sets.items()
+            )
+            commands = ", ".join(f"`{_setup_command(name, published)}` for `{published}`" for published in sets)
+            return found(
+                "templates_differ",
+                f"Different from the published setup: {'; '.join(differences)}. The backs are mixed from {len(sets)} "
+                f"published sets: {counts}. The styling was not compared for that reason.",
+                "Finish the switch, so that all cards show the meaning in the same way. If a managed plan is pending, "
+                "finish it first, with the backs that you had when you made it. Back up your collection. Choose one "
+                f"set, print it ({commands}), and replace every back with the printed one. {_CAPTURE_AGAIN}",
+            )
+        if only_backs:
             advice = (
                 "If you changed the backs yourself, keep them: generated cards can be imported and updated with your "
                 "own backs. Even an extra space counts as a difference."
@@ -256,8 +275,15 @@ def _compare(note_type: _NoteType, name: LayoutName) -> Finding:
         f"one; the current one is version {current}.",
         "If you want the current styling, back up your collection. If you use managed updates, finish every pending "
         f"plan first. Then run `{command}`. In Anki, open Tools > Manage Note Types, select this note type, choose "
-        "Cards, save the old text under Styling in a file, and replace it with the printed one.",
+        f"Cards, save the old text under Styling in a file, and replace it with the printed one. {_CAPTURE_AGAIN}",
     )
+
+
+def _setup_command(name: LayoutName, variant: str) -> str:
+    command = "latinitas-cards reference-setup" + (" --layout nominal" if name == "nominal" else "")
+    if variant == "inline-1":
+        return command
+    return f"{command} --meaning-back disclosure --language {variant.split('-')[1]}"
 
 
 def _css_version(css: str) -> str | None:
@@ -275,6 +301,18 @@ def _nearest_backs(templates: Sequence[tuple[str, str, str]], layout: ReferenceL
         return sum(back in layout.back_variants[name] for back in backs), sum(control in back for back in backs)
 
     return max(layout.back_variants, key=shared)
+
+
+def _mixed_sets(templates: Sequence[tuple[str, str, str]], layout: ReferenceLayout) -> dict[str, int]:
+    """How many backs come from each published set, or nothing if any back is not the published one of its card."""
+    # No back belongs to two sets, because the control and its language differ.
+    shared = {
+        name: sum(back == published for (_, _, back), published in zip(templates, backs, strict=True))
+        for name, backs in layout.back_variants.items()
+    }
+    if sum(shared.values()) != len(templates):
+        return {}
+    return {name: count for name, count in shared.items() if count}
 
 
 def _differences(

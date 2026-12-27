@@ -1068,17 +1068,26 @@ def commit_csv_artifacts(payloads: tuple[tuple[Path, bytes], ...], *, create_onl
         if len(payloads) != 1:
             raise ValueError("Initial creation requires exactly one CSV artifact")
         destination, payload = payloads[0]
-        staged = _stage_bytes(destination, payload)
+        # Opened first, because a folder can allow new files without allowing to be opened.
+        directory = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY)
         try:
-            # A hard link publishes complete staged bytes only if the destination is still absent.
-            os.link(staged, destination)
-            directory = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY)
+            staged = _stage_bytes(destination, payload)
             try:
+                # A hard link publishes complete staged bytes only if the destination is still absent.
+                os.link(staged, destination)
                 os.fsync(directory)
-            finally:
-                os.close(directory)
+                _remove_temporary_path(staged)
+            except BaseException:
+                # A reported failure leaves no new file, but a file of anyone else stays.
+                try:
+                    with suppress(FileNotFoundError):
+                        if os.path.samestat(os.lstat(staged), os.lstat(destination)):
+                            os.unlink(destination)
+                finally:
+                    _remove_temporary_path(staged)
+                raise
         finally:
-            _remove_temporary_path(staged)
+            os.close(directory)
         return
     artifacts = [
         _CommitArtifact(destination=path, payload=payload, existed_before=path.exists()) for path, payload in payloads

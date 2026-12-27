@@ -8,7 +8,7 @@ dependencies:
     - T-213-retain-checkpoints-and-valid-reviews-across
     - T-305-read-more-noun-and-adjective-entries
     - T-294-disclose-meaning-on-the-answer-side
-updated_at: "2026-12-27T01:49:04Z"
+updated_at: "2026-12-27T02:58:24Z"
 ---
 
 # T-214-expose-reference-setup-and-compare-known-css Expose reference setup and compare known CSS versions
@@ -115,7 +115,32 @@ instead, and the gaps that mattered got assertions.
 - T-216: follow the printed steps in Anki's dialogs. Check that pasting there keeps every
   character, because any difference in a template gives `templates_differ`.
 - No owner yet: `max_output_size` in `sources.py` and `cli.py` does not limit data that
-  declares its own size. `commit_csv_artifacts(create_only=True)` reports an error after
-  writing the file if the folder is writable but not readable. `preview` and `setup` fail on
-  packages in the newer format with a message that does not name the cause.
+  declares its own size. `preview` and `setup` fail on packages in the newer format with a
+  message that does not name the cause. `leads_to_streams` in `source_streams.py` compares
+  names with their letter case, so other commands can miss a stream on a disk that ignores
+  case. `reference-setup` checks such names itself.
 - 2026-12-27T01:49:04Z: verification pass
+
+### Follow-up after the independent check of `981c7f3`
+
+- Printed `inspect` commands now contain `--input FILE`. Tests run the printed commands. All
+  217 commands in the README, changelog, docs and source were parsed by the real CLI; the
+  only three refusals are placeholders.
+- `commit_csv_artifacts(create_only=True)` opens the folder first and removes its own new
+  file after a later failure. `claims export-review` and `corpus-cards export` share this.
+- Reserved `--out` names are compared without letter case. No disk that ignores case was
+  available, so only the names were tested.
+- The advice for older styling ends with a new capture and its adoption into a new journal.
+- Backs mixed from published sets get steps to finish the switch.
+- Four `preview` goldens changed in one line each, with their hashes in `CAPTURE`.
+
+Tests on the code of the commit that adds this section: `ruff check` and `mypy` passed, and
+2034 tests in 60 files passed, with the goldens, `interaction_test.py` and
+`corpus_output_test.py`. The two changed test files also passed with colours on (84 tests).
+`grammar_pipeline_test.py`, `delegated_review_test.py` and the full suite are left to CI.
+
+A scoped review, risk tier high, found no blocker. Its two findings about managed updates
+and a gap in the clean-up after a failed write were fixed. Two corner cases stay: Ctrl-C just
+after the file is complete can leave it, and another program that replaces the new file
+during the clean-up could lose its file.
+- 2026-12-27T02:58:24Z: verification pass

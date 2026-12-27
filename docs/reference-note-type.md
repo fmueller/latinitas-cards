@@ -146,7 +146,7 @@ latinitas-cards reference-setup --layout nominal --out nominal-setup.md    # nou
 
 `--format json` prints the same setup for programs, but without the usual name of the note type. `--out` writes
 only new files and never replaces one. It also refuses the usual names of decision files and checkpoints next to a
-deck, and any place in a [source stream](source-streams.md).
+deck, also with other capital letters, and any place in a [source stream](source-streams.md).
 
 `inspect`, and `preview` with a profile, compare the note types in the file you pass with this setup. **They see
 only that file, not the note types installed in your Anki.** To check those, export them from Anki with
@@ -159,7 +159,7 @@ full reports of `preview` (`--json`, `--report-table`, `--report-csv`) do not in
 | `current` | Published fields and card templates, current styling | Nothing |
 | `recognized_old` | Published fields and card templates, an older published styling | Paste the current styling if you want it |
 | `custom_or_unknown` | Published fields and card templates, any other styling | Leave your own styling as it is. Paste the published one only if you never added it |
-| `templates_differ` | Other fields, card names, order or fronts, or backs that are no published set. The styling is not compared | Keep backs that you changed yourself. Check any other difference before you import |
+| `templates_differ` | Other fields, card names, order or fronts, or backs that are no published set. The styling is not compared | Keep backs that you changed yourself. Finish a switch if the backs are mixed from published sets. Check any other difference before you import |
 | `not_present` | No note type with the published fields or the usual name | Nothing for a source deck. For a note type without notes, export the whole collection |
 | `unavailable` | A CSV file, or a package whose card templates cannot be read | Follow the printed reason |
 

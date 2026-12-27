@@ -46,4 +46,4 @@ Card eligibility reviews:
 Source notes not shown above: 0 of 1. For one row per note, use --json, --report-csv PATH or --report-table.
 Latinitas note types in source.csv (only this file, not the note types installed in your Anki):
   unavailable. A CSV file contains no card templates and no styling.
-    What to do: To compare them, export the deck from Anki as an .apkg file with "Support older Anki versions" turned on, and run `latinitas-cards inspect` on that file.
+    What to do: To compare them, export the deck with your generated Latinitas cards from Anki, not the source deck. Save it as an .apkg file with "Support older Anki versions" turned on, and run `latinitas-cards inspect --input FILE` with the name of that file.
