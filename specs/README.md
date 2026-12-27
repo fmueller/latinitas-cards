@@ -45,9 +45,9 @@ This repository uses versioned specs under `specs/`.
   reports, stable checkpoint/review continuity and CLI/profile setup improvements.
   Later requests add meaning presentation, delegated review and approved card additions.
   Tasks T-206–T-217, T-284, T-285, T-287 and T-290–T-305 deliver it. The maintainer approved
-  the shared contracts in T-207 on 2026-12-24; calibration keeps its own blocked maintainer
-  gate (T-291). It may ship with calibration recorded as not evaluable. Neither activation
-  nor the contract approval authorizes publication.
+  the shared contracts in T-207 on 2026-12-24. In T-291 on 2026-12-27 the maintainer recorded
+  calibration as not evaluable and approved the reference for suggestions. None of these
+  decisions authorizes publication.
 - `specs/v0.5.5.md` is planned and inactive, after v0.5.1 and before v0.6.0. It reuses
   that pipeline for corpus sentence functions and constructions, both deck-driven examples
   and reading-driven exercises, and optional syntax presentation. Its required morphology

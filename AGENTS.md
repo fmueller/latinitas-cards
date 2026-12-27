@@ -86,8 +86,8 @@ Planning and task state live in the repo, managed by the `taskrail` CLI.
 The v0.5.1 loop follows the approved spec and its design/acceptance prerequisites.
 T-207 records the maintainer's approval of the exact shared contracts drafted in T-206
 (`docs/v0.5.1-contract-proposal.md`); changing them needs a new maintainer decision.
-T-291 is the separate blocked maintainer-only gate for calibration; only T-211, T-293
-and final acceptance wait for it. T-298 needs the maintainer's authorization of exact
+T-291 records the maintainer's decision on `docs/v0.5.1-calibration-plan.md`: cited
+suggestions are approved, calibration is not evaluable and stays off. T-298 needs the maintainer's authorization of exact
 policy digests. Only the maintainer decides these. Activation does not authorize
 publication, and v0.5.1 has no publication task yet.
 Preserve v0.4.0's Fixed Contracts and exclusions for existing workflows;

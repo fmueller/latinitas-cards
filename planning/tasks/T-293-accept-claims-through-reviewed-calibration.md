@@ -47,3 +47,6 @@ Run the mandatory ruff → mypy → pytest chain. Follow the spec's compatibilit
 evidence and permission requirements.
 
 ## Implementation Notes
+
+- On 2026-12-27 T-291 recorded calibration as not evaluable. Deliver the disabled result: no
+  evaluation run, no calibration record or command, no receipt and no contract addition.

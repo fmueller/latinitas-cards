@@ -32,9 +32,16 @@ accepted in this task; T-293 owns calibration.
   proposal, with a reason.
 - Source or reference changes invalidate affected proposals and decisions only;
   `claims inspect --check` fails closed.
-- If T-291 records that no reference is usable, support only its user-supplied schema
-  and test it with a redistributable fixture. If it approves neither, deliver only the
-  unsupported result and its reporting.
+- T-291 approved the reference and scope in decisions 2 to 4 of
+  `docs/v0.5.1-calibration-plan.md`. Apply its strict rule, pattern and fixed explanation
+  texts: Lewis & Short and Bennett, regular verbs like `laudāre` with long marks. A PPP is
+  explained only if the dictionary marks the verb as transitive.
+- Translations stay unsupported, with the reason, because the reference has no German
+  meanings.
+- Role-name claims keep their evidence and fingerprints, so existing decisions stay valid.
+  Where a learner has already decided on a split or an explanation, suggest nothing.
+- The verb table is a separate file with the licence, credit and extract note that the plan
+  lists under "Rights". It can be built again from the pinned source and gives 1,185 verbs.
 
 ## Verification Notes
 
