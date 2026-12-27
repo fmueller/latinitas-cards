@@ -2,16 +2,19 @@
 
 Full-width import targets start from destination values, not regenerated ones.
 Retained-slot payload writes require unchanged eligibility and complete observed
-card bindings. Structural changes remain unsupported; native checks are pending.
+card bindings. A disabled slot can gain its card only through its own approved
+operation; every other structural change remains unsupported.
 """
 
 import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from .card_additions import addition_operation, known_rejections, note_refusal, review_marker, slot_refusal
 from .card_lifecycle import plan_card_lifecycle
 from .destination_reconciliation import ORIGINS, reconcile_note
 from .destination_state import (
+    RETIRED_TAG,
     DestinationSnapshot,
     ReconciliationRequired,
     _binding,
@@ -22,8 +25,10 @@ from .destination_state import (
     _state,
     _strings,
     _text,
+    approved_slots,
     presentation_difference,
     require_content_only_card_set,
+    slot_fields,
 )
 from .managed_layouts import captured_backs, layout_fields, layout_version
 from .profile import DEFAULT_LANGUAGE_TAG, tag_character_violation
@@ -50,6 +55,8 @@ def compose_plan(
     state: object,
     proposals: Sequence[Mapping[str, Any]],
     effective_profile: Mapping[str, Any],
+    *,
+    offer_additions: bool = True,
 ) -> dict[str, Any]:
     """Compose an explicitly selected proposal set; omission is never retirement.
 
@@ -58,6 +65,10 @@ def compose_plan(
     Review evidence on a decision is not apply approval. Personal fields are
     rejected rather than exposed as choices. The effective profile includes its
     presentation settings and is independently bound into the plan identity.
+
+    A plan has version 2 if a note could gain a card, and version 1 otherwise.
+    Without ``offer_additions`` the result is what version 1 always said about
+    such a note, so that saved plans can still be recomputed.
     """
     data = snapshot.payload
     layout = layout_version(data["schema"]["version"])
@@ -82,6 +93,7 @@ def compose_plan(
         raise ReconciliationRequired("CSV tags cannot contain whitespace or control characters")
     selected: set[str] = set()
     entries: list[dict[str, Any]] = []
+    can_gain_cards = False
     for proposal in proposals:
         identity = _text(proposal.get("identity"))
         if identity in selected or identity not in members:
@@ -179,7 +191,28 @@ def compose_plan(
         entry["decisions"] = reconciliation["decisions"]
         conflicts = reconciliation["conflicts"]
         retention_unsafe = any("retention" in reason or "uncertain" in reason for reason in entry["blocked"])
+        # Slot -> why it is not offered, or None for a card that can be approved.
+        additions: dict[str, str | None] = {}
+        if offer_additions and (enabled := {e["semantic_key"] for e in entry["card_effects"] if e["effect"] == "add"}):
+            # An unresolved retirement is only visible in what the proposal contributes.
+            tags = {*reconciliation["tags"], *(tag for origin in contributions.values() for tag in origin)}
+            refusal = note_refusal(destination, entry["card_effects"], entry["blocked"], tags)
+            rejections = known_rejections(baseline, identity, destination["fields"])
+            additions = {
+                slot.semantic_key: refusal
+                or slot_refusal(slot, destination["fields"], fields, reconciliation["fields"], conflicts, rejections)
+                for slot in layout.slots
+                if slot.semantic_key in enabled
+            }
+            can_gain_cards = True
+        else:
+            refusal = None if all(effect["effect"] == "retain" for effect in entry["card_effects"]) else "structural"
+        offered = {
+            name for slot in layout.slots if additions.get(slot.semantic_key, "") is None for name in slot_fields(slot)
+        }
         for name in layout.managed_fields:
+            if name in offered:
+                continue
             d, p, value = destination["fields"][name], fields[name], reconciliation["fields"][name]
             conflict = f"field:{name}" in conflicts
             if d == value and not conflict and f"field:{name}" not in reconciliation["decisions"]:
@@ -191,7 +224,7 @@ def compose_plan(
                     not conflict
                     and not retire
                     and not entry["blocked"]
-                    and all(effect["effect"] == "retain" for effect in entry["card_effects"])
+                    and refusal is None
                     and bool(destination["fields"][slot.enabled_field].strip())
                     and fields[slot.enabled_field] == destination["fields"][slot.enabled_field]
                     and bool(value.strip())
@@ -225,9 +258,7 @@ def compose_plan(
             or ownership_changed
             or any(key.startswith("tag:") for key in (*conflicts, *reconciliation["decisions"]))
         ):
-            lifecycle_tag = ("latinitas::retired" in destination["tags"]) != (
-                "latinitas::retired" in reconciliation["tags"]
-            )
+            lifecycle_tag = (RETIRED_TAG in destination["tags"]) != (RETIRED_TAG in reconciliation["tags"])
             supported = not conflicts and not lifecycle_tag and not retention_unsafe and not retire
             entry["operations"].append(
                 {
@@ -246,7 +277,20 @@ def compose_plan(
                 }
             )
         for effect in entry["card_effects"]:
-            if effect["effect"] != "retain":
+            if effect["semantic_key"] in additions:
+                slot = next(slot for slot in layout.slots if slot.semantic_key == effect["semantic_key"])
+                entry["operations"].append(
+                    addition_operation(
+                        identity,
+                        slot,
+                        additions[slot.semantic_key],
+                        baseline["anchors"][identity]["fields"],
+                        destination["fields"],
+                        reconciliation["fields"],
+                    )
+                    | review_marker(destination["fields"], slot, entry["operations"])
+                )
+            elif effect["effect"] != "retain":
                 entry["operations"].append(
                     {
                         "id": f"{identity}/card/{effect['semantic_key']}",
@@ -267,7 +311,7 @@ def compose_plan(
         ]
     plan: dict[str, Any] = {
         "format": "latinitas-managed-plan",
-        "version": 1,
+        "version": 2 if can_gain_cards else 1,
         "binding": _binding(data),
         "snapshot": snapshot.reference,
         "baseline_version": baseline["version"] if baseline else None,
@@ -276,7 +320,8 @@ def compose_plan(
         "requests": sorted(proposals, key=lambda proposal: proposal["identity"]),
         "transport": {
             "name": "csv",
-            "content_only": True,
+            "content_only": not can_gain_cards,
+            **({"card_additions": True} if can_gain_cards else {}),
             "structural": False,
             "lifecycle": False,
             "application_implemented": True,
@@ -296,7 +341,7 @@ def compose_plan(
 def _checked_plan(value: object) -> dict[str, Any]:
     plan = _object(json.loads(_encoded(value)))
     identity = plan.pop("plan_id", None)
-    if plan.get("format") != "latinitas-managed-plan" or plan.get("version") != 1 or identity != _digest(plan):
+    if plan.get("format") != "latinitas-managed-plan" or plan.get("version") not in (1, 2) or identity != _digest(plan):
         raise ReconciliationRequired("changed or invalid plan identity; renew approval")
     plan["plan_id"] = identity
     return plan
@@ -322,7 +367,8 @@ def approve_plan(plan: object, selected_operations: Sequence[str], review: str) 
         for operation in chosen:
             remaining.remove(operation["id"])
             if not operation["supported"]:
-                raise ReconciliationRequired("unsupported or unresolved selected operation")
+                why = f": {operation['reason']}" if operation["kind"] == "add" else ""
+                raise ReconciliationRequired(f"unsupported or unresolved selected operation{why}")
             if operation["kind"] == "field":
                 name = operation["field"]
                 if name not in layout.content_fields | layout.payload_fields:
@@ -330,6 +376,14 @@ def approve_plan(plan: object, selected_operations: Sequence[str], review: str) 
                 target["fields"][name] = operation["value"]
             elif operation["kind"] == "tags":
                 target["tags"] = operation["value"][:]
+            elif operation["kind"] == "add":
+                slot = next((slot for slot in layout.slots if slot.semantic_key == operation["semantic_key"]), None)
+                if slot is None or set(operation["values"]) != set(slot_fields(slot)):
+                    raise ReconciliationRequired("unknown or repurposed card slot")
+                target["fields"].update(operation["values"])
+                target.setdefault("additions", []).append(
+                    {name: operation[name] for name in ("semantic_key", "template_name", "ordinal")}
+                )
             else:
                 raise ReconciliationRequired("unsupported operation kind")
         _fields(target["fields"], note["identity"])
@@ -363,15 +417,31 @@ def verify_approval(plan: object, approval: object, snapshot: DestinationSnapsho
         or data["binding"] != current
         or data["baseline_digest"] != _digest(baseline)
     ):
+        advice = ""
+        if data["version"] == 2:
+            unfinished = baseline is not None and any(
+                saved["status"] not in ("complete", "abandoned") for saved in baseline["plans"].values()
+            )
+            advice = ". The collection or the journal changed since the plan. This command wrote nothing. " + (
+                "An emitted plan is still open: do not import its file twice. Capture again and observe the result, "
+                "or reconcile if you never imported the file"
+                if unfinished
+                else "Capture again, plan again and approve the new plan"
+            )
         raise ReconciliationRequired(
             "stale snapshot/baseline; replan and renew approval"
+            + advice
             + presentation_difference(data["binding"], "plan", current)
         )
-    if data != compose_plan(snapshot, baseline, data["requests"], data["effective_profile"]):
+    recomputed = compose_plan(
+        snapshot, baseline, data["requests"], data["effective_profile"], offer_additions=data["version"] == 2
+    )
+    if data != recomputed:
         raise ReconciliationRequired("plan differs from recomputed derived operations; replan")
     expected = approve_plan(data, receipt.get("selected_operations", []), receipt.get("review", ""))
     if receipt != expected:
         raise ReconciliationRequired("changed approval/payload; renew approval")
     notes = {note["identity"]: note for note in snapshot.payload["notes"]}
     for identity, target in expected["targets"].items():
-        require_content_only_card_set(notes[identity], target["fields"])
+        additions = approved_slots(target.get("additions", []), layout_version(current["schema"]["version"]))
+        require_content_only_card_set(notes[identity], target["fields"], additions)

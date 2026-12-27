@@ -54,8 +54,9 @@ observed retained cards are supported through the
 then `managed emit`, manual update-only import, fresh `managed observe`, and
 `managed reconcile` for interrupted/partial or drifted outcomes. Inspect the exact
 operations and full import footprint; emission is pending, not success. Initial
-creation still requires manual setup/import and explicit adoption. Structural
-creation/retirement and layout migration remain unsupported; ordinary overwrite
+creation still requires manual setup/import and explicit adoption. A note can gain
+[cards for its empty slots](managed-capture-and-adoption.md#adding-cards-for-disabled-slots);
+note creation, retirement and layout migration remain unsupported; ordinary overwrite
 CSV is not a safe scheduled-deck update. This documents the existing path, not a
 new transport or native safety claim.
 Linguistic claim review ignores only

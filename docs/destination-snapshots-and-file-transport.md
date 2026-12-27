@@ -105,12 +105,13 @@ import the file. An approved compatible content-only subplan may proceed separat
 | Create new object/note | Legacy fresh import in a separately chosen destination; new scheduling, no managed adoption | Unsupported initially; plan may show create, not authorize it | Unsupported managed application; GUID/model matching unproved |
 | Existing compatible content update | Legacy reimport; tag-destructive, not safe managed apply | Conditional: unique first-field identity + Note Type match, same schema/slots and eligible card set; three-way field approval | Unsupported; GUID, note-type/template and modification-time semantics unproved |
 | Existing note tag update | Legacy replacement/unchanged-row behavior; no manual-tag preservation | Conditional: reconciled full tag set and proven tag-only behavior; no lifecycle suspension claim | Unsupported; tag merge/update behavior unproved |
-| Add eligible sibling card | Unsupported | Unsupported initially, even when changing a guard can cause native creation | Unsupported until actual destination identities/histories and only expected added rows are proven |
+| Add eligible sibling card | Unsupported | Conditional: [its own approval](managed-capture-and-adoption.md#adding-cards-for-disabled-slots) for an empty slot that the note type already has; exactly the approved new cards must be observed | Unsupported until actual destination identities/histories and only expected added rows are proven |
 | Retire one card or entire object | Unsupported | Unsupported: cannot suspend; a tag or cleared required field is not retirement | Unsupported until suspension and surviving histories are proven |
 | Reactivate existing retired card | Unsupported | Unsupported: cannot reverse suspension | Unsupported until approved tool-owned-only unsuspension and identity/history retention are proven |
 | Schema/template migration or old-note consolidation | Unsupported | Unsupported | Unsupported until complete mapping, user-data/history reconciliation, rollback and retry are proven |
 
 Content-only updates must not change conditional eligibility or introduce/remove cards.
+Only a separately approved card addition may fill an empty guard, and nothing may clear one.
 Preserve last safe content/provenance when ineligibility would require retirement; label
 retained claims as stale/pending, not newly approved. If compatible schema cannot express
 safe retention, block apply. Changing `Enabled` or required-role values is not a loophole
@@ -194,8 +195,8 @@ remaining limitations. It does not certify the Desktop dialog or AnkiMobile.
 The native backend report establishes the tested content/tag and isolated tag-only
 results for its exact client/settings/fixture. Other chosen import paths/settings,
 including Desktop GUI import, still need their own sanitized checks before support claims.
-Card addition, retirement/reactivation, APKG matching and consolidation are unproved and
-remain unsupported. T-054–T-059 implemented the offline snapshot/plan/apply contracts and
+The same report covers approved card additions for verb and nominal notes. Retirement/reactivation,
+APKG matching and consolidation are unproved and remain unsupported. T-054–T-059 implemented the offline snapshot/plan/apply contracts and
 T-061 recorded native API evidence; this decision does not widen release compatibility.
 
 ## Offline state API (T-054)
@@ -290,9 +291,9 @@ Complete destination card rows must include `id`, `semantic_key`, `ordinal`,
 `template_name`, and (for lifecycle planning) boolean `suspended`, alongside full native
 row evidence. Template bindings are checked against the frozen registry. Eligibility
 is not evidence of actual card existence: even unchanged enabled fields with a missing
-destination row imply an unsupported addition. The content-only journal also enforces
-this gate, rejects guard-based creation/front clearing, and rejects changes to the
-reserved retired tag rather than pretending tags implement suspension. Existing slot
+destination row imply an addition, which a managed plan refuses because it never recreates a
+card. The journal also enforces this gate, accepts a new guard only for an approved addition to an
+empty slot, rejects front clearing, and rejects changes to the reserved retired tag rather than pretending tags implement suspension. Existing slot
 write restrictions remain in force; this does not broaden transport capability.
 
 Plans expose independent retain/add/retire/reactivate effects, existing card/template
@@ -332,8 +333,10 @@ obtained from `GeneratedNote.to_anki_fields()` excluding Tags and Personal Notes
 Plans expose create/update/unchanged/conflict/retire classifications, reasons,
 baseline/destination/proposal/resolved field differences, full tags, card effects,
 blocked operations and transport capability flags. Card effects are candidates for
-inspection: they carry no lifecycle approval and cannot be approved or applied in
-v0.2.0. Missing baselines require adoption;
+inspection and carry no approval. Of these, only an `add` operation can be approved: it
+binds `semantic_key`, `template_name`, `ordinal` and the guard, prompt and answer `values`
+of one slot, and its `reason` says why a card is not offered. A plan with such an
+operation has `version` 2; every other plan keeps version 1. Missing baselines require adoption;
 wrong, incomplete, stale, duplicate and incompatible evidence fails closed. A changed
 field, template name, ordinal or front requires separately reviewed manual setup, never
 automatic template migration; customized CSS and backs are kept as observed.
@@ -357,9 +360,10 @@ targets or rows and do not advance a baseline.
 
 The conservative CSV scope allows only reconciled Lemma, Principal Parts, Meaning,
 Generator, Profile, a reconciled full tag set, and separately approved prompt/answer
-changes on observed retained principal-part, parsing and phrase slots. Exact eligibility
-guards, identity/provenance, template ordinals and layout binding cannot change.
-Creation, retirement, reactivation and migration remain inspectable but unsupported.
+changes on observed retained principal-part, parsing and phrase slots, and separately
+approved card additions, recorded as `additions` of the approved target. Every other
+eligibility guard, identity/provenance, template ordinals and layout binding cannot change.
+Note creation, retirement, reactivation and migration remain inspectable but unsupported.
 Compatible content-only subsets retain
 actual destination slot content; unrepresentable or uncertain retention blocks them.
 `verify_approval(plan, receipt, fresh_snapshot, baseline)` checks exact snapshot and
@@ -448,7 +452,8 @@ backup and before/after evidence local. No command opens a running collection.
 Content/tag output remains conditional on native matching/tag-only checks. Separately
 approved prompt/answer payload updates are supported by the offline CSV handoff for observed
 retained principal-part, parsing and phrase slots only when exact eligibility guards and
-layout binding remain unchanged. This is not native import certification. Slot guard/eligibility
-edits, card addition/retirement/reactivation, schema migration and APKG application remain
-unsupported. Incompatible fronts or slots require separate manual setup and new evidence, not
+layout binding remain unchanged. An approved card addition fills one empty slot; observation
+confirms it only if exactly that new, never studied card exists and everything else about the note is unchanged.
+This is not native import certification. Other guard/eligibility edits, card
+retirement/reactivation, schema migration and APKG application remain unsupported. Incompatible fronts or slots require separate manual setup and new evidence, not
 automatic migration; customized CSS and backs are preserved, not replaced.

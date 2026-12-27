@@ -237,8 +237,9 @@ after partial import or restored backup, then replan and renew approval. Neither
 the corpus command nor emission changes Anki. Keep reviews, edits and sync stopped
 on every device through observation; backup recoverability is an operator assertion.
 
-**Managed CSV updates cannot create or retire notes**, add/remove sibling cards,
-change templates or suspend/unsuspend cards. Compatible retained-slot content/tag
+**Managed CSV updates cannot create or retire notes**, remove sibling cards,
+change templates or suspend/unsuspend cards. They can add a sibling card only through
+[its own approval](managed-capture-and-adoption.md#adding-cards-for-disabled-slots). Compatible retained-slot content/tag
 changes may proceed only through their separate approval. Withheld anchored notes
 retain safe anchored fields; unanchored out-of-set exercises are `not_imported`.
 Only explicitly deselected anchored exercises propose retirement, which remains

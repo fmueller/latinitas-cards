@@ -376,8 +376,9 @@ uv run latinitas-cards managed approve plan.json --operation 'EXACT-ID/field/Phr
 
 For principal-part and parsing payloads, the existing `managed plan request.json`
 interface uses the same retained-slot guard. Parsing has its own `parsing-v1` binding,
-not phrase slots. Only prompt/answer fields of observed retained cards can change;
-identity, source provenance, eligibility guards, slot ordinals, personal fields and
+not phrase slots. Only prompt/answer fields of observed retained cards can change, except in a
+separately approved [new card](managed-capture-and-adoption.md#adding-cards-for-disabled-slots);
+identity, source provenance, all other eligibility guards, slot ordinals, personal fields and
 unselected destination fields/tags remain unchanged. Creation, retirement/reactivation,
 blank eligible payloads, stale receipts, conflicts and changed card/history evidence
 remain blocked. Inspect both selected operations and full-column rows before import.

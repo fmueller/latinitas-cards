@@ -338,6 +338,10 @@ uv run latinitas-cards managed emit handoff.json --state baseline.json --output 
 uv run latinitas-cards managed observe observation.json --state baseline.json --interval-confirmed
 ```
 
+If a note was imported without a form, such as the PPP, `managed plan` can offer
+[the missing cards](https://github.com/fmueller/latinitas-cards/blob/main/docs/managed-capture-and-adoption.md#adding-cards-for-disabled-slots).
+Each new card needs its own approval; the other cards keep their history.
+
 Back up first and don't review or sync on any device until the result is recorded.
 Backup recoverability, snapshot freshness and the edit-free interval are operator
 attestations: a nonempty backup/hash is not restoration proof, and the tool enforces

@@ -1,11 +1,11 @@
 ---
 id: T-287-enable-disabled-card-slots
 title: Enable disabled card slots as approved card additions
-status: todo
+status: completed
 priority: medium
 spec_ref: specs/v0.5.1.md#approved-card-additions-for-disabled-slots
 dependencies: []
-updated_at: "2026-12-22T00:40:00Z"
+updated_at: "2026-12-27T04:36:12Z"
 ---
 
 # T-287-enable-disabled-card-slots Enable disabled card slots as approved card additions
@@ -71,3 +71,30 @@ evidence and permission requirements.
 
 - Related: T-286 made customized compatible destinations capturable and kept
   this addition explicitly unsupported.
+- Approval stays per card: `managed plan` writes one `add` operation per slot, and
+  nothing else can fill a guard. `managed observe` confirms a note only if exactly
+  the approved new, never studied cards exist and the rest of the note is unchanged.
+- `nominal-v1` is supported, checked with synthetic captures and natively. No layout,
+  slot or digest changed. Corpus and phrase notes follow the same rules and are
+  checked with synthetic captures only.
+- Stored formats: a plan has version 2 only if a note could gain a card. The previous
+  version refuses such a plan and never confirms its journal. A journal gets
+  `additions` only for an approved card; all other plans, approvals, journals and CSV
+  files keep their bytes. Saved version-1 plans are recomputed as before.
+- A rejection counts if the note, its anchor or an earlier plan in the journal stored
+  it. It is lost if the learner deletes the stored review in Anki and then reconciles
+  or approves an update before any plan recorded it. Closing this needs a new journal
+  field, which the byte rule for journals without additions forbids; the guide says so.
+- Native run: Anki 26.9.3, Python 3.14, Linux, import API only. A verb with inline,
+  disclosure and changed backs gained both PPP cards, a noun both genitive cards. All
+  old card and review-log rows were identical, also for the suspended card.
+- Independent review at risk tier high: two rounds and a scoped follow-up. All findings
+  are fixed or documented as limits. `uncomment` 3.7.0 is not installed, so
+  comment-hygiene did not run.
+- Tests on the final code (`src/` and `tests/` as committed): ruff, mypy, and 23 test
+  files: the new and changed ones, those of the edited modules and their users, the
+  source-tree scans `interaction_test.py` and `corpus_output_test.py`, and the golden
+  replays. The new and changed files also passed with GitHub-like terminal colours.
+  The full suite did not run locally; it is left to CI, as the maintainer's loop asks.
+- Not done here: `phrases plan` prints no summary of new cards, only its JSON.
+- 2026-12-27T04:36:12Z: verification pass

@@ -12,19 +12,23 @@ import json
 import os
 import tempfile
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
+from .cards import CardSlot
 from .identity import derive_latinitas_id
 from .legacy_transition import INCOMPATIBLE_LAYOUT_CHOICES, incompatible_managed_identity
-from .managed_layouts import captured_backs, known_layouts, layout_fields, layout_version
+from .managed_layouts import ManagedLayout, captured_backs, known_layouts, layout_fields, layout_version
 from .notes import AUTHORITATIVE_NOTE_FIELDS, NOTE_SCHEMA_VERSION
 
 MANAGED_FIELDS = tuple(field.name for field in AUTHORITATIVE_NOTE_FIELDS if field.ownership == "managed")
+RETIRED_TAG = "latinitas::retired"
+# Native columns that are all 0 for a card that was never studied, suspended, moved or flagged.
+_NEW_CARD_COLUMNS = ("type", "queue", "ivl", "factor", "reps", "lapses", "left", "odue", "odid", "flags")
 
 
 class ReconciliationRequired(ValueError):
@@ -300,15 +304,38 @@ def bound_card_rows(note: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     return result
 
 
-def require_content_only_card_set(note: Mapping[str, Any], fields: Mapping[str, str]) -> None:
-    """CSV cannot add via a guard, clear a front, or substitute eligibility for existence."""
+def slot_binding(slot: CardSlot) -> dict[str, Any]:
+    return {"semantic_key": slot.semantic_key, "template_name": slot.template_name, "ordinal": slot.ordinal}
+
+
+def slot_fields(slot: CardSlot) -> tuple[str, str, str]:
+    return slot.enabled_field, slot.prompt_field, slot.answer_field
+
+
+def approved_slots(value: object, layout: ManagedLayout) -> tuple[CardSlot, ...]:
+    """Resolve approved card additions to slots that the bound layout installs, exactly as frozen."""
+    if not isinstance(value, list):
+        raise ReconciliationRequired("invalid approved card additions")
+    slots = tuple(slot for slot in layout.slots if slot_binding(slot) in value)
+    if len(slots) != len(value):
+        raise ReconciliationRequired("unknown, repurposed or repeated slot in approved card additions")
+    return slots
+
+
+def require_content_only_card_set(
+    note: Mapping[str, Any], fields: Mapping[str, str], additions: Sequence[CardSlot] = ()
+) -> None:
+    """CSV cannot clear a front, substitute eligibility for existence, or add a card that is not in ``additions``."""
     rows = bound_card_rows(note)
     layout = layout_fields(note["fields"])
     if layout_fields(dict(fields)) != layout:
         raise ReconciliationRequired("unsupported content-only layout change")
     for slot in layout.slots:
         enabled = bool(fields[slot.enabled_field].strip())
-        if enabled != (slot.semantic_key in rows):
+        added = slot in additions
+        if added and (slot.semantic_key in rows or any(note["fields"][name].strip() for name in slot_fields(slot))):
+            raise ReconciliationRequired("a card can only be added to an empty slot without a card")
+        if enabled != (added or slot.semantic_key in rows):
             raise ReconciliationRequired("unsupported content-only card set change")
         if enabled and (not fields[slot.prompt_field].strip() or not fields[slot.answer_field].strip()):
             raise ReconciliationRequired("invalid content-only card set content")
@@ -506,6 +533,8 @@ def _state(value: object) -> dict[str, Any]:
             _fields(target.get("fields"), identity)
             _strings(target.get("tags"))
             _ownership(target, _strings(target.get("baseline_tags", target.get("tags"))))
+            if "additions" in target:
+                approved_slots(target["additions"], layout_version(binding["schema"]["version"]))
             if operation.get("status") not in ("pending", "unresolved", "confirmed", "abandoned"):
                 raise ReconciliationRequired("invalid operation status")
             if operation.get("status") == "confirmed":
@@ -613,12 +642,15 @@ def begin_observation(
         tags = _strings(target.get("tags"))
         baseline_tags = _strings(target.get("baseline_tags", tags))
         origins = _ownership(target, baseline_tags)
-        require_content_only_card_set(notes[identity], fields)
-        if ("latinitas::retired" in tags) != ("latinitas::retired" in notes[identity]["tags"]):
-            raise ReconciliationRequired("unsupported lifecycle tag effect; tags cannot approximate suspension")
-        # Guards, identity and provenance remain immutable. Payload writes can
-        # only touch observed retained cards, never create or retire siblings.
         layout = layout_fields(fields)
+        additions = approved_slots(target.get("additions", []), layout)
+        require_content_only_card_set(notes[identity], fields, additions)
+        if (RETIRED_TAG in tags) != (RETIRED_TAG in notes[identity]["tags"]):
+            raise ReconciliationRequired("unsupported lifecycle tag effect; tags cannot approximate suspension")
+        if additions and RETIRED_TAG in tags:
+            raise ReconciliationRequired("a retired note cannot gain cards")
+        # Identity and provenance remain immutable, and so do guards without an approved
+        # addition. Other payload writes only touch observed retained cards.
         payload_fields = {
             name
             for slot in layout.slots
@@ -627,6 +659,8 @@ def begin_observation(
             and fields[slot.enabled_field].strip()
             for name in (slot.prompt_field, slot.answer_field)
         }
+        if reviewed_changes:
+            payload_fields.update(name for slot in additions for name in slot_fields(slot))
         for name in fields:
             if name not in layout.content_fields | payload_fields and fields[name] != notes[identity]["fields"][name]:
                 raise ReconciliationRequired("unsupported identity/schema/slot effect")
@@ -642,6 +676,8 @@ def begin_observation(
                 **origins,
                 **({"baseline_tags": baseline_tags} if "baseline_tags" in target else {}),
                 **({"baseline_fields": _fields(managed_baseline, identity)} if managed_baseline is not None else {}),
+                # Absent without additions, so such a journal keeps the bytes it always had.
+                **({"additions": [slot_binding(slot) for slot in additions]} if additions else {}),
             },
             "status": "pending",
             "receipt": None,
@@ -656,6 +692,36 @@ def begin_observation(
         "operations": journal,
     }
     return result
+
+
+def _only_approved_cards_added(
+    actual: dict[str, Any], before: dict[str, Any], additions: list[dict[str, Any]], owners: Mapping[str, str]
+) -> bool:
+    """Whether each approved slot has exactly one new, never studied card and all other evidence is unchanged.
+
+    ``owners`` names the note of each card the journal knows. A card that belonged to another note is not new.
+
+    The review logs of a note cover all its cards, so equal logs also prove that a new card has none.
+    """
+    old, new = _preservation(before), _preservation(actual)
+    if old is None or new is None:
+        return old == new
+    known = {row["id"] for row in old["cards"]["rows"]}
+    added = [row for row in new["cards"]["rows"] if row["id"] not in known]
+    new["cards"] = {**new["cards"], "rows": [row for row in new["cards"]["rows"] if row["id"] in known]}
+    return (
+        new == old
+        and not any(owners.get(row["id"], before["identity"]) != before["identity"] for row in added)
+        and sorted(
+            _encoded({name: row.get(name) for name in ("semantic_key", "template_name", "ordinal")}) for row in added
+        )
+        == sorted(map(_encoded, additions))
+        and all(
+            row.get("suspended") is False
+            and all(type(row.get(name)) is int and not row[name] for name in _NEW_CARD_COLUMNS)
+            for row in added
+        )
+    )
 
 
 def observe(
@@ -683,6 +749,11 @@ def observe(
             )
         notes = {note["identity"]: note for note in observed_data["notes"]}
     advanced = False
+    owners = {
+        row["id"]: identity
+        for identity, anchor in result["anchors"].items()
+        for row in (anchor.get("cards") or {}).get("rows", [])
+    }
     for identity, operation in plan["operations"].items():
         actual = notes.get(identity)
         target = operation["target"]
@@ -695,7 +766,7 @@ def observe(
             and actual is not None
             and actual["fields"] == target["fields"]
             and actual["tags"] == target["tags"]
-            and _preservation(actual) == _preservation(operation["before"])
+            and _only_approved_cards_added(actual, operation["before"], target.get("additions", []), owners)
         )
         if operation["status"] == "confirmed":
             # Later restoration/edits cannot silently revoke receipts or replay effects.

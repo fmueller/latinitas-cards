@@ -79,7 +79,7 @@ before the journal replacement. Native destination data is never mocked.
 | Changed handoff | A real closed destination tag edit after emission makes approval verification fail as stale. The emitted file is not imported. |
 | Backup restoration after recorded success | Full tables are restored. The old recorded-success observation is rejected as inconsistent; explicit reconciliation abandons the old plan, followed by new approval and successful native retry. |
 | Retained slot content | Separately approved nonempty prompt and answer updates apply to an enabled retained slot. Unapproved content, Personal Notes and all card/history/binding rows remain identical; each effect is observed. |
-| Structural boundaries | New-slot eligibility, guard clearing, front clearing, retirement and identity consolidation cannot authorize structural/slot writes. Permitted content-only subsets retain actual slot fields and are imported natively with identical actual card sets. |
+| Structural boundaries | Guard clearing, front clearing, retirement and identity consolidation cannot authorize structural/slot writes. Permitted content-only subsets retain actual slot fields and are imported natively with identical actual card sets. |
 | Enabled slot / missing actual card | A real card deletion is detected as card-evidence drift. Even after explicit adoption of that inventory, emission of a content subset fails its actual-set guard, leaves the journal byte-identical and publishes no CSV. No implicit native recreation is permitted. |
 | Reactivation refusal | The real user-suspended row plus explicitly synthetic historical user-owned retirement provenance yields an unsupported reactivation operation; approval refuses it and actual tables stay identical. No claim of native structural retirement/reactivation is made. |
 | Previously anchored missing note | Closed native inventory with one note/cards/logs removed yields a reconciliation conflict with no operations/card effects. Empty approval has no targets/import rows; all remaining destination tables stay identical. |
@@ -101,7 +101,29 @@ version, original source commit, script hash and package source hashes. A clean
 repeat on a new disposable directory is the release-candidate retest recipe;
 source hashes, not a bare task status, define the tested implementation.
 
+### New cards for disabled slots
+
+The `new-slot` cases of the same script add two approved cards to one note in a fresh disposable
+collection. They run for a verb note that gains both PPP cards, with the inline, disclosure and
+changed backs, and for a noun note that gains both genitive cards. Every collection has changed
+styling. The existing cards have schedules and reviews, one is suspended, and all are in a deck
+other than the one named in the file. Capture reads each closed copy with the production command code.
+
+| Step | Native observation |
+|---|---|
+| All content changes approved, no card | The import creates no card and changes no card or review-log row. |
+| Both cards approved | Exactly two rows are added, at the approved ordinals of the same note. Type, queue, interval, factor, reps, lapses, left, odue, odid and flags are 0. |
+| Everything else | All existing card rows and all review-log rows are identical, also the suspended card. Note types, fields, templates, decks and deck options are identical. In the note only the six approved slot fields and `mod`/`usn` change. |
+| Deck | The new cards are in the deck of the existing cards. |
+| One new card deleted before the capture | The operation stays unresolved. The complete result then confirms it. |
+| Second import of the same file | All captured tables stay identical. |
+
+This ran on 2026-12-27 with Anki 26.9.3 and Python 3.14 on Linux, through the import API described
+above. It says nothing about the Desktop import dialog, newer Anki versions or cards in several decks.
+
 ### Executed run: 2026-10-05
+
+This run predates the `new-slot` cases above. At that time new-slot eligibility was refused.
 
 The reviewed run used Python 3.14.2, Anki 26.9.3 and Linux x86_64/glibc 2.36,
 against the application sources at
@@ -130,8 +152,8 @@ reruns: Anki allocates fresh local IDs and modification metadata each time.
   results to the GUI's settings; verify the chosen actual path, and keep any
   skipped effects pending/unresolved or mark them unsupported.
 - Nonempty prompt/answer changes are supported only for eligible retained slots
-  with complete unchanged card bindings. Guard/eligibility changes remain
-  unsupported. Creation, retirement, reactivation, consolidation, APKG
+  with complete unchanged card bindings. A guard may only change through an approved
+  [card addition](#new-cards-for-disabled-slots). Note creation, retirement, reactivation, consolidation, APKG
   managed updates and CSS/template migration remain unsupported. Fresh import
   is a separately approved new destination with new scheduling, not migration.
 - The file transport cannot lock or observe an intervening GUI edit. Fresh

@@ -31,7 +31,7 @@ def test_effective_config_origins_and_digests(tmp_path: Path, actor: str | None)
     assert report["supported_formats"] == {
         "value": {
             **dict.fromkeys(SCHEMAS, 1),
-            "latinitas-managed-plan": 1,
+            "latinitas-managed-plan": 2,
             "latinitas-managed-approval": 1,
             "latinitas-observed-baseline": 1,
         },

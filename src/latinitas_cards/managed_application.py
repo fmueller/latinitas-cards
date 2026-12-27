@@ -26,7 +26,7 @@ def application_report(state: dict[str, Any], plan_id: str) -> dict[str, Any]:
     selected = plan["selected_operations"]
     statuses = {
         operation: plan["operations"][
-            operation.rsplit("/", 2)[0] if "/field/" in operation else operation.rsplit("/", 1)[0]
+            operation.rsplit("/", 1)[0] if operation.endswith("/tags") else operation.rsplit("/", 2)[0]
         ]["status"]
         for operation in selected
     }
@@ -117,13 +117,17 @@ def emit_updates(
                 },
                 "baseline_tags": anchor["tags"],
             }
+        # An approved card carries the values of its three slot fields itself.
+        selected_fields = {
+            name
+            for operation in notes[identity]["operations"]
+            if operation["id"] in approval["selected_operations"]
+            for name in (operation["values"] if operation["kind"] == "add" else [operation.get("field")])
+        }
         decisions = {
             key: choice
             for key, choice in notes[identity]["decisions"].items()
-            if (
-                key.startswith("field:")
-                and f"{identity}/field/{key.removeprefix('field:')}" in approval["selected_operations"]
-            )
+            if (key.startswith("field:") and key.removeprefix("field:") in selected_fields)
             or (key.startswith("tag:") and f"{identity}/tags" in approval["selected_operations"])
         }
         # Ordinary convergence may advance automatically, but reviewed decisions
@@ -131,7 +135,7 @@ def emit_updates(
         note = notes[identity]
         baseline_fields = {
             name: target["fields"][name]
-            if f"{identity}/field/{name}" in approval["selected_operations"]
+            if name in selected_fields
             or (
                 note["destination_fields"][name] == note["proposed_fields"][name]
                 and f"field:{name}" not in note["decisions"]

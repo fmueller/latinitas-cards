@@ -7,6 +7,7 @@ from typing import Annotated, Any
 
 import typer
 
+from ..card_additions import approval_summary, emission_summary, observation_summary, plan_summary
 from ..destination_capture import capture_backup, save_adoption
 from ..destination_state import (
     BoundDestination,
@@ -35,6 +36,12 @@ def _load(path: Path) -> dict[str, Any]:
 def _error(exc: Exception) -> None:
     typer.echo(f"Managed error: {encode_unsafe_controls(str(exc), preserve_line_breaks=False)}", err=True)
     raise typer.Exit(1) from exc
+
+
+def _summarize(lines: list[str]) -> None:
+    """Explain new cards on stderr; stdout stays the JSON that the next command reads."""
+    for line in lines:
+        typer.echo(line, err=True)
 
 
 @app.command("capture")
@@ -108,6 +115,7 @@ def review_plan(request: InputPath) -> None:
                 f"To change the backs, finish this plan first, then replace all {count} in Anki by hand ({guide}).",
                 err=True,
             )
+        _summarize(plan_summary(result))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         _error(exc)
 
@@ -120,7 +128,9 @@ def approve(
 ) -> None:
     """Emit an operation-bound approval receipt, not a CSV or application."""
     try:
-        typer.echo(json.dumps(approve_plan(_load(plan), operation or [], review)))
+        approval = approve_plan(_load(plan), operation or [], review)
+        typer.echo(json.dumps(approval))
+        _summarize(approval_summary(approval))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         _error(exc)
 
@@ -152,6 +162,7 @@ def emit(
             data["deck"],
         )
         typer.echo(json.dumps(result))
+        _summarize(emission_summary(load_state(state)["plans"][result["plan_id"]], result["emission"]))
         if result["failed"] or result["emission"]["status"] == "unknown":
             raise typer.Exit(1)
     except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -174,11 +185,11 @@ def observe_result(
             if data["snapshot"] is not None
             else None
         )
-        typer.echo(
-            json.dumps(
-                observe_updates(state, data["plan_id"], snapshot, data["report"], interval_confirmed=interval_confirmed)
-            )
+        result = observe_updates(
+            state, data["plan_id"], snapshot, data["report"], interval_confirmed=interval_confirmed
         )
+        typer.echo(json.dumps(result))
+        _summarize(observation_summary(load_state(state), result["plan_id"]))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         _error(exc)
 

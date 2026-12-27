@@ -2,8 +2,8 @@
 
 `managed capture` produces the existing validated version-1 destination snapshot;
 `managed adopt` produces the existing version-1 observed baseline. These are
-acquisition and ownership review, **not permission to apply an update**. Existing
-plan/approve/emit/observe/reconcile gates and structural restrictions are unchanged.
+acquisition and ownership review, **not permission to apply an update**. Every
+change still needs plan, approval, emission and observation.
 
 ## Backup and binding prerequisites
 
@@ -206,7 +206,7 @@ The exact request/envelope formats are in the
 
    In the bound Anki collection, import as **Update**, matching first-field
    LatinitasID + Note Type and the emitted column mapping. Leave Personal Notes
-   unmapped. Do not delete/reimport notes or add cards. Retain the native report.
+   unmapped. Do not delete or reimport notes. Retain the native report.
 5. Before any reviews/edits/sync, close Anki and capture the post-import closed copy
    using the same selection and capture flags, writing `after.json`. Prepare
    `observation.json` with `binding`, that snapshot, `plan_id` and the native `report`:
@@ -259,10 +259,106 @@ tell which is older, so it gives the next step for both cases. Follow
 the manual steps, the closed-collection backup and the way back. If you replaced the backs
 while a plan was pending, paste the earlier backs again and finish that plan first.
 
-Enabling a disabled slot, such as filling an empty `CompletionPPPEnabled`, would make
-Anki create a card. Plans report it as an unsupported `add` card effect, approval
-refuses it, and the journal rejects it; there is no tag or field workaround. Only
-corrections to existing cards' payloads and other managed content fields are supported.
+## Adding cards for disabled slots
+
+Your note type has a place, called a slot, for every card a note can have. A note leaves a slot
+empty while it has no usable form for it. For example, a verb imported without a reviewed perfect
+passive participle (PPP) has no `Completion PPP` and `Recognition PPP` cards. If a later export
+has the form, you can add exactly these cards. The note, its other cards and their history stay.
+
+1. Accept the form if it was withheld, and export the notes again with the same source and profile.
+   Then stop reviews, edits and sync on every device, make a closed backup copy and capture it:
+
+   ```bash
+   uv run --with anki==26.9.3 latinitas-cards managed capture before.anki2 \
+     --selection selection.json --closed-backup --interval-confirmed > before.json
+   ```
+
+2. Build `request.json` as in step 2 of
+   [the refresh above](#refreshing-german-status-text-on-imported-notes), with the complete fields
+   of the new export as the proposal. Then plan:
+
+   ```bash
+   uv run latinitas-cards managed plan request.json > plan.json
+   ```
+
+   The terminal lists each new card with its front and answer, and prints the command that approves
+   them. A card that cannot be added is listed with the reason. If the output does not mention new
+   cards, the export has no additional card, for example because the form is still withheld.
+
+   **If you have studied or edited any managed note since the journal last recorded a capture**, run
+   `managed reconcile` with the new capture first. Otherwise the plan cannot check the cards of that
+   note, and `managed emit` refuses plans for the others too. Follow the
+   [managed handoff contract](destination-snapshots-and-file-transport.md#managed-csv-handoff-and-observation),
+   then put the updated `baseline.json` into `request.json` and plan.
+3. Run the printed `managed approve` command. Each `--operation` adds one card, so remove those you
+   do not want. **Approving other changes never adds a card.** If the note's list of forms would
+   still mark the new form as unreviewed, the output also names the operation that corrects it, if
+   this plan can.
+   Fronts and answers of existing cards can change with the new form too. They are separate
+   operations in `plan.json`.
+4. Assemble `handoff.json` as in step 4 of the refresh above and write the file:
+
+   ```bash
+   uv run latinitas-cards managed emit handoff.json --state baseline.json --output updates.csv
+   ```
+
+   Choose a file name that does not exist yet; the command never replaces a file. It stops before it
+   writes anything if the snapshot in `handoff.json`, the journal, the plan or the approval differs
+   from what you planned. Follow the advice in its message. **It cannot look into Anki.** If you may
+   have reviewed or edited something since step 1, capture and plan again.
+5. Import `updates.csv` once in Anki: update existing notes, matched by LatinitasID and note type,
+   and leave Personal Notes unmapped. Do not review, edit or sync afterwards. Close Anki, copy the
+   collection, capture the copy as `after.json`, and build `observation.json` as in step 5 of the
+   refresh above:
+
+   ```bash
+   uv run --with anki==26.9.3 latinitas-cards managed capture after.anki2 \
+     --selection selection.json --closed-backup --interval-confirmed > after.json
+   uv run latinitas-cards managed observe observation.json --state baseline.json --interval-confirmed
+   ```
+
+   `Confirmed` means: each approved card exists once, is new and has no reviews, and nothing else
+   about the note changed. That covers its other cards, their schedule and reviews, GUID, tags,
+   Personal Notes, deck options, styling and backs. Study again only when the output says so; until
+   then another change is not confirmed.
+
+**If the result is `Not confirmed`, do not import the file again.** If you captured too early or
+the wrong copy, capture again and repeat `managed observe`. If you never imported the file, run
+`managed reconcile` with a fresh capture, then plan and approve again. If cards are missing, extra
+or different after the import, restore the backup from step 1, capture the restored collection
+and reconcile it before you plan again.
+
+A plan does not offer a card if:
+
+- its form is withheld in the new export
+- the note or its journal contains the rejection of an earlier form in the same place, and the new
+  export does not contain an acceptance. Only decisions on the form itself count, not those on its
+  segmentation or translation
+- the note has or would get the tag `latinitas::retired`, or one of its cards is recorded as retired
+- you keep one of the card's fields as your own, or its text is still in the note although the
+  card is switched off, which means that someone switched it off in Anki
+- the card is switched on but missing in Anki
+- the same proposal would take away another card of the note; switching cards off is unsupported
+
+A rejection counts even if a source change made it stale or a later update replaced the note's list
+of forms. The tool no longer knows it if you start a new journal after such an update, or if you
+delete the stored review from the note in Anki and then reconcile or approve an update of that note. Then the
+card is offered again if the new export contains it, and still needs your approval.
+
+Suspended cards do not matter: they block nothing and stay suspended. In the tested import, Anki
+put the new cards into the deck that holds the note's other cards, not into the deck named in the file.
+
+This works for verbs and for [nouns and adjectives](nominal-cards.md), with inline, disclosure
+and your own backs. It was checked with Anki 26.9.3 through its import API, see
+[the native evidence](managed-csv-native-verification.md#new-cards-for-disabled-slots). Anki's import dialog and
+newer Anki versions are not checked. The other managed note types use the same rules without
+such a check. The tool never installs or changes card templates.
+
+Plans that could add a card have version 2. An earlier version of this tool refuses them and asks
+for a new approval. Older plans and approvals keep working, but offer no new cards. A journal gets
+an additional `additions` entry only if you approved a card. For such a plan, `managed observe` of an
+earlier version ends with an error and never confirms the new cards; use this version to observe them.
 
 ## Executable sanitized walkthrough
 

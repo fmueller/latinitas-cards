@@ -22,6 +22,7 @@ from typing import Any
 from unittest.mock import patch
 
 from latinitas_cards.cards import TEMPLATE_REGISTRY, render_cards
+from latinitas_cards.destination_capture import capture_backup
 from latinitas_cards.destination_state import (
     MANAGED_FIELDS,
     BoundDestination,
@@ -33,8 +34,10 @@ from latinitas_cards.destination_state import (
     save_state,
     schema_contract,
 )
+from latinitas_cards.identity import derive_latinitas_id
 from latinitas_cards.legacy_transition import DestinationNoteEvidence, FreshStartApproval, plan_destination_fresh_start
 from latinitas_cards.managed_application import emit_updates, observe_updates
+from latinitas_cards.managed_layouts import layout_version
 from latinitas_cards.managed_plans import approve_plan, compose_plan, verify_approval
 from latinitas_cards.notes import (
     CSV_EXPORT_FIELD_NAMES,
@@ -47,6 +50,8 @@ from latinitas_cards.preview_export import serialize_anki_csv
 from latinitas_cards.principal_parts import ParsedPrincipalParts, PrincipalPartValue
 from latinitas_cards.profile import DeckProfile
 from latinitas_cards.reference_templates import (
+    NOMINAL_BACK_VARIANTS,
+    REFERENCE_BACK_VARIANTS,
     REFERENCE_CARD_CSS,
     REFERENCE_CARD_TEMPLATES,
     REFERENCE_NOTE_TYPE_FIELDS,
@@ -319,6 +324,172 @@ def check_absent_note(absent: DestinationSnapshot, state: dict[str, Any], propos
     return {
         "anchored": {"plan": anchored, "approval": receipt},
         "never_anchored": {"plan": create_plan, "selected_operations": ops, "rejection": refusal},
+    }
+
+
+def verb_fields(ppp: str | None) -> dict[str, str]:
+    """Generated card fields of one verb, without or with its perfect passive participle."""
+    forms = [("present_1s", "dūcō"), ("perfect_1s", "dūxī"), *([("perfect_passive_participle", ppp)] if ppp else [])]
+    parsed = ParsedPrincipalParts("dūcere", "dūcere", tuple(PrincipalPartValue(r, t, t) for r, t in forms))
+    recipes = ("principal_part_completion", "principal_part_recognition")
+    fields = {"Lemma": "dūcere", "Principal Parts": ", ".join(form for _, form in forms), "Meaning": "führen"}
+    for card in render_cards(parsed, selected_recipes=recipes, meaning="führen"):
+        fields[card.slot.enabled_field] = card.guard
+        fields[card.slot.prompt_field] = card.prompt
+        fields[card.slot.answer_field] = card.answer
+    return fields
+
+
+def noun_fields(genitive: bool) -> dict[str, str]:
+    """Card fields of one noun whose two genitive cards are switched off or on."""
+    fields = {
+        "Lemma": "pars",
+        "Dictionary Form": "pars, partis f." if genitive else "pars f.",
+        "Word Class": "noun",
+        "Meaning": "Teil",
+    }
+    enabled = {
+        "NominalCompletionNomSg": ("____, partis f." if genitive else "____ f.", "pars"),
+        "NominalRecognitionNomSg": ("pars", "Nom. Sg."),
+    }
+    if genitive:
+        enabled |= {
+            "NominalCompletionGenSg": ("pars, ____ f.", "partis"),
+            "NominalRecognitionGenSg": ("partis", "Gen. Sg."),
+        }
+    for name, (prompt, answer) in enabled.items():
+        fields |= {f"{name}Enabled": "1", f"{name}Prompt": prompt, f"{name}Answer": answer}
+    return fields
+
+
+def check_new_cards(
+    root: Path, label: str, version: str, old: dict[str, str], new: dict[str, str], backs: tuple[str, ...], css: str
+) -> dict[str, Any]:
+    """Add the approved cards of one note in a fresh collection and compare every native row with before.
+
+    Existing cards have schedules and reviews, one is suspended, and all are in a deck of the learner.
+    """
+    from anki.collection import Collection
+
+    root = root / label
+    root.mkdir()
+    layout, path = layout_version(version), root / "collection.anki2"
+    source = ("native-scope", f"entry-{label}", "sense-A")
+    identity = derive_latinitas_id(source[1], source[2], source_scope=source[0])
+    fixed = {
+        **{"LatinitasID": identity, "Source Scope": source[0], "Source ID": source[1], "Source Kind": "csv"},
+        **{"Note Schema": version, "Generator": "3", "Profile": "native-profile"},
+    }
+    before_fields = dict.fromkeys(layout.managed_fields, "") | fixed | old
+    collection = Collection(str(path))
+    try:
+        model = collection.models.new(MODEL)
+        for field in layout.fields:
+            collection.models.add_field(model, collection.models.new_field(field))
+        for slot, (front, _), back in zip(layout.slots, layout.templates, backs, strict=True):
+            template = collection.models.new_template(slot.template_name)
+            template.update(qfmt=front, afmt=back)
+            collection.models.add_template(model, template)
+        model["css"] = css
+        collection.models.add(model)
+        note = collection.new_note(collection.models.by_name(MODEL))
+        for name, text in (before_fields | {"Personal Notes": "Personal ä"}).items():
+            note[name] = text
+        note.tags = ["manual", "source"]
+        collection.decks.id(DECK)
+        collection.add_note(note, collection.decks.id("Mine::Verbs"))
+        model_id, note_id = str(note.mid), note.id
+    finally:
+        collection.close()
+    with closing(sqlite3.connect(path)) as db, db:
+        for index, (cid,) in enumerate(db.execute("select id from cards order by ord").fetchall()):
+            db.execute(
+                "update cards set type=2,queue=?,due=?,ivl=?,factor=?,reps=?,lapses=? where id=?",
+                (-1 if index == 1 else 2, 40 + index, 9 + index, 2300 + index, 3 + index, index % 2, cid),
+            )
+            db.execute("insert into revlog values (?,?,-1,3,?,4,2300,1500,1)", (1700000000000 + index, cid, 9 + index))
+    backup = root / "backup.anki2"
+    shutil.copyfile(path, backup)
+    selection = {
+        **{"destination": "disposable-native-original", "profile": "native-profile", "note_type_id": model_id},
+        "managed_set": {"scope": source[0], "members": [[identity, *source]]},
+    }
+
+    def captured(name: str) -> DestinationSnapshot:
+        copy = root / f"{name}.anki2"
+        shutil.copyfile(path, copy)
+        return capture_backup(copy, selection, closed_backup=True, interval_confirmed=True)
+
+    first, before = captured("before"), tables(path)
+    assert first.payload["schema"]["css_digest"] == hashlib.sha256(css.encode()).hexdigest()
+    state_path = root / "state.json"
+    proposal = {"identity": identity, "fields": before_fields | new, "contributions": {"source_tags": ["source"]}}
+    owners = {**{"source_tags": ["source"], "configured_tags": []}, "keep_tags": ["manual"], "keep_fields": []}
+    profile = PROFILE | {"nominal": {"generated_note_type": MODEL}}
+
+    def handoff(kind: str) -> tuple[dict[str, Any], dict[str, Any], Path]:
+        shutil.copyfile(backup, path)
+        save_state(state_path, adopt(first, {identity: owners}, "review synthetic ownership"))
+        plan = compose_plan(first, load_state(state_path), [proposal], profile)
+        chosen = [op["id"] for op in plan["notes"][0]["operations"] if op["kind"] == kind]
+        assert chosen and all(op["supported"] for op in plan["notes"][0]["operations"])
+        approval = approve_plan(plan, chosen, f"explicit native {kind} review")
+        csv_path = root / f"{kind}.csv"
+        emit_updates(plan, approval, first, state_path, backup, "restore backup", csv_path, MODEL, DECK)
+        write(root / f"{kind}-plan.json", plan)
+        write(root / f"{kind}-approval.json", approval)
+        return plan, approval, csv_path
+
+    # Every offered content change together still creates no card.
+    plan, approval, csv_path = handoff("field")
+    native_import(path, csv_path)
+    assert tables(path)["cards"] == before["cards"] and tables(path)["revlog"] == before["revlog"]
+    report = observe_updates(state_path, plan["plan_id"], captured("content"), "content only", interval_confirmed=True)
+    assert report["observed"] == approval["selected_operations"]
+
+    plan, approval, csv_path = handoff("add")
+    assert len(approval["selected_operations"]) == 2
+    native = native_import(path, csv_path)
+    after = tables(path)
+    old_ids = {card["id"] for card in before["cards"]}
+    added = [card for card in after["cards"] if card["id"] not in old_ids]
+    assert [card for card in after["cards"] if card["id"] in old_ids] == before["cards"]
+    for table in TABLES:
+        assert table in ("notes", "cards") or after[table] == before[table], table
+    approved = [op for op in plan["notes"][0]["operations"] if op["kind"] == "add"]
+    assert sorted(card["ord"] for card in added) == [op["ordinal"] for op in approved]
+    untouched = ("type", "queue", "ivl", "factor", "reps", "lapses", "left", "odue", "odid", "flags")
+    assert all(card["nid"] == note_id and not any(card[name] for name in untouched) for card in added)
+    assert {card["did"] for card in added} == {card["did"] for card in before["cards"]}
+    (prior,), (current,) = before["notes"], after["notes"]
+    changed = {name for op in approved for name in op["values"]}
+    for name, left, right in zip(
+        layout.fields, prior["flds"].split("\x1f"), current["flds"].split("\x1f"), strict=True
+    ):
+        assert (left != right) == (name in changed), name
+    assert all(prior[column] == current[column] for column in prior if column not in ("flds", "mod", "usn"))
+
+    # A result without one of the two cards is never confirmed; the exact result is.
+    complete = root / "complete.anki2"
+    shutil.copyfile(path, complete)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("delete from cards where id=?", (added[-1]["id"],))
+    pending = observe_updates(state_path, plan["plan_id"], captured("missing"), "one missing", interval_confirmed=True)
+    assert pending["unresolved"] == approval["selected_operations"] and pending["observed"] == []
+    shutil.copyfile(complete, path)
+    observed = observe_updates(state_path, plan["plan_id"], captured("after"), "both added", interval_confirmed=True)
+    assert observed["observed"] == approval["selected_operations"] and not observed["unresolved"]
+    # Even a mistaken second import of the same file adds nothing.
+    native_import(path, csv_path)
+    assert tables(path) == after
+    return {
+        "native": native,
+        "observation": observed,
+        "deck_of_existing_and_new_cards": "Mine::Verbs",
+        "cards_before": before["cards"],
+        "cards_after": after["cards"],
+        "revlog_before": before["revlog"],
+        "revlog_after": after["revlog"],
     }
 
 
@@ -633,14 +804,22 @@ def main() -> None:
             "deltas": compare(actual_before, tables(path), {identity: {"fields": {field: value}}}),
         }
         shutil.copyfile(backup, path)
+    custom_css = REFERENCE_CARD_CSS + "\n.card { text-align: left; }\n"
+    own_backs = tuple(t.back + "<hr>{{Meaning}}" for t in REFERENCE_CARD_TEMPLATES)
+    reports["cases"]["new-slot"] = {
+        label: check_new_cards(root, f"new-slot-{label}", version, old, new, backs, custom_css)
+        for label, version, old, new, backs in (
+            ("custom", "3", verb_fields(None), verb_fields("ductum"), own_backs),
+            ("inline", "3", verb_fields(None), verb_fields("ductum"), REFERENCE_BACK_VARIANTS["inline-1"]),
+            ("disclosure", "3", verb_fields(None), verb_fields("ductum"), REFERENCE_BACK_VARIANTS["disclosure-de-1"]),
+            ("nominal", "nominal-v1", noun_fields(False), noun_fields(True), NOMINAL_BACK_VARIANTS["disclosure-de-1"]),
+        )
+    }
     reports["cases"]["unsupported"] = {}
-    for label in ("new-slot", "guard-clear", "front-clear", "retire", "consolidate"):
+    for label in ("guard-clear", "front-clear", "retire", "consolidate"):
         proposal = propose(initial, Meaning="content subset")
         fields = proposal["fields"]
-        if label == "new-slot":
-            slot = TEMPLATE_REGISTRY[1]
-            fields.update({slot.enabled_field: "1", slot.prompt_field: "new prompt", slot.answer_field: "new answer"})
-        elif label == "guard-clear":
+        if label == "guard-clear":
             fields[TEMPLATE_REGISTRY[0].enabled_field] = ""
         elif label == "front-clear":
             fields[TEMPLATE_REGISTRY[0].prompt_field] = ""
