@@ -403,7 +403,7 @@ def test_oversized_collection_member_is_rejected_before_reading(
     package = tmp_path / "oversized.apkg"
     _write_legacy_database(database)
     _package(package, database, "collection.anki2")
-    monkeypatch.setattr(sources_module, "_MAX_COLLECTION_MEMBER_BYTES", 1)
+    monkeypatch.setattr(sources_module, "_MAX_COLLECTION_BYTES", 1)
 
     with pytest.raises(CanonicalSourceError, match="too large"):
         read_source_records(package)

@@ -1,12 +1,12 @@
 ---
 id: T-306-read-newer-anki-packages-and-refuse-damaged
 title: Read newer Anki packages and refuse damaged ones clearly
-status: todo
+status: completed
 priority: medium
 spec_ref: specs/v0.5.1.md#reference-setup-and-css-diagnostics
 dependencies:
     - T-304-fix-setup-line-breaks-and-phrases-overwrite
-updated_at: "2026-12-27T08:17:55Z"
+updated_at: "2026-12-28T14:19:59Z"
 ---
 
 # T-306-read-newer-anki-packages-and-refuse-damaged Read newer Anki packages and refuse damaged ones clearly
@@ -58,3 +58,77 @@ changed code and leave the full suite to CI, as the loop does.
   [loop thread](https://ampcode.com/threads/T-01a2a44a-a72c-759d-9d58-ce95d886744a). The second
   question asked for one task for these four problems, after T-304 and before the final
   acceptance checks. An agent recorded this decision; it did not make it.
+
+### What changed
+
+`sources.open_collection` is now the only place that unpacks a collection. It replaces the copies in
+`sources.py`, `review_packages.py` and `reference_comparison.py` and the five in `cli.py`.
+
+- Cause of the first problem: SQLite 3.53 (Python 3.14) cannot read Anki's newer `fields` table
+  without the `unicase` collation; SQLite 3.46 (Python 3.13) can. The collation is now registered.
+- Unpacking goes in small steps and stops at 512 MiB, whatever size the package declares. Only stored
+  and deflated files are accepted, because Python unpacks the other methods without a limit.
+- The placeholder next to a newer collection is never read as the deck.
+- Views, triggers, virtual tables and computed columns in place of Anki's tables are refused.
+- `split --output-format apkg` and `generate --usfx` can rewrite newer packages. They finish the new
+  file beside the output before they replace it. In a folder that is not writable they write directly.
+
+### Commands that read a package
+
+| Command | Damaged package before | Now |
+|---|---|---|
+| `setup`, `generate --profile` | exit 2, one message; one damage type gave a traceback | exit 2, one message |
+| `preview --profile` | the same after the comparison; with `--json` the error was plain text | exit 2, one message, JSON with `--json` |
+| `inspect` | traceback, or exit 0 | exit 2, one message |
+| `preview --usfx`, `generate --usfx`, `split` | traceback, or exit 0 | exit 2, one message |
+| `validate` | traceback, or exit 1 | exit 1, one message |
+| `claims list`, `inspect`, `export-review`, `archive-stale`, `record`, `streams confirm`, `phrases` | exit 1; one damage type gave a traceback | exit 1, one message |
+| `corpus-cards`, `pipeline` | the error of `sources.py` | the same path; read in the code, not run |
+
+### Changes for formerly accepted input
+
+- `inspect`, `split` and the `--usfx` commands refuse wrong data types, notes of a missing note type and
+  invalid note type metadata. Some of these gave a partial result.
+- Every command refuses a collection compressed with bzip2, LZMA or zstd inside the ZIP file.
+- `split` and `generate --usfx` refuse the source package as output, also through a link. They used to
+  destroy it.
+- `preview` no longer prints the note type comparison above an error.
+
+Packages in the older format otherwise keep their output, identities and exit codes. No stored format
+changed.
+
+### Limits and follow-ups
+
+- `inspect` and `preview` still advise "If `preview` cannot read the deck, export it from Anki again".
+  It stays because older packages must keep their output. The advice is now rarely needed.
+- A wrong `--source-field` or `--new-field` still ends in a `KeyError` traceback, also with a valid
+  deck. A full or missing output folder still gives a traceback, but an earlier output survives.
+- `setup --json` prints C1 and bidirectional controls unescaped. Escaping them would change its bytes.
+- A costly `CHECK` or `DEFAULT` expression in a crafted package can still delay `split --output-format
+  apkg` or fill the memory.
+- `claims inspect` cannot check cards in a newer package and advises an export with "Support older Anki
+  versions".
+
+### Checks
+
+On the final `src/` and `tests/` (sha256 of `git diff d9f03f5 -- src tests` with the changed files, without
+the new test file: `0d905318…`):
+
+- `ruff check`, `ruff format --check` and `mypy` (325 files).
+- The tests of the edited modules and of their users: 43 test files and all of `tests/e2e` with the golden
+  replays, 1820 passed and 22 skipped, on Python 3.14. They include the scans of the source tree in
+  `interaction_test.py`, `corpus_output_test.py` and `cli_test.py`.
+- The three changed or added test files with terminal colours on, as in GitHub Actions: 100 passed.
+- `anki_package_test.py` and `sources_test.py` on Python 3.13: 58 passed.
+- Through the commands, with exports of Anki 26.9.3: the same deck in both formats, decisions carried over
+  to the newer export, a source stream, rewritten packages imported into Anki, and 60 damaged packages.
+  Older packages compared with c09802c and, without nominal cards, with v0.5.0.
+
+The full suite did not run. It is left to CI, as the loop decided.
+
+Review: risk tier high. A coordinator, four specialists and an independent reviewer took part. All
+blocking findings are fixed. The last three fixes, for nested views, macOS helper files and a wrong
+position of a media file, followed the last review. The implementer checked them with the reviewer's own
+packages, and nobody reviewed them again. `comment-hygiene` did not run, because `uncomment` is not
+installed.
+- 2026-12-28T14:19:59Z: verification pass

@@ -1,14 +1,14 @@
 ---
 schema_version: 1
-updated_at: "2026-12-28T13:14:24Z"
+updated_at: "2026-12-28T14:19:59Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
 current_task_title: ""
 status_summary: idle
 blockers: []
-next_action: Select the next eligible task
-last_verification_result: pass for T-304-fix-setup-line-breaks-and-phrases-overwrite at 2026-12-28T09:56:43Z
+next_action: 'Start task T-308-protect-state-files-from-every-output: Protect state files from every output'
+last_verification_result: pass for T-306-read-newer-anki-packages-and-refuse-damaged at 2026-12-28T14:19:59Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -34,11 +34,11 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-304-fix-setup-line-breaks-and-phrases-overwrite at 2026-12-28T09:56:43Z
+- pass for T-306-read-newer-anki-packages-and-refuse-damaged at 2026-12-28T14:19:59Z
 
 ## Next Action
 
-- Select the next eligible task
+- Start task T-308-protect-state-files-from-every-output: Protect state files from every output
 
 ## Relevant Artifacts
 
@@ -50,8 +50,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 10
+- todo: 9
 - in_progress: 0
-- completed: 297
+- completed: 298
 - blocked: 0
 - cancelled: 0

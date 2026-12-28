@@ -9,18 +9,12 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-import tempfile
-import time
-import zipfile
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import closing
 from dataclasses import dataclass
 from functools import partial
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Literal
-
-import zstandard
 
 from . import destination_capture
 from .managed_layouts import known_layouts
@@ -31,11 +25,9 @@ from .reference_templates import (
     LayoutName,
     ReferenceLayout,
 )
-from .sources import CanonicalSourceError, _pick_collection_database_name, _read_zip_member
+from .sources import CanonicalSourceError, open_collection
 
 Result = Literal["not_present", "unavailable", "templates_differ", "current", "recognized_old", "custom_or_unknown"]
-_MAX_DATABASE_BYTES = 512 * 1024 * 1024
-_MAX_SECONDS = 10
 _CAPTURE_AGAIN = (
     "With managed updates, then capture your collection again and adopt it into a new journal before the next plan."
 )
@@ -83,27 +75,12 @@ def compare_reference_note_types(path: Path) -> tuple[Finding, ...]:
         )
     try:
         findings = _compare_package(path)
-    except OSError as error:
-        return (
-            Finding(
-                "unavailable",
-                f"This computer could not open or unpack the package: {error.strerror or error}.",
-                "Check the free disk space and the permissions of the file.",
-            ),
-        )
     except Exception as error:  # The file is untrusted, and this information must never stop a command.
-        reason = "its contents cannot be read"
-        if isinstance(error, CanonicalSourceError):
-            reason = error.assumption
-        elif isinstance(error, zipfile.BadZipFile):
-            reason = "it is not a complete .apkg or .colpkg file"
-        return (
-            Finding(
-                "unavailable",
-                f"This package cannot be compared: {reason}.",
-                "Export it from Anki again. The deck with your cards is enough.",
-            ),
-        )
+        reason = error.assumption if isinstance(error, CanonicalSourceError) else "its contents cannot be read"
+        advice = "Export it from Anki again. The deck with your cards is enough."
+        if isinstance(error.__cause__, OSError):
+            advice = "Check the free disk space and the permissions of the file."
+        return (Finding("unavailable", f"This package cannot be compared: {reason}.", advice),)
     return findings or (
         Finding(
             "not_present",
@@ -119,36 +96,12 @@ def compare_reference_note_types(path: Path) -> tuple[Finding, ...]:
 
 
 def _compare_package(path: Path) -> tuple[Finding, ...]:
-    with zipfile.ZipFile(path) as archive, tempfile.TemporaryDirectory() as directory:
-        member, compressed = _pick_collection_database_name(archive.namelist(), path)
-        payload = _read_zip_member(archive, member, path)
-        database = Path(directory) / "collection.anki2"
-        if compressed:
-            _decompress(payload, database, path)
-        else:
-            database.write_bytes(payload)
-        with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as con:
-            # A crafted file can replace a table with a view that never ends.
-            deadline = time.monotonic() + _MAX_SECONDS
-            con.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
-            # Newer SQLite cannot even open Anki's newer tables without their collation. No query sorts by it.
-            con.create_collation("unicase", lambda left, right: (left > right) - (left < right))
-            return tuple(
-                _compare(note_type, name)
-                for note_type in _note_types(con)
-                if (name := _layout_of(note_type)) is not None
-            )
-
-
-def _decompress(payload: bytes, database: Path, path: Path) -> None:
-    # In chunks, because ``max_output_size`` does not limit data that declares its own size.
-    size = 0
-    with zstandard.ZstdDecompressor().stream_reader(payload) as reader, database.open("wb") as target:
-        while chunk := reader.read(1024 * 1024):
-            size += len(chunk)
-            if size > _MAX_DATABASE_BYTES:
-                raise CanonicalSourceError(path, "collection database is too large to inspect safely")
-            target.write(chunk)
+    with open_collection(path) as collection:
+        return tuple(
+            _compare(note_type, name)
+            for note_type in _note_types(collection.con)
+            if (name := _layout_of(note_type)) is not None
+        )
 
 
 def _note_types(con: sqlite3.Connection) -> Iterator[_NoteType]:

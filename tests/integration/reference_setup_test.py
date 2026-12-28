@@ -19,7 +19,7 @@ import zstandard
 from skip_report_test import GUID, package, profile
 from typer.testing import CliRunner
 
-from latinitas_cards import destination_capture, reference_comparison
+from latinitas_cards import destination_capture, reference_comparison, sources
 from latinitas_cards.cli import app
 from latinitas_cards.nominal_cards import NOMINAL_FIELDS
 from latinitas_cards.phrase_recipes import PHRASE_LAYOUT, PHRASE_LAYOUT_FIELDS
@@ -408,7 +408,6 @@ def test_each_reference_note_type_gets_its_own_result_and_others_none(tmp_path: 
 
 def test_a_file_without_a_reference_note_type_says_so(tmp_path: Path) -> None:
     (found,) = findings(add(tmp_path))
-    # It stands above the error when ``preview`` cannot read a source deck in the newer format.
     assert "not_present" in found and "If `preview` cannot read the deck" in found
 
 
@@ -426,7 +425,8 @@ def test_what_cannot_be_compared_is_unavailable_with_the_reason(tmp_path: Path) 
 
     with database_of(source) as con:
         con.execute("UPDATE col SET models = '[]'")
-    assert "unavailable" in report(run("inspect", "--input", source))
+    (unread,) = reference_comparison.compare_reference_note_types(source)
+    assert unread.result == "unavailable"
 
     table = tmp_path / "deck.csv"
     table.write_text('ID,Latein,Konstruktion_Hinweise,Deutsch\n1,amāre,"amāre, amō, amāvī, amātum",lieben\n')
@@ -434,20 +434,6 @@ def test_what_cannot_be_compared_is_unavailable_with_the_reason(tmp_path: Path) 
     assert "unavailable" in found and "CSV" in found and "not the source deck" in found
     (advised,) = run_advised(found, add(tmp_path, model()))
     assert "current" in report(advised)
-
-    source.write_bytes(source.read_bytes()[:200])
-    inspected = CliRunner().invoke(app, ["inspect", "--input", str(source)])
-    options = ["preview", "--input", str(source), "--profile", str(tmp_path / "profile.json")]
-    previewed = CliRunner().invoke(app, options)
-    # Neither command can read this file, so both fail as before, after the same reason.
-    assert (inspected.exit_code, previewed.exit_code) == (1, 2)
-    assert report(inspected.stdout) == report(previewed.stdout)
-    assert "unavailable" in report(inspected.stdout)
-    machine = CliRunner().invoke(app, [*options, "--json"])
-    assert (machine.exit_code, machine.stdout) == (2, "")
-    # The comparison explains nothing about an error that is not in the package.
-    (tmp_path / "profile.json").write_text("{}")
-    assert CliRunner().invoke(app, options).stdout == ""
 
 
 def test_neither_a_full_disk_nor_an_endless_query_stops_a_command(
@@ -465,7 +451,6 @@ def test_neither_a_full_disk_nor_an_endless_query_stops_a_command(
             "CREATE VIEW col AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000000)"
             " SELECT i AS id, models FROM n, stored;"
         )
-    monkeypatch.setattr(reference_comparison, "_MAX_SECONDS", 0, raising=False)
     (found,) = reference_comparison.compare_reference_note_types(source)
     assert found.result == "unavailable"
 
@@ -502,16 +487,17 @@ def test_a_newer_package_needs_the_anki_package_only_for_a_reference_note_type(
     assert "Support older Anki versions" in inspected and "--with anki==" in inspected
 
 
-def test_a_newer_package_without_or_with_a_damaged_note_type_stops_nothing(tmp_path: Path) -> None:
+def test_a_comparison_survives_a_newer_package_without_or_with_a_damaged_note_type(tmp_path: Path) -> None:
     source = newer(tmp_path, {VERBS: REFERENCE_NOTE_TYPE_FIELDS})
     with database_of(source) as con:
         con.execute("UPDATE notetypes SET name = X'FF00' WHERE id = 2")
-    assert "unavailable" in report(run("inspect", "--input", source))
+    (found,) = reference_comparison.compare_reference_note_types(source)
+    assert found.result == "unavailable"
     # Anki leaves note types without notes out of a deck export, so none may be left.
     with database_of(source) as con:
         con.execute("DELETE FROM notetypes")
-    found = report(run("inspect", "--input", source))
-    assert "not_present" in found and ".colpkg" in found
+    (found,) = reference_comparison.compare_reference_note_types(source)
+    assert found.result == "not_present" and ".colpkg" in found.advice
 
 
 def test_a_newer_package_is_compared_when_the_anki_package_is_installed(
@@ -532,5 +518,6 @@ def test_a_newer_package_is_compared_when_the_anki_package_is_installed(
     with zipfile.ZipFile(source, "w") as archive:
         archive.writestr("collection.anki21b", zstandard.ZstdCompressor().compress(database))
     assert "recognized_old" in report(run("inspect", "--input", source))
-    monkeypatch.setattr(reference_comparison, "_MAX_DATABASE_BYTES", len(database) - 1)
-    assert "too large" in report(run("inspect", "--input", source))
+    monkeypatch.setattr(sources, "_MAX_COLLECTION_BYTES", len(database) - 1)
+    (found,) = reference_comparison.compare_reference_note_types(source)
+    assert "too large" in found.explanation

@@ -26,7 +26,6 @@ from ..profile_setup import safe_source_value
 from ..reference_templates import REFERENCE_STYLE_VERSION, manual_back_step
 from ..skip_report import build_skip_report, write_report_csv
 from ..source_streams import StreamError, changed_meanwhile, held_stream
-from ..sources import CanonicalSourceError
 from ..terminology import terminology_report
 from .claims import _plain
 from .reference_setup import show_reference_comparison
@@ -176,31 +175,25 @@ def run_principal_part_preview(
     if limit < 0:
         raise ValueError("preview limit must not be negative")
     full_report = json_report or table_report or csv_report is not None
-    try:
-        result = _prepare(
-            source_path=source_path,
-            profile_path=profile_path,
-            manifest_path=manifest_path,
-            checkpoint_path=checkpoint_path,
-            nominal_checkpoint_path=nominal_checkpoint_path,
-            target_deck=target_deck,
-            generated_note_type=generated_note_type,
-            tags=tags,
-            recipes=recipes,
-            nominal_recipes=nominal_recipes,
-            approved_reuse=approved_reuse,
-            approved_allocations=approved_allocations,
-            approved_removals=approved_removals,
-            legacy_note_types=legacy_note_types,
-            terminology=terminology,
-            meaning_front=meaning_front,
-            meaning_back=meaning_back,
-        )
-    except CanonicalSourceError:
-        # Its advice can explain why a package is unreadable; it has nothing to say about other errors.
-        if not full_report and source_path.suffix.lower() in {".apkg", ".colpkg"}:
-            show_reference_comparison(source_path)
-        raise
+    result = _prepare(
+        source_path=source_path,
+        profile_path=profile_path,
+        manifest_path=manifest_path,
+        checkpoint_path=checkpoint_path,
+        nominal_checkpoint_path=nominal_checkpoint_path,
+        target_deck=target_deck,
+        generated_note_type=generated_note_type,
+        tags=tags,
+        recipes=recipes,
+        nominal_recipes=nominal_recipes,
+        approved_reuse=approved_reuse,
+        approved_allocations=approved_allocations,
+        approved_removals=approved_removals,
+        legacy_note_types=legacy_note_types,
+        terminology=terminology,
+        meaning_front=meaning_front,
+        meaning_back=meaning_back,
+    )
     if full_report:
         _emit_skip_report(result, recipes, as_json=json_report, as_table=table_report, csv_path=csv_report)
         return
@@ -960,7 +953,10 @@ def preview_impl(
                 table_report=report_table,
             )
         except (OSError, ValueError) as error:
-            typer.echo(f"Error: {_error_text(error)}", err=True)
+            # As in setup, standard output stays empty and the error is one JSON document.
+            message = _error_text(error)
+            text = json.dumps({"status": "error", "message": message}) if json_report else f"Error: {message}"
+            typer.echo(text, err=True)
             raise typer.Exit(code=2) from error
         return
 

@@ -5,12 +5,15 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import sqlite3
 import tempfile
 import time
 import unicodedata
 import zipfile
+import zlib
 from collections import defaultdict
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Annotated
 from urllib import error as urlerror
@@ -18,8 +21,10 @@ from urllib import request as urlrequest
 
 import pandas as pd
 import typer
+import zstandard
 from rich import box
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 from rich.text import Text
 
@@ -27,6 +32,18 @@ from . import interaction, usfx_adapter
 from .annotation import analyze_cltk_word
 from .cli_contract import ContractError
 from .corpus_cloze import load_jsonl_corpus
+from .profile_setup import encode_unsafe_controls
+from .sources import (
+    CanonicalSourceError,
+    OpenCollection,
+    load_note_types,
+    open_collection,
+    open_member,
+    read_note,
+    require_note_columns,
+    table_columns,
+    whole_number,
+)
 from .usfx_adapter import normalize_latin as normalize_latin
 
 stderr_console = Console(stderr=True)
@@ -34,11 +51,11 @@ stdout_console = Console()
 
 
 def info(message: str) -> None:
-    stderr_console.print(f"[bold cyan][INFO][/bold cyan] {message}")
+    stderr_console.print(f"[bold cyan][INFO][/bold cyan] {escape(encode_unsafe_controls(message))}")
 
 
 def success(message: str) -> None:
-    stderr_console.print(f"[bold green][OK][/bold green] {message}")
+    stderr_console.print(f"[bold green][OK][/bold green] {escape(encode_unsafe_controls(message))}")
 
 
 def _status_label(ok: bool) -> str:
@@ -51,7 +68,7 @@ def _render_validation_table(checks: list[dict[str, str]]) -> None:
     table.add_column("Status", justify="center")
     table.add_column("Details", overflow="fold")
     for check in checks:
-        table.add_row(check["name"], check["status"], check["details"])
+        table.add_row(check["name"], check["status"], Text(encode_unsafe_controls(check["details"])))
     stdout_console.print(table)
 
 
@@ -282,98 +299,30 @@ def collect_cloze_matches(
     return matches
 
 
-def _pick_collection_database_name(names: list[str]) -> tuple[str, bool]:
-    sqlite_name = next((name for name in names if name.endswith(".anki21b")), None)
-    if sqlite_name:
-        return sqlite_name, True
-    sqlite_name = next((name for name in names if name.endswith(".anki2") or name.endswith(".anki21")), None)
-    if sqlite_name:
-        return sqlite_name, False
-    raise ValueError("APKG does not contain a collection database (.anki2/.anki21/.anki21b).")
+def _open_notes(
+    collection: OpenCollection, path: Path, columns: str = "id, mid, flds"
+) -> tuple[Iterator[tuple[sqlite3.Row, int, list[str]]], dict[int, str | None], dict[int, list[str]]]:
+    """Each note as its row, note type ID and values, and the names and fields of the note types by ID."""
+    require_note_columns(collection.con, path)
+    note_types, field_names = load_note_types(collection.con, path)
 
+    def notes() -> Iterator[tuple[sqlite3.Row, int, list[str]]]:
+        for row in collection.con.execute(f"SELECT {columns} FROM notes ORDER BY id"):
+            _, mid, values = read_note(row, path)
+            if mid not in field_names or mid not in note_types:
+                raise CanonicalSourceError(path, "notes table refers to missing note type metadata")
+            yield row, mid, values
 
-def _safe_row_int(row: sqlite3.Row, column: str, default: int = 0) -> int:
-    try:
-        return int(row[column])
-    except Exception:
-        return default
-
-
-def _load_field_names_by_mid(con: sqlite3.Connection) -> dict[int, list[str]]:
-    mapping: dict[int, list[str]] = {}
-    try:
-        rows = con.execute("SELECT ntid, ord, name FROM fields ORDER BY ntid, ord").fetchall()
-        if rows:
-            for ntid, _, name in rows:
-                mapping.setdefault(int(ntid), []).append(str(name))
-            return mapping
-    except sqlite3.Error:
-        pass
-
-    try:
-        meta = con.execute("SELECT models FROM col LIMIT 1").fetchone()
-        if not meta or not meta[0]:
-            return mapping
-        models = json.loads(meta[0])
-        if not isinstance(models, dict):
-            return mapping
-        for mid, model in models.items():
-            if not isinstance(model, dict) or "flds" not in model:
-                continue
-            fields: list[str] = []
-            for item in model["flds"]:
-                if isinstance(item, dict):
-                    fields.append(str(item.get("name", "")))
-            mapping[int(mid)] = fields
-    except (sqlite3.Error, ValueError, TypeError, KeyError):
-        return mapping
-
-    return mapping
-
-
-def _load_notetype_names(con: sqlite3.Connection) -> dict[int, str]:
-    names: dict[int, str] = {}
-    try:
-        rows = con.execute("SELECT id, name FROM notetypes").fetchall()
-        for ntid, name in rows:
-            names[int(ntid)] = str(name)
-        if names:
-            return names
-    except sqlite3.Error:
-        pass
-
-    try:
-        meta = con.execute("SELECT models FROM col LIMIT 1").fetchone()
-        if not meta or not meta[0]:
-            return names
-        models = json.loads(meta[0])
-        if not isinstance(models, dict):
-            return names
-        for mid, model in models.items():
-            if isinstance(model, dict):
-                names[int(mid)] = str(model.get("name", mid))
-    except (sqlite3.Error, ValueError, TypeError, KeyError):
-        return names
-    return names
+    return notes(), note_types, field_names
 
 
 def _resolve_note_field_index(
-    con: sqlite3.Connection,
     field_name: str,
+    selected_names: Sequence[str],
     fallback_to_front: bool,
-    mid: int | None = None,
-    field_names_by_mid: dict[int, list[str]] | None = None,
 ) -> int:
     candidate_index = 0
     front_like_names = ["front", "expression", "word", "latein"]
-    names_by_mid = field_names_by_mid or _load_field_names_by_mid(con)
-
-    selected_names: list[str] | None = None
-    if mid is not None and mid in names_by_mid:
-        selected_names = names_by_mid[mid]
-    elif names_by_mid:
-        selected_names = next(iter(names_by_mid.values()))
-
     if not selected_names:
         if fallback_to_front:
             return candidate_index
@@ -395,81 +344,81 @@ def _resolve_note_field_index(
 def _read_apkg_field_rows(apkg_path: Path, field_name: str) -> list[dict[str, str]]:
     """Read notes from an .apkg/.colpkg and extract one field by name."""
     rows: list[dict[str, str]] = []
-
-    with zipfile.ZipFile(apkg_path, "r") as zf, tempfile.TemporaryDirectory() as td:
-        sqlite_name, is_zstd = _pick_collection_database_name(zf.namelist())
-        db_path = Path(td) / "collection.anki2"
-        raw = zf.read(sqlite_name)
-        if is_zstd:
-            import zstandard
-
-            raw = zstandard.ZstdDecompressor().decompress(raw, max_output_size=256 * 1024 * 1024)
-        with open(db_path, "wb") as dst:
-            dst.write(raw)
-
-        con = sqlite3.connect(str(db_path))
-        con.row_factory = sqlite3.Row
-        try:
-            names_by_mid = _load_field_names_by_mid(con)
-            index_cache: dict[int, int] = {}
-            cur = con.execute("SELECT mid, flds FROM notes")
-            for r in cur:
-                mid = _safe_row_int(r, "mid", default=0)
-                if mid not in index_cache:
-                    index_cache[mid] = _resolve_note_field_index(
-                        con,
-                        field_name,
-                        fallback_to_front=True,
-                        mid=mid,
-                        field_names_by_mid=names_by_mid,
-                    )
-                candidate_index = index_cache[mid]
-                parts = r["flds"].split("\x1f")
-                if candidate_index < len(parts):
-                    rows.append({field_name: parts[candidate_index]})
-            return rows
-        finally:
-            con.close()
+    index_cache: dict[int, int] = {}
+    with open_collection(apkg_path) as collection:
+        notes, _, names_by_mid = _open_notes(collection, apkg_path)
+        for _, mid, parts in notes:
+            if mid not in index_cache:
+                index_cache[mid] = _resolve_note_field_index(field_name, names_by_mid[mid], fallback_to_front=True)
+            candidate_index = index_cache[mid]
+            if candidate_index < len(parts):
+                rows.append({field_name: parts[candidate_index]})
+    return rows
 
 
-def _read_apkg_notes_dataframe(apkg_path: Path, notetype: str | None = None) -> pd.DataFrame:
-    """Load APKG notes as a DataFrame with metadata and all named fields."""
-    with zipfile.ZipFile(apkg_path, "r") as zf, tempfile.TemporaryDirectory() as td:
-        sqlite_name, is_zstd = _pick_collection_database_name(zf.namelist())
-        db_path = Path(td) / "collection.anki2"
-        raw = zf.read(sqlite_name)
-        if is_zstd:
-            import zstandard
+def read_apkg_notes(
+    apkg_path: Path, notetype: str | None = None
+) -> tuple[pd.DataFrame, list[tuple[int, str, list[str]]]]:
+    """Load APKG notes as a DataFrame with metadata and all named fields, and the ID, name and fields of note types."""
+    out: list[dict[str, str]] = []
+    with open_collection(apkg_path) as collection:
+        notes, note_types, names_by_mid = _open_notes(collection, apkg_path)
+        type_names = {
+            mid: str(mid) if name is None else name for mid, name in sorted(note_types.items()) if mid in names_by_mid
+        }
+        for note, note_mid, values in notes:
+            note_type_name = type_names[note_mid]
+            if notetype and note_type_name != notetype:
+                continue
+            names = names_by_mid[note_mid]
+            built: dict[str, str] = {
+                "note_id": str(note["id"]),
+                "note_mid": str(note_mid),
+                "note_type": note_type_name,
+            }
+            for idx, value in enumerate(values):
+                field_name = names[idx] if idx < len(names) and names[idx] else f"field_{idx}"
+                built[field_name] = value
+            out.append(built)
+    return pd.DataFrame(out), [(mid, name, names_by_mid[mid]) for mid, name in type_names.items()]
 
-            raw = zstandard.ZstdDecompressor().decompress(raw, max_output_size=512 * 1024 * 1024)
-        with open(db_path, "wb") as dst:
-            dst.write(raw)
 
-        con = sqlite3.connect(str(db_path))
-        con.row_factory = sqlite3.Row
-        try:
-            names_by_mid = _load_field_names_by_mid(con)
-            notetype_names = _load_notetype_names(con)
-            out: list[dict[str, str]] = []
-            for row in con.execute("SELECT id, mid, flds FROM notes ORDER BY id"):
-                note_mid = _safe_row_int(row, "mid", default=0)
-                note_type_name = notetype_names.get(note_mid, str(note_mid))
-                if notetype and note_type_name != notetype:
+def _write_package(source: Path, output: Path, collection: OpenCollection) -> None:
+    """Copy a package with the changed collection. If that fails, an existing output keeps its contents."""
+    collection.con.commit()
+    # Newer packages keep changes in a second file until here, and closing would hide that the disk is full.
+    collection.con.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+    collection.con.close()
+    changed = collection.database.read_bytes()
+    if collection.compressed:
+        changed = zstandard.ZstdCompressor().compress(changed)
+    existed = output.exists()
+    target = output.resolve()
+    # A pipe, a device, or a file in a folder that is not writable cannot be replaced and gets a copy.
+    replaceable = (not existed or output.is_file()) and os.access(target.parent, os.W_OK)
+    if existed and replaceable:
+        output.open("ab").close()  # Replacing a file does not ask whether it may be written.
+    with tempfile.TemporaryDirectory(dir=target.parent if replaceable else None, prefix=".latinitas-") as folder:
+        staged = Path(folder) / "package"
+        with zipfile.ZipFile(source) as package, zipfile.ZipFile(staged, "w") as rewritten:
+            for member in package.infolist():
+                if member.filename == collection.member:
+                    rewritten.writestr(member, changed)
                     continue
-                flds = str(row["flds"]).split("\x1f")
-                names = names_by_mid.get(note_mid, [])
-                built: dict[str, str] = {
-                    "note_id": str(row["id"]),
-                    "note_mid": str(note_mid),
-                    "note_type": note_type_name,
-                }
-                for idx, value in enumerate(flds):
-                    field_name = names[idx] if idx < len(names) and names[idx] else f"field_{idx}"
-                    built[field_name] = str(value)
-                out.append(built)
-            return pd.DataFrame(out)
-        finally:
-            con.close()
+                try:
+                    with open_member(package, member.filename, source) as data, rewritten.open(member, "w") as copy:
+                        shutil.copyfileobj(data, copy)
+                except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError) as error:
+                    raise CanonicalSourceError(
+                        source, "one of its files is damaged; export it from Anki again"
+                    ) from error
+        if not replaceable:
+            with staged.open("rb") as finished, output.open("wb") as stream:
+                shutil.copyfileobj(finished, stream)
+            return
+        if existed:
+            shutil.copymode(target, staged)
+        os.replace(staged, target)
 
 
 def _update_apkg_with_cloze(
@@ -496,99 +445,46 @@ def _update_apkg_with_cloze(
     if stopwords:
         info(f"Loaded {len(stopwords)} stopwords.")
 
-    with zipfile.ZipFile(apkg_input, "r") as zf, tempfile.TemporaryDirectory() as td:
-        sqlite_name, is_zstd = _pick_collection_database_name(zf.namelist())
-        db_path = Path(td) / "collection.anki2"
-        raw = zf.read(sqlite_name)
-        if is_zstd:
-            import zstandard
+    with open_collection(apkg_input) as collection:
+        opened, _, names_by_mid = _open_notes(collection, apkg_input)
+        notes = list(opened)
+        front_indexes: dict[int, int] = {}
+        target_indexes: dict[int, int] = {}
+        for mid in {mid for _, mid, _ in notes}:
+            try:
+                target_indexes[mid] = _resolve_note_field_index(new_field, names_by_mid[mid], fallback_to_front=False)
+            except KeyError:
+                continue
+            front_indexes[mid] = _resolve_note_field_index(front_col, names_by_mid[mid], fallback_to_front=True)
+        if notes and not target_indexes:
+            raise KeyError(f"Field '{new_field}' not found in APKG note model.")
 
-            raw = zstandard.ZstdDecompressor().decompress(raw, max_output_size=256 * 1024 * 1024)
-        with open(db_path, "wb") as dst:
-            dst.write(raw)
+        updated = 0
+        for note, note_mid, fields in notes:
+            if note_mid not in target_indexes:
+                continue
+            front_idx = front_indexes[note_mid]
+            target_idx = target_indexes[note_mid]
+            if front_idx >= len(fields) or target_idx >= len(fields):
+                continue
+            front_val = strip_anki_field(fields[front_idx])
+            if not front_val or normalize_latin(front_val) in stopwords:
+                new_val = ""
+            else:
+                clozes = generate_clozes_for_word(bible_df, front_val, bucket, max_examples=max_examples)
+                new_val = joiner.join(clozes)
 
-        con = sqlite3.connect(str(db_path))
-        con.row_factory = sqlite3.Row
-        try:
-            names_by_mid = _load_field_names_by_mid(con)
-            notes = con.execute("SELECT id, mid, flds FROM notes").fetchall()
-            index_cache: dict[tuple[int, str, bool], int] = {}
+            if overwrite:
+                fields[target_idx] = new_val
+            elif fields[target_idx].strip() and new_val.strip():
+                fields[target_idx] = fields[target_idx].strip() + joiner + new_val.strip()
+            else:
+                fields[target_idx] = (fields[target_idx] or "") + (new_val or "")
 
-            missing_target_mid: set[int] = set()
-            mids_with_notes = {_safe_row_int(note, "mid", default=0) for note in notes}
-            for mid in mids_with_notes:
-                try:
-                    _resolve_note_field_index(
-                        con,
-                        new_field,
-                        fallback_to_front=False,
-                        mid=mid,
-                        field_names_by_mid=names_by_mid,
-                    )
-                except KeyError:
-                    missing_target_mid.add(mid)
-            if missing_target_mid == mids_with_notes and mids_with_notes:
-                raise KeyError(f"Field '{new_field}' not found in APKG note model.")
+            collection.con.execute("UPDATE notes SET flds = ? WHERE id = ?", ("\x1f".join(fields), note["id"]))
+            updated += 1
 
-            updated = 0
-            for note in notes:
-                note_mid = _safe_row_int(note, "mid", default=0)
-                if note_mid in missing_target_mid:
-                    continue
-                front_cache_key = (note_mid, front_col, True)
-                if front_cache_key not in index_cache:
-                    index_cache[front_cache_key] = _resolve_note_field_index(
-                        con,
-                        front_col,
-                        fallback_to_front=True,
-                        mid=note_mid,
-                        field_names_by_mid=names_by_mid,
-                    )
-                target_cache_key = (note_mid, new_field, False)
-                if target_cache_key not in index_cache:
-                    index_cache[target_cache_key] = _resolve_note_field_index(
-                        con,
-                        new_field,
-                        fallback_to_front=False,
-                        mid=note_mid,
-                        field_names_by_mid=names_by_mid,
-                    )
-                front_idx = index_cache[front_cache_key]
-                target_idx = index_cache[target_cache_key]
-                fields = note["flds"].split("\x1f")
-                if front_idx >= len(fields) or target_idx >= len(fields):
-                    continue
-                front_val = strip_anki_field(fields[front_idx])
-                if not front_val or normalize_latin(front_val) in stopwords:
-                    new_val = ""
-                else:
-                    clozes = generate_clozes_for_word(bible_df, front_val, bucket, max_examples=max_examples)
-                    new_val = joiner.join(clozes)
-
-                if overwrite:
-                    fields[target_idx] = new_val
-                elif fields[target_idx].strip() and new_val.strip():
-                    fields[target_idx] = fields[target_idx].strip() + joiner + new_val.strip()
-                else:
-                    fields[target_idx] = (fields[target_idx] or "") + (new_val or "")
-
-                con.execute("UPDATE notes SET flds = ? WHERE id = ?", ("\x1f".join(fields), note["id"]))
-                updated += 1
-
-            con.commit()
-        finally:
-            con.close()
-
-        updated_raw = db_path.read_bytes()
-        if is_zstd:
-            import zstandard
-
-            updated_raw = zstandard.ZstdCompressor().compress(updated_raw)
-
-        with zipfile.ZipFile(apkg_output, "w") as out_zip:
-            for info_obj in zf.infolist():
-                data = updated_raw if info_obj.filename == sqlite_name else zf.read(info_obj.filename)
-                out_zip.writestr(info_obj, data)
+        _write_package(apkg_input, apkg_output, collection)
 
     success(f"Updated {updated} notes and wrote: {apkg_output.resolve()}")
 
@@ -601,7 +497,7 @@ def _load_input_to_dataframe(input_path: Path, front_col: str) -> pd.DataFrame:
     if suffix in {".apkg", ".colpkg"}:
         apkg_rows = _read_apkg_field_rows(input_path, front_col)
         if not apkg_rows:
-            raise ValueError("No notes found in APKG or field could not be resolved.")
+            raise CanonicalSourceError(input_path, "package contains no notes with this field")
         return pd.DataFrame(apkg_rows)
     else:
         # CSV path (existing behavior)
@@ -616,20 +512,11 @@ def _load_input_to_dataframe(input_path: Path, front_col: str) -> pd.DataFrame:
 
 
 def _load_any_input_dataframe(input_path: Path, notetype: str | None = None) -> pd.DataFrame:
-    """Load CSV/APKG input with broad schema retention for inspect/split flows."""
+    """Load CSV/APKG input with all of its fields, for `split`."""
     suffix = input_path.suffix.lower()
     if suffix in {".apkg", ".colpkg"}:
-        return _read_apkg_notes_dataframe(input_path, notetype=notetype)
+        return read_apkg_notes(input_path, notetype=notetype)[0]
     return pd.read_csv(input_path, encoding="utf-8", keep_default_na=False)
-
-
-def _list_notetype_fields(con: sqlite3.Connection) -> list[tuple[int, str, list[str]]]:
-    names_by_mid = _load_field_names_by_mid(con)
-    notetype_names = _load_notetype_names(con)
-    out: list[tuple[int, str, list[str]]] = []
-    for mid, fields in sorted(names_by_mid.items(), key=lambda item: item[0]):
-        out.append((mid, notetype_names.get(mid, str(mid)), fields))
-    return out
 
 
 def _token_is_latin_like(token: str) -> bool:
@@ -1147,6 +1034,19 @@ def _make_note_guid(source_identity: str, exercise_key: str) -> str:
     return f"legacy-split-guid-v1-{digest}"
 
 
+_COPIED_COLUMNS = {
+    "notes": "guid usn tags csum flags data",
+    "cards": "id nid did ord usn type queue due ivl factor reps lapses left odue odid flags data",
+}
+
+
+def _row_int(row: sqlite3.Row, column: str, path: Path) -> int:
+    try:
+        return int(row[column])
+    except (TypeError, ValueError, OverflowError) as error:
+        raise CanonicalSourceError(path, f"a note or card has a damaged value in {column}") from error
+
+
 def rewrite_apkg_with_split_cards(
     apkg_input: Path,
     apkg_output: Path,
@@ -1155,135 +1055,105 @@ def rewrite_apkg_with_split_cards(
     custom_separator_regex: str | None,
 ) -> None:
     """Keep original notes and append split-note copies with corresponding cards."""
-    with zipfile.ZipFile(apkg_input, "r") as zf, tempfile.TemporaryDirectory() as td:
-        sqlite_name, is_zstd = _pick_collection_database_name(zf.namelist())
-        db_path = Path(td) / "collection.anki2"
-        raw = zf.read(sqlite_name)
-        if is_zstd:
-            import zstandard
-
-            raw = zstandard.ZstdDecompressor().decompress(raw, max_output_size=512 * 1024 * 1024)
-        with open(db_path, "wb") as dst:
-            dst.write(raw)
-
-        con = sqlite3.connect(str(db_path))
-        con.row_factory = sqlite3.Row
+    with open_collection(apkg_input) as collection:
+        con = collection.con
+        opened, _, names_by_mid = _open_notes(collection, apkg_input, "*")
+        notes = list(opened)
+        for table, columns in _COPIED_COLUMNS.items():
+            if not set(columns.split()) <= table_columns(con, table):
+                raise CanonicalSourceError(apkg_input, f"collection {table} table is missing a required column")
         added_notes = 0
         added_cards = 0
-        try:
-            names_by_mid = _load_field_names_by_mid(con)
-            max_note_id_raw = con.execute("SELECT COALESCE(MAX(id), 0) FROM notes").fetchone()
-            max_card_id_raw = con.execute("SELECT COALESCE(MAX(id), 0) FROM cards").fetchone()
-            next_note_id = int(max_note_id_raw[0]) + 1 if max_note_id_raw else 1
-            next_card_id = int(max_card_id_raw[0]) + 1 if max_card_id_raw else 1
+        (max_note_id,) = con.execute("SELECT COALESCE(MAX(id), 0) FROM notes").fetchone()
+        (max_card_id,) = con.execute("SELECT COALESCE(MAX(id), 0) FROM cards").fetchone()
+        next_note_id = whole_number(max_note_id, apkg_input) + 1
+        next_card_id = whole_number(max_card_id, apkg_input) + 1
 
-            notes = con.execute("SELECT * FROM notes ORDER BY id").fetchall()
-            cards_by_note: dict[int, list[sqlite3.Row]] = defaultdict(list)
-            for card_row in con.execute("SELECT * FROM cards ORDER BY id"):
-                cards_by_note[int(card_row["nid"])].append(card_row)
+        cards_by_note: dict[int, list[sqlite3.Row]] = defaultdict(list)
+        for card_row in con.execute("SELECT * FROM cards ORDER BY id"):
+            cards_by_note[_row_int(card_row, "nid", apkg_input)].append(card_row)
 
-            for note in notes:
-                note_id = int(note["id"])
-                note_mid = int(note["mid"])
-                source_idx = _resolve_note_field_index(
-                    con,
-                    source_field,
-                    fallback_to_front=False,
-                    mid=note_mid,
-                    field_names_by_mid=names_by_mid,
-                )
-                fields = str(note["flds"]).split("\x1f")
-                if source_idx >= len(fields):
+        for note, note_mid, fields in notes:
+            source_idx = _resolve_note_field_index(source_field, names_by_mid[note_mid], fallback_to_front=False)
+            if source_idx >= len(fields):
+                continue
+            forms, _, _ = split_latin_forms(
+                fields[source_idx],
+                mode=split_mode,
+                custom_separator_regex=custom_separator_regex,
+            )
+            if len(forms) <= 1:
+                continue
+
+            for form in forms:
+                if normalize_latin(form) == normalize_latin(
+                    clean_anki_field(fields[source_idx], truncate_at_block=True)
+                ):
                     continue
-                forms, _, _ = split_latin_forms(
-                    fields[source_idx],
-                    mode=split_mode,
-                    custom_separator_regex=custom_separator_regex,
+                source_guid = str(note["guid"]).strip()
+                if not source_guid:
+                    raise CanonicalSourceError(
+                        apkg_input, "cannot create a stable split-note identity without a source note GUID"
+                    )
+                cloned_fields = list(fields)
+                cloned_fields[source_idx] = form
+                now = int(time.time())
+                new_note_id = next_note_id
+                next_note_id += 1
+                note_values = (
+                    new_note_id,
+                    _make_note_guid(source_guid, f"{source_field}:{form}"),
+                    note_mid,
+                    now,
+                    _row_int(note, "usn", apkg_input),
+                    str(note["tags"]),
+                    "\x1f".join(cloned_fields),
+                    form,
+                    _row_int(note, "csum", apkg_input),
+                    _row_int(note, "flags", apkg_input),
+                    str(note["data"]),
                 )
-                if len(forms) <= 1:
-                    continue
+                con.execute(
+                    "INSERT INTO notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, flags, data) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    note_values,
+                )
+                added_notes += 1
 
-                for form in forms:
-                    if normalize_latin(form) == normalize_latin(
-                        clean_anki_field(fields[source_idx], truncate_at_block=True)
-                    ):
-                        continue
-                    note_columns = tuple(note.keys())
-                    source_guid = str(note["guid"]).strip() if "guid" in note_columns else ""
-                    if not source_guid:
-                        raise RuntimeError("cannot create a stable split-note identity without a source note GUID")
-                    cloned_fields = list(fields)
-                    cloned_fields[source_idx] = form
-                    now = int(time.time())
-                    new_note_id = next_note_id
-                    next_note_id += 1
-                    note_values = (
+                for card in cards_by_note.get(note["id"], []):
+                    new_card_id = next_card_id
+                    next_card_id += 1
+                    card_values = (
+                        new_card_id,
                         new_note_id,
-                        _make_note_guid(source_guid, f"{source_field}:{form}"),
-                        note_mid,
+                        _row_int(card, "did", apkg_input),
+                        _row_int(card, "ord", apkg_input),
                         now,
-                        int(note["usn"]),
-                        str(note["tags"]),
-                        "\x1f".join(cloned_fields),
-                        form,
-                        int(note["csum"]),
-                        int(note["flags"]),
-                        str(note["data"]),
+                        _row_int(card, "usn", apkg_input),
+                        _row_int(card, "type", apkg_input),
+                        _row_int(card, "queue", apkg_input),
+                        _row_int(card, "due", apkg_input),
+                        _row_int(card, "ivl", apkg_input),
+                        _row_int(card, "factor", apkg_input),
+                        _row_int(card, "reps", apkg_input),
+                        _row_int(card, "lapses", apkg_input),
+                        _row_int(card, "left", apkg_input),
+                        _row_int(card, "odue", apkg_input),
+                        _row_int(card, "odid", apkg_input),
+                        _row_int(card, "flags", apkg_input),
+                        str(card["data"]),
                     )
                     con.execute(
-                        "INSERT INTO notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, flags, data) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        note_values,
+                        (
+                            "INSERT INTO cards (id, nid, did, ord, mod, usn, type, queue, due, ivl, factor, reps, "
+                            "lapses, left, odue, odid, flags, data) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                        ),
+                        card_values,
                     )
-                    added_notes += 1
+                    added_cards += 1
 
-                    for card in cards_by_note.get(note_id, []):
-                        new_card_id = next_card_id
-                        next_card_id += 1
-                        card_values = (
-                            new_card_id,
-                            new_note_id,
-                            int(card["did"]),
-                            int(card["ord"]),
-                            now,
-                            int(card["usn"]),
-                            int(card["type"]),
-                            int(card["queue"]),
-                            int(card["due"]),
-                            int(card["ivl"]),
-                            int(card["factor"]),
-                            int(card["reps"]),
-                            int(card["lapses"]),
-                            int(card["left"]),
-                            int(card["odue"]),
-                            int(card["odid"]),
-                            int(card["flags"]),
-                            str(card["data"]),
-                        )
-                        con.execute(
-                            (
-                                "INSERT INTO cards (id, nid, did, ord, mod, usn, type, queue, due, ivl, factor, reps, "
-                                "lapses, left, odue, odid, flags, data) "
-                                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                            ),
-                            card_values,
-                        )
-                        added_cards += 1
-
-            con.commit()
-        finally:
-            con.close()
-
-        updated_raw = db_path.read_bytes()
-        if is_zstd:
-            import zstandard
-
-            updated_raw = zstandard.ZstdCompressor().compress(updated_raw)
-
-        with zipfile.ZipFile(apkg_output, "w") as out_zip:
-            for info_obj in zf.infolist():
-                data = updated_raw if info_obj.filename == sqlite_name else zf.read(info_obj.filename)
-                out_zip.writestr(info_obj, data)
+        _write_package(apkg_input, apkg_output, collection)
 
     success(f"Added {added_notes} split notes and {added_cards} cards. Wrote: {apkg_output.resolve()}")
 
@@ -1361,6 +1231,7 @@ def read_word_forms(path: Path) -> dict[str, list[str]]:
     return mapping
 
 
+@interaction.unreadable_source_reported()
 def update_csv_with_cloze(
     csv_input: Path,
     csv_output: Path,
@@ -1376,6 +1247,7 @@ def update_csv_with_cloze(
     multi_cloze_per_verse: bool = False,
     overwrite: bool = True,
 ) -> None:
+    interaction.refuse_source_package(csv_output, csv_input)
     if csv_input.suffix.lower() in {".apkg", ".colpkg"}:
         _update_apkg_with_cloze(
             apkg_input=csv_input,
@@ -1458,6 +1330,7 @@ app = typer.Typer(
 )
 
 
+@interaction.unreadable_source_reported()
 def preview_usfx_clozes(
     input: Path,
     usfx: Path,
@@ -1522,7 +1395,7 @@ def preview_usfx_clozes(
     for front_val, cloze_val in zip(df[anki_front].astype(str), cloze_col, strict=False):
         if not cloze_val.strip():
             continue
-        table.add_row(Text(front_val), Text(cloze_val))
+        table.add_row(Text(encode_unsafe_controls(front_val)), Text(encode_unsafe_controls(cloze_val)))
         shown += 1
         if shown >= limit:
             break
@@ -1531,103 +1404,6 @@ def preview_usfx_clozes(
         stdout_console.print("[yellow]No clozes generated for the provided input.[/yellow]")
     else:
         stdout_console.print(table)
-
-
-def inspect_impl(
-    input: Annotated[
-        Path,
-        typer.Option(
-            ...,
-            help="Path to Anki CSV export or .apkg/.colpkg file",
-            exists=True,
-            readable=True,
-        ),
-    ],
-    notetype: Annotated[
-        str | None,
-        typer.Option(help="Optional note type filter for APKG inspection"),
-    ] = None,
-    fields: Annotated[
-        list[str] | None,
-        typer.Option(help="Field names to include in sample table; can be repeated"),
-    ] = None,
-    head: Annotated[int, typer.Option(help="Number of sample rows to display")] = 5,
-) -> None:
-    """Inspect deck schema and show a head-like sample preview."""
-    from .commands.reference_setup import show_reference_comparison
-
-    show_reference_comparison(input)
-    typer.echo()
-    suffix = input.suffix.lower()
-    if suffix in {".apkg", ".colpkg"}:
-        with zipfile.ZipFile(input, "r") as zf, tempfile.TemporaryDirectory() as td:
-            sqlite_name, is_zstd = _pick_collection_database_name(zf.namelist())
-            db_path = Path(td) / "collection.anki2"
-            raw = zf.read(sqlite_name)
-            if is_zstd:
-                import zstandard
-
-                raw = zstandard.ZstdDecompressor().decompress(raw, max_output_size=512 * 1024 * 1024)
-            with open(db_path, "wb") as dst:
-                dst.write(raw)
-
-            con = sqlite3.connect(str(db_path))
-            try:
-                field_table = Table(title="Anki Note Types", box=box.SIMPLE_HEAVY)
-                field_table.add_column("mid", justify="right")
-                field_table.add_column("Note Type")
-                field_table.add_column("Fields", overflow="fold")
-                for mid, nt_name, nt_fields in _list_notetype_fields(con):
-                    field_table.add_row(str(mid), nt_name, ", ".join(nt_fields))
-                stdout_console.print(field_table)
-            finally:
-                con.close()
-
-        df = _read_apkg_notes_dataframe(input, notetype=notetype)
-    else:
-        df = pd.read_csv(input, encoding="utf-8", keep_default_na=False)
-
-    if df.empty:
-        stdout_console.print("[yellow]No rows found in input.[/yellow]")
-        return
-
-    selected_fields = fields or []
-    metadata_cols = [c for c in ["note_id", "note_type"] if c in df.columns]
-    cols = metadata_cols + [c for c in selected_fields if c in df.columns] if selected_fields else list(df.columns)
-
-    sample = df.loc[:, cols].head(head)
-    sample_table = Table(title=f"Input Sample (first {len(sample)})", box=box.SIMPLE_HEAVY)
-    for col in sample.columns:
-        sample_table.add_column(col, overflow="fold")
-    for _, row in sample.iterrows():
-        sample_table.add_row(*[str(row[c]) for c in sample.columns])
-    stdout_console.print(sample_table)
-
-    if selected_fields:
-        sep_table = Table(title="Separator Detection", box=box.SIMPLE_HEAVY)
-        sep_table.add_column("Field")
-        sep_table.add_column("comma", justify="right")
-        sep_table.add_column("slash", justify="right")
-        sep_table.add_column("pipe", justify="right")
-        sep_table.add_column("semicolon", justify="right")
-        for field_name in selected_fields:
-            if field_name not in df.columns:
-                continue
-            values = df[field_name].astype(str)
-            counts = {
-                "comma": int(values.str.contains(",", regex=False).sum()),
-                "slash": int(values.str.contains("/", regex=False).sum()),
-                "pipe": int(values.str.contains("|", regex=False).sum()),
-                "semicolon": int(values.str.contains(";", regex=False).sum()),
-            }
-            sep_table.add_row(
-                field_name,
-                str(counts["comma"]),
-                str(counts["slash"]),
-                str(counts["pipe"]),
-                str(counts["semicolon"]),
-            )
-        stdout_console.print(sep_table)
 
 
 def split_impl(
@@ -1681,19 +1457,22 @@ def split_impl(
 ) -> None:
     """Split multi-form cards into one-row-per-form records."""
     interaction.refuse_stream_output(output)
+    interaction.refuse_source_package(output, input)
     if output_format == "apkg":
         if input.suffix.lower() not in {".apkg", ".colpkg"}:
             raise ValueError("APKG rewrite mode requires --input to be .apkg or .colpkg")
-        rewrite_apkg_with_split_cards(
-            apkg_input=input,
-            apkg_output=output,
-            source_field=source_field,
-            split_mode=split_mode,
-            custom_separator_regex=custom_separator_regex,
-        )
+        with interaction.unreadable_source_reported():
+            rewrite_apkg_with_split_cards(
+                apkg_input=input,
+                apkg_output=output,
+                source_field=source_field,
+                split_mode=split_mode,
+                custom_separator_regex=custom_separator_regex,
+            )
         return
 
-    df = _load_any_input_dataframe(input, notetype=notetype)
+    with interaction.unreadable_source_reported():
+        df = _load_any_input_dataframe(input, notetype=notetype)
     split_df = _split_dataframe_rows(
         df,
         source_field=source_field,

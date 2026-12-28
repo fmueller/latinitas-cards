@@ -1,24 +1,26 @@
 """Immutable canonical records for CSV and Anki deck sources.
 
-The legacy CLI contains readers for its existing commands.  This module is the
-adapter boundary for profile setup and generation: it reads a source without
-writing it and turns each row or note into the same typed record shape.
+This module is the adapter boundary for profile setup and generation: it reads a
+source without writing it and turns each row or note into the same typed record
+shape.  It also unpacks and opens Anki packages for every other command.
 """
 
 from __future__ import annotations
 
 import csv
+import errno
 import hashlib
 import io
 import json
 import sqlite3
 import tempfile
 import zipfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import Literal, cast
+from typing import IO, Literal, cast
 
 import zstandard
 
@@ -26,7 +28,12 @@ SourceKind = Literal["csv", "apkg", "colpkg"]
 
 _CSV_FALLBACK_ENCODINGS = ("utf-8-sig", "utf-8", "utf-16", "utf-16-le", "utf-16-be", "cp1252", "latin-1")
 _ANKI_DATABASE_SUFFIXES = (".anki21b", ".anki21", ".anki2")
-_MAX_COLLECTION_MEMBER_BYTES = 512 * 1024 * 1024
+_MAX_COLLECTION_BYTES = 512 * 1024 * 1024
+# zstd can turn 4 bytes into 128 KiB, so one step of this size never unpacks to more than 8 MiB.
+_ZSTD_STEP_BYTES = 256
+_EXPORT_AGAIN = "; export it from Anki again"
+# What SQLite reports when this computer has a problem, such as a full disk, and not the package.
+_COMPUTER_ERRORS = (sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CANTOPEN)
 
 
 @dataclass(frozen=True, slots=True)
@@ -304,147 +311,208 @@ def _hash_fields(fields: Mapping[str, str]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+@dataclass(frozen=True, slots=True)
+class OpenCollection:
+    """The unpacked collection of a package: a temporary copy, so writing to it never changes the package."""
+
+    con: sqlite3.Connection
+    database: Path
+    member: str
+    compressed: bool
+
+
+@contextmanager
+def open_collection(path: Path) -> Iterator[OpenCollection]:
+    """Unpack and open the collection of an Anki package in either format.
+
+    A package that cannot be unpacked becomes a ``CanonicalSourceError``, and so does an SQLite error in the
+    ``with`` block. The caller checks the values that it reads.
+    """
+    try:
+        folder = tempfile.TemporaryDirectory()
+    except OSError as error:
+        raise _not_opened(path, error) from error
+    try:
+        with folder as directory:
+            database = Path(directory) / "collection.anki2"
+            member, compressed = _unpack_collection(path, database)
+            with closing(sqlite3.connect(database)) as con:
+                con.row_factory = sqlite3.Row
+                # Newer SQLite cannot read Anki's newer tables without their collation. No query sorts by it.
+                con.create_collation("unicase", lambda left, right: (left > right) - (left < right))
+                # A crafted view can run without an end, even when SQLite only lists its columns.
+                con.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_VIEW, False)
+                con.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_TRIGGER, False)
+                _refuse_programs(con, path)
+                yield OpenCollection(con, database, member, compressed)
+    except (sqlite3.Error, UnicodeDecodeError, OverflowError) as error:
+        if getattr(error, "sqlite_errorcode", 0) & 0xFF in _COMPUTER_ERRORS:
+            failure = OSError(str(error))
+            raise _not_opened(path, failure) from failure
+        # Python itself raises the last two, for a damaged table definition and a number that SQLite cannot hold.
+        raise CanonicalSourceError(path, f"collection database is damaged or incomplete{_EXPORT_AGAIN}") from error
+
+
+def _refuse_programs(con: sqlite3.Connection, path: Path) -> None:
+    # A crafted view, trigger or computed column can run without an end or fill the memory. Anki stores plain tables.
+    tables = {"col", "notes", "cards", "notetypes", "fields", "templates"}
+    # The statement and not the function of the same name, which a table in the file can replace.
+    kinds = [(row["name"].lower(), row["type"]) for row in con.execute("PRAGMA table_list")]
+    triggers = con.execute("SELECT lower(tbl_name) FROM sqlite_master WHERE lower(type) = 'trigger'")
+    if (
+        any(name in tables and kind != "table" for name, kind in kinds)
+        or any(name in tables for (name,) in triggers)
+        or any(column["hidden"] for table in tables for column in con.execute(f"PRAGMA table_xinfo({table})"))
+    ):
+        raise CanonicalSourceError(path, "collection database computes data, which Anki's own files never do")
+
+
+def _not_opened(path: Path, error: OSError) -> CanonicalSourceError:
+    return CanonicalSourceError(path, f"this computer could not open or unpack it: {error.strerror or error}")
+
+
+def _unpack_collection(path: Path, database: Path) -> tuple[str, bool]:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            member, compressed = _pick_collection_member(archive, path)
+            if archive.getinfo(member).file_size > _MAX_COLLECTION_BYTES:
+                raise CanonicalSourceError(path, "collection database member is too large to inspect safely")
+            with open_member(archive, member, path) as packed, database.open("wb") as target:
+                _copy_collection(packed, target, path, compressed=compressed)
+            return member, compressed
+    except CanonicalSourceError:
+        raise
+    except OSError as error:
+        raise _not_opened(path, error) from error
+    except zipfile.BadZipFile as error:
+        raise CanonicalSourceError(path, f"source is not a complete ZIP archive{_EXPORT_AGAIN}") from error
+    except zstandard.ZstdError as error:
+        raise CanonicalSourceError(path, f"collection database is not valid zstd data{_EXPORT_AGAIN}") from error
+    except Exception as error:  # The file is untrusted, and each compression method has errors of its own.
+        raise CanonicalSourceError(path, f"collection database could not be unpacked{_EXPORT_AGAIN}") from error
+
+
+def open_member(archive: zipfile.ZipFile, name: str, path: Path) -> IO[bytes]:
+    # Python unpacks other methods without a limit. Anki uses only these two.
+    if archive.getinfo(name).compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+        raise CanonicalSourceError(path, f"package uses an unusual compression method{_EXPORT_AGAIN}")
+    try:
+        return archive.open(name)
+    except OSError as error:
+        if error.errno != errno.EINVAL:
+            raise
+        raise zipfile.BadZipFile("a file has a position before the start of the package") from error
+
+
+def _pick_collection_member(archive: zipfile.ZipFile, path: Path) -> tuple[str, bool]:
+    names = archive.namelist()
+    for suffix in _ANKI_DATABASE_SUFFIXES:
+        # macOS adds helper files with this prefix.
+        matches = sorted(name for name in names if name.endswith(suffix) and not Path(name).name.startswith("._"))
+        if not matches:
+            continue
+        if suffix == ".anki2" and "meta" in names:
+            with open_member(archive, "meta", path) as stream:
+                version = stream.read(2)
+            # From package version 2 on, this member only asks people to update Anki.
+            if version[:1] == b"\x08" and version[1:] > b"\x01":
+                raise CanonicalSourceError(
+                    path, f"package contains only Anki's placeholder, not the collection{_EXPORT_AGAIN}"
+                )
+        return matches[0], suffix == ".anki21b"
+    raise CanonicalSourceError(path, "package does not contain a collection database")
+
+
+def _copy_collection(packed: IO[bytes], target: IO[bytes], path: Path, *, compressed: bool) -> None:
+    """Copy in small steps, because ``max_output_size`` does not limit data that declares its own size."""
+    decoder = zstandard.ZstdDecompressor().decompressobj()
+    size = 0
+    while chunk := packed.read(64 * 1024):
+        view = memoryview(chunk)
+        step = _ZSTD_STEP_BYTES if compressed else len(chunk)
+        for start in range(0, len(chunk), step):
+            if decoder.eof:
+                break
+            piece = decoder.decompress(view[start : start + step]) if compressed else chunk
+            size += len(piece)
+            if size > _MAX_COLLECTION_BYTES:
+                raise CanonicalSourceError(path, "collection database is too large to inspect safely")
+            target.write(piece)
+    if compressed and not decoder.eof:
+        raise CanonicalSourceError(path, f"collection database is cut off{_EXPORT_AGAIN}")
+
+
 def _read_anki_records(
     path: Path,
     source_kind: Literal["apkg", "colpkg"],
     requested_note_type: str | None,
     on_record_error: Callable[[str, str], None] | None = None,
 ) -> tuple[CanonicalSourceRecord, ...]:
-    try:
-        with zipfile.ZipFile(path, "r") as archive, tempfile.TemporaryDirectory() as temporary_directory:
-            database_name, compressed = _pick_collection_database_name(archive.namelist(), path)
-            database_bytes = _read_zip_member(archive, database_name, path)
-            if compressed:
-                try:
-                    database_bytes = zstandard.ZstdDecompressor().decompress(
-                        database_bytes,
-                        max_output_size=512 * 1024 * 1024,
-                    )
-                except zstandard.ZstdError as error:
-                    raise CanonicalSourceError(path, "collection database is not valid zstd data") from error
-            database_path = Path(temporary_directory) / "collection.anki2"
-            database_path.write_bytes(database_bytes)
-            return _read_anki_database(path, database_path, source_kind, requested_note_type, on_record_error)
-    except CanonicalSourceError:
-        raise
-    except zipfile.BadZipFile as error:
-        raise CanonicalSourceError(path, "source is not a valid ZIP archive") from error
-    except (OSError, KeyError) as error:
-        raise CanonicalSourceError(path, "package contents could not be read") from error
-
-
-def _pick_collection_database_name(names: Sequence[str], path: Path) -> tuple[str, bool]:
-    for suffix in _ANKI_DATABASE_SUFFIXES:
-        matches = sorted(name for name in names if name.endswith(suffix))
-        if matches:
-            return matches[0], suffix == ".anki21b"
-    raise CanonicalSourceError(path, "package does not contain a collection database")
-
-
-def _read_zip_member(archive: zipfile.ZipFile, member_name: str, path: Path) -> bytes:
-    try:
-        member_info = archive.getinfo(member_name)
-        if member_info.file_size > _MAX_COLLECTION_MEMBER_BYTES:
-            raise CanonicalSourceError(path, "collection database member is too large to inspect safely")
-        contents = bytearray()
-        with archive.open(member_info, "r") as member:
-            while chunk := member.read(64 * 1024):
-                contents.extend(chunk)
-                if len(contents) > _MAX_COLLECTION_MEMBER_BYTES:
-                    raise CanonicalSourceError(path, "collection database member is too large to inspect safely")
-        return bytes(contents)
-    except CanonicalSourceError:
-        raise
-    except (OSError, RuntimeError, zipfile.BadZipFile, ValueError) as error:
-        raise CanonicalSourceError(path, "collection database member could not be read") from error
-
-
-def _read_anki_database(
-    source_path: Path,
-    database_path: Path,
-    source_kind: Literal["apkg", "colpkg"],
-    requested_note_type: str | None,
-    on_record_error: Callable[[str, str], None] | None = None,
-) -> tuple[CanonicalSourceRecord, ...]:
-    try:
-        con = sqlite3.connect(database_path)
-        con.row_factory = sqlite3.Row
+    with open_collection(path) as collection:
+        con = collection.con
+        require_note_columns(con, path)
+        note_columns = table_columns(con, "notes")
+        if "guid" not in note_columns:
+            raise CanonicalSourceError(path, "collection notes table is missing the required GUID column")
+        if "tags" not in note_columns:
+            raise CanonicalSourceError(path, "collection notes table is missing the required tags column")
+        note_types, field_names = load_note_types(con, path)
+        for names in field_names.values():
+            if len(names) != len(set(names)):
+                raise CanonicalSourceError(path, "note type metadata contains duplicate field names")
+            if not all(names):
+                raise CanonicalSourceError(path, "note type metadata contains an unnamed field")
+        rows = con.execute("SELECT id, mid, flds, guid, tags FROM notes").fetchall()
+    records: list[CanonicalSourceRecord] = []
+    seen_guids: set[str] = set()
+    for row in rows:
         try:
-            note_columns = _table_columns(con, "notes")
-            required_columns = {"id", "mid", "flds"}
-            if not required_columns <= note_columns:
-                raise CanonicalSourceError(
-                    source_path,
-                    "collection notes table is missing a required structural column",
-                )
-            if "guid" not in note_columns:
-                raise CanonicalSourceError(source_path, "collection notes table is missing the required GUID column")
-            if "tags" not in note_columns:
-                raise CanonicalSourceError(source_path, "collection notes table is missing the required tags column")
-            note_types, field_names = _load_anki_metadata(con, source_path)
-            rows = con.execute("SELECT id, mid, flds, guid, tags FROM notes").fetchall()
-            records: list[CanonicalSourceRecord] = []
-            seen_guids: set[str] = set()
-            for row in rows:
-                try:
-                    record = _build_anki_record(
-                        source_path,
-                        source_kind,
-                        row,
-                        note_types,
-                        field_names,
-                    )
-                except CanonicalSourceError as error:
-                    if on_record_error is None:
-                        raise
-                    on_record_error(f"note {row['id']}", error.assumption)
-                    continue
-                if requested_note_type is None or record.note_type == requested_note_type:
-                    if record.source_identity in seen_guids:
-                        raise CanonicalSourceError(
-                            source_path,
-                            "collection notes table contains duplicate source note GUIDs",
-                        )
-                    if record.source_identity is not None:
-                        seen_guids.add(record.source_identity)
-                    records.append(record)
-            records.sort(
-                key=lambda record: (
-                    record.note_type or "",
-                    record.source_identity or "",
-                    record.provenance.note_id if record.provenance.note_id is not None else -1,
-                )
-            )
-            return tuple(records)
-        finally:
-            con.close()
-    except CanonicalSourceError:
-        raise
-    except sqlite3.DatabaseError as error:
-        raise CanonicalSourceError(source_path, "collection database is not a valid SQLite database") from error
-    except (OSError, ValueError, TypeError, json.JSONDecodeError) as error:
-        raise CanonicalSourceError(source_path, "collection metadata has an invalid structure") from error
+            record = _build_anki_record(path, source_kind, row, note_types, field_names)
+        except CanonicalSourceError as error:
+            if on_record_error is None:
+                raise
+            on_record_error(f"note {row['id']}", error.assumption)
+            continue
+        if requested_note_type is None or record.note_type == requested_note_type:
+            if record.source_identity in seen_guids:
+                raise CanonicalSourceError(path, "collection notes table contains duplicate source note GUIDs")
+            if record.source_identity is not None:
+                seen_guids.add(record.source_identity)
+            records.append(record)
+    records.sort(
+        key=lambda record: (
+            record.note_type or "",
+            record.source_identity or "",
+            record.provenance.note_id if record.provenance.note_id is not None else -1,
+        )
+    )
+    return tuple(records)
 
 
-def _table_columns(con: sqlite3.Connection, table_name: str) -> set[str]:
+def require_note_columns(con: sqlite3.Connection, path: Path) -> None:
+    if not {"id", "mid", "flds"} <= table_columns(con, "notes"):
+        raise CanonicalSourceError(path, "collection notes table is missing a required structural column")
+
+
+def table_columns(con: sqlite3.Connection, table_name: str) -> set[str]:
     rows = con.execute(f"PRAGMA table_info({table_name})").fetchall()
     return {str(row[1]) for row in rows}
 
 
-def _load_anki_metadata(
+def load_note_types(
     con: sqlite3.Connection,
     source_path: Path,
 ) -> tuple[dict[int, str | None], dict[int, list[str]]]:
+    """The names and the ordered fields of all note types by their ID, from the tables of either format."""
     note_types: dict[int, str | None] = {}
     field_names: dict[int, list[str]] = {}
 
-    if _table_columns(con, "notetypes") >= {"id", "name"}:
+    if table_columns(con, "notetypes") >= {"id", "name"}:
         for row in con.execute("SELECT id, name FROM notetypes ORDER BY id"):
-            note_types[int(row[0])] = str(row[1]) if row[1] is not None else None
-    if _table_columns(con, "fields") >= {"ntid", "ord", "name"}:
+            note_types[whole_number(row[0], source_path)] = _name(row[1], source_path)
+    if table_columns(con, "fields") >= {"ntid", "ord", "name"}:
         for row in con.execute("SELECT ntid, ord, name FROM fields ORDER BY ntid, ord"):
-            field_name = str(row[2]) if row[2] is not None else ""
-            field_names.setdefault(int(row[0]), []).append(field_name)
+            field_names.setdefault(whole_number(row[0], source_path), []).append(_name(row[2], source_path) or "")
 
     if not note_types or not field_names:
         legacy_models = _load_legacy_models(con, source_path)
@@ -452,26 +520,33 @@ def _load_anki_metadata(
             note_types.setdefault(mid, model[0])
             field_names.setdefault(mid, model[1])
 
-    for _mid, names in field_names.items():
-        if len(names) != len(set(names)):
-            raise CanonicalSourceError(source_path, "note type metadata contains duplicate field names")
-        if any(not name for name in names):
-            raise CanonicalSourceError(source_path, "note type metadata contains an unnamed field")
     return note_types, field_names
+
+
+def whole_number(value: object, source_path: Path) -> int:
+    if not isinstance(value, int):
+        raise CanonicalSourceError(source_path, "collection contains an identifier that is not a whole number")
+    return value
+
+
+def _name(value: object, source_path: Path) -> str | None:
+    if value is not None and not isinstance(value, str):
+        raise CanonicalSourceError(source_path, "note type metadata contains a name that is not text")
+    return value
 
 
 def _load_legacy_models(
     con: sqlite3.Connection,
     source_path: Path,
 ) -> dict[int, tuple[str | None, list[str]]]:
-    if not _table_columns(con, "col"):
+    if not table_columns(con, "col"):
         return {}
     row = con.execute("SELECT models FROM col ORDER BY id LIMIT 1").fetchone()
     if row is None or not row[0]:
         return {}
     try:
         decoded = json.loads(str(row[0]))
-    except json.JSONDecodeError as error:
+    except (ValueError, RecursionError) as error:
         raise CanonicalSourceError(source_path, "legacy note type metadata is not valid JSON") from error
     if not isinstance(decoded, dict):
         raise CanonicalSourceError(source_path, "legacy note type metadata is not an object")
@@ -491,10 +566,23 @@ def _load_legacy_models(
         for raw_field in raw_fields:
             if not isinstance(raw_field, dict):
                 raise CanonicalSourceError(source_path, "legacy note type metadata has an invalid field")
-            names.append(str(raw_field.get("name", "")))
-        raw_name = raw_model.get("name")
-        models[mid] = (str(raw_name) if raw_name is not None else None, names)
+            names.append(_name(raw_field.get("name"), source_path) or "")
+        models[mid] = (_name(raw_model.get("name"), source_path), names)
     return models
+
+
+def read_note(row: sqlite3.Row, source_path: Path) -> tuple[int, int, list[str]]:
+    """The ID, the note type ID and the field values of a row of the notes table."""
+    note_id, mid, fields = row["id"], row["mid"], row["flds"]
+    if not isinstance(note_id, int) or not isinstance(mid, int):
+        raise CanonicalSourceError(source_path, "notes table contains an invalid note identifier")
+    try:
+        text = fields.decode("utf-8") if isinstance(fields, bytes) else fields
+    except UnicodeDecodeError as error:
+        raise CanonicalSourceError(source_path, "notes table contains invalid field text") from error
+    if not isinstance(text, str):
+        raise CanonicalSourceError(source_path, "notes table contains invalid field text")
+    return note_id, mid, text.split("\x1f")
 
 
 def _build_anki_record(
@@ -504,21 +592,7 @@ def _build_anki_record(
     note_types: Mapping[int, str | None],
     field_names: Mapping[int, Sequence[str]],
 ) -> CanonicalSourceRecord:
-    try:
-        note_id = int(row["id"])
-        mid = int(row["mid"])
-    except (TypeError, ValueError) as error:
-        raise CanonicalSourceError(source_path, "notes table contains an invalid note identifier") from error
-
-    raw_fields = row["flds"]
-    if isinstance(raw_fields, bytes):
-        try:
-            field_text = raw_fields.decode("utf-8")
-        except UnicodeDecodeError as error:
-            raise CanonicalSourceError(source_path, "notes table contains invalid field text") from error
-    else:
-        field_text = str(raw_fields)
-    values = field_text.split("\x1f")
+    note_id, mid, values = read_note(row, source_path)
     note_type = note_types.get(mid)
     if note_type is None:
         raise CanonicalSourceError(source_path, "notes table refers to missing note type metadata")
@@ -551,6 +625,10 @@ def _build_anki_record(
     else:
         tags_text = "" if raw_tags is None else str(raw_tags)
     source_tags = tuple(tag for tag in tags_text.split(" ") if tag)
+    try:
+        content_hash = _hash_fields(fields)
+    except UnicodeEncodeError as error:
+        raise CanonicalSourceError(source_path, "note type metadata contains a field name with invalid text") from error
     return CanonicalSourceRecord(
         source_kind=source_kind,
         note_type=note_type,
@@ -559,7 +637,7 @@ def _build_anki_record(
             source_path=source_path,
             location=f"note {note_id}",
             note_id=note_id,
-            content_hash=_hash_fields(fields),
+            content_hash=content_hash,
         ),
         source_identity=note_guid,
         note_guid=note_guid,

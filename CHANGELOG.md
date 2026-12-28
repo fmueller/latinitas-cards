@@ -138,6 +138,18 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Fixed
 
+- **Source decks exported in Anki's newer file format work without "Support older Anki versions"**, for example in
+  `setup`, `preview`, `generate` and `split`. The same deck gives the same notes, cards and CSV files in both formats,
+  and your decisions keep counting.
+- A damaged package gives one message with the name of the file. `inspect`, `split`, and `preview`, `generate` and
+  `validate` with `--usfx` used to end with a traceback, and `inspect` now exits 2. `preview --profile --json` reports
+  a source or profile that it cannot use as JSON on standard error, as `setup` does.
+- `inspect` shows control characters and markup in names and field values as plain text. Such a deck could change the
+  terminal or stop the command.
+- A package whose collection unpacks to more than 512 MiB is refused. A crafted file could use up the memory.
+- `split --output-format apkg` and `generate --usfx` keep an existing package when they cannot write the new one,
+  except in a folder where they may not create files. They and `split` to CSV refuse the source deck as output, which
+  they used to destroy.
 - `setup` keeps a symbolic link given as `--profile` and saves to the profile behind it. It used to replace the
   link, so the profile kept its old values and rejections in its source streams stopped counting.
 - Line breaks in a source cell no longer stop `setup` with "principal-part separators must not be empty". Forms on
@@ -169,8 +181,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 - Noun and adjective entries must spell out every form. Abbreviated endings such as `bonus, -a, -um`
   are skipped, and so are some correct entries, such as `Iuppiter, Iovis m.`.
-- `setup`, `preview` and `generate` can fail on packages in Anki's newer file format with "not a valid SQLite
-  database". Export them with "Support older Anki versions" turned on.
+- For a package of generated cards, `claims inspect` needs an export with "Support older Anki versions" turned on.
+  So does the comparison of its note types in `inspect` and `preview`, unless `anki` 26.9.3 is installed.
 - New cards for existing notes are checked with the import API of Anki 26.9.3, not with its import dialog.
   Taking cards away stays unsupported.
 - Opening the hidden meaning with Enter or Space is not yet checked in Anki itself.

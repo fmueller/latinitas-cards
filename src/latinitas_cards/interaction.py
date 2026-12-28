@@ -1,12 +1,16 @@
 """Shared terminal capability, and how commands without their own error report stop."""
 
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from typing import NoReturn
 
 import typer
 
 from .profile_setup import encode_unsafe_controls
 from .source_streams import OutputRefused, reject_streams
+from .sources import CanonicalSourceError
 
 
 def _is_interactive() -> bool:
@@ -22,5 +26,24 @@ def refuse_stream_output(output: Path) -> None:
     try:
         reject_streams(output)
     except OutputRefused as error:
-        typer.echo(f"Error: {encode_unsafe_controls(str(error), preserve_line_breaks=False)}", err=True)
-        raise typer.Exit(2) from error
+        _refuse(error)
+
+
+def refuse_source_package(output: Path, source: Path) -> None:
+    """Stop with exit 2 before a command replaces the package that it reads."""
+    if source.suffix.lower() in {".apkg", ".colpkg"} and output.exists() and output.samefile(source):
+        _refuse(ValueError(f"'{output.name}' is the source deck, which stays unchanged; choose another output"))
+
+
+@contextmanager
+def unreadable_source_reported() -> Iterator[None]:
+    """Report a damaged package or another unreadable source as one message instead of a traceback."""
+    try:
+        yield
+    except CanonicalSourceError as error:
+        _refuse(error)
+
+
+def _refuse(error: Exception) -> NoReturn:
+    typer.echo(f"Error: {encode_unsafe_controls(str(error), preserve_line_breaks=False)}", err=True)
+    raise typer.Exit(2) from error

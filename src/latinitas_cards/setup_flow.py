@@ -31,6 +31,7 @@ from .profile_setup import (
     ProfileSetupProposal,
     apply_profile_overrides,
     build_representative_examples,
+    encode_unsafe_controls,
     forms_on_lines_warnings,
     profile_source_issues,
     propose_profile_from_inspection,
@@ -950,7 +951,7 @@ def _error(message: str, json_output: bool) -> None:
     if json_output:
         typer.echo(json.dumps({"status": "error", "message": message}, ensure_ascii=False), err=True)
     else:
-        typer.echo(f"Error: {message}", err=True)
+        typer.echo(f"Error: {encode_unsafe_controls(message, preserve_line_breaks=False)}", err=True)
 
 
 def _paths_alias(input_path: Path, profile_path: Path) -> bool:
