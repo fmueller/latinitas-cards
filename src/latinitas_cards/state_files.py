@@ -1,0 +1,292 @@
+"""The one rule that keeps a file the user names from replacing or joining this tool's own state files.
+
+A state file is known by its content, whatever its name is and whichever deck it belongs to. One that is
+damaged from its start on is known only by its usual name. Reading stops after the first bytes of any file
+that is not JSON, so a large CSV or package costs nothing.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import unicodedata
+from collections.abc import Iterator
+from contextlib import suppress
+from pathlib import Path
+from typing import Literal
+
+from .checkpoint import CHECKPOINT_SUFFIX, NOMINAL_CHECKPOINT, NOMINAL_CHECKPOINT_SUFFIX
+from .source_streams import OutputRefused, folders_on_the_way, link_chain, reject_streams
+
+type StateKind = Literal[
+    "decisions", "identity", "checkpoint", "nominal-checkpoint", "managed", "mandate", "revocation", "review",
+    "receipt", "stream",
+]  # fmt: skip
+
+DEFAULT_DIRECTORY = (".latinitas", "delegation")
+REVIEW_SUFFIX = ".latinitas-review"
+_MANDATE_FOLDERS = ("mandates", "revocations")
+
+_DESCRIPTIONS: dict[StateKind, str] = {
+    "decisions": "a file with recorded decisions",
+    "identity": "the identity file of a deck",
+    "checkpoint": "a checkpoint of an earlier export",
+    "nominal-checkpoint": "a nominal checkpoint of an earlier export",
+    "managed": "a managed state file",
+    "mandate": "a delegation mandate",
+    "revocation": "the revocation of a delegation mandate",
+    "review": "a review record",
+    "receipt": "the receipt of an earlier export",
+    "stream": "the record of a source stream",
+}
+_FORMATS: dict[str, StateKind] = {
+    "latinitas-observed-baseline": "managed",
+    "latinitas-review-mandate": "mandate",
+    "latinitas-mandate-revocation": "revocation",
+    "latinitas-acceptance": "review",
+    "latinitas-curated-approval": "review",
+    "latinitas-export-receipt": "receipt",
+    "latinitas-selection-receipt": "receipt",
+    "latinitas-selection-index": "receipt",
+    "latinitas-source-stream": "stream",
+}
+# Keys at the top, or in the first level of objects below a key. They tell the files without a format name, and
+# those whose format name comes after content that can fill many megabytes or can be cut off before it.
+_SHAPES: tuple[tuple[StateKind, str | None, frozenset[str]], ...] = (
+    ("decisions", "decisions", frozenset({"base_fingerprint"})),
+    ("decisions", None, frozenset({"version", "decisions"})),
+    ("identity", "entries", frozenset({"source_identity", "fingerprint"})),
+    ("identity", None, frozenset({"source_columns", "entries"})),
+    ("checkpoint", None, frozenset({"checkpoint_version"})),
+    ("checkpoint", None, frozenset({"source_scope", "note_schema", "template_registry_digest"})),
+    ("managed", "anchors", frozenset({"approval", "fields"})),
+    ("review", None, frozenset({"assertions", "binding", "checks"})),
+    ("review", None, frozenset({"decision_id", "created_at"})),
+    ("receipt", "cards", frozenset({"decision_ids", "owned_fields"})),
+    ("receipt", "emitted_cards", frozenset({"note_id", "card_key"})),
+)
+_NAMES: dict[str, StateKind] = {
+    ".latinitas.json": "identity",
+    CHECKPOINT_SUFFIX: "checkpoint",
+    NOMINAL_CHECKPOINT_SUFFIX: "nominal-checkpoint",
+    ".claims.json": "decisions",
+    ".streams": "stream",
+    REVIEW_SUFFIX: "review",
+}
+_ARCHIVED = re.compile(r"\.claims\.json\.[0-9a-f]{64}\.json\Z")
+_RECORD_FILE = re.compile(r"[0-9a-f]{64}\.json", re.IGNORECASE)
+# A pipeline run has the first and a curated run the second.
+_RUN_FILES = ("run.json", "curated-history")
+_CARD_FOLDER = re.compile(r"[0-9a-f]{64}")
+
+_FIRST_READ = 4096
+_MOST_READ = 256 * 1024
+# A string can also end where the text was cut. Otherwise the search would start again at every quote in it.
+_TOKEN = re.compile(r'"[^"\\]*+(?:\\.[^"\\]*+)*+(?:"|\\?\Z)|[{}\[\],:]|[^\s{}\[\],:"]++', re.DOTALL)
+
+
+# Content ---------------------------------------------------------------------------------------------
+
+
+def state_kind(path: Path) -> StateKind | None:
+    """What kind of state file this is by its content, also if it is damaged further on or from a newer version."""
+    if not os.path.isfile(path):
+        return None
+    with path.open("rb") as stream:
+        head = stream.read(_FIRST_READ)
+        if not head.lstrip(b"\xef\xbb\xbf \t\r\n").startswith((b"{", b"[")):
+            return None
+        head += stream.read(_MOST_READ - len(head))
+    return _kind(head.decode("utf-8", errors="replace"))
+
+
+def _kind(text: str) -> StateKind | None:
+    found: StateKind | None = None
+    seen: dict[str | None, set[str]] = {}
+    for parent, key, value in _keys(text):
+        if parent is None and key == "format" and value is not None:
+            return _FORMATS.get(value)
+        if parent is None and key == "note_family" and value is not None and found == "checkpoint":
+            return "nominal-checkpoint" if value == NOMINAL_CHECKPOINT.note_family else found
+        keys = seen.setdefault(parent, set())
+        keys.add(key)
+        if found is None:
+            found = next((kind for kind, below, shape in _SHAPES if below == parent and shape <= keys), None)
+        if found not in (None, "checkpoint"):
+            return found
+    return found
+
+
+def _keys(text: str) -> Iterator[tuple[str | None, str, str | None]]:
+    """The keys of the first object, and of the objects one level below each of them, in the order of the text.
+
+    The text can stop or be damaged anywhere. A key at the top comes again with its value if that is a string.
+    """
+    containers: list[str] = []
+    top = ""
+    expects_key = False
+    for match in _TOKEN.finditer(text, max(text.find("{"), 0)):
+        token = match[0]
+        if token in ("{", "["):
+            containers.append(token)
+            expects_key = token == "{"
+        elif token in ("}", "]"):
+            containers.pop()
+            if not containers:
+                return
+            expects_key = False
+        elif token == ",":
+            expects_key = containers[-1] == "{"
+        elif token[0] == '"':
+            if expects_key and len(containers) == 1:
+                top = token[1:-1]
+                yield None, top, None
+            elif expects_key and len(containers) == 3:
+                yield top, token[1:-1], None
+            elif len(containers) == 1:
+                yield None, top, token[1:-1]
+            expects_key = False
+
+
+# Names and folders -----------------------------------------------------------------------------------
+
+
+def _named_kind(path: Path) -> StateKind | None:
+    """What a file of this name is read as, also if it does not exist, and for a lock the file it belongs to."""
+    # On a disk that ignores case, as on most Macs, another spelling is the same file.
+    name = path.name.casefold().removesuffix(".lock")
+    if _ARCHIVED.search(name):
+        return "decisions"
+    return next((kind for ending, kind in _NAMES.items() if name.endswith(ending)), None)
+
+
+def _spellings(path: Path) -> list[Path]:
+    """The path, every path that it leads through as a link, and the real one."""
+    return [*(step.absolute() for step in link_chain(path)), path.resolve()]
+
+
+def _folded(path: Path) -> tuple[str, ...]:
+    return tuple(unicodedata.normalize("NFC", part).casefold() for part in path.parts)
+
+
+def same_place(first: Path, second: Path) -> bool:
+    """Whether two paths differ at most in letter case while one of them does not exist yet."""
+    if first.exists() and second.exists():
+        return False
+    return _folded(first.resolve()) == _folded(second.resolve())
+
+
+def _holds_records(folder: Path) -> bool:
+    with suppress(OSError):
+        return any(map(_RECORD_FILE.fullmatch, os.listdir(folder)))
+    return False
+
+
+def _leads_to(path: Path) -> tuple[Path, ...]:
+    """The path itself, every folder on the way, and what the path is a link to, because a writer could replace it."""
+    return (path.absolute(), *folders_on_the_way(path), path.resolve())
+
+
+def among_mandates(path: Path, *directories: Path) -> bool:
+    """Whether a path lies among the mandates in one of these directories or in any that can be recognized.
+
+    That is the default directory of any file, and a folder with one of the two names if either holds a record. A
+    directory named with ``--delegation`` can also hold other files, for example those of the whole project.
+    """
+    real = _folded(path.resolve())
+    # Each folder can be a link to one with another name.
+    named = [_folded((directory / name).resolve()) for directory in directories for name in _MANDATE_FOLDERS]
+    if any(real[: len(folder)] == folder for folder in named):
+        return True
+    for folder in _leads_to(path):
+        parts = _folded(folder)
+        if parts[-2:] == DEFAULT_DIRECTORY:
+            return True
+        siblings = (folder, *(folder.parent / name for name in _MANDATE_FOLDERS))
+        if parts[-1] in _MANDATE_FOLDERS and any(map(_holds_records, siblings)):
+            return True
+    return False
+
+
+def _among_reviews(path: Path) -> bool:
+    """Whether a path is or lies in a review directory, approval history, or a run's decisions or receipts."""
+    for folder in _leads_to(path):
+        *_, parent, name = ("", *_folded(folder))
+        if name.endswith(REVIEW_SUFFIX) or name == "curated-history":
+            return True
+        if parent == "decisions" and _CARD_FOLDER.fullmatch(name):
+            return True
+        # A selection of `corpus-cards` can have this name too, but it is a file.
+        in_run = any(os.path.lexists(folder.parent / own) for own in _RUN_FILES)
+        if name == "selection" and in_run and not os.path.isfile(folder):
+            return True
+    return False
+
+
+# Refusals --------------------------------------------------------------------------------------------
+
+
+def _reject_mandates(output: Path, written: Path) -> None:
+    if among_mandates(written):
+        raise OutputRefused(output, "lies among the delegation mandates; choose another folder")
+
+
+def _reject_folders(output: Path, written: Path) -> None:
+    if _among_reviews(written):
+        raise OutputRefused(output, "lies among reviews or receipts of cards; choose another folder")
+    # Some commands create the folders of a path. One with the name of a state file would be read as a damaged one.
+    if any(_named_kind(folder) and not os.path.lexists(folder) for folder in folders_on_the_way(written)):
+        raise OutputRefused(output, "needs a new folder with a name for this tool's own files; choose another name")
+
+
+def _reject_records(output: Path, written: Path) -> None:
+    _reject_mandates(output, written)
+    _reject_folders(output, written)
+
+
+def reject_new_store(directory: Path) -> None:
+    """Refuse a directory for new mandates that lies among those of another one or among other state."""
+    reject_streams(directory=directory)
+    for spelling in _spellings(directory):
+        _reject_mandates(directory, spelling.parent / "file")
+    _reject_folders(directory, directory / "file")
+
+
+def reject_state(
+    *outputs: Path | None, directory: Path | None = None, below_streams: bool = False, any_name: bool = False
+) -> None:
+    """Refuse every output that is a state file, has the name of one, or lies among them.
+
+    Call it with all outputs of a command before its first write. ``directory`` is one in which the command
+    creates folders. ``below_streams`` also closes every folder below a name that ends in ``.streams``, not only
+    the streams. ``any_name`` is for a file that the command reads first and that only its content can rule out.
+    """
+    reject_streams(*outputs, directory=directory)
+    if directory is not None:
+        _reject_records(directory, directory / "file")
+    for output in filter(None, outputs):
+        spellings = _spellings(output)
+        if below_streams and any(part.endswith(".streams") for path in spellings for part in _folded(path)):
+            raise OutputRefused(output, "lies in a directory for source streams; choose a path outside of it")
+        _reject_records(output, output)
+        kind = _existing_kind(output)
+        if kind is not None:
+            raise OutputRefused(output, f"is {_DESCRIPTIONS[kind]}; choose another path")
+        if not any_name and any(map(_named_kind, spellings)):
+            raise OutputRefused(output, "has a name for this tool's own files about a deck; choose another name")
+
+
+def reject_other_state(path: Path, kind: StateKind) -> None:
+    """Refuse a file that a command reads and writes again as one kind of state, but that is another kind."""
+    found = _existing_kind(path) or next(filter(None, map(_named_kind, _spellings(path))), None)
+    if found not in (None, kind):
+        raise OutputRefused(path, f"is {_DESCRIPTIONS[found]}, not {_DESCRIPTIONS[kind]}; name another file")
+    if not path.exists():
+        _reject_records(path, path)
+
+
+def _existing_kind(path: Path) -> StateKind | None:
+    try:
+        return state_kind(path)
+    except OSError as error:
+        raise OutputRefused(path, "cannot be read, so it may be a state file; choose another path") from error

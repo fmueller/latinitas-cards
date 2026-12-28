@@ -39,7 +39,8 @@
 │    --target-deck                                      <str>   Explicit target deck/subdeck override                  │
 │    --generated-note-type                              <str>   Explicit generated note type override                  │
 │    --tag                                              <str>   Explicit generated tag override; repeatable            │
-│    --terminology                                      <str>   Profile terminology override: latin or user (German)   │
+│    --terminology                                      <str>   Profile terminology override: latin or user (German or │
+│                                                               English)                                               │
 │    --meaning-front                                    <str>   Meaning on completion and recognition fronts, for this │
 │                                                               run: show or hide                                      │
 │    --meaning-back                                     <str>   Meaning on card backs, for this run: inline or         │

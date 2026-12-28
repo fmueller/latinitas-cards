@@ -48,8 +48,9 @@ stream directory, also into that of another profile. Names ending in `.streams` 
 these directories: no other command creates a folder in a directory with such a name, even if it
 holds no stream. This does not cover what a command continues: the managed state (`managed emit
 --state`, `observe`, `reconcile`), an existing `--delegation` directory (`extend`, `revoke`) and an
-existing pipeline `--run` directory. A hard link to a file of a stream is not recognized either:
-`split`, `annotate`, `cloze` and `generate --usfx` overwrite the file through it.
+existing pipeline `--run` directory. `setup` also saves no profile below a `*.streams` directory.
+Hard links are recognized only in part, see
+[Files that no output replaces](deterministic-csv-export.md#files-that-no-output-replaces).
 
 **If you move the profile to another folder, move its `*.streams` directory with it.** If you
 forget it and the directory lies next to the export, or in a `.latinitas` folder there, commands

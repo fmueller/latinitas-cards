@@ -21,7 +21,7 @@ from .html_text import generated_html_to_text
 from .known_lemmas import load_known_lemmas
 from .preview_export import commit_csv_artifacts
 from .review_inspection import read_export_csv
-from .source_streams import reject_streams
+from .state_files import reject_state
 
 
 @dataclass
@@ -166,7 +166,7 @@ def export_corpus(
     selection: Path,
     output: Path,
 ) -> tuple[JsonValue, list[Diagnostic]]:
-    reject_streams(output)
+    reject_state(output)
     protected = [profile, selection]
     for corpus in corpora:
         protected.extend(

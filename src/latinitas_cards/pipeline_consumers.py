@@ -50,7 +50,7 @@ from .delegated_pipeline import (
 )
 from .delegated_rules import blocks
 from .delegation_records import ORIGIN
-from .delegation_store import among_mandates, default_directory
+from .delegation_store import default_directory
 from .export_receipts import (
     IMPORT_ACTION,
     MANUAL_ACTION,
@@ -95,8 +95,9 @@ from .production_contracts import source_value as production_source_value
 from .production_evidence import EvidenceView, evidence_view, presentation_config, production_cell
 from .profile import DeckProfile, load_profile
 from .providers import PROMPT_VERSIONS, Limits, Role, stage_graph
-from .source_streams import OutputRefused, reject_streams
+from .source_streams import OutputRefused
 from .sources import CanonicalSourceRecord, read_source_records
+from .state_files import among_mandates, reject_state
 from .terminology import feature_name, feature_value
 
 
@@ -1649,8 +1650,8 @@ def _selected(cards: tuple[Rendered, ...]) -> tuple[list[Rendered], list[dict[st
 
 
 def reject_output(root: Path, output: Path, profile_path: Path | None, delegation: Path | None = None) -> None:
-    """Refuse an export into a source stream or among mandates, before anything is written."""
-    reject_streams(output)
+    """Refuse an export that would replace or join state files, before anything is written."""
+    reject_state(output)
     default = default_directory(profile_path or Path(load_run(root).profile_path))
     if among_mandates(output, delegation or default, default):
         raise OutputRefused(output, "lies among the delegation mandates; choose another folder")

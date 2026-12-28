@@ -15,16 +15,19 @@ from .. import interaction
 from ..generation import GenerationSkip
 from ..notes import GeneratedNote, NominalNote
 from ..preview_export import (
+    NOT_OVERWRITTEN,
     NotedExportError,
     PrincipalPartExportResult,
+    default_nominal_output,
     prepare_principal_part_export,
+    reject_run_outputs,
     stream_of,
     write_principal_part_csv,
 )
 from ..profile import DeckProfile, load_profile, resolve_profile
 from ..profile_setup import safe_source_value
 from ..reference_templates import REFERENCE_STYLE_VERSION, manual_back_step
-from ..skip_report import build_skip_report, write_report_csv
+from ..skip_report import REPORT_NOT_WRITTEN, build_skip_report, write_report_csv
 from ..source_streams import StreamError, changed_meanwhile, held_stream
 from ..terminology import terminology_report
 from .claims import _plain
@@ -103,7 +106,9 @@ NominalCheckpointOption = Annotated[
 TargetDeckOption = Annotated[str | None, typer.Option(help="Explicit target deck/subdeck override")]
 GeneratedNoteTypeOption = Annotated[str | None, typer.Option(help="Explicit generated note type override")]
 TagOption = Annotated[list[str] | None, typer.Option("--tag", help="Explicit generated tag override; repeatable")]
-TerminologyOption = Annotated[str | None, typer.Option(help="Profile terminology override: latin or user (German)")]
+TerminologyOption = Annotated[
+    str | None, typer.Option(help="Profile terminology override: latin or user (German or English)")
+]
 RecipeOption = Annotated[
     list[str] | None,
     typer.Option("--recipe", help="Explicit confirmed recipe override; repeatable"),
@@ -175,6 +180,8 @@ def run_principal_part_preview(
     if limit < 0:
         raise ValueError("preview limit must not be negative")
     full_report = json_report or table_report or csv_report is not None
+    if csv_report is not None:
+        reject_run_outputs(REPORT_NOT_WRITTEN, source_path, profile_path, csv_report)
     result = _prepare(
         source_path=source_path,
         profile_path=profile_path,
@@ -282,6 +289,10 @@ def run_principal_part_export(
     if limit < 0:
         raise ValueError("preview limit must not be negative")
     saved = load_profile(profile_path)
+    nominal_output = nominal_output_path
+    if nominal_output is None and saved.nominal is not None:
+        nominal_output = default_nominal_output(output_path)
+    reject_run_outputs(f"{NOT_OVERWRITTEN}: ", source_path, profile_path, output_path, nominal_output)
     with held_stream(lambda: stream_of(source_path, saved, profile_path, manifest_path)) as stream:
         result = _prepare(
             source_path=source_path,
@@ -831,7 +842,7 @@ def generate_impl(
         raise typer.BadParameter("--usfx is required unless --profile is provided.")
     from ..cli import update_csv_with_cloze
 
-    interaction.refuse_stream_output(output)
+    interaction.refuse_state_output(output)
     update_csv_with_cloze(
         csv_input=input,
         csv_output=output,

@@ -164,7 +164,7 @@ def streams_command(*arguments: object) -> str:
     return f"`streams {shlex.join(map(str, arguments))}`"
 
 
-def _folders_on_the_way(path: Path) -> list[Path]:
+def folders_on_the_way(path: Path) -> list[Path]:
     """Every folder that a path leads through, also as a symbolic link to another one."""
     current, rest, links = Path("/"), list(path.absolute().parts[1:]), 0
     folders: list[Path] = []
@@ -216,7 +216,7 @@ def containing_stream(path: Path) -> Path | None:
             return False
         return isinstance(content, dict) and content.get("format") == StreamRecord.model_fields["format"].default
 
-    return next((folder.resolve() for folder in _folders_on_the_way(path) if found(folder)), None)
+    return next((folder.resolve() for folder in folders_on_the_way(path) if found(folder)), None)
 
 
 def _is_streams_lock(path: Path) -> bool:

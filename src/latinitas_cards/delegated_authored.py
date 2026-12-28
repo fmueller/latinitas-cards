@@ -54,7 +54,6 @@ from .delegation_records import (
 from .delegation_store import (
     UNREADABLE,
     DelegationStore,
-    among_mandates,
     card_folder_name,
     default_directory,
     load_folder,
@@ -79,8 +78,8 @@ from .export_receipts import (
 )
 from .pipeline_batches import CardRef
 from .preview_export import commit_csv_artifacts
+from .state_files import REVIEW_SUFFIX, among_mandates
 
-REVIEW_SUFFIX = ".latinitas-review"
 MATERIAL = "authored/1"
 AUTHORED_LIMITS = (*LIMITS, "The tool cannot check that a supplied excerpt really comes from the source it names.")
 # Any field that is not a translation is a label; only a translation has a selected sense.
@@ -653,11 +652,6 @@ def _layout_sha256() -> str:
     )
 
 
-def _among_reviews(path: Path) -> bool:
-    """Whether a path has the name of any file's review directory."""
-    return any(p.name.endswith(REVIEW_SUFFIX) for p in path.parents)
-
-
 def _check_outputs(today: Today, source: Path, payloads: Sequence[tuple[Path, bytes]]) -> None:
     """Refuse a destination that is not free and not an earlier export of this run."""
     own = {(f.path, f.sha256) for r in today.run.receipts for f in r.files}
@@ -672,8 +666,7 @@ def _check_outputs(today: Today, source: Path, payloads: Sequence[tuple[Path, by
             *stores,
         )
         inside = any(real.is_relative_to(d.resolve()) for d in records)
-        mandates = among_mandates(path, *stores)
-        if inside or mandates or _among_reviews(real) or _among_reviews(path.absolute()):
+        if inside or among_mandates(path, *stores):
             raise ValueError(f"the output {path} is among reviews or mandates; choose another directory")
         if path.exists():
             existing = path.read_bytes()

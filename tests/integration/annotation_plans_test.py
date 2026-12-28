@@ -304,6 +304,8 @@ def test_a_plan_never_goes_into_a_source_stream(tmp_path: Path) -> None:
     result, _ = plan(tmp_path, [proposal()], "--output", str(output))
     assert result["diagnostics"][0]["code"] == "alias" and "source stream" in result["diagnostics"][0]["message"]
     assert not list(output.parent.iterdir())
+    result, reserved = plan(tmp_path, [proposal()], "--output", str(tmp_path / "p.csv.claims.json"))
+    assert "own files" in result["diagnostics"][0]["message"] and not reserved.exists()
 
 
 @pytest.mark.parametrize("change", [{"version": 1.0}, {"version": 2}, {"format": "other"}, {"unknown": 1}])

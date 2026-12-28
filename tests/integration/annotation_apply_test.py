@@ -725,7 +725,7 @@ def test_input_and_foreign_suffix_boundaries(tmp_path: Path, change: str) -> Non
     assert sidecar.read_bytes() == before
 
 
-@pytest.mark.parametrize("name", ["reserved.lock", "other.manifest.json"])
+@pytest.mark.parametrize("name", ["reserved.lock", "other.manifest.json", "other.csv.claims.json"])
 def test_reserved_output_names(tmp_path: Path, name: str) -> None:
     corpus, sidecar, policy, _ = setup_plan(tmp_path)
     reserved = tmp_path / name

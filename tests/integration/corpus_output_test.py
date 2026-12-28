@@ -527,6 +527,8 @@ def test_no_translation_string_grading_in_source() -> None:
         # The same source form in two readings of one noun or adjective entry.
         ("claim_review.py", "_baseline_extraction", "entry.by_role.get(role) == claim.candidate_text"),
         ("usfx_adapter.py", "legacy_projection", "initial_tag == 've'"),
+        # The kind of checkpoint that a file is by its own label, never learner text.
+        ("state_files.py", "_kind", "value == NOMINAL_CHECKPOINT.note_family"),
         ("tei_adapter.py", "build_tei", "value != override"),
         # Default display settings, which stay out of the saved profile; never learner text.
         ("profile.py", "PresentationSettings", "value == 'show'"),

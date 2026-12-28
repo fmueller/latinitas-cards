@@ -318,6 +318,8 @@ def test_cli_preview_export_requires_fresh_setup_and_never_exports_withheld(tmp_
     stream.mkdir(parents=True)
     args = ["form-parsing", "export", str(source), str(stream / "new.csv"), "--approve-fresh-import"]
     assert runner.invoke(app, args).exit_code == 2 and not list(stream.iterdir())
+    args[3] = str(tmp_path / "p.csv.claims.json")
+    assert runner.invoke(app, args).exit_code == 2 and not Path(args[3]).exists()
     exported = runner.invoke(app, ["form-parsing", "export", str(source), str(output), "--approve-fresh-import"])
     assert exported.exit_code == 0, exported.output
     assert "Latinitas Contextual Form Parsing v1" in output.read_text()

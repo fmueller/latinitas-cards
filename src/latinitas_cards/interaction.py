@@ -9,8 +9,9 @@ from typing import NoReturn
 import typer
 
 from .profile_setup import encode_unsafe_controls
-from .source_streams import OutputRefused, reject_streams
+from .source_streams import OutputRefused
 from .sources import CanonicalSourceError
+from .state_files import reject_state
 
 
 def _is_interactive() -> bool:
@@ -21,10 +22,10 @@ def prompt_required(*flags: str) -> typer.BadParameter:
     return typer.BadParameter(f"prompt_required: Cannot prompt; supply {' / '.join(flags)}.")
 
 
-def refuse_stream_output(output: Path) -> None:
-    """Stop a command before it writes into a source stream."""
+def refuse_state_output(output: Path) -> None:
+    """Stop a command before it replaces a state file or writes among them."""
     try:
-        reject_streams(output)
+        reject_state(output)
     except OutputRefused as error:
         _refuse(error)
 

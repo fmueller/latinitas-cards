@@ -14,7 +14,7 @@ from .corpus_output import load_output
 from .corpus_selection import load_selection
 from .destination_state import BoundDestination, ReconciliationRequired, load_state, read_snapshot
 from .managed_plans import compose_plan
-from .source_streams import reject_streams
+from .state_files import reject_state
 
 
 def plan_corpus(
@@ -26,7 +26,7 @@ def plan_corpus(
     output: Path,
 ) -> tuple[JsonValue, list[Diagnostic]]:
     """Capture consumed bytes and emit proposals, never apply or infer withdrawal."""
-    reject_streams(output)
+    reject_state(output)
     inputs = [profile, selection, snapshot, state]
     for corpus in corpora:
         inputs.extend(

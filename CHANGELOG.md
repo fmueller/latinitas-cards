@@ -156,17 +156,19 @@ Notable user-facing changes to Latinitas Cards are documented here.
   link, so the profile kept its old values and rejections in its source streams stopped counting.
 - Line breaks in a source cell no longer stop `setup` with "principal-part separators must not be empty". Forms on
   separate lines still cannot be separated; before saving, `setup` warns about a field that may hold some.
-- `phrases select`, `recipes` and `export` refuse to replace files of the deck, checkpoints, and names reserved
-  for state files of any deck, such as recorded decisions. `select` and `recipes` used to overwrite these.
+- **No command replaces recorded decisions or another state file because you named it as an output.** `split`,
+  `annotate`, `cloze`, `generate`, `preview --report-csv`, `authored export` and `phrases` used to overwrite
+  decisions, checkpoints, managed state, mandates and review records without a message. They now stop, whatever the
+  file is called and whichever deck it belongs to, and also refuse names and folders that are reserved for such
+  files. See `docs/deterministic-csv-export.md#files-that-no-output-replaces`.
 - Commands refuse a new output path that leads into a source stream; `split` or `pipeline export` could damage or
   lock one. Directory names ending in `.streams` are reserved for source streams.
-  `pipeline export` and `run` also refuse the folder with the mandates for delegated review.
+  All commands also refuse the folder with the mandates for delegated review, and `setup` saves no profile below a
+  `*.streams` directory.
 - With position-specific separators such as `; `, one entry like `ōdī&nbsp;(Perf.)` no longer
   stops `setup`, `preview` and `generate` for the whole deck. Only that entry is skipped.
 - An entry such as `dedī (selten<br>Perf.)<div>poet.</div>` no longer stops the whole deck with
   `trailing_poet_hint`. Only that note is skipped, and it makes no cards until you correct its text.
-- `generate --output` no longer replaces the recorded decisions or other state files beside the
-  real source when `--input` is a symbolic link. It exits 2 instead.
 - `pipeline resume` reuses the matching reconciled export and its manual handoffs
   instead of writing duplicate cards or failing on the existing CSV.
 - `managed capture` keeps your own CSS and card backs, such as left alignment or a

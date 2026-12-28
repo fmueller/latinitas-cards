@@ -18,10 +18,11 @@ import io
 import os
 import tempfile
 import unicodedata
-from collections.abc import Iterable, Mapping, Sequence
-from contextlib import suppress
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Literal
 
 from .atomic_io import reject_aliases
 from .checkpoint import (
@@ -73,6 +74,9 @@ from .source_streams import (
     way_back,
 )
 from .sources import CanonicalSourceRecord, read_source_records
+from .state_files import reject_other_state, reject_state, same_place
+
+NOT_OVERWRITTEN = "The output path must not overwrite the input, profile, or state"
 
 
 class PrincipalPartExportError(ValueError):
@@ -285,9 +289,6 @@ def prepare_principal_part_export(
         ),
         state_files,
     )
-
-
-_STATE_ENDINGS = (".latinitas.json", CHECKPOINT_SUFFIX, NOMINAL_CHECKPOINT_SUFFIX, ".claims.json")
 
 
 def stream_of(
@@ -530,8 +531,8 @@ def protected_files(result: PrincipalPartExportResult) -> dict[Path, str]:
     return deck_files(result.source_path, result.profile_path) | {p: what for p, what in named.items() if p is not None}
 
 
-def reject_protected(output: Path, protected: Mapping[Path, str]) -> None:
-    """Refuse an output that is protected or leads to a stream, also for a file that does not exist."""
+def reject_protected(output: Path, protected: Mapping[Path, str], *, below_streams: bool = False) -> None:
+    """Refuse an output that is protected or that ``reject_state`` refuses, also for a file that does not exist."""
     reject_streams(output)
     for path, what in protected.items():
         try:
@@ -541,18 +542,26 @@ def reject_protected(output: Path, protected: Mapping[Path, str]) -> None:
                 raise
             verb = "leads to" if output.is_dir() else "is"
             raise OutputRefused(output, f"{verb} a protected file, {what}; name another file") from error
+        if same_place(output, path):
+            raise OutputRefused(output, f"differs only in letter case from {what}; name another file")
+    reject_state(output, below_streams=below_streams)
 
 
-def reject_state_name(out: Path) -> None:
-    """Refuse a name that this tool gives to files about any deck, also if the file does not exist yet."""
-    for path in (out.absolute(), out.resolve()):
-        # On a disk that ignores case, as on most Macs, another spelling is the same file.
-        parts = [part.casefold() for part in path.parts]
-        in_streams = any(part.endswith(".streams") for part in parts)
-        # ``claims archive-stale`` keeps copies named ``<source>.claims.json.<digest>.json``.
-        archived = ".claims.json." in parts[-1]
-        if in_streams or archived or parts[-1].removesuffix(".lock").endswith(_STATE_ENDINGS):
-            raise ValueError(f"{out} is a name for this tool's own files about a deck; choose another name.")
+@contextmanager
+def refusals_noted(note: str) -> Iterator[None]:
+    """Report a refused file with its whole path, after a note that says what was not done."""
+    try:
+        yield
+    except ContractError as error:
+        raise NotedExportError(f"{note}{error}") from error
+
+
+def reject_run_outputs(note: str, source: Path, profile_path: Path, *outputs: Path | None) -> None:
+    """Refuse the outputs of a run before it reads the deck; the writers check them again with its result."""
+    protected = deck_files(source, profile_path)
+    with refusals_noted(note):
+        for output in filter(None, outputs):
+            reject_protected(output, protected)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1031,8 +1040,10 @@ def write_principal_part_csv(
         raise PrincipalPartExportError("The profile path override must match the prepared profile path.")
     _reject_stream_path("The output path", destination)
     protected_paths = (*protected_files(result), profile_override)
-    if any(path is not None and _same_path(destination, path) for path in protected_paths):
-        raise PrincipalPartExportError("The output path must not overwrite the input, profile, or state.")
+    if any(path is not None and _would_replace(destination, path) for path in protected_paths):
+        raise PrincipalPartExportError(f"{NOT_OVERWRITTEN}: {destination}")
+    with refusals_noted(f"{NOT_OVERWRITTEN}: "):
+        reject_state(destination)
     _validate_regular_file_destination("output", destination)
     if nominal is not None:
         # Checked also while the nominal CSV is withheld, so that a wrong path shows at once.
@@ -1040,21 +1051,28 @@ def write_principal_part_csv(
         # Only the two outputs are compared without case: on some file systems both names are one file.
         folded = {unicodedata.normalize("NFC", str(p.resolve())).casefold() for p in (nominal_destination, destination)}
         if len(folded) == 1 or any(
-            path is not None and _same_path(nominal_destination, path) for path in (*protected_paths, destination)
+            path is not None and _would_replace(nominal_destination, path) for path in (*protected_paths, destination)
         ):
             raise PrincipalPartExportError(
-                "The nominal output path must not overwrite the input, profile, state, or verb output."
+                "The nominal output path must not overwrite the input, profile, state, or verb output: "
+                f"{nominal_destination}"
             )
+        with refusals_noted(f"{NOT_OVERWRITTEN}: "):
+            reject_state(nominal_destination)
         _validate_regular_file_destination("nominal", nominal_destination)
         if not nominal.withheld:
             _validate_regular_file_destination("nominal checkpoint", nominal.checkpoint_path)
+            _reject_other_checkpoint(result.source_path, nominal.checkpoint_path, "nominal-checkpoint")
         if not nominal_destination.parent.is_dir():
             raise PrincipalPartExportError("The nominal output directory does not exist; no output was written.")
     if result.candidate_manifest is not None and result.manifest_path is not None:
         _validate_regular_file_destination("manifest", result.manifest_path)
+        with refusals_noted(""):
+            reject_other_state(result.manifest_path, "identity")
     candidate_checkpoint_path = result.checkpoint_path if not result.scope_pending else None
     if candidate_checkpoint_path is not None:
         _validate_regular_file_destination("checkpoint", candidate_checkpoint_path)
+        _reject_other_checkpoint(result.source_path, candidate_checkpoint_path, "checkpoint")
     if not destination.parent.is_dir():
         raise PrincipalPartExportError("The output directory does not exist; no output was written.")
     if (
@@ -1303,6 +1321,17 @@ def _same_path(first: Path, second: Path) -> bool:
         return False
 
 
+def _reject_other_checkpoint(source: Path, path: Path, kind: Literal["checkpoint", "nominal-checkpoint"]) -> None:
+    """Refuse other state, except at the default place, where approving a fresh import replaces a wrong file."""
+    if not _same_path(path, adjacent_file(source, kind)):
+        with refusals_noted(""):
+            reject_other_state(path, kind)
+
+
+def _would_replace(output: Path, kept: Path) -> bool:
+    return _same_path(output, kept) or same_place(output, kept)
+
+
 def _validate_import_metadata(name: str, value: str) -> None:
     if encode_unsafe_controls(value, preserve_line_breaks=False) != value:
         raise PrincipalPartExportError(f"Configured {name} contains a control character.")
@@ -1433,8 +1462,9 @@ __all__ = [
     "decision_files",
     "deck_files",
     "protected_files",
+    "refusals_noted",
     "reject_protected",
-    "reject_state_name",
+    "reject_run_outputs",
     "stream_of",
     "write_principal_part_csv",
 ]

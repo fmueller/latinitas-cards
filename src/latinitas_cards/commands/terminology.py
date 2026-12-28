@@ -6,7 +6,7 @@ from pathlib import Path
 import typer
 
 from ..profile import DeckProfile, suffix_warning
-from ..source_streams import reject_streams
+from ..state_files import reject_state
 from ..terminology import terminology_report
 
 app = typer.Typer(help="Upgrade legacy profile terminology without changing linguistic review data.")
@@ -16,7 +16,7 @@ app = typer.Typer(help="Upgrade legacy profile terminology without changing ling
 def upgrade(source: Path, output: Path) -> None:
     """Write a validated, versioned profile to a new path; never overwrite the source."""
     try:
-        reject_streams(output)
+        reject_state(output)
         data = json.loads(source.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             raise ValueError("profile JSON must contain an object")

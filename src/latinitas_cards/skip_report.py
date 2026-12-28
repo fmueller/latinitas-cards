@@ -20,7 +20,6 @@ from typing import Any, Literal
 from .atomic_io import atomic_replace
 from .cards import SUPPORTED_RECIPES, card_is_eligible
 from .claim_sidecar import RematchedDecision, entry_sha256
-from .cli_contract import ContractError
 from .generation import (
     GenerationSkip,
     LearningObjectGenerationResult,
@@ -34,7 +33,7 @@ from .generation import (
 from .html_text import source_html_to_text
 from .nominal_cards import NOMINAL_REGISTRY, nominal_card_is_possible
 from .nominal_forms import ClassEvidence, NominalEntry, route
-from .preview_export import NotedExportError, PrincipalPartExportResult, protected_files, reject_protected
+from .preview_export import PrincipalPartExportResult, protected_files, refusals_noted, reject_protected
 from .principal_parts import (
     ParsedPrincipalParts,
     PrincipalPartParseFailure,
@@ -53,6 +52,7 @@ type Comparison = Literal["recovered", "residual", "newly_skipped", "unchanged_p
 
 _FORMAT = "latinitas-skip-report"
 _VERSION = 1
+REPORT_NOT_WRITTEN = "The skip report was not written: "
 # The primary code is the first that applies. Every code that is not listed comes from a parser
 # and belongs between the two groups.
 _BEFORE_PARSER = (
@@ -265,11 +265,9 @@ def unescape_cell(text: str) -> str:
 
 def write_report_csv(report: SkipReport, target: Path, result: PrincipalPartExportResult) -> None:
     """Write or replace the CSV report, but none of the files that belong to the source."""
-    try:
+    with refusals_noted(REPORT_NOT_WRITTEN):
         reject_protected(target, protected_files(result))
         atomic_replace(target, report.to_csv())
-    except ContractError as error:
-        raise NotedExportError(f"The skip report was not written: {error}") from error
 
 
 def _cards(generation: LearningObjectGenerationResult) -> dict[str, int]:

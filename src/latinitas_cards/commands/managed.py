@@ -25,7 +25,7 @@ from ..managed_layouts import captured_backs
 from ..managed_plans import approve_plan, compose_plan
 from ..nominal_cards import NOMINAL_LAYOUT
 from ..profile_setup import encode_unsafe_controls
-from ..source_streams import reject_streams
+from ..state_files import reject_state
 
 app = typer.Typer(help="Review managed plans, emit approved CSV, and reconcile offline GUI import results.")
 InputPath = Annotated[Path, typer.Argument(exists=True, dir_okay=False, readable=True)]
@@ -91,7 +91,7 @@ def first_adoption(
 ) -> None:
     """Record observed values and reviewed origins, never adopt by visible text."""
     try:
-        reject_streams(state)
+        reject_state(state)
         observed = DestinationSnapshot(json.dumps(_load(snapshot)))
         save_adoption(state, adopt(observed, _load(ownership), review))
         typer.echo(json.dumps({"status": "adopted", "version": 1, "requires": "plan and separate apply approval"}))
@@ -156,7 +156,7 @@ def emit(
     no snapshot age bound or collection lock is enforced.
     """
     try:
-        reject_streams(output)
+        reject_state(output)
         data = _load(request)
         snapshot = read_snapshot(data["snapshot"], BoundDestination(**_object(data["binding"])))
         result = emit_updates(

@@ -1,12 +1,12 @@
 ---
 id: T-308-protect-state-files-from-every-output
 title: Protect state files from every output
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.1.md#profile-setup-clarity
 dependencies:
     - T-306-read-newer-anki-packages-and-refuse-damaged
-updated_at: "2026-12-28T13:14:24Z"
+updated_at: "2026-12-28T17:44:58Z"
 ---
 
 # T-308-protect-state-files-from-every-output Protect state files from every output
@@ -61,3 +61,62 @@ changed code and leave the full suite to CI, as the loop does.
   [loop thread](https://ampcode.com/threads/T-01a2a44a-a72c-759d-9d58-ce95d886744a). The first
   question asked for this task, the second for the help text. The other two corrected the spec and
   the contract. An agent recorded this decision; it did not make it.
+
+### What changed
+
+- `state_files.py` holds the one rule. `reject_state` takes all outputs of a command before its first
+  write. It recognizes a state file by the start of its content: at most 4 KB of a file that is not
+  JSON and 256 KB of one that is. It also refuses the names and folders that the tool reads as state,
+  in any letter case. The lists that `phrases` and `preview_export.py` had for this are gone.
+- `reject_other_state` lets `--manifest`, `--checkpoint` and `--nominal-checkpoint` continue only a file
+  of their own kind. `reject_new_store` does the same for the place of a new `--delegation` directory.
+- A damaged state file and one from a newer version are recognized like any other. One whose beginning
+  is damaged is known only by its usual name.
+- No stored format changed, and the contract did not contradict the code.
+
+### Targets that worked before and are refused now
+
+- every existing state file of any deck, whatever its name
+- new files, and folders that a command would create, with a name ending in `.claims.json`,
+  `.latinitas.json`, `.latinitas-cards.json`, `.latinitas-nominal-cards.json`, `.streams` or
+  `.latinitas-review`, also with `.lock`, or with the name of an archived decision file
+- paths at or below `.latinitas/delegation`, a `mandates` or `revocations` folder if either holds a
+  record, a `*.latinitas-review` directory, a `curated-history` folder, and the `selection` and
+  `decisions/<card>` folders of a pipeline or curated run
+- a new `--delegation` directory below one of these mandate folders
+- for `preview --report-csv`, `generate` and `claims export-review`, a path that differs only in letter
+  case from the source, the profile or a state file of the deck
+- for `setup`, also with `--reconfigure`, saving a profile below a `*.streams` directory or in one of
+  the folders above; one that is there already is still read
+- another kind of state file for `--manifest`, `--checkpoint` or `--nominal-checkpoint`
+- an existing nominal CSV that cannot be read, if its name came from the tool
+
+The checkpoint at the usual place beside the deck stays replaceable with `--approve-fresh-import` or
+`--approve-fresh-nominal-import`, also if it holds something else. That is the way to recover it.
+The guide lists what remains unprotected.
+
+### Evidence
+
+- On v0.5.0 and on the base 7604ff8, `split` replaced a decision file, a verb checkpoint and a
+  mandate, each under its usual name and under one of its own. The final code keeps all six.
+- With 14 kinds of state file under a name of their own, `split`, `annotate` (CLTK replaced by a
+  stub), `cloze`, `generate`, `preview --report-csv`, `authored export` and `corpus normalize` lost all
+  of them on the base; `phrases select` and `recipes` lost all but the checkpoints. The final code
+  keeps all of them, and these commands still replace an ordinary CSV.
+- `split` onto an existing CSV of 1.5 GB took 1.9 to 2.0 s before and 1.8 to 2.2 s now; onto 500 MB
+  of JSON 1.4 s before and 1.4 to 1.6 s now.
+- Other letter case was tested on Linux only, so a disk that ignores it was simulated by comparing
+  names. `annotate` did not run with the real CLTK.
+
+### Checks
+
+All on the final `src/` and `tests/`: `ruff check`, `ruff format --check` and `mypy` (327 files); the
+affected test files in two runs (1149 passed and 6 skipped; 768 passed and 2 skipped), among them the
+golden replays and the scans of the source tree; the seven changed and added test files with terminal
+colours on as in GitHub Actions (440 passed, 6 skipped). The full suite did not run; it is left to CI.
+
+Review: risk tier high. One coordinator and two specialists reviewed, and one of them checked every
+later fix. Nothing is left open. One regression came from the tests instead: a wrong nominal checkpoint
+at its usual place could no longer be replaced with an approval. `comment-hygiene` did not run, because
+`uncomment` is not installed. The simplifier did not run on the last two fixes, one condition each.
+- 2026-12-28T17:44:58Z: verification pass

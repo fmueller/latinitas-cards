@@ -1081,6 +1081,8 @@ def test_no_export_goes_among_the_mandates(reviewed: Reviewed, monkeypatch: pyte
     refused("among the delegation mandates", "pipeline", "run", *started)
     streams = ("--profile", str(profile), "--output", "deck.json.streams/stream-1/new", "--offline")
     refused("source stream", "pipeline", "run", *streams)
+    named_like_state = ("--profile", str(profile), "--output", "deck.csv.claims.json", "--offline")
+    refused("own files", "pipeline", "run", *named_like_state)
     assert files(run.parent) == before
     # A named directory can be a project folder; only the folders in it that hold the records are closed.
     assert export(run, "shared/agents/cards.csv", "--delegation", str(named))["exported"] == 1

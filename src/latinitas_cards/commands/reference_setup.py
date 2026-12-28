@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 import typer
 
-from ..preview_export import commit_csv_artifacts, reject_state_name
+from ..preview_export import commit_csv_artifacts
 from ..reference_comparison import compare_reference_note_types
 from ..reference_templates import (
     REFERENCE_LAYOUTS,
@@ -15,7 +15,7 @@ from ..reference_templates import (
     reference_setup_data,
     reference_setup_steps,
 )
-from ..source_streams import reject_streams
+from ..state_files import reject_state
 from .claims import _plain
 
 
@@ -60,8 +60,7 @@ def reference_setup(
 
 def _reject_deck_state(out: Path) -> None:
     """Refuse a place that belongs to a deck, also if its file does not exist yet."""
-    reject_state_name(out)
-    reject_streams(out)
+    reject_state(out, below_streams=True)
     if not out.parent.is_dir():
         raise ValueError(f"The folder {out.parent} does not exist; create it first or choose another one.")
 

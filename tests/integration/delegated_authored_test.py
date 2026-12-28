@@ -806,12 +806,12 @@ def test_no_export_goes_among_mandates_that_it_does_not_use(course: Course, tmp_
     foreign_alias.symlink_to(foreign)
     for out in (course.store / "mandates", course.store, alias, foreign, foreign_alias):
         course.out = out
-        course.refuse_export("among reviews or mandates", "--delegation", str(named))
+        course.refuse_export("among the delegation mandates", "--delegation", str(named))
     # The default directory can be a link to one with another name.
     real = course.store.rename(tmp_path / "plain")
     course.store.symlink_to(real)
     course.out = real / "mandates"
-    course.refuse_export("among reviews or mandates", "--delegation", str(named))
+    course.refuse_export("among the delegation mandates", "--delegation", str(named))
     # So can a folder inside it, or one inside the review directory.
     course.out = tmp_path / "out"
     course.out.mkdir()
