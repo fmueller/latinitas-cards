@@ -18,6 +18,7 @@ from ..preview_export import (
     NOT_OVERWRITTEN,
     NotedExportError,
     PrincipalPartExportResult,
+    checkpoint_advice,
     default_nominal_output,
     prepare_principal_part_export,
     reject_checkpoint_options,
@@ -350,11 +351,8 @@ def run_principal_part_export(
     elif result.nominal is not None and result.nominal.refusal is not None:
         typer.echo("Nominal output: withheld, no file was written or changed. " + _plain(result.nominal.refusal))
     elif result.nominal is not None:
-        typer.echo(
-            "Nominal output: withheld, no file was written or changed. Recover the nominal checkpoint named "
-            f"{safe_source_value(result.nominal.checkpoint_path.name, 'checkpoint')}, or approve a fresh import "
-            "with --approve-fresh-nominal-import."
-        )
+        advice = checkpoint_advice(result, "nominal-checkpoint")
+        typer.echo("Nominal output: withheld, no file was written or changed. " + _plain(advice))
 
 
 def render_principal_part_preview(

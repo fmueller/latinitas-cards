@@ -1254,6 +1254,94 @@ def test_preview_shows_in_full_why_the_nominal_export_waits(tmp_path: Path) -> N
     assert "checkpoint_conflict" not in report.read_text()
 
 
+@pytest.mark.parametrize("problem", ["does not exist", "cannot be read", "different note family"])
+@pytest.mark.parametrize("kind", ["checkpoint", "nominal-checkpoint"])
+@pytest.mark.parametrize("package_source", [True, False])
+def test_a_checkpoint_error_names_the_file_and_ways_on_that_work(
+    package_source: bool, kind: str, problem: str, tmp_path: Path
+) -> None:
+    if package_source:
+        source = deck(tmp_path, "a.apkg", (AMARE,), profile(**GUID, nominal=NOMINAL))
+    else:
+        source, _ = write_deck(tmp_path, [("amāre, amō, amāvī, amātum", "Verb"), ("īnsula, īnsulae f.", "Substantiv")])
+    fresh = {"checkpoint": "--approve-fresh-import", "nominal-checkpoint": "--approve-fresh-nominal-import"}
+    generate(source, *(() if package_source else ("--approve-scope",)), *fresh.values())
+    expected, copy = adjacent(source, kind), tmp_path / "backup.json"
+    expected.rename(copy)
+    if problem != "does not exist":
+        (other,) = {"checkpoint", "nominal-checkpoint"} - {kind}
+        expected.write_bytes(b"{" if problem == "cannot be read" else adjacent(source, other).read_bytes())
+    before = files(tmp_path)
+    # Only the verb checkpoint stops the run; the nominal one holds back its own CSV.
+    shown = generate(source, exit_code=2 if kind == "checkpoint" else 0)
+    assert kind != "checkpoint" or files(tmp_path) == before
+    told = shown.partition(f"checkpoint {expected} ")[2]
+    assert told.startswith(problem) or f"does not fit this export: the checkpoint records a {problem}" in told
+    assert 0 < told.index("restore it from a backup") < told.index(fresh[kind]) < told.index("new scheduling")
+    if package_source:
+        # The command for a copy at another path can be pasted.
+        assert ("move the unusable file away" in told) == ("use that version" in told) == expected.exists()
+        expected.unlink(missing_ok=True)
+        command = shlex.split(told.partition("`streams ")[2].partition("`")[0])
+        cli("streams", *({"NAME": "Schule", "FILE": str(copy)}.get(part, part) for part in command), *SAID)
+        assert "withheld, no file" not in generate(source)
+    else:
+        assert str(tmp_path / "source.csv.latinitas.json") in told
+        assert "withheld, no file" not in generate(source, f"--{kind}", copy)
+
+
+def test_the_command_for_a_stream_without_a_checkpoint_names_the_identity_file(tmp_path: Path) -> None:
+    source, _ = write_deck(tmp_path, [("amāre, amō, amāvī, amātum", "Verb")])
+    manifest = ("--manifest", tmp_path / "own identity.json")
+    generate(source, "--approve-scope", "--approve-fresh-nominal-import", *manifest)
+    unnamed = confirm(source, "--new", "Schule", exit_code=1)
+    assert f"{source}.latinitas.json. If you run generate with --manifest" in unnamed
+    assert unnamed.index("restore that file") < unnamed.index("--approve-scope")
+    ignored = [part for kind in ("checkpoint", "nominal-checkpoint") for part in ("--ignore-adjacent-state", kind)]
+    confirm(source, "--new", "Schule", *manifest, *ignored)
+    shown = generate(source, *manifest, exit_code=2)
+    assert f"checkpoint {stream_directory(tmp_path) / 'checkpoint.json'} does not exist" in shown
+    command = shlex.split(shown.partition("`streams ")[2].partition("`")[0])
+    cli("streams", *({"FILE": str(source)}.get(part, part) for part in command), *SAID)
+    generate(source, *manifest)
+
+
+def test_following_the_advice_for_a_stream_without_a_checkpoint_keeps_earlier_rejections(tmp_path: Path) -> None:
+    a, saved = deck(tmp_path, "a.apkg"), tmp_path / "profile.json"
+    record(a, saved, {"dedī": "withheld"})
+    generate(a, "--approve-fresh-import")
+    b = deck(tmp_path, "b.apkg")
+    confirm(b, "--new", "Schule")
+    shown = generate(b, exit_code=2)
+    assert "do not move a file with decisions away" in shown
+    parts = shlex.split(shown.partition("`streams ")[2].partition("`")[0])
+    command = [{"FILE": str(a)}.get(part, part) for part in parts]
+    # The decisions of the earlier export need a choice of their own, which the command asks for.
+    assert "claims file next to the input needs a choice" in cli("streams", *command, *SAID, exit_code=1)
+    cli("streams", *command, "--adopt-state", "claims", *SAID)
+    generate(b)
+    assert label(b, saved, "dedī")["review_status"] == "withheld"
+
+
+def test_errors_about_the_identity_file_or_a_missing_folder_name_the_file(tmp_path: Path) -> None:
+    source, _ = write_deck(tmp_path, [("amāre, amō, amāvī, amātum", "Verb"), ("īnsula, īnsulae f.", "Substantiv")])
+    identity, gone = Path(f"{source}.latinitas.json"), tmp_path / "gone" / "state.json"
+    shown = generate(source, exit_code=2)
+    assert f"{identity} does not exist" in shown and shown.index("--manifest") < shown.rindex("add --approve-scope")
+    assert str(gone) in generate(source, "--approve-scope", "--manifest", gone, exit_code=2)
+    generate(source, "--approve-scope", "--approve-fresh-nominal-import")
+    approvals = ("--approve-fresh-import", "--approve-fresh-nominal-import")
+    before = files(tmp_path)
+    for option in ("--checkpoint", "--nominal-checkpoint"):
+        shown = generate(source, *approvals, option, gone, exit_code=2)
+        assert str(gone) in shown and f"another file with {option}" in shown
+    identity.write_text("{")
+    shown = generate(source, exit_code=2)
+    assert f"{identity} cannot be read: manifest is not valid JSON" in shown
+    assert 0 < shown.index("restore it from a backup") < shown.index("--manifest") < shown.index("--approve-scope")
+    assert files(tmp_path) == before | {identity.name: b"{"}
+
+
 def test_two_confirmations_at_once_never_put_a_file_into_two_streams(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

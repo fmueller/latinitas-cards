@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -926,8 +927,15 @@ def test_scope_bootstrap_error_names_the_cli_flag(tmp_path: Path) -> None:
     state = Path(f"{source}.latinitas.json")
     _write_source(source, [("ignored-a", "dīcō", "dīcere, dīcō, dīxī, dictum", "sagen")])
 
-    with pytest.raises(PrincipalPartExportError, match="--approve-scope"):
+    with pytest.raises(PrincipalPartExportError, match=f"{re.escape(str(state))}.*--approve-scope"):
         prepare_principal_part_export(source, _manifest_profile(), manifest_path=state, approved_allocations={0})
+    open_rows = prepare_principal_part_export(source, _manifest_profile(), manifest_path=state, approve_new_scope=True)
+    with pytest.raises(PrincipalPartExportError, match=f"{re.escape(str(state))} does not exist.*--approve-allocation"):
+        deterministic_csv_bytes(open_rows)
+    with pytest.raises(PrincipalPartExportError, match=f"unknown source.*{re.escape(str(state))}, which does not"):
+        prepare_principal_part_export(
+            source, _manifest_profile(), manifest_path=state, approve_new_scope=True, approved_removals=("L9",)
+        )
 
 
 @pytest.mark.parametrize("manifest_exists", [False, True])
@@ -1154,7 +1162,7 @@ def test_state_committed_by_another_process_after_prepare_blocks_the_export(tmp_
     state.write_text(competing.to_json(), encoding="utf-8")
     competing_bytes = state.read_bytes()
 
-    with pytest.raises(PrincipalPartExportError, match="identity state changed"):
+    with pytest.raises(PrincipalPartExportError, match=f"identity state changed.*{re.escape(str(state))}"):
         write_principal_part_csv(approved, output)
 
     assert not output.exists()
@@ -1180,7 +1188,7 @@ def test_state_removed_after_prepare_blocks_the_export(tmp_path: Path) -> None:
     refreshed = prepare_principal_part_export(source, profile, manifest_path=state)
     state.unlink()
 
-    with pytest.raises(PrincipalPartExportError, match="identity state changed"):
+    with pytest.raises(PrincipalPartExportError, match=f"identity state changed.*{re.escape(str(state))}"):
         write_principal_part_csv(refreshed, tmp_path / "regenerated.csv")
 
     assert not (tmp_path / "regenerated.csv").exists()
@@ -1218,7 +1226,9 @@ def test_early_staging_failure_preserves_legacy_csv_manifest_and_checkpoint(
         return original_mkstemp(prefix=prefix, suffix=suffix, dir=dir)
 
     monkeypatch.setattr("latinitas_cards.preview_export.tempfile.mkstemp", fail_creation)
-    with pytest.raises(PrincipalPartExportError, match="No output or committed state was changed"):
+    with pytest.raises(
+        PrincipalPartExportError, match=f"No output or committed state was changed.*{re.escape(str(state))}"
+    ):
         write_principal_part_csv(prepared, output)
     assert calls == fail_at
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
@@ -1706,7 +1716,7 @@ def test_export_rejects_non_regular_output_and_manifest_destinations(tmp_path: P
     manifest_directory.mkdir()
     invalid_manifest_result = replace(manifest_result, manifest_path=manifest_directory)
 
-    with pytest.raises(PrincipalPartExportError, match="regular file"):
+    with pytest.raises(PrincipalPartExportError, match=f"regular file.*{re.escape(str(manifest_directory))}"):
         write_principal_part_csv(invalid_manifest_result, tmp_path / "generated.csv")
     assert manifest_directory.is_dir()
 

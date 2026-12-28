@@ -8,6 +8,7 @@ parse-failed objects keep their last safe evidence.
 """
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -493,7 +494,7 @@ def test_package_profile_stored_at_the_checkpoint_sidecar_path_is_rejected_not_o
     _package_profile().save(profile_path)
     profile_before = profile_path.read_bytes()
 
-    with pytest.raises(PrincipalPartExportError, match="paths must be distinct"):
+    with pytest.raises(PrincipalPartExportError, match=f"must be distinct, but {re.escape(str(profile_path))}"):
         prepare_principal_part_export(source, _package_profile(), profile_path=profile_path)
 
     assert profile_path.read_bytes() == profile_before
@@ -571,7 +572,7 @@ def test_checkpoint_committed_by_another_process_after_prepare_blocks_the_export
     )
     checkpoint_file.write_text(tampered.to_json(), encoding="utf-8")
 
-    with pytest.raises(PrincipalPartExportError, match="checkpoint changed since preparation"):
+    with pytest.raises(PrincipalPartExportError, match=f"checkpoint changed.*{re.escape(str(checkpoint_file))}"):
         write_principal_part_csv(prepared, tmp_path / "blocked.csv")
 
     assert PriorExportCheckpoint.load(checkpoint_file) == tampered
@@ -584,7 +585,7 @@ def test_checkpoint_removed_after_prepare_blocks_the_export(tmp_path: Path) -> N
     prepared = _export(source, profile)
     _checkpoint_path(source).unlink()
 
-    with pytest.raises(PrincipalPartExportError, match="disappeared since preparation"):
+    with pytest.raises(PrincipalPartExportError, match=f"{re.escape(str(_checkpoint_path(source)))} disappeared"):
         write_principal_part_csv(prepared, tmp_path / "blocked.csv")
 
     assert not _checkpoint_path(source).exists()
@@ -601,7 +602,7 @@ def test_fresh_import_rejects_a_valid_checkpoint_committed_after_prepare(tmp_pat
     fresh = _export(source, profile, approve_fresh_import=True)
     checkpoint_file.write_bytes(valid_evidence)
 
-    with pytest.raises(PrincipalPartExportError, match="checkpoint changed since preparation"):
+    with pytest.raises(PrincipalPartExportError, match=f"checkpoint changed.*{re.escape(str(checkpoint_file))}"):
         write_principal_part_csv(fresh, tmp_path / "blocked.csv")
 
     assert checkpoint_file.read_bytes() == valid_evidence
@@ -616,7 +617,7 @@ def test_incompatible_checkpoint_committed_after_prepare_blocks_the_export(tmp_p
     checkpoint_file = _checkpoint_path(source)
     checkpoint_file.write_text(foreign.to_json(), encoding="utf-8")
 
-    with pytest.raises(PrincipalPartExportError, match="checkpoint changed since preparation"):
+    with pytest.raises(PrincipalPartExportError, match=f"checkpoint changed.*{re.escape(str(checkpoint_file))}"):
         write_principal_part_csv(prepared, tmp_path / "blocked.csv")
 
     assert PriorExportCheckpoint.load(checkpoint_file) == foreign

@@ -45,6 +45,7 @@ from .generation import LearningObjectGenerationResult, generate_learning_object
 from .legacy_transition import plan_legacy_transition
 from .manifest import (
     CsvIdentityManifest,
+    ManifestError,
     ManifestReviewItem,
     allocate_source_scope,
     reconcile_csv_manifest,
@@ -70,6 +71,7 @@ from .source_streams import (
     own_streams,
     reject_streams,
     stream_files,
+    streams_command,
     way_back,
 )
 from .sources import CanonicalSourceRecord, read_source_records
@@ -95,6 +97,8 @@ class NominalExportState:
     loaded_checkpoint: PriorExportCheckpoint | None = None
     withheld_note_ids: frozenset[str] = frozenset()
     card_eligibility_reviews: tuple[CardEligibilityReview, ...] = ()
+    # What is wrong with the file at ``checkpoint_path`` while the CSV waits for it.
+    checkpoint_problem: str = ""
     approved_prior_checkpoint: PriorExportCheckpoint | None = None
     # Whether this run must not write the nominal CSV.
     withheld: bool = False
@@ -127,6 +131,8 @@ class PrincipalPartExportResult:
     withheld_note_ids: frozenset[str] = frozenset()
     card_eligibility_reviews: tuple[CardEligibilityReview, ...] = ()
     checkpoint_pending: bool = False
+    # What is wrong with the file at ``checkpoint_path`` while the export waits for it.
+    checkpoint_problem: str = ""
     fresh_import_approved: bool = False
     approved_prior_checkpoint: PriorExportCheckpoint | None = None
     # Absent without nominal cards, and while the source scope is not confirmed.
@@ -339,14 +345,19 @@ def _with_stream_notes(result: PrincipalPartExportResult, state: _StateFiles) ->
     return replace(result, stream_notes=tuple(notes))
 
 
+def _manifest_option(result: PrincipalPartExportResult) -> tuple[str, ...]:
+    """The option that a command for this source needs if its identity file is not at the default place."""
+    identity = result.manifest_path
+    uses_default = identity is None or identity == Path(f"{result.source_path}.latinitas.json")
+    return () if uses_default else ("--manifest", str(identity))
+
+
 def _other_checkpoint_notes(result: PrincipalPartExportResult, stream: Stream, state: _StateFiles) -> list[str]:
     """Warn if an accepted option names a file other than the stream's own, which then misses this export."""
     options: dict[CheckpointKind, Path | None] = {"checkpoint": state.checkpoint}
     if result.nominal is not None and result.nominal.refusal is None:
         options["nominal-checkpoint"] = state.nominal_checkpoint
-    identity = result.manifest_path
-    uses_default = identity is None or identity == Path(f"{result.source_path}.latinitas.json")
-    manifest = () if uses_default else ("--manifest", str(identity))
+    manifest = _manifest_option(result)
     notes = []
     for kind, option in options.items():
         own = stream.file(kind)
@@ -600,8 +611,10 @@ def _prepare_scoped_csv(
     if saved_state is None or not saved_state.is_scoped:
         if not approve_new_scope:
             if approved_reuse or approved_allocations or approved_removals:
-                raise PrincipalPartExportError(
-                    "Row approvals require a committed source scope; approve the scope first with --approve-scope."
+                raise NotedExportError(
+                    f"Row approvals require a committed source scope, and the identity file {state_file} has none. "
+                    "Restore that file if you exported this CSV before; otherwise approve the scope first with "
+                    "--approve-scope."
                 )
             return _scope_pending_result(
                 source,
@@ -613,7 +626,7 @@ def _prepare_scoped_csv(
             )
         scope = allocate_source_scope()
         if saved_state is None:
-            base_state = CsvIdentityManifest.scoped(_record_columns(records), scope)
+            base_state = CsvIdentityManifest.scoped(_record_columns(records, source, state_file), scope)
         else:
             base_state = saved_state.with_scope(scope)
     else:
@@ -621,14 +634,21 @@ def _prepare_scoped_csv(
         base_state = saved_state
 
     if reconcile_rows:
-        reconciliation = reconcile_csv_manifest(
-            records,
-            base_state,
-            source_scope=scope,
-            approved_reuse=approved_reuse,
-            approved_allocations=approved_allocations,
-            approved_removals=approved_removals,
-        )
+        try:
+            reconciliation = reconcile_csv_manifest(
+                records,
+                base_state,
+                source_scope=scope,
+                approved_reuse=approved_reuse,
+                approved_allocations=approved_allocations,
+                approved_removals=approved_removals,
+            )
+        except ManifestError as error:
+            missing = ", which does not exist yet" if saved_state is None else ""
+            raise NotedExportError(
+                f"{error}. Check your approvals against the rows of {source}, which count from 0, and the identity "
+                f"file {state_file}{missing}."
+            ) from error
         assignments = reconciliation.identities_by_row
         assigned_rows = tuple(sorted(assignments))
         assigned_records = tuple(records[index] for index in assigned_rows)
@@ -748,8 +768,9 @@ def _apply_prior_export_evidence(
     prior: PriorExportCheckpoint | None = None
     if refusal is not None:
         pending_reason: str | None = str(refusal)
+        problem = f"cannot be used: {refusal}"
     else:
-        prior, pending_reason = _load_checkpoint(
+        prior, pending_reason, problem = _load_checkpoint(
             verb_file, VERB_CHECKPOINT, scope_binding, missing_reason=missing_checkpoint_reason
         )
     if pending_reason is not None:
@@ -762,6 +783,7 @@ def _apply_prior_export_evidence(
                 checkpoint_path=verb_file,
                 checkpoint_scope_binding=scope_binding,
                 checkpoint_pending=True,
+                checkpoint_problem=problem,
                 card_eligibility_reviews=(review,),
             )
         return replace(
@@ -787,19 +809,24 @@ def _apply_prior_export_evidence(
 
 def _load_checkpoint(
     path: Path, layout: CheckpointLayout, scope_binding: str, *, missing_reason: str | None
-) -> tuple[PriorExportCheckpoint | None, str | None]:
-    """Load a checkpoint and say why it, or its absence, cannot authorize this run, if so."""
+) -> tuple[PriorExportCheckpoint | None, str | None, str]:
+    """Load a checkpoint and say why it, or its absence, cannot authorize this run, if so.
+
+    The second value is for the review list, the third says after the name of the file what is wrong with it.
+    """
 
     if not path.exists():
-        return None, missing_reason
+        return None, missing_reason, "does not exist"
     try:
         prior = PriorExportCheckpoint.load(path)
-    except (OSError, CheckpointError):
-        return None, "The prior-export checkpoint cannot be read and its evidence must not be assumed empty."
+    except (OSError, CheckpointError) as error:
+        reason = "The prior-export checkpoint cannot be read and its evidence must not be assumed empty."
+        return None, reason, f"cannot be read: {error}"
     incompatibility = prior.incompatibility(source_scope=scope_binding, layout=layout)
     if incompatibility is None:
-        return prior, None
-    return prior, f"The prior-export checkpoint is incompatible: {incompatibility}."
+        return prior, None, ""
+    reason = f"The prior-export checkpoint is incompatible: {incompatibility}."
+    return prior, reason, f"does not fit this export: {incompatibility}"
 
 
 def _checkpoint_confirmation(message: str) -> CardEligibilityReview:
@@ -826,7 +853,7 @@ def _nominal_export_state(
         return NominalExportState(
             path, scope_binding, card_eligibility_reviews=(review,), withheld=True, refusal=str(refusal)
         )
-    prior, pending_reason = _load_checkpoint(
+    prior, pending_reason, problem = _load_checkpoint(
         path,
         NOMINAL_CHECKPOINT,
         scope_binding,
@@ -840,7 +867,48 @@ def _nominal_export_state(
     review = _checkpoint_confirmation(
         "Nominal CSV withheld. Recover its checkpoint or use --approve-fresh-nominal-import. " + pending_reason
     )
-    return NominalExportState(path, scope_binding, card_eligibility_reviews=(review,), withheld=True)
+    return NominalExportState(
+        path, scope_binding, card_eligibility_reviews=(review,), checkpoint_problem=problem, withheld=True
+    )
+
+
+def checkpoint_advice(result: PrincipalPartExportResult, kind: CheckpointKind) -> str:
+    """Name the checkpoint that an export waits for, what is wrong with it, and the ways on, the safe one first."""
+    if kind == "checkpoint":
+        path, problem, approval = result.checkpoint_path, result.checkpoint_problem, "--approve-fresh-import"
+    else:
+        assert result.nominal is not None
+        path, problem = result.nominal.checkpoint_path, result.nominal.checkpoint_problem
+        approval = "--approve-fresh-nominal-import"
+    exists = path is not None and path.exists()
+    restore = "If an earlier export wrote this file, restore it from a backup"
+    if result.stream is not None:
+        command = result.stream.confirm_command("FILE", *_manifest_option(result), "--replace-state", kind)
+        restore += (
+            f". To copy a checkpoint that lies next to an earlier export FILE into the stream, run {command}. "
+            "If that command stops at another state file, follow its message, and restore a damaged file from a "
+            "backup; do not move a file with decisions away."
+        )
+    elif result.source_path.suffix.lower() == ".csv":
+        restore += (
+            f", together with the identity file {result.manifest_path} if that was lost or replaced too. You can also "
+            f"name a copy with --{kind}."
+        )
+    else:
+        new = ("confirm", "--input", result.source_path, "--profile", result.profile_path or "PROFILE", "--new", "NAME")
+        command = streams_command(*new, f"--{kind}", "FILE", "--adopt-state")
+        # The stream would refuse an unusable file that still lies next to the input.
+        move = "move the unusable file away and " if exists else ""
+        restore += f". To continue with a copy at another path FILE, {move}start a source stream with it: {command}. "
+        restore += "If a damaged checkpoint of the other kind stops that command, restore it or move it away first."
+    # An older or newer file is not damaged, and a copy of it would not fit either.
+    version = " If another version of this tool wrote it, keep it and use that version." if exists else ""
+    return (
+        f"The {'verb' if kind == 'checkpoint' else 'nominal'} checkpoint {path} {problem}.{version} {restore} If "
+        f"no earlier export wrote it, or you want to start again without it, add {approval}. That "
+        "approves a fresh import with new scheduling, not a scheduling migration, and "
+        "replaces retained card-evidence state in that file."
+    )
 
 
 def _scope_pending_result(
@@ -870,6 +938,7 @@ def _scope_pending_result(
         generation=LearningObjectGenerationResult(notes=(), skips=()),
         profile_path=profile_file,
         manifest_path=state_file,
+        loaded_manifest=legacy_state,
         manifest_reviews=(
             ManifestReviewItem(
                 kind="scope_confirmation",
@@ -892,12 +961,20 @@ def _load_identity_state(path: Path) -> CsvIdentityManifest | None:
     try:
         return CsvIdentityManifest.load(path)
     except (OSError, ValueError) as error:
-        raise PrincipalPartExportError(f"Could not read identity state '{path.name}'.") from error
+        raise NotedExportError(
+            f"The identity file {path} cannot be read: {error}. If a newer version of this tool wrote it, use that "
+            "version. Otherwise restore it from a backup; `generate` also accepts a good copy with --manifest. If "
+            "you move the damaged file away and approve a new scope with --approve-scope instead, "
+            "every card gets a new ID and new scheduling, and earlier decisions no longer count."
+        ) from error
 
 
-def _record_columns(records: tuple[CanonicalSourceRecord, ...]) -> tuple[str, ...]:
+def _record_columns(records: tuple[CanonicalSourceRecord, ...], source: Path, state_file: Path) -> tuple[str, ...]:
     if not records:
-        raise PrincipalPartExportError("Cannot bootstrap a source scope for an empty CSV source.")
+        raise NotedExportError(
+            f"Cannot start a source scope in {state_file} for an empty CSV source: {source} has no rows. "
+            "Check that file."
+        )
     return tuple(records[0].fields)
 
 
@@ -905,18 +982,29 @@ def deterministic_csv_bytes(result: PrincipalPartExportResult) -> bytes:
     """Serialize a complete typed result as deterministic UTF-8 Anki text import."""
 
     if result.scope_pending:
-        raise PrincipalPartExportError("Cannot export before an explicitly approved source scope is committed.")
+        problem = "does not exist" if result.loaded_manifest is None else "comes from an old version and has none"
+        raise NotedExportError(
+            f"This CSV has no confirmed source scope: the identity file {result.manifest_path} {problem}. If you "
+            "exported this CSV with a scope before, restore that file from a backup or name a copy with --manifest. "
+            "For a first export, add --approve-scope. It gives the cards new IDs, so it continues no earlier export."
+        )
+    if result.manifest_reviews and result.loaded_manifest is None:
+        raise NotedExportError(
+            f"The identity file {result.manifest_path} does not exist, so every row of this CSV needs your approval. "
+            "If you exported this CSV before, restore that file from a backup or name a copy with --manifest. "
+            "For a first export, use --approve-scope together with --approve-allocation ROW for each row; "
+            "rows count from 0."
+        )
     if result.manifest_reviews:
-        raise PrincipalPartExportError(
-            "Cannot export before explicit identity review resolves all manifest review items."
+        keep = "" if result.loaded_manifest is None or result.loaded_manifest.is_scoped else " and keep --approve-scope"
+        raise NotedExportError(
+            f"The rows of this CSV do not all match the identity file {result.manifest_path}. The preview part of the "
+            "output lists the open reviews. If that is the wrong file, restore the right one or name it with "
+            "--manifest. Otherwise settle each review with --approve-reuse, --approve-allocation or "
+            f"--approve-removal{keep}."
         )
     if result.checkpoint_pending and not result.fresh_import_approved:
-        error = NotedExportError if result.stream_notes else PrincipalPartExportError
-        raise error(
-            "Checkpoint unusable. Recover/review or --approve-fresh-import: fresh import, "
-            "new scheduling, not a scheduling migration; replaces retained card-evidence state."
-            + "".join(f" {note}" for note in result.stream_notes)
-        )
+        raise NotedExportError(" ".join((checkpoint_advice(result, "checkpoint"), *result.stream_notes)))
 
     notes = result.exportable_notes
     note_ids = [note.latinitas_id for note in notes]
@@ -937,7 +1025,8 @@ def nominal_csv_bytes(result: PrincipalPartExportResult) -> bytes:
     if result.profile.nominal is None:
         raise PrincipalPartExportError("The profile has no nominal cards to export.")
     if result.nominal is None or result.nominal.withheld:
-        raise PrincipalPartExportError("The nominal CSV is withheld until its checkpoint is confirmed.")
+        path = None if result.nominal is None else result.nominal.checkpoint_path
+        raise NotedExportError(f"The nominal CSV is withheld until its checkpoint {path} is confirmed.")
     return serialize_anki_csv(
         result.profile.nominal.generated_note_type,
         result.profile.target_deck,
@@ -1040,7 +1129,7 @@ def write_principal_part_csv(
     _reject_stream_path("The output path", destination)
     protected_paths = (*protected_files(result), profile_override)
     if any(path is not None and _would_replace(destination, path) for path in protected_paths):
-        raise PrincipalPartExportError(f"{NOT_OVERWRITTEN}: {destination}")
+        raise NotedExportError(f"{NOT_OVERWRITTEN}: {destination}")
     with refusals_noted(f"{NOT_OVERWRITTEN}: "):
         reject_state(destination)
     _validate_regular_file_destination("output", destination)
@@ -1052,7 +1141,7 @@ def write_principal_part_csv(
         if len(folded) == 1 or any(
             path is not None and _would_replace(nominal_destination, path) for path in (*protected_paths, destination)
         ):
-            raise PrincipalPartExportError(
+            raise NotedExportError(
                 "The nominal output path must not overwrite the input, profile, state, or verb output: "
                 f"{nominal_destination}"
             )
@@ -1073,14 +1162,17 @@ def write_principal_part_csv(
         _reject_other_checkpoint(result.source_path, candidate_checkpoint_path, "checkpoint")
     if not destination.parent.is_dir():
         raise PrincipalPartExportError("The output directory does not exist; no output was written.")
-    if (
-        result.candidate_manifest is not None
-        and result.manifest_path is not None
-        and not result.manifest_path.parent.is_dir()
-    ):
-        raise PrincipalPartExportError("The manifest directory does not exist; no output was written.")
-    if candidate_checkpoint_path is not None and not candidate_checkpoint_path.parent.is_dir():
-        raise PrincipalPartExportError("The checkpoint directory does not exist; no output was written.")
+    state_paths = {
+        "manifest": result.manifest_path if result.candidate_manifest is not None else None,
+        "checkpoint": candidate_checkpoint_path,
+        "nominal-checkpoint": None if nominal is None or nominal.withheld else nominal.checkpoint_path,
+    }
+    for option, path in state_paths.items():
+        if path is not None and not path.parent.is_dir():
+            raise NotedExportError(
+                f"The folder of {path} does not exist; no output was written. Create it, or name another file with "
+                f"--{option}."
+            )
 
     payload = deterministic_csv_bytes(result)
     candidate_checkpoint = _candidate_checkpoint(result, payload)
@@ -1189,10 +1281,11 @@ def commit_csv_artifacts(payloads: tuple[tuple[Path, bytes], ...], *, create_onl
         affected_destinations = tuple(
             str(artifact.destination) for artifact in artifacts if not restored[artifact.destination]
         )
-        message = _recovery_failure_message(affected_destinations, retained_backups)
+        destinations = tuple(str(artifact.destination) for artifact in artifacts)
+        message = _recovery_failure_message(affected_destinations, retained_backups, destinations)
         restoration_incomplete = not all(restored.values())
         if isinstance(error, OSError):
-            raise PrincipalPartExportError(message) from error
+            raise NotedExportError(message) from error
         if isinstance(error, KeyboardInterrupt) and restoration_incomplete:
             raise KeyboardInterrupt(message) from error
         if restoration_incomplete:
@@ -1225,23 +1318,23 @@ def _reject_changed_identity_state(
                 CsvIdentityManifest.load(manifest_destination)
             except (OSError, ValueError):
                 return
-            raise PrincipalPartExportError(
-                "The identity state changed since preparation: another export committed this source. "
-                "Re-run the preview and export again before writing."
+            raise NotedExportError(
+                "The identity state changed since preparation: another export committed this source in "
+                f"{manifest_destination}. Re-run the preview and export again before writing."
             )
         try:
             current = CsvIdentityManifest.load(manifest_destination)
         except (OSError, ValueError):
             return
         if current != result.loaded_manifest:
-            raise PrincipalPartExportError(
-                "The identity state changed since preparation: another export committed this source. "
-                "Re-run the preview and export again before writing."
+            raise NotedExportError(
+                "The identity state changed since preparation: another export committed this source in "
+                f"{manifest_destination}. Re-run the preview and export again before writing."
             )
     elif result.loaded_manifest is not None:
-        raise PrincipalPartExportError(
-            "The identity state changed since preparation: the persisted source scope disappeared. "
-            "Recover the identity state or explicitly approve a fresh start before writing."
+        raise NotedExportError(
+            f"The identity state changed since preparation: {manifest_destination} disappeared. "
+            "Recover that file or explicitly approve a fresh start with --approve-scope before writing."
         )
 
 
@@ -1271,9 +1364,9 @@ def _reject_changed_checkpoint_state(
             except (OSError, CheckpointError):
                 return
             if appeared != result.approved_prior_checkpoint:
-                raise PrincipalPartExportError(
-                    "The prior-export checkpoint changed since preparation: another export committed this "
-                    "source. Re-run the preview and export again before writing."
+                raise NotedExportError(
+                    "The prior-export checkpoint changed since preparation: another export committed this source in "
+                    f"{checkpoint_destination}. Re-run the preview and export again before writing."
                 )
             return
         try:
@@ -1281,14 +1374,14 @@ def _reject_changed_checkpoint_state(
         except (OSError, CheckpointError):
             return
         if current != result.loaded_checkpoint:
-            raise PrincipalPartExportError(
-                "The prior-export checkpoint changed since preparation: another export committed this "
-                "source. Re-run the preview and export again before writing."
+            raise NotedExportError(
+                "The prior-export checkpoint changed since preparation: another export committed this source in "
+                f"{checkpoint_destination}. Re-run the preview and export again before writing."
             )
     elif result.loaded_checkpoint is not None:
-        raise PrincipalPartExportError(
-            "The prior-export checkpoint disappeared since preparation. Recover the retained export "
-            "evidence or explicitly approve a fresh import before writing."
+        raise NotedExportError(
+            f"The prior-export checkpoint {checkpoint_destination} disappeared since preparation. Recover that file "
+            "or explicitly approve a fresh import before writing."
         )
 
 
@@ -1307,7 +1400,10 @@ def _reject_input_aliases(
     for index, first in enumerate(existing):
         for second in existing[index + 1 :]:
             if _same_path(first, second):
-                raise PrincipalPartExportError("The input, profile, and state paths must be distinct.")
+                raise NotedExportError(
+                    f"The input, profile, and state paths must be distinct, but {first} and {second} are one file. "
+                    "Name another file for one of them."
+                )
 
 
 def _same_path(first: Path, second: Path) -> bool:
@@ -1372,7 +1468,10 @@ def _validate_import_metadata(name: str, value: str) -> None:
 
 def _validate_regular_file_destination(label: str, destination: Path) -> None:
     if destination.exists() and not destination.is_file():
-        raise PrincipalPartExportError(f"The {label} output path must be a regular file or not exist.")
+        raise NotedExportError(
+            f"The {label} output path must be a regular file or not exist: {destination}. Move that away, or "
+            "name another file."
+        )
 
 
 def _note_values(note: GeneratedNote) -> tuple[str, ...]:
@@ -1440,7 +1539,9 @@ def _prepare_backup_slot(destination: Path) -> Path | None:
     return Path(temporary_name)
 
 
-def _recovery_failure_message(affected_destinations: tuple[str, ...], retained_backups: tuple[str, ...]) -> str:
+def _recovery_failure_message(
+    affected_destinations: tuple[str, ...], retained_backups: tuple[str, ...], destinations: tuple[str, ...]
+) -> str:
     recovery_details = []
     if affected_destinations:
         recovery_details.append("Recovery is required")
@@ -1458,7 +1559,9 @@ def _recovery_failure_message(affected_destinations: tuple[str, ...], retained_b
         )
     return (
         "No output or committed state was changed because the output, identity state, and card-evidence "
-        "checkpoint could not be committed safely."
+        "checkpoint could not be committed safely. Check that these files can be written: "
+        + ", ".join(destinations)
+        + "."
     )
 
 
@@ -1487,6 +1590,7 @@ __all__ = [
     "NominalExportState",
     "PrincipalPartExportError",
     "PrincipalPartExportResult",
+    "checkpoint_advice",
     "default_nominal_output",
     "committed_scope",
     "deterministic_csv_bytes",

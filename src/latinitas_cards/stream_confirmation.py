@@ -226,7 +226,10 @@ def make_plan(request: Request) -> Plan:
     if key is None:
         raise StreamError(
             "source_scope_unconfirmed",
-            f"{request.source} has no confirmed source scope; run generate with --approve-scope first",
+            f"{request.source} has no confirmed source scope in the identity file "
+            f"{request.manifest_path or f'{request.source}.latinitas.json'}. If you run generate with --manifest, add "
+            "the same option here. If you exported this CSV before, restore that file. Only for a first export, run "
+            "generate with --approve-scope first",
         )
     config = identity_config_sha256(profile)
     target = _target(request, own, key, config)

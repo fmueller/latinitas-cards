@@ -194,3 +194,26 @@ lock. No required finding is open.
 - 2026-12-26T14:51:04Z: verification pass
 - 2026-12-26T18:27:16Z: verification pass
 - 2026-12-26T19:32:16Z: verification pass
+
+### Third follow-up: errors name the file
+
+T-296 found that `generate` named no file when the verb checkpoint was missing or unusable, against FR-5 and
+section 11 of the contract.
+
+- The error names the expected file and says what is wrong with it. Restoring or naming the file comes before the
+  approval, which is explained. For a package or a stream it gives the `streams` command that takes over a copy.
+- The withheld nominal CSV and the errors about the source scope, the identity file, row approvals and missing
+  folders follow the same rule and are no longer cut off after 160 characters.
+- Exit codes, written files and stored formats are unchanged.
+
+Checks of both commits together, on their final `src/` and `tests/`: `ruff check`, `ruff format --check`, `mypy`, and
+97 of 151 test files: all that call a changed command or import a changed module, the golden replays and the
+three scans of the source tree (3891 passed, 8 skipped). The four changed test files also passed with the
+terminal settings of GitHub Actions on Python 3.13 and 3.14 (361 tests each). The full suite is left to CI.
+
+One independent reviewer checked both commits at tier medium in three rounds. Its one blocking finding came from a
+fix of the first round: advice for a stream could have led to moving recorded rejections away. The last change,
+two sentences that the reviewer proposed, was not reviewed again. The simplifier and `comment-hygiene` did not run.
+
+Left open: `claims` commands still answer a CSV without a scope with "run generate with --approve-scope first".
+If the identity file was only lost, that starts a new scope. "The stream changed meanwhile" names no file.
