@@ -314,6 +314,10 @@ def test_cli_preview_export_requires_fresh_setup_and_never_exports_withheld(tmp_
     decision = data.cases[0].proposals[0].decision
     assert decision is not None and decision.reviewer == "fixture reviewer"
     source.write_text(data.model_dump_json(), encoding="utf-8")
+    stream = tmp_path / "p.json.streams" / "stream-1"
+    stream.mkdir(parents=True)
+    args = ["form-parsing", "export", str(source), str(stream / "new.csv"), "--approve-fresh-import"]
+    assert runner.invoke(app, args).exit_code == 2 and not list(stream.iterdir())
     exported = runner.invoke(app, ["form-parsing", "export", str(source), str(output), "--approve-fresh-import"])
     assert exported.exit_code == 0, exported.output
     assert "Latinitas Contextual Form Parsing v1" in output.read_text()

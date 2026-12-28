@@ -1053,6 +1053,39 @@ def test_a_named_delegation_directory_is_used_by_every_command(reviewed: Reviewe
     assert (listed["undetermined"], listed["delegation"]["directory"]) == ([], str(store))
 
 
+def test_no_export_goes_among_the_mandates(reviewed: Reviewed, monkeypatch: pytest.MonkeyPatch) -> None:
+    profile, run, _, fresh = reviewed
+    named = run.parent / "shared" / "agents"
+    mandate = create(named)
+    submit(run, mandate, fresh(), extra=("--delegation", str(named)))
+    create(beside(profile))
+    alias, folder_alias = run.parent / "alias", run.parent / "folder-alias"
+    alias.symlink_to(named / "mandates")
+    folder_alias.symlink_to(beside(profile).parent)
+    monkeypatch.chdir(run.parent)
+    before = files(run.parent)
+    for folder in (
+        named / "mandates",
+        alias,
+        folder_alias / "delegation" / "mandates",
+        beside(profile),
+        Path(os.path.relpath(beside(profile) / "mandates", run.parent)),
+    ):
+        output = folder / "cards.json"
+        shown = refused(
+            "among the delegation mandates",
+            *("pipeline", "export", "--run", str(run), "--output", str(output), "--delegation", str(named)),
+        )
+        assert "cards.json" in shown
+    started = ("--profile", str(profile), "--output", str(beside(profile) / "mandates" / "new"), "--offline")
+    refused("among the delegation mandates", "pipeline", "run", *started)
+    streams = ("--profile", str(profile), "--output", "deck.json.streams/stream-1/new", "--offline")
+    refused("source stream", "pipeline", "run", *streams)
+    assert files(run.parent) == before
+    # A named directory can be a project folder; only the folders in it that hold the records are closed.
+    assert export(run, "shared/agents/cards.csv", "--delegation", str(named))["exported"] == 1
+
+
 def test_a_csv_mandate_needs_the_identity_file_beside_the_source(tmp_path: Path) -> None:
     profile, objectives, run = fixture(tmp_path)
     raw = json.loads(objectives.read_bytes())

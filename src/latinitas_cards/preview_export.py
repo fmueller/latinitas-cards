@@ -55,6 +55,7 @@ from .profile import DeckProfile
 from .profile_setup import encode_unsafe_controls
 from .source_streams import (
     CheckpointKind,
+    OutputRefused,
     Stream,
     StreamError,
     adjacent_file,
@@ -67,6 +68,7 @@ from .source_streams import (
     may_hold_streams,
     orphaned_directories,
     own_streams,
+    reject_streams,
     stream_files,
     way_back,
 )
@@ -475,32 +477,67 @@ def _prepare_result(
     )
 
 
-def protected_files(result: PrincipalPartExportResult) -> tuple[Path, ...]:
-    """The source, the profile and every state file, which a report or export file must never replace.
+def decision_files(path: Path, owner: str) -> dict[Path, str]:
+    """The files with the recorded decisions about a path and their locks, each with what it is.
 
-    State files count at their default names, in every source stream next to the profile and where an option
-    puts them. Every path that a symlinked source leads through counts, because each can have state files
-    beside it. The copies that ``claims archive-stale`` keeps of a decision file count too. A path inside a
-    stream directory of any profile is refused in addition, see ``reject_protected``.
+    Every path that a link leads through counts, because each can have decisions beside it.
     """
-    paths = link_chain(result.source_path)
-    ends = ("", ".latinitas.json", CHECKPOINT_SUFFIX, NOMINAL_CHECKPOINT_SUFFIX)
-    files = [Path(f"{path}{end}") for path in paths for end in ends]
-    decisions = [sidecar_path(path) for path in paths]
+    files: dict[Path, str] = {}
+    for decisions in map(sidecar_path, link_chain(path)):
+        files[decisions] = f"the file with the recorded decisions of {owner}"
+        files[Path(f"{decisions}.lock")] = "the lock of the recorded decisions"
+    return files
+
+
+def deck_files(source: Path, profile_path: Path | None) -> dict[Path, str]:
+    """The source, the profile and every state file at its default place, each with what it is.
+
+    State files count at their default names and in every source stream next to the profile. Every path that a
+    symlinked source leads through counts, because each can have state files beside it. The copies that
+    ``claims archive-stale`` keeps of a decision file count too.
+    """
+    files = decision_files(source, "the deck")
+    for path in link_chain(source):
+        files |= {
+            path: "the source of the deck",
+            Path(f"{path}.latinitas.json"): "the identity file of the deck",
+            Path(f"{path}{CHECKPOINT_SUFFIX}"): "the verb checkpoint of the deck",
+            Path(f"{path}{NOMINAL_CHECKPOINT_SUFFIX}"): "the nominal checkpoint of the deck",
+        }
+        decisions = sidecar_path(path)
+        copies = decisions.parent.glob(f"{glob.escape(decisions.name)}.{'[0-9a-f]' * 64}.json")
+        files |= dict.fromkeys(copies, "an archived copy of the recorded decisions")
+    if profile_path is not None:
+        files |= dict.fromkeys(stream_files(profile_path), "a file of a source stream")
+        files[profile_path] = "the profile of the deck"
+    return files
+
+
+def protected_files(result: PrincipalPartExportResult) -> dict[Path, str]:
+    """What a report or export file must never replace: the files of the deck, also where an option puts them.
+
+    A path inside a stream directory of any profile is refused in addition, see ``reject_protected``.
+    """
     nominal = None if result.nominal is None else result.nominal.checkpoint_path
-    named = (result.profile_path, result.manifest_path, result.checkpoint_path, nominal)
-    streams = () if result.profile_path is None else stream_files(result.profile_path)
-    locks = (Path(f"{path}.lock") for path in decisions)
-    digest = "[0-9a-f]" * 64
-    copies = (copy for path in decisions for copy in path.parent.glob(f"{glob.escape(path.name)}.{digest}.json"))
-    return (*files, *decisions, *locks, *copies, *streams, *(path for path in named if path is not None))
+    named = {
+        result.manifest_path: "the identity file of the deck",
+        result.checkpoint_path: "the verb checkpoint of the deck",
+        nominal: "the nominal checkpoint of the deck",
+    }
+    return deck_files(result.source_path, result.profile_path) | {p: what for p, what in named.items() if p is not None}
 
 
-def reject_protected(output: Path, result: PrincipalPartExportResult) -> None:
-    """Refuse a report path that is protected or leads to a stream, also for a file that does not exist."""
-    if leads_to_streams(output):
-        raise ContractError(Code.ALIAS, "Output lies in a source stream; name a file outside of it", path=str(output))
-    reject_aliases(output, protected_files(result))
+def reject_protected(output: Path, protected: Mapping[Path, str]) -> None:
+    """Refuse an output that is protected or leads to a stream, also for a file that does not exist."""
+    reject_streams(output)
+    for path, what in protected.items():
+        try:
+            reject_aliases(output, (path,))
+        except ContractError as error:
+            if error.diagnostic.code is not Code.ALIAS:
+                raise
+            verb = "leads to" if output.is_dir() else "is"
+            raise OutputRefused(output, f"{verb} a protected file, {what}; name another file") from error
 
 
 @dataclass(frozen=True, slots=True)
@@ -1378,6 +1415,8 @@ __all__ = [
     "deterministic_csv_bytes",
     "nominal_csv_bytes",
     "prepare_principal_part_export",
+    "decision_files",
+    "deck_files",
     "protected_files",
     "reject_protected",
     "stream_of",

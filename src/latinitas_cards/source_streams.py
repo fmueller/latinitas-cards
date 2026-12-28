@@ -36,6 +36,7 @@ from .checkpoint import (
     PriorExportCheckpoint,
 )
 from .claim_sidecar import decisions_lock, load_sidecar, sidecar_path
+from .cli_contract import Code, ContractError
 from .profile import DeckProfile
 
 type CheckpointKind = Literal["checkpoint", "nominal-checkpoint"]
@@ -48,7 +49,7 @@ STREAM_FILE, PENDING_FILE, BACKUP_DIRECTORY = "stream.json", "pending.json", "ba
 STREAMS_LOCK = ".lock"
 _SUFFIX = ".streams"
 ID_PREFIX = "stream-"
-_GENERATED_ID = re.compile(rf"{ID_PREFIX}[0-9a-f]{{32}}")
+_GENERATED_ID = re.compile(rf"{ID_PREFIX}[0-9a-f]{{32}}", re.IGNORECASE)
 _STAGED = ".staged"
 _MAX_LINKS = 40  # Linux follows no more either, so a loop ends here.
 _Text = Annotated[str, Field(min_length=1)]
@@ -63,6 +64,13 @@ class StreamError(ValueError):
         self.code = code
         self.message = message
         self.path = path
+
+
+class OutputRefused(ContractError, ValueError):
+    """An output among files that this tool keeps. Some commands report one base class, some the other."""
+
+    def __init__(self, output: Path, reason: str) -> None:
+        super().__init__(Code.ALIAS, f"The output {reason}: {output}", path=str(output))
 
 
 class _Record(BaseModel):
@@ -121,7 +129,8 @@ class Pending(_Record):
 def link_chain(path: Path) -> tuple[Path, ...]:
     """The path and every path that it leads through as a symbolic link."""
     paths = [path]
-    while paths[-1].is_symlink() and len(paths) <= _MAX_LINKS:
+    # Unlike ``Path.is_symlink`` of Python 3.13, this never raises for a path that cannot be looked up.
+    while os.path.islink(paths[-1]) and len(paths) <= _MAX_LINKS:
         paths.append(paths[-1].parent / paths[-1].readlink())
     return tuple(paths)
 
@@ -159,12 +168,14 @@ def _folders_on_the_way(path: Path) -> list[Path]:
     """Every folder that a path leads through, also as a symbolic link to another one."""
     current, rest, links = Path("/"), list(path.absolute().parts[1:]), 0
     folders: list[Path] = []
+    kept = 0
     while rest:
         part = rest.pop(0)
         if part == "..":
-            if not links:
-                # The path itself leaves this folder again. After a link, a writer could still replace that link.
-                del folders[-1:]
+            # The path leaves this folder again. One that holds a link still counts, because a writer could replace
+            # the link, and so does a missing one, because creating the parent folders of the path creates it.
+            if len(folders) > kept and os.path.lexists(folders[-1]):
+                folders.pop()
             current = current.parent
             continue
         step = current / part
@@ -172,6 +183,7 @@ def _folders_on_the_way(path: Path) -> list[Path]:
             folders.append(step)
         if os.path.islink(step) and links < _MAX_LINKS:
             links += 1
+            kept = len(folders)
             rest[:0] = step.readlink().parts
         else:
             current = step
@@ -179,11 +191,21 @@ def _folders_on_the_way(path: Path) -> list[Path]:
     return [*folders, *path.resolve().parents]
 
 
+def _named_like_streams(path: Path) -> bool:
+    """On a file system that ignores letter case, another spelling is the same directory."""
+    return path.name.casefold().endswith(_SUFFIX)
+
+
 def containing_stream(path: Path) -> Path | None:
     """The stream directory, of any profile, that a path leads into or through."""
 
     def found(folder: Path) -> bool:
-        if folder.parent.name.endswith(_SUFFIX) and _is_stream(folder):
+        if _named_like_streams(folder.parent) and (
+            folder.name.casefold().startswith(ID_PREFIX)
+            or _is_stream(folder)
+            # A command that creates this folder would leave a damaged stream behind.
+            or not os.path.lexists(folder)
+        ):
             return True
         # Links can give a ``*.streams`` directory or a stream in it another name.
         if _GENERATED_ID.fullmatch(folder.name):
@@ -201,13 +223,13 @@ def _is_streams_lock(path: Path) -> bool:
     """Whether this is the lock of a ``*.streams`` directory, which can have another name behind a link."""
 
     def holds_streams(folder: Path) -> bool:
-        if folder.name.endswith(_SUFFIX):
+        if _named_like_streams(folder):
             return True
         with suppress(OSError):
             return any(_GENERATED_ID.fullmatch(child.name) for child in folder.iterdir())
         return False
 
-    return any(p.name == STREAMS_LOCK and holds_streams(p.parent) for p in (path.absolute(), path.resolve()))
+    return any(p.name.casefold() == STREAMS_LOCK and holds_streams(p.parent) for p in (path.absolute(), path.resolve()))
 
 
 def leads_to_streams(path: Path) -> bool:
@@ -219,7 +241,20 @@ def leads_to_streams(path: Path) -> bool:
         return True
     if not os.path.islink(path) or os.path.isfile(path):
         return False
-    return path.name.endswith(_SUFFIX) or containing_stream(path / STREAM_FILE) is not None
+    return any(map(_named_like_streams, link_chain(path))) or containing_stream(path / STREAM_FILE) is not None
+
+
+def reject_streams(*outputs: Path | None, directory: Path | None = None) -> None:
+    """Refuse outputs that lead to a stream of any profile. Call it before the first write of a command.
+
+    ``directory`` is one in which the command creates folders. In a ``*.streams`` directory they would count as streams.
+    """
+    paths = [(output, output) for output in outputs if output is not None]
+    if directory is not None:
+        paths.append((directory, directory / ID_PREFIX / "file"))
+    for output, written in paths:
+        if leads_to_streams(written):
+            raise OutputRefused(output, "lies in a source stream directory; choose a path outside of it")
 
 
 # Writing ---------------------------------------------------------------------------------------------

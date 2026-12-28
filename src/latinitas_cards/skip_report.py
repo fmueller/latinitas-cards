@@ -34,7 +34,7 @@ from .generation import (
 from .html_text import source_html_to_text
 from .nominal_cards import NOMINAL_REGISTRY, nominal_card_is_possible
 from .nominal_forms import ClassEvidence, NominalEntry, route
-from .preview_export import PrincipalPartExportResult, reject_protected
+from .preview_export import NotedExportError, PrincipalPartExportResult, protected_files, reject_protected
 from .principal_parts import (
     ParsedPrincipalParts,
     PrincipalPartParseFailure,
@@ -266,10 +266,10 @@ def unescape_cell(text: str) -> str:
 def write_report_csv(report: SkipReport, target: Path, result: PrincipalPartExportResult) -> None:
     """Write or replace the CSV report, but none of the files that belong to the source."""
     try:
-        reject_protected(target, result)
+        reject_protected(target, protected_files(result))
         atomic_replace(target, report.to_csv())
     except ContractError as error:
-        raise ValueError(f"The skip report was not written: {error}") from error
+        raise NotedExportError(f"The skip report was not written: {error}") from error
 
 
 def _cards(generation: LearningObjectGenerationResult) -> dict[str, int]:

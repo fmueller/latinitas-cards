@@ -7,6 +7,7 @@ import typer
 
 from ..form_parsing import ParsingInput, generate_parsing, parsing_csv
 from ..review_adapters import parsing_review
+from ..source_streams import reject_streams
 from ..terminology import terminology_report
 
 app = typer.Typer(help="Preview reviewed contextual parsing; separate manual note type, no managed apply.")
@@ -71,6 +72,7 @@ def export_csv(
     if output.exists():
         raise typer.BadParameter("Output already exists; choose a new export path.")
     try:
+        reject_streams(output)
         payload = parsing_csv(data)
         with output.open("xb") as stream:
             stream.write(payload)

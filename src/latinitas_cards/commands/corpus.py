@@ -22,6 +22,7 @@ from ..corpus_text import build_corpus, parse_template, read_lines
 from ..corpus_validation import validate_corpus, validate_records
 from ..effective_config import build_report
 from ..profile_setup import encode_unsafe_controls
+from ..source_streams import reject_streams
 from ..tei_adapter import WORK_ID, build_tei
 from ..usfx_adapter import build_usfx
 
@@ -197,6 +198,7 @@ def _normalize_xml(
         or request.approve_removal
     ):
         raise ContractError(Code.USAGE_ERROR, f"{name} cannot use templates, manifests or approvals")
+    reject_streams(request.output)
     source, descriptor = request.source, request.descriptor
     try:
         parsed_descriptor = CorpusDescriptor.model_validate_json(descriptor.read_bytes()) if descriptor else None
@@ -263,6 +265,7 @@ def _normalize_text(request: NormalizeRequest) -> tuple[JsonValue, list[Diagnost
         raise ContractError(Code.USAGE_ERROR, "Templates cannot use manifests or approvals")
     approvals = Approvals.parse(request.approve_reuse, request.approve_allocation, request.approve_removal)
     targets = [output] if template else [output, manifest or output.with_suffix(".manifest.json")]
+    reject_streams(*targets)
     inputs = [source, *([descriptor] if descriptor else [])]
     locks = [Path(f"{spelling}.lock") for path in targets for spelling in (path.absolute(), path.resolve())]
 

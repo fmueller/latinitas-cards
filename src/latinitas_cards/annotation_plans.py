@@ -28,6 +28,7 @@ from .corpus_io import read_corpus
 from .corpus_model import CorpusHeader, CorpusModel, CorpusPassage, Sha256, VersionOne
 from .corpus_validation import validate_records
 from .policy import Layer, Policy, load_policy, policy_digest, route
+from .source_streams import reject_streams
 
 
 class Replacement(OptionalFields):
@@ -407,6 +408,7 @@ def create_plan(
 
 
 def write_document(output: Path, document: dict[str, Any], protected: Sequence[Path]) -> bool:
+    reject_streams(output)
     reserved = [output, output.resolve()]
     if any(path.suffix == ".lock" or path.name.endswith(".manifest.json") for path in reserved):
         raise ContractError(Code.ALIAS, "Output must not be a lock or manifest", path=str(output))

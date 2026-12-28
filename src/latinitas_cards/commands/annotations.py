@@ -19,6 +19,7 @@ from ..corpus_model import CorpusPassage
 from ..corpus_segmentation import segment_work, tokenize
 from ..corpus_validation import validate_records
 from ..parallel_translations import import_translations
+from ..source_streams import reject_streams
 
 app = typer.Typer(help="Produce versioned annotation sidecars.")
 
@@ -117,6 +118,7 @@ def segment(
             ]
         sentences = segment_work(passages)
         target = output if output is not None else corpus.with_suffix(".annotations.jsonl")
+        reject_streams(target)
         counts = {"appended": 0, "skipped": 0}
 
         def additions(existing: list[Annotation | Retraction]) -> Iterable[Annotation]:

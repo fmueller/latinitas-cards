@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import tempfile
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Annotated, Literal
@@ -16,6 +17,7 @@ from .claim_review import Claim, Evidence, assess_claim
 from .claim_sidecar import BoundClaim, Diagnostic, claim_report, sidecar_path
 from .identity import ResolvedSourceIdentity, resolve_source_identities
 from .manifest import CsvIdentityManifest, reconcile_csv_manifest
+from .preview_export import decision_files, deck_files, reject_protected
 from .profile import load_profile
 from .review_adapters import ReviewState, review_state
 from .sources import CanonicalSourceRecord, read_source_records
@@ -215,7 +217,16 @@ class PhraseWorkspace:
     data: PhraseInput
     state: ReviewState
     identities: dict[str, ResolvedSourceIdentity]
-    protected: tuple[Path, ...]
+    path: Path
+    source: Path
+    profile_path: Path
+    manifest_path: Path
+
+    @property
+    def protected(self) -> dict[Path, str]:
+        """What an output must never replace, each with what it is."""
+        named = {self.manifest_path: "the identity file of the deck", self.path: "the phrase input"}
+        return deck_files(self.source, self.profile_path) | named | decision_files(self.path, "the phrase input")
 
 
 def load_inputs(path: Path) -> PhraseWorkspace:
@@ -277,7 +288,10 @@ def load_inputs(path: Path) -> PhraseWorkspace:
         data,
         review_state(tuple(bases), sidecar_path(path)),
         identities,
-        (path, source, profile_path, manifest_path, sidecar_path(path), Path(f"{sidecar_path(path)}.lock")),
+        path,
+        source,
+        profile_path,
+        manifest_path,
     )
 
 
@@ -429,13 +443,8 @@ def construction_diagnostics(
     return tuple(issues)
 
 
-def save_selections(output: Path, payload: dict[str, object], protected: tuple[Path, ...]) -> None:
-    if any(
-        output.resolve() == p.resolve() or (output.exists() and p.exists() and output.samefile(p)) for p in protected
-    ):
-        raise ValueError(
-            "selection output must not overwrite an input, source, profile, identity, review sidecar or lock"
-        )
+def save_selections(output: Path, payload: dict[str, object], protected: Mapping[Path, str]) -> None:
+    reject_protected(output, protected)
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=output.parent, delete=False) as stream:
         temporary = Path(stream.name)
         try:

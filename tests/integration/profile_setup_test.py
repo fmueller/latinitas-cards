@@ -1,3 +1,4 @@
+import csv
 import json
 import unicodedata
 from pathlib import Path
@@ -1280,3 +1281,66 @@ def test_saving_a_profile_warns_about_a_misleading_suffix(
     monkeypatch.setattr(DeckProfile, "save", lambda *_: (_ for _ in ()).throw(OSError("full")))
     failed = _reconfigure(source, profile_path)
     assert failed.exit_code == 2 and (f"Warning: {SUFFIX_WARNING}" in failed.output) is warns
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "\n\n\nīnsula, īnsulae f.",
+        "īnsula,\n\n\nīnsulae f.",
+        "īnsula, īnsulae f.\n\n\n",
+        "\r\nīnsula,\r\nīnsulae f.\r\n",
+    ],
+    ids=["start", "inside", "end", "crlf"],
+)
+def test_line_breaks_in_a_cell_never_stop_setup(tmp_path: Path, entry: str) -> None:
+    """Three breaks looked like the separator of four parts, but a profile refuses white space as one."""
+    source, saved = tmp_path / "deck.csv", tmp_path / "profile.json"
+
+    def run(cell: str, *options: str) -> dict[str, object]:
+        with source.open("w", newline="", encoding="utf-8") as stream:
+            csv.writer(stream).writerows([["Latein", "Deutsch"], [cell, "Insel"]])
+        arguments = ["--input", str(source), "--profile", str(saved), "--non-interactive", "--json", *options]
+        result = _command(CliRunner(), arguments)
+        assert result.exit_code == 0, result.output
+        return cast(dict[str, object], json.loads(result.output))
+
+    chosen = ("--lexical-entry-field", "Deutsch", "--principal-parts-field", "Latein", "--confirm")
+    plain, broken = run("īnsula, īnsulae f."), run(entry)
+    assert broken["field_choices_required"] == plain["field_choices_required"] != []
+    run("īnsula, īnsulae f.", *chosen)
+    before = saved.read_bytes()
+    run(entry, "--reconfigure", "--confirm")
+    assert saved.read_bytes() == before
+    saved.unlink()
+    run(entry, *chosen)
+    assert saved.read_bytes() == before
+
+
+def test_line_breaks_beside_a_real_separator_still_make_the_field_a_question(tmp_path: Path) -> None:
+    source = tmp_path / "deck.csv"
+    with source.open("w", newline="", encoding="utf-8") as stream:
+        csv.writer(stream).writerows([["Bemerkung", "Formen"], ["a\nb\nc\nd", "amāre, amō, amāvī, amātum"]])
+    proposal = propose_profile(source)
+    assert proposal.profile.principal_parts.separators == (",",)
+    assert [choice.candidates for choice in proposal.field_choices_required if choice.role == "principal_parts"] == [
+        ("Bemerkung", "Formen")
+    ]
+
+
+def test_forms_on_separate_lines_are_named_but_do_not_stop_setup(tmp_path: Path) -> None:
+    source, saved = tmp_path / "deck.csv", tmp_path / "profile.json"
+    arguments = ["--input", str(source), "--profile", str(saved), "--non-interactive", "--confirm"]
+
+    def run(notes: str, forms: str) -> str:
+        with source.open("w", newline="", encoding="utf-8") as stream:
+            csv.writer(stream).writerows([["Latein", "Formen", "Notiz"], ["amāre", forms, notes]])
+        saved.unlink(missing_ok=True)
+        result = _command(CliRunner(), arguments)
+        assert result.exit_code == 0 and saved.exists(), result.output
+        return result.output
+
+    # Setup cannot separate these forms, as it cannot separate forms with spaces between them.
+    assert "'Formen' has values with several lines" in run("a, b, c", "amāre\namō\namāvī\namātum")
+    assert "'Notiz' has values with several lines" in run("a\nb\nc\nd", "amāre, amō, amāvī")
+    assert "several lines" not in run("a\n\n\n", "amāre, amō, amāvī")

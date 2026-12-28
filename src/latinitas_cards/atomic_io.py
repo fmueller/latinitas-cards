@@ -19,10 +19,17 @@ def _filesystem(path: Path) -> Iterator[None]:
 
 
 def reject_aliases(output: Path, protected: Iterable[Path]) -> None:
-    """Reject lexical, symlink and inode aliases, including absent lexical paths."""
+    """Reject lexical, symlink and inode aliases, including absent lexical paths.
+
+    A link to a folder that holds a protected path counts too, because a writer would replace that link.
+    """
     with _filesystem(output):
         for path in protected:
-            if output.resolve() == path.resolve() or (output.exists() and path.exists() and output.samefile(path)):
+            if (
+                output.resolve() == path.resolve()
+                or (output.exists() and path.exists() and output.samefile(path))
+                or (output.is_symlink() and path.resolve().is_relative_to(output.resolve()))
+            ):
                 raise ContractError(Code.ALIAS, "Output aliases a protected path", path=str(output))
 
 

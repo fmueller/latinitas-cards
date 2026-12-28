@@ -53,6 +53,7 @@ from .cltk_library import BoundComparison, CLTKLatinLibrary
 from .cltk_resolution import resolve
 from .deck_evidence import CHECKER, DeckTask, analyze_deck
 from .delegated_pipeline import check_export, open_run
+from .delegation_store import among_mandates, default_directory
 from .form_additions import RECIPE_ADDITIONS, FormAdditionsTask, FormFacts, requested
 from .html_text import source_html_to_text
 from .latin_library import LocalStanza, ProcessingUnavailable
@@ -96,6 +97,7 @@ from .providers import (
     prompt_versions,
 )
 from .semantic_comparison import compare_source_answers
+from .source_streams import OutputRefused, reject_streams
 
 STAGES: tuple[StageName, ...] = (
     "ingest",
@@ -264,6 +266,9 @@ def prepare(
         else Objectives(format="latinitas-grammar-objectives", version=1, forms=(), phrases=())
     )
     root = output / "run"
+    reject_streams(directory=output)
+    if among_mandates(root, default_directory(profile_path)):
+        raise OutputRefused(output, "lies among the delegation mandates; choose another folder")
     if profile.version != 4:  # v4 cards need the run's analysis configuration; validated once it is staged.
         current_cards(profile_path, profile, objectives, root)
     # Validate operational hard limits before allocating a run or dispatching.

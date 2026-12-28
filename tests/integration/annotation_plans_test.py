@@ -298,6 +298,14 @@ def test_reserved_artifact_aliases(tmp_path: Path, protected_name: str, alias_ki
     assert protected.read_text() == "preserve"
 
 
+def test_a_plan_never_goes_into_a_source_stream(tmp_path: Path) -> None:
+    output = tmp_path / "p.json.streams" / "stream-1" / "claims.json"
+    output.parent.mkdir(parents=True)
+    result, _ = plan(tmp_path, [proposal()], "--output", str(output))
+    assert result["diagnostics"][0]["code"] == "alias" and "source stream" in result["diagnostics"][0]["message"]
+    assert not list(output.parent.iterdir())
+
+
 @pytest.mark.parametrize("change", [{"version": 1.0}, {"version": 2}, {"format": "other"}, {"unknown": 1}])
 def test_patch_envelope_rejection(tmp_path: Path, change: dict[str, Any]) -> None:
     patch = tmp_path / "patch.json"

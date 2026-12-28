@@ -8,6 +8,7 @@ from .authored_notes import AUTHORED_NOTE_TYPES, render_authored_note
 from .authored_preview import AuthoredPreviewResult
 from .notes import GenerationMetadata
 from .preview_export import commit_csv_artifacts, serialize_anki_csv
+from .source_streams import reject_streams
 
 
 def write_authored_csv(result: AuthoredPreviewResult, source: Path, output_dir: Path, deck: str) -> tuple[Path, ...]:
@@ -35,6 +36,7 @@ def csv_payloads(
         if not notes:
             continue
         destination = output_dir / f"{kind}.csv"
+        reject_streams(destination)
         if destination.resolve() == source.resolve() or (destination.exists() and destination.samefile(source)):
             raise ValueError("The output must not overwrite the authored input.")
         if destination.is_symlink() or (destination.exists() and not destination.is_file()):

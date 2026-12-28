@@ -52,9 +52,9 @@ from .delegation_records import (
     instant,
 )
 from .delegation_store import (
-    DEFAULT_DIRECTORY,
     UNREADABLE,
     DelegationStore,
+    among_mandates,
     card_folder_name,
     default_directory,
     load_folder,
@@ -79,7 +79,6 @@ from .export_receipts import (
 )
 from .pipeline_batches import CardRef
 from .preview_export import commit_csv_artifacts
-from .source_streams import leads_to_streams
 
 REVIEW_SUFFIX = ".latinitas-review"
 MATERIAL = "authored/1"
@@ -654,30 +653,27 @@ def _layout_sha256() -> str:
     )
 
 
-def _among_records(path: Path) -> bool:
-    """Whether a path has the name of any file's review directory or default delegation directory."""
-    return any(p.name.endswith(REVIEW_SUFFIX) or p.parts[-2:] == DEFAULT_DIRECTORY for p in path.parents)
+def _among_reviews(path: Path) -> bool:
+    """Whether a path has the name of any file's review directory."""
+    return any(p.name.endswith(REVIEW_SUFFIX) for p in path.parents)
 
 
 def _check_outputs(today: Today, source: Path, payloads: Sequence[tuple[Path, bytes]]) -> None:
     """Refuse a destination that is not free and not an earlier export of this run."""
     own = {(f.path, f.sha256) for r in today.run.receipts for f in r.files}
+    # With --delegation, the default directory can exist too.
+    stores = (today.run.store.directory, default_directory(source))
     for path, payload in payloads:
         real = path.resolve()
-        if leads_to_streams(path):
-            raise ValueError(f"the output {path} is in a source stream; choose another directory")
-        # Each of these can be a link to a directory with another name. With --delegation, the default can exist too.
+        # Each of these can be a link to a directory with another name.
         records = (
             *(today.run.root / name for name in ("", "decisions", "receipts")),
             *(folder.path for folder in today.run.folders.values()),
-            *(
-                store / name
-                for store in (today.run.store.directory, default_directory(source))
-                for name in ("", "mandates", "revocations")
-            ),
+            *stores,
         )
         inside = any(real.is_relative_to(d.resolve()) for d in records)
-        if inside or _among_records(real) or _among_records(path.absolute()):
+        mandates = among_mandates(path, *stores)
+        if inside or mandates or _among_reviews(real) or _among_reviews(path.absolute()):
             raise ValueError(f"the output {path} is among reviews or mandates; choose another directory")
         if path.exists():
             existing = path.read_bytes()

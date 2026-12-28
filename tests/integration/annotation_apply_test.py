@@ -304,7 +304,9 @@ def test_atomic_failure_and_scope(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
 
 @pytest.mark.parametrize("kind", ["direct", "symlink", "hardlink"])
-@pytest.mark.parametrize("target", ["corpus", "claims", "manifest", "plan", "policy", "corpus_lock", "claims_lock"])
+@pytest.mark.parametrize(
+    "target", ["corpus", "claims", "manifest", "plan", "policy", "corpus_lock", "claims_lock", "stream"]
+)
 def test_alias_no_write(tmp_path: Path, kind: str, target: str) -> None:
     corpus, sidecar, policy, plan = setup_plan(tmp_path)
     local_policy = tmp_path / "policy.json"
@@ -317,8 +319,13 @@ def test_alias_no_write(tmp_path: Path, kind: str, target: str) -> None:
         "policy": local_policy,
         "corpus_lock": Path(f"{corpus}.lock"),
         "claims_lock": Path(f"{corpus}.claims.json.lock"),
+        "stream": tmp_path / "p.json.streams" / "stream-1" / "claims.json",
     }
     protected = paths[target]
+    if target == "stream":
+        if kind == "hardlink":
+            pytest.skip("a new file replaces a hard link and leaves the stream alone")
+        protected.parent.mkdir(parents=True)
     if not protected.exists():
         protected.write_bytes(b"protected\n")
     before = protected.read_bytes()

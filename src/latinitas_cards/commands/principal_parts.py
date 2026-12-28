@@ -11,6 +11,7 @@ from typing import Annotated
 
 import typer
 
+from .. import interaction
 from ..generation import GenerationSkip
 from ..notes import GeneratedNote, NominalNote
 from ..preview_export import (
@@ -837,6 +838,7 @@ def generate_impl(
         raise typer.BadParameter("--usfx is required unless --profile is provided.")
     from ..cli import update_csv_with_cloze
 
+    interaction.refuse_stream_output(output)
     update_csv_with_cloze(
         csv_input=input,
         csv_output=output,

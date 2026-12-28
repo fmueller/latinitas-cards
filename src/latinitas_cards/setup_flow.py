@@ -37,6 +37,7 @@ from .profile_setup import (
     safe_source_value,
 )
 from .reference_templates import manual_back_step
+from .source_streams import reject_streams
 from .sources import CanonicalSourceError, SourceInspection, inspect_source
 from .terminology import terminology_language
 
@@ -278,6 +279,7 @@ def setup(
         return
 
     try:
+        reject_streams(profile)
         saved_profile = load_profile(profile) if profile.exists() else None
         if saved_profile is not None:
             proposal = reconfigure_proposal(inspection, input, saved_profile, explicit_overrides)

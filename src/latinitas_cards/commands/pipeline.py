@@ -17,6 +17,7 @@ from ..pipeline_profile import PipelineProfile, RecipeOverrides, load_pipeline_p
 from ..pipeline_reporting import readable
 from ..pipeline_review import summary
 from ..reference_templates import REFERENCE_CARD_CSS
+from ..source_streams import reject_streams
 from .claims import JsonOption, _emit, _error
 
 app = typer.Typer(help="Inspect or orchestrate evidence-gated grammar cards; explicit providers, never apply to Anki.")
@@ -126,6 +127,7 @@ def adapt_command(
 ) -> None:
     """Persist current explicit objectives and effective configuration, not approvals."""
     try:
+        reject_streams(save_profile, directory=output)
         effective = _effective(profile, preset, include_recipe, exclude_recipe, save_profile)
         adapt(profile, objectives, output, effective)
         _emit(
@@ -148,6 +150,7 @@ def preview_command(
 ) -> None:
     """Read-only linguistic inspection; saving an explicitly requested profile grants no authority."""
     try:
+        reject_streams(save_profile)
         saved = load_run(run)
         path = profile or Path(saved.profile_path)
         effective = _effective(

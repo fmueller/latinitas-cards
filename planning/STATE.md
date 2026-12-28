@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-12-28T04:25:00Z"
+updated_at: "2026-12-28T09:56:43Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
@@ -8,7 +8,7 @@ current_task_title: ""
 status_summary: idle
 blockers: []
 next_action: Select the next eligible task
-last_verification_result: pass for T-215-persist-setup-terminology-and-warn-on-misleading at 2026-12-28T04:25:00Z
+last_verification_result: pass for T-304-fix-setup-line-breaks-and-phrases-overwrite at 2026-12-28T09:56:43Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -34,7 +34,7 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-215-persist-setup-terminology-and-warn-on-misleading at 2026-12-28T04:25:00Z
+- pass for T-304-fix-setup-line-breaks-and-phrases-overwrite at 2026-12-28T09:56:43Z
 
 ## Next Action
 
@@ -50,8 +50,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 10
+- todo: 9
 - in_progress: 0
-- completed: 296
+- completed: 297
 - blocked: 0
 - cancelled: 0

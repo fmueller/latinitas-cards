@@ -1040,3 +1040,76 @@ def test_phrase_questions_keep_identity_and_review_across_presentation_changes(t
     withheld_answer = next(c["answer"] for c in withheld["cards"] if not c["eligible"])
     assert withheld_answer.count("Zurückgehalten:") == 1
     assert withheld_answer.count("Needs another reading") == 1
+
+
+@pytest.mark.parametrize("command", ["select", "recipes", "export"])
+def test_no_output_replaces_a_state_file_of_the_deck(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    from phrase_recipes_test import exercise
+
+    source, selections = saved_example(tmp_path)
+    request, plan = tmp_path / "request.json", tmp_path / "plan.json"
+    candidate = call("phrases", "generate", str(source), str(selections))["candidates"][0]
+    chosen = exercise().model_copy(update={"candidate_key": candidate["candidate_key"]})
+    plan.write_text(json.dumps({"version": 1, "max_exercises": 1, "exercises": [chosen.model_dump(mode="json")]}))
+    inputs = {"select": (request,), "recipes": (selections, plan), "export": (selections, plan)}[command]
+    # The deck itself is a link, so state files can lie beside it and beside the real file.
+    real, deck = tmp_path / "real", tmp_path / "deck.csv"
+    real.mkdir()
+    deck.rename(real / "source.csv")
+    deck.symlink_to("real/source.csv")
+    source.rename(real / "inputs.json")
+    source.symlink_to("real/inputs.json")
+    if command != "select":
+        inputs[1].rename(real / "named.json")
+        inputs[1].symlink_to("real/named.json")
+    stream = tmp_path / "profile.json.streams" / "stream-1"
+    stream.mkdir(parents=True)
+    ends = {
+        ".latinitas.json": "identity file",
+        ".claims.json": "recorded decisions",
+        ".claims.json.lock": "lock",
+        f".claims.json.{'0a' * 32}.json": "archived copy",
+        ".latinitas-cards.json": "verb checkpoint",
+        ".latinitas-nominal-cards.json": "nominal checkpoint",
+    }
+    targets = {Path(f"{path}{end}"): what for path in (deck, real / "source.csv") for end, what in ends.items()}
+    targets |= {Path(f"{path}.claims.json"): "recorded decisions" for path in (source, real / "inputs.json")}
+    targets |= {tmp_path / "profile.json": "profile", stream / "claims.json": "source stream"}
+    targets |= {source: "phrase input"} | dict.fromkeys(inputs, "the ")
+    if command != "select":
+        targets |= {Path(f"{path}.claims.json"): "recorded decisions" for path in (inputs[1], real / "named.json")}
+    for target in targets:
+        if not target.exists():
+            target.write_text("recorded")
+    (tmp_path / "folder-link").symlink_to("real")
+    monkeypatch.chdir(tmp_path)
+
+    def state() -> dict[Path, bytes]:
+        return {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+
+    def refused(output: Path, what: str) -> None:
+        before = state()
+        report = call("phrases", command, str(source), *map(str, inputs), str(output), success=False)
+        message = report["diagnostics"][0]["message"]
+        assert str(output) in message and what in message
+        assert state() == before
+
+    link = tmp_path / "link.json"
+    for target, what in targets.items():
+        refused(target, what)
+        link.symlink_to(target)
+        refused(link, what)
+        assert link.is_symlink()
+        link.unlink()
+    # These two paths are also relative.
+    refused(Path("folder-link/source.csv.claims.json"), "recorded decisions")
+    refused(Path("folder-link"), "leads to")
+    checkpoint = Path(f"{deck}.latinitas-cards.json")
+    checkpoint.unlink()
+    refused(checkpoint, "verb checkpoint")
+    # A copy that only looks similar, and an earlier output, stay ordinary targets.
+    if command != "export":
+        for _ in range(2):
+            call("phrases", command, str(source), *map(str, inputs), str(tmp_path / "deck.csv.claims.old.json"))

@@ -1680,6 +1680,7 @@ def split_impl(
     ] = "csv",
 ) -> None:
     """Split multi-form cards into one-row-per-form records."""
+    interaction.refuse_stream_output(output)
     if output_format == "apkg":
         if input.suffix.lower() not in {".apkg", ".colpkg"}:
             raise ValueError("APKG rewrite mode requires --input to be .apkg or .colpkg")
@@ -1740,6 +1741,7 @@ def annotate_impl(
     ] = os.environ.get("OLLAMA_HOST", "http://localhost:11434"),
 ) -> None:
     """Annotate CSV forms with CLTK lemma/POS/morphology metadata."""
+    interaction.refuse_stream_output(output)
     if use_llm:
         info(f"LLM disambiguation enabled: provider={llm_provider}, model={llm_model}, endpoint={llm_endpoint}")
         stderr_console.print(
@@ -1813,6 +1815,7 @@ def cloze_impl(
     ] = None,
 ) -> None:
     """Generate corpus-based cloze cards for each form in a CSV input."""
+    interaction.refuse_stream_output(output)
     df = pd.read_csv(input, encoding="utf-8", keep_default_na=False)
     if form_column not in df.columns:
         raise KeyError(f"Form column '{form_column}' not found. Available: {list(df.columns)}")

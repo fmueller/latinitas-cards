@@ -6,7 +6,7 @@ from typing import Any
 
 import typer
 
-from ..claim_sidecar import sidecar_path
+from ..cli_contract import ContractError
 from ..destination_state import DestinationSnapshot, load_state, validate_managed_controls
 from ..managed_layouts import layout_version
 from ..managed_plans import compose_plan
@@ -14,7 +14,7 @@ from ..phrase_generation import generate_proposals, load_saved_selections
 from ..phrase_inputs import SelectionRequest, bind_selections, inspect_inputs, load_inputs, save_selections
 from ..phrase_recipes import load_recipe_plan, preview_plan
 from ..phrase_review import phrase_workspace
-from ..preview_export import commit_csv_artifacts, serialize_anki_csv
+from ..preview_export import commit_csv_artifacts, decision_files, reject_protected, serialize_anki_csv
 from ..profile import load_profile
 from ..reference_templates import REFERENCE_STYLE_VERSION
 from .claims import JsonOption, _emit, _error
@@ -64,8 +64,9 @@ def export_csv(source: Path, selections: Path, recipes: Path, output: Path, mach
     """Initial creation only; omission never withdraws a previously imported exercise."""
     try:
         work = load_inputs(source)
-        protected = (*work.protected, selections, recipes, sidecar_path(recipes))
-        if output.exists() or any(output.resolve() == path.resolve() for path in protected):
+        inputs = {selections: "the phrase selections", recipes: "the phrase recipes"}
+        reject_protected(output, work.protected | inputs | decision_files(recipes, "the phrase recipes"))
+        if output.exists():
             raise ValueError(
                 "choose a new CSV path outside source/review files; existing exercises need managed updates"
             )
@@ -94,7 +95,7 @@ def export_csv(source: Path, selections: Path, recipes: Path, output: Path, mach
             },
             machine,
         )
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, ContractError) as error:
         _error(error, machine)
 
 
@@ -122,9 +123,11 @@ def recipes(source: Path, selections: Path, request: Path, output: Path, machine
         if report["skipped"]:
             _emit({"saved": False, "diagnostics": report["skipped"], **work.state.stale_report()}, machine)
             raise typer.Exit(1)
-        save_selections(output, plan.model_dump(mode="json"), (*work.protected, selections, request))
+        inputs = {selections: "the phrase selections", request: "the recipe request"}
+        protected = work.protected | inputs | decision_files(request, "the recipe request")
+        save_selections(output, plan.model_dump(mode="json"), protected)
         _emit({"saved": True, "plan": plan.model_dump(mode="json"), **work.state.stale_report()}, machine)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, ContractError) as error:
         _error(error, machine)
 
 
@@ -150,9 +153,9 @@ def select(source: Path, request: Path, output: Path, machine: JsonOption = Fals
                 {"diagnostics": [asdict(d) for d in diagnostics], "saved": False, **work.state.stale_report()}, machine
             )
             raise typer.Exit(1)
-        save_selections(output, payload, (*work.protected, request))
+        save_selections(output, payload, work.protected | {request: "the selection request"})
         _emit({"diagnostics": [], "saved": True, "selection": payload, **work.state.stale_report()}, machine)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, ContractError) as error:
         _error(error, machine)
 
 

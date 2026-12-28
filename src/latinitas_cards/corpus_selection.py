@@ -18,6 +18,7 @@ from .corpus_io import read_corpus
 from .corpus_model import CorpusHeader, CorpusModel, LanguageTag, Sha256, VersionOne
 from .corpus_profile import CorpusProfile, CorpusRecipe, load_corpus_profile, profile_digest, require_profile_corpora
 from .known_lemmas import load_known_lemmas
+from .source_streams import reject_streams
 
 type Reason = Literal[
     "filtered:fragment",
@@ -205,6 +206,7 @@ def deselect_corpus(
     identities = set(exercises)
     if not identities or not reason:
         raise ContractError(Code.USAGE_ERROR, "At least one --exercise and a nonempty --reason are required")
+    reject_streams(selection_path)
     lock = Path(f"{selection_path.resolve()}.lock")
     reject_aliases(selection_path, [lock])
     with writer_locks([selection_path]):
@@ -289,6 +291,7 @@ def select_corpus(
         protected.extend([known_profile, known_source, Path(f"{known_source}.latinitas.json")])
     protected += [lock for path in protected for lock in (Path(f"{path}.lock"), Path(f"{path.resolve()}.lock"))]
     outputs = [selection_path, report_path]
+    reject_streams(*outputs)
     locks = [Path(f"{path.resolve()}.lock") for path in outputs]
 
     def aliases() -> None:

@@ -15,6 +15,7 @@ from ..delegated_pipeline import reauthorize, require_stored
 from ..delegated_rules import mandate_code, mandate_family
 from ..delegation_records import DelegationError, Mandate, Revocation, instant
 from ..delegation_store import DelegationStore, default_directory, load_store, locked, read_scope, utc_now
+from ..source_streams import reject_streams
 from .claims import JsonOption, _emit, _error
 
 app = typer.Typer(
@@ -89,6 +90,7 @@ def create_command(
     """Ask agents to review every card in this scope. Only the named person may confirm the statement."""
     try:
         directory = _directory(delegation, profile, source)
+        reject_streams(directory=directory)
         mandate = Mandate.create(
             project=project,
             commissioned_by=commissioned_by,
@@ -170,6 +172,8 @@ def revoke_command(
     """End a mandate and all its extensions for good. Installed cards do not change."""
     try:
         directory = _directory(delegation, profile, source)
+        if not directory.exists():
+            reject_streams(directory=directory)
         with locked(directory):
             store = load_store(directory)
             # A damaged mandate file must not prevent its revocation.

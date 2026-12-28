@@ -288,6 +288,15 @@ def propose_profile_from_inspection(
         principal_score=principal_score,
         examples=examples,
         meaning_field=meaning_field,
+        # Only if line breaks were left out of the evidence, see ``_principal_field_evidences``.
+        fields_with_lines=()
+        if any(not evidence.separator.strip() for evidence in principal_evidences)
+        else tuple(
+            field
+            for field in fields
+            if field != principal_field
+            and any(record.fields.get(field, "").strip().count("\n") in (2, 3) for record in records)
+        ),
     )
     return ProfileSetupProposal(
         source_kind=source_kind,
@@ -793,15 +802,15 @@ def _principal_field_evidences(
                     score=exact_count * 100 + three_count * 15 + name_score * 4,
                 )
             )
+    if evidences and not _best_evidence(evidences).separator.strip():
+        # A profile refuses white space as a separator, so line breaks must not decide. They still count
+        # beside a stronger separator, because they can make the choice of the field a tie.
+        return tuple(evidence for evidence in evidences if evidence.separator.strip())
     return tuple(evidences)
 
 
-def _choose_principal_field(
-    evidences: Sequence[_PrincipalFieldEvidence],
-) -> tuple[str, str, int, int]:
-    if not evidences:
-        raise ProfileSetupError("The source has no candidate principal-parts field.")
-    best = max(
+def _best_evidence(evidences: Sequence[_PrincipalFieldEvidence]) -> _PrincipalFieldEvidence:
+    return max(
         evidences,
         key=lambda evidence: (
             evidence.score,
@@ -811,6 +820,14 @@ def _choose_principal_field(
             evidence.separator,
         ),
     )
+
+
+def _choose_principal_field(
+    evidences: Sequence[_PrincipalFieldEvidence],
+) -> tuple[str, str, int, int]:
+    if not evidences:
+        raise ProfileSetupError("The source has no candidate principal-parts field.")
+    best = _best_evidence(evidences)
     role_count = 4 if best.exact_count else (3 if best.three_count else 4)
     return best.field, best.separator, role_count, best.score
 
@@ -1049,6 +1066,7 @@ def _uncertainties(
     principal_score: int,
     examples: Sequence[RepresentativeExample],
     meaning_field: str | None,
+    fields_with_lines: Sequence[str],
 ) -> tuple[str, ...]:
     uncertainties = [
         "Field mappings and role names are proposals based on source structure; confirm them before saving.",
@@ -1061,6 +1079,10 @@ def _uncertainties(
         uncertainties.append(
             "CSV records have no confirmed stable ID field; manifest identity review remains required."
         )
+    uncertainties.extend(
+        f"Field {field!r} has values with several lines. If these are the principal parts, setup cannot separate them."
+        for field in fields_with_lines
+    )
     if meaning_field is None:
         uncertainties.append("No optional meaning/gloss field was identified.")
     if principal_score <= 0:

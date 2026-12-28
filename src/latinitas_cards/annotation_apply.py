@@ -25,6 +25,7 @@ from .corpus_io import read_corpus
 from .corpus_model import CorpusHeader, CorpusPassage
 from .corpus_validation import validate_records
 from .policy import load_policy, policy_digest
+from .source_streams import reject_streams
 
 
 def check_sidecar_base(data: bytes | None, plan: AnnotationPlan) -> None:
@@ -106,6 +107,7 @@ def apply_plan(
         raise ContractError(Code.UNKNOWN_OPERATION, "Receipt names an unknown operation")
     if any(path.suffix == ".lock" or path.name.endswith(".manifest.json") for path in (sidecar, sidecar.resolve())):
         raise ContractError(Code.ALIAS, "Sidecar must not be a lock or manifest", path=str(sidecar))
+    reject_streams(sidecar)
     claims = Path(f"{corpus}.claims.json")
     targets = [corpus, sidecar, claims]
     locks = [Path(f"{path.resolve()}.lock") for path in (corpus, sidecar)] + [Path(f"{claims}.lock")]

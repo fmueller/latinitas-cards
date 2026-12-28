@@ -43,8 +43,12 @@ belongs to it by its committed source scope, so you can edit it freely. Export i
 Streams are stored next to the profile, in `profile.json.streams/<stream-id>/`: `stream.json`,
 `checkpoint.json`, `nominal-checkpoint.json` and `claims.json`. **Back up this directory
 together with the profile.** `streams` commands never change the checkpoints and decisions
-next to an export. `generate`, `preview --report-csv` and `claims export-review` refuse to
-write into a stream directory, also into that of another profile.
+next to an export. A command that creates a file or folder you name refuses to put it into a
+stream directory, also into that of another profile. This does not cover what a command
+continues: the managed state (`managed emit --state`, `observe`, `reconcile`), an existing
+`--delegation` directory (`extend`, `revoke`) and an existing pipeline `--run` directory. A hard
+link to a file of a stream is not recognized either: `split`, `annotate`, `cloze` and `generate
+--usfx` overwrite the file through it.
 
 **If you move the profile to another folder, move its `*.streams` directory with it.** If you
 forget it and the directory lies next to the export, or in a `.latinitas` folder there, commands

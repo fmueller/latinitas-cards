@@ -16,7 +16,7 @@ from ..reference_templates import (
     reference_setup_data,
     reference_setup_steps,
 )
-from ..source_streams import leads_to_streams
+from ..source_streams import reject_streams
 from .claims import _plain
 
 _STATE_ENDINGS = (".latinitas.json", CHECKPOINT_SUFFIX, NOMINAL_CHECKPOINT_SUFFIX, ".claims.json")
@@ -71,8 +71,7 @@ def _reject_deck_state(out: Path) -> None:
         archived = ".claims.json." in parts[-1]
         if in_streams or archived or parts[-1].removesuffix(".lock").endswith(_STATE_ENDINGS):
             raise ValueError(f"{out} is a name for this tool's own files about a deck; choose another name.")
-    if leads_to_streams(out):
-        raise ValueError(f"{out} lies in a source stream; choose another folder.")
+    reject_streams(out)
     if not out.parent.is_dir():
         raise ValueError(f"The folder {out.parent} does not exist; create it first or choose another one.")
 

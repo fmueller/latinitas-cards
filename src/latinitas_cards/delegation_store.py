@@ -97,6 +97,19 @@ def default_directory(beside: Path) -> Path:
     return beside.resolve().parent.joinpath(*DEFAULT_DIRECTORY)
 
 
+def among_mandates(path: Path, *directories: Path) -> bool:
+    """Whether a path lies beside the records in one of these directories or in any file's default directory.
+
+    A directory named with ``--delegation`` can also hold other files, for example those of the whole project.
+    """
+    real = path.resolve()
+    # Each folder can be a link to one with another name.
+    folders = (directory / name for directory in directories for name in ("mandates", "revocations"))
+    return any(real.is_relative_to(folder.resolve()) for folder in folders) or any(
+        parent.parts[-2:] == DEFAULT_DIRECTORY for spelling in (real, path.absolute()) for parent in spelling.parents
+    )
+
+
 @contextmanager
 def locked(directory: Path) -> Iterator[None]:
     """Hold one directory while its records are read and written."""

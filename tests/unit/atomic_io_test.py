@@ -36,6 +36,17 @@ def test_reject_aliases_without_writes(tmp_path: Path, form: str) -> None:
     assert sorted(p.name for p in tmp_path.iterdir()) == (["source"] if form == "direct" else ["output", "source"])
 
 
+def test_a_link_to_a_folder_that_holds_a_protected_path_is_an_alias(tmp_path: Path) -> None:
+    (tmp_path / "decks").mkdir()
+    link = tmp_path / "link"
+    link.symlink_to("decks")
+    with pytest.raises(ContractError) as error:
+        reject_aliases(link, [link / "missing.json"])
+    assert error.value.diagnostic.code == Code.ALIAS
+    reject_aliases(link, [tmp_path / "other.json"])
+    reject_aliases(link / "new.json", [link / "missing.json"])
+
+
 def test_artifact_noop_and_refusal(tmp_path: Path) -> None:
     output = tmp_path / "artifact"
     write_artifact(output, b"one", [])

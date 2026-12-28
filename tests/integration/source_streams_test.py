@@ -7,6 +7,7 @@ import errno
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -36,10 +37,12 @@ from latinitas_cards.source_streams import (
     StreamRecord,
     file_lock,
     identity_config_sha256,
+    leads_to_streams,
     write_files,
 )
 from latinitas_cards.stream_confirmation import Choices, decide_choices, make_plan
 
+CORPUS = Path(__file__).resolve().parents[1] / "fixtures/corpus/wsl-three.corpus.jsonl"
 CONTRACT = Path(__file__).resolve().parents[2] / "docs/examples/v0.5.1-contracts"
 EXAMPLE: dict[str, Any] = json.loads((CONTRACT / "source-stream.json").read_text())
 KINDS = ("checkpoint", "nominal-checkpoint", "claims")
@@ -904,6 +907,134 @@ def test_no_output_leads_into_a_stream_of_any_profile(adopted: tuple[Path, Path,
     (stream / "stream.json").unlink()
     refused(tmp_path / "synced" / stream.name)
     refused(tmp_path / "synced", (".lock",))
+
+
+IN, OUT, NEW = "deck.csv", "<output>", "unused"
+NORMALIZE = ("corpus", "normalize", IN, "--adapter", "text", "--corpus-id", "c", "--language", "la", "--output")
+CURATED = ("curated", "export", IN, "--permissions", IN, "--plan", IN)
+ADAPT = ("pipeline", "adapt", "--profile", IN, "--objectives", IN, "--kind", "phrase-inputs")
+WRITERS: tuple[tuple[str, ...], ...] = (
+    ("setup", "--input", IN, "--profile", OUT, "--non-interactive", "--confirm", "--reconfigure"),
+    ("split", "--input", IN, "--source-field", "Latein", "--output", OUT),
+    ("annotate", "--input", IN, "--output", OUT),
+    ("cloze", "--input", IN, "--corpus", IN, "--output", OUT),
+    ("generate", "--input", IN, "--usfx", IN, "--output", OUT),
+    ("terminology", "upgrade", IN, OUT),
+    ("managed", "adopt", IN, "--ownership", IN, "--review", "r", "--state", OUT),
+    ("managed", "emit", IN, "--state", IN, "--output", OUT),
+    (*NORMALIZE, OUT),
+    (*NORMALIZE, NEW, "--manifest", OUT),
+    ("corpus", "normalize", IN, "--adapter", "usfx", "--corpus-id", "c", "--language", "la", "--output", OUT),
+    ("annotations", "segment", "corpus.jsonl", "--output", OUT),
+    ("corpus-cards", "select", IN, "--corpus", IN, "--selection", OUT, "--report", NEW),
+    ("corpus-cards", "select", IN, "--corpus", IN, "--selection", NEW, "--report", OUT),
+    ("corpus-cards", "deselect", OUT, "--exercise", "e", "--reason", "r"),
+    ("corpus-cards", "export", IN, "--corpus", IN, "--selection", IN, "--output", OUT),
+    ("corpus-cards", "plan", IN, IN, IN, "--corpus", IN, "--selection", IN, "--output", OUT),
+    ("curated", "preview", IN, "--permissions", IN, "--html", OUT),
+    ("curated", "preview", IN, "--permissions", IN, "--save-profile", OUT),
+    ("curated", "review", IN, "--permissions", IN, "--decisions", IN, "--output", OUT),
+    (*CURATED, "--run", NEW, "--output", OUT),
+    (*CURATED, "--output", NEW, "--run", OUT),
+    (*CURATED, "--run", NEW, "--output", NEW, "--save-profile", OUT),
+    (*CURATED, "--run", NEW, "--output", "cards.csv", "--profile", IN)
+    + ("--production-run", "other", "--production-output", OUT),
+    (*ADAPT, "--output", OUT),
+    (*ADAPT, "--output", NEW, "--save-profile", OUT),
+    ("delegation", "create", "--project", "p", "--commissioned-by", "c", "--reference", "r")
+    + ("--scope", IN, "--confirm-statement", "--delegation", OUT),
+    ("pipeline", "preview", "--run", NEW, "--save-profile", OUT),
+    ("pipeline", "export", "--run", NEW, "--output", OUT),
+)
+
+
+@pytest.mark.parametrize("command", WRITERS, ids=lambda command: "-".join(command[:2]) + f"-{command.index(OUT)}")
+def test_no_command_writes_into_a_stream(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: tuple[str, ...]
+) -> None:
+    stream = tmp_path / "profile.json.streams" / f"stream-{'0a' * 16}"
+    stream.mkdir(parents=True)
+    (stream / "claims.json").write_text("recorded")
+    (tmp_path / IN).write_text("Latein,Deutsch\namāre,lieben\n")
+    shutil.copy(CORPUS, tmp_path / "corpus.jsonl")
+    (tmp_path / "file-link").symlink_to(stream / "claims.json")
+    (tmp_path / "folder-link").symlink_to(stream.parent)
+    monkeypatch.chdir(tmp_path)
+    before, names = files(tmp_path), sorted(tmp_path.rglob("*"))
+    for target in (
+        stream / "claims.json",
+        Path("file-link"),
+        Path("folder-link") / stream.name / "new.json",
+        # The deck would take a new folder here for a damaged stream.
+        stream.parent / "new" / "file.json",
+    ):
+        result = CliRunner().invoke(app, [str(target) if part == OUT else part for part in command])
+        # Usage errors are drawn in a box, which breaks lines anywhere.
+        shown = "".join(re.sub(r"[│\s]", "", click.unstyle(result.output)))
+        assert result.exit_code not in (0, 70) and "liesinasourcestream" in shown, (target, result.output)
+        assert target.name in shown
+        # The names show that no lock was left behind either.
+        assert files(tmp_path) == before and sorted(tmp_path.rglob("*")) == names
+
+
+def test_letter_case_does_not_hide_a_stream(tmp_path: Path) -> None:
+    generated = "STREAM-" + "0A" * 16
+    for path in (
+        "p.json.STREAMS/stream-1/x",
+        "p.json.STREAMS/.LOCK",
+        "p.Streams/Stream-1/x",
+        f"elsewhere/{generated}/x",
+    ):
+        assert leads_to_streams(tmp_path / path), path
+    (tmp_path / "p.json.STREAMS" / "other").mkdir(parents=True)
+    for path in ("p.json.STREAMS/other/x", "elsewhere/.LOCK", "elsewhere/STREAM-1/x"):
+        assert not leads_to_streams(tmp_path / path), path
+
+
+def test_a_directory_with_folders_of_a_command_is_not_a_streams_directory(tmp_path: Path) -> None:
+    scope, streams = tmp_path / "scope.json", tmp_path / "p.json.streams"
+    scope.write_text("{}")
+    (streams / "new").mkdir(parents=True)
+    named = ("--project", "p", "--commissioned-by", "c", "--reference", "r", "--scope", scope, "--confirm-statement")
+    shown = cli("delegation", "create", *named, "--delegation", streams, exit_code=1)
+    assert f"source stream directory; choose a path outside of it: {streams}" in " ".join(shown.split())
+    revoke = ("delegation", "revoke", "0" * 64, "--revoked-by", "a", "--reason", "r", "--delegation")
+    assert "source stream" in cli(*revoke, streams / "missing", exit_code=1)
+    # Creating the parent folders of this path would leave the first one behind.
+    assert "source stream" in cli(
+        "delegation", "create", *named, "--delegation", streams / "x/y/../../../d", exit_code=1
+    )
+    assert [path.name for path in streams.iterdir()] == ["new"]
+
+
+def test_a_path_that_leaves_a_stream_again_is_free_also_behind_a_link(tmp_path: Path) -> None:
+    stream = tmp_path / "real" / "p.json.streams" / "stream-1"
+    stream.mkdir(parents=True)
+    (tmp_path / "here").symlink_to("real")
+    assert not leads_to_streams(tmp_path / "here" / "p.json.streams" / "stream-1" / ".." / ".." / "out.csv")
+    # A writer would replace this link, which lies in the stream.
+    (stream / "claims.json").symlink_to("../../kept.json")
+    assert leads_to_streams(tmp_path / "here" / "p.json.streams" / "stream-1" / "claims.json")
+
+
+def test_a_path_that_cannot_be_looked_up_is_not_an_error(tmp_path: Path) -> None:
+    link = tmp_path / "link"
+    link.symlink_to("x" * 300)
+    assert not leads_to_streams(link)
+
+
+def test_a_report_never_replaces_a_link_on_the_way_to_the_streams(
+    adopted: tuple[Path, Path, Path], tmp_path: Path
+) -> None:
+    _, b, stream = adopted
+    folder = tmp_path.with_name(f"{tmp_path.name}-links")
+    folder.mkdir()
+    for name, target in (("to-deck", tmp_path), ("to-streams", stream.parent)):
+        link = folder / name
+        link.symlink_to(target)
+        for saved in (tmp_path / "profile.json", folder / "to-deck" / "profile.json"):
+            cli("preview", "--input", b, "--profile", saved, "--report-csv", link, exit_code=2)
+            assert link.is_symlink()
 
 
 # Decisions -------------------------------------------------------------------------------------------

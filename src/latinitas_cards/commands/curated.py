@@ -13,6 +13,7 @@ from ..curated_cards import RecipePlan, Settings, preview_report, render_cards, 
 from ..curated_export import Loader, export_curated
 from ..pipeline_profile import PipelineProfile, RecipeOverrides, load_pipeline_profile, resolve_recipes
 from ..profile_setup import encode_unsafe_controls
+from ..source_streams import reject_streams
 
 app = typer.Typer(help="Inspect and explicitly review curated cards; offline CSV handoff, never Anki writes.")
 Input = Annotated[Path, typer.Argument(exists=True, dir_okay=False, readable=True)]
@@ -160,6 +161,7 @@ def preview(
     try:
         if production_profile is not None and production_run is None:
             raise ValueError("production-profile requires production-run")
+        reject_streams(save_profile, html)
         data, permission = load_curated(input_path, permissions)
         if plan is None:
             if any(
@@ -233,6 +235,7 @@ def review(
 ) -> None:
     """Record an explicit decision array against current candidates, retaining history."""
     try:
+        reject_streams(output)
         data, _ = load_curated(input_path, permissions)
         history = load_approvals(approvals)
         subjects: dict[tuple[str, str, str], str] | None = None
@@ -300,6 +303,11 @@ def export_command(
                 p.resolve().is_relative_to(root) for p in (output, production_output) for root in paths
             ):
                 raise ValueError("choose distinct outputs outside both receipt stores")
+        reject_streams(output, save_profile, directory=run)
+        if production_run is not None and production_output is not None:
+            from ..pipeline_consumers import reject_output
+
+            reject_output(production_run, production_output, production_profile or profile)
         load = _loader(input_path, permissions, plan, approvals)
         data, _, _ = load()
         settings = _settings(
