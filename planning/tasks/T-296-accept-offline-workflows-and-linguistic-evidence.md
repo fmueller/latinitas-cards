@@ -14,6 +14,7 @@ dependencies:
     - T-304-fix-setup-line-breaks-and-phrases-overwrite
     - T-306-read-newer-anki-packages-and-refuse-damaged
     - T-307-keep-deck-decisions-when-rows-move
+    - T-308-protect-state-files-from-every-output
 updated_at: "2026-12-22T00:40:00Z"
 ---
 
