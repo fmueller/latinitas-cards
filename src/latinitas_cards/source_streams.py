@@ -254,6 +254,10 @@ def reject_streams(*outputs: Path | None, directory: Path | None = None) -> None
         paths.append((directory, directory / ID_PREFIX / "file"))
     for output, written in paths:
         if leads_to_streams(written):
+            folder = containing_stream(written)
+            if folder is not None and _named_like_streams(folder.parent) and not os.path.lexists(folder):
+                place = "needs a new folder in a directory whose name ends in .streams"
+                raise OutputRefused(output, f"{place}; such names are reserved for source streams, choose another path")
             raise OutputRefused(output, "lies in a source stream directory; choose a path outside of it")
 
 

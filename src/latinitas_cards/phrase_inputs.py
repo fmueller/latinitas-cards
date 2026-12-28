@@ -7,19 +7,22 @@ import json
 import os
 import tempfile
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from .checkpoint import CheckpointError, PriorExportCheckpoint
 from .claim_review import Claim, Evidence, assess_claim
 from .claim_sidecar import BoundClaim, Diagnostic, claim_report, sidecar_path
 from .identity import ResolvedSourceIdentity, resolve_source_identities
 from .manifest import CsvIdentityManifest, reconcile_csv_manifest
-from .preview_export import decision_files, deck_files, reject_protected
+from .preview_export import decision_files, deck_files, reject_protected, reject_state_name
 from .profile import load_profile
 from .review_adapters import ReviewState, review_state
+from .source_streams import OutputRefused
 from .sources import CanonicalSourceRecord, read_source_records
 
 type Key = Annotated[str, Field(min_length=1, pattern=r"^[A-Za-z0-9_.:-]+$")]
@@ -443,8 +446,18 @@ def construction_diagnostics(
     return tuple(issues)
 
 
-def save_selections(output: Path, payload: dict[str, object], protected: Mapping[Path, str]) -> None:
+def reject_phrase_output(output: Path, protected: Mapping[Path, str]) -> None:
+    """Refuse the files of this deck, names of state files of any deck, and a checkpoint with a name of its own."""
     reject_protected(output, protected)
+    reject_state_name(output)
+    if os.path.isfile(output):
+        with suppress(OSError, CheckpointError):
+            PriorExportCheckpoint.load(output)
+            raise OutputRefused(output, "is a checkpoint of an earlier export; name another file")
+
+
+def save_selections(output: Path, payload: dict[str, object], protected: Mapping[Path, str]) -> None:
+    reject_phrase_output(output, protected)
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=output.parent, delete=False) as stream:
         temporary = Path(stream.name)
         try:

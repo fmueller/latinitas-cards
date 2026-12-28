@@ -1109,6 +1109,15 @@ def test_no_output_replaces_a_state_file_of_the_deck(
     checkpoint = Path(f"{deck}.latinitas-cards.json")
     checkpoint.unlink()
     refused(checkpoint, "verb checkpoint")
+    # State files of other inputs have reserved names; one that an option names is known by its content.
+    checkpoint_data = {"source_scope": "s", "note_schema": "n", "template_registry_digest": "d", "objects": []}
+    for name, content, what in (
+        ("my-checkpoint.json", json.dumps(checkpoint_data), "earlier export"),
+        ("saved.json.claims.json", "recorded", "own files"),
+        ("other.csv.latinitas-cards.json", "recorded", "own files"),
+    ):
+        Path(name).write_text(content)
+        refused(Path(name), what)
     # A copy that only looks similar, and an earlier output, stay ordinary targets.
     if command != "export":
         for _ in range(2):

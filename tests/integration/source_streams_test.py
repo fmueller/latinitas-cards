@@ -971,7 +971,7 @@ def test_no_command_writes_into_a_stream(
         result = CliRunner().invoke(app, [str(target) if part == OUT else part for part in command])
         # Usage errors are drawn in a box, which breaks lines anywhere.
         shown = "".join(re.sub(r"[│\s]", "", click.unstyle(result.output)))
-        assert result.exit_code not in (0, 70) and "liesinasourcestream" in shown, (target, result.output)
+        assert result.exit_code not in (0, 70) and "sourcestream" in shown, (target, result.output)
         assert target.name in shown
         # The names show that no lock was left behind either.
         assert files(tmp_path) == before and sorted(tmp_path.rglob("*")) == names
@@ -997,7 +997,7 @@ def test_a_directory_with_folders_of_a_command_is_not_a_streams_directory(tmp_pa
     (streams / "new").mkdir(parents=True)
     named = ("--project", "p", "--commissioned-by", "c", "--reference", "r", "--scope", scope, "--confirm-statement")
     shown = cli("delegation", "create", *named, "--delegation", streams, exit_code=1)
-    assert f"source stream directory; choose a path outside of it: {streams}" in " ".join(shown.split())
+    assert f"reserved for source streams, choose another path: {streams}" in " ".join(shown.split())
     revoke = ("delegation", "revoke", "0" * 64, "--revoked-by", "a", "--reason", "r", "--delegation")
     assert "source stream" in cli(*revoke, streams / "missing", exit_code=1)
     # Creating the parent folders of this path would leave the first one behind.

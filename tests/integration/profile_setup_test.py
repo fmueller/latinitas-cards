@@ -1317,30 +1317,67 @@ def test_line_breaks_in_a_cell_never_stop_setup(tmp_path: Path, entry: str) -> N
     assert saved.read_bytes() == before
 
 
-def test_line_breaks_beside_a_real_separator_still_make_the_field_a_question(tmp_path: Path) -> None:
+def test_line_breaks_beside_a_real_separator_do_not_make_the_field_a_question(tmp_path: Path) -> None:
     source = tmp_path / "deck.csv"
-    with source.open("w", newline="", encoding="utf-8") as stream:
-        csv.writer(stream).writerows([["Bemerkung", "Formen"], ["a\nb\nc\nd", "amāre, amō, amāvī, amātum"]])
-    proposal = propose_profile(source)
-    assert proposal.profile.principal_parts.separators == (",",)
-    assert [choice.candidates for choice in proposal.field_choices_required if choice.role == "principal_parts"] == [
-        ("Bemerkung", "Formen")
-    ]
 
-
-def test_forms_on_separate_lines_are_named_but_do_not_stop_setup(tmp_path: Path) -> None:
-    source, saved = tmp_path / "deck.csv", tmp_path / "profile.json"
-    arguments = ["--input", str(source), "--profile", str(saved), "--non-interactive", "--confirm"]
-
-    def run(notes: str, forms: str) -> str:
+    def proposed(*row: str) -> tuple[str, list[tuple[str, ...]]]:
         with source.open("w", newline="", encoding="utf-8") as stream:
-            csv.writer(stream).writerows([["Latein", "Formen", "Notiz"], ["amāre", forms, notes]])
+            csv.writer(stream).writerows([["Beispiel", "Formen", "Zitat"], *[row] * 3])
+        proposal = propose_profile(source)
+        choices = [c.candidates for c in proposal.field_choices_required if c.role == "principal_parts"]
+        return proposal.profile.fields.principal_parts_field, choices
+
+    forms, lines = "amāre, amō, amāvī, amātum", "a\nb\nc\nd"
+    assert proposed(lines, forms, "") == ("Formen", [])
+    assert proposed(lines, forms, lines) == ("Formen", [])
+    # Two readable fields are still a question, and it does not offer the one with lines.
+    assert proposed(lines, forms, forms)[1] == [("Formen", "Zitat")]
+
+
+def test_a_field_that_may_hold_forms_on_lines_is_named_before_saving(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source, saved = tmp_path / "deck.csv", tmp_path / "profile.json"
+    lines = "amāre\namō\namāvī\namātum"
+
+    def run(gloss: str, forms: str, *options: str) -> str:
+        with source.open("w", newline="", encoding="utf-8") as stream:
+            csv.writer(stream).writerows([["Latein", "Deutsch", "Formen"], ["amāre", gloss, forms]])
         saved.unlink(missing_ok=True)
+        arguments = ["--input", str(source), "--profile", str(saved), *options]
         result = _command(CliRunner(), arguments)
-        assert result.exit_code == 0 and saved.exists(), result.output
+        assert result.exit_code == 0, result.output
         return result.output
 
-    # Setup cannot separate these forms, as it cannot separate forms with spaces between them.
-    assert "'Formen' has values with several lines" in run("a, b, c", "amāre\namō\namāvī\namātum")
-    assert "'Notiz' has values with several lines" in run("a\nb\nc\nd", "amāre, amō, amāvī")
-    assert "several lines" not in run("a\n\n\n", "amāre, amō, amāvī")
+    confirm = ("--non-interactive", "--confirm")
+    gloss = "lieben, mögen, gern haben, schätzen"
+    for given, forms in (
+        ("lieben, mögen, gern haben", lines),
+        ("lieben,\nmögen,\ngern haben", lines),
+        (gloss, lines.replace("\n", "<br>")),
+        (gloss, lines),
+    ):
+        shown = run(given, forms, *confirm).splitlines()
+        assert shown[-1].startswith("Saved") and shown[-2].startswith("Warning: Field 'Formen' has values with several")
+        assert load_profile(saved).fields.principal_parts_field == "Deutsch"
+        [warning] = json.loads(run(given, forms, *confirm, "--json"))["warnings"]
+        assert shown[-2] == f"Warning: {warning}" and "new profile" in warning
+    # The way out that the warning names.
+    way_out = ("--principal-parts-field", "Formen", "--meaning-field", "Deutsch")
+    assert all(" ".join(way_out[i : i + 2]) in warning for i in (0, 2))
+    assert "[success]" in run(gloss, lines.replace("\n", ", "), *confirm, *way_out)
+    # The learner chose the field, or has notes on lines beside forms that contain the lexical entry.
+    assert "Warning" not in run(gloss, lines, *confirm, "--principal-parts-field", "Formen")
+    assert "Warning" not in run("amāre, amō, amāvī, amātum", "Satz\nQuelle\nSeite\nBand", *confirm)
+    # Anki can leave markup in an emptied field; such a row says nothing about the chosen field.
+    with source.open("w", newline="", encoding="utf-8") as stream:
+        csv.writer(stream).writerows(
+            [["Latein", "Formen", "Notiz"], ["amāre", "amāre, amō, amāvī, amātum", lines], *[["et", "<br>", lines]] * 2]
+        )
+    saved.unlink()
+    emptied = _command(CliRunner(), ["--input", str(source), "--profile", str(saved), *confirm]).output
+    assert "Saved" in emptied and "Warning" not in emptied
+    run(gloss, lines, *confirm)
+    monkeypatch.setattr("latinitas_cards.interaction._is_interactive", lambda: True)
+    asked = _reconfigure(source, saved, answers="\n" * 30).output
+    assert f"Warning: {warning}\nSave this confirmed profile?" in asked

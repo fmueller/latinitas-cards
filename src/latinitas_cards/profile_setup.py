@@ -8,6 +8,7 @@ claiming that a syntactic principal-part match is a confirmed verb.
 from __future__ import annotations
 
 import re
+import shlex
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -17,6 +18,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from .html_text import source_html_to_text
 from .nominal_forms import RefusedEntry, read_nominal_entry, route
 from .principal_parts import PrincipalPartParseSuccess, parse_principal_parts
 from .profile import (
@@ -288,15 +290,6 @@ def propose_profile_from_inspection(
         principal_score=principal_score,
         examples=examples,
         meaning_field=meaning_field,
-        # Only if line breaks were left out of the evidence, see ``_principal_field_evidences``.
-        fields_with_lines=()
-        if any(not evidence.separator.strip() for evidence in principal_evidences)
-        else tuple(
-            field
-            for field in fields
-            if field != principal_field
-            and any(record.fields.get(field, "").strip().count("\n") in (2, 3) for record in records)
-        ),
     )
     return ProfileSetupProposal(
         source_kind=source_kind,
@@ -803,8 +796,7 @@ def _principal_field_evidences(
                 )
             )
     if evidences and not _best_evidence(evidences).separator.strip():
-        # A profile refuses white space as a separator, so line breaks must not decide. They still count
-        # beside a stronger separator, because they can make the choice of the field a tie.
+        # A profile refuses white space as a separator, so line breaks must not decide.
         return tuple(evidence for evidence in evidences if evidence.separator.strip())
     return tuple(evidences)
 
@@ -1025,18 +1017,28 @@ def _lexical_choice_requirement(
     return None
 
 
-def _principal_choice_requirement(
-    evidences: Sequence[_PrincipalFieldEvidence],
-) -> RequiredFieldChoice | None:
+def _strongest_fields(evidences: Sequence[_PrincipalFieldEvidence]) -> tuple[tuple[int, int], list[str]]:
+    """The best four- and three-part counts of any field, and the fields that reach them."""
     structural: dict[str, tuple[int, int]] = {}
     for evidence in evidences:
         counts = (evidence.exact_count, evidence.three_count)
         structural[evidence.field] = max(structural.get(evidence.field, (0, 0)), counts)
-
-    if not structural:
-        return None
     top = max(structural.values())
-    candidate_fields = tuple(sorted(structural))
+    return top, sorted(name for name, counts in structural.items() if counts == top)
+
+
+def _principal_choice_requirement(
+    evidences: Sequence[_PrincipalFieldEvidence],
+) -> RequiredFieldChoice | None:
+    if not evidences:
+        return None
+    top, tied = _strongest_fields(evidences)
+    if len(tied) > 1:
+        # Line breaks must not make a tie if a field has a separator that a profile accepts.
+        readable, fields = _strongest_fields([evidence for evidence in evidences if evidence.separator.strip()])
+        if readable != (0, 0):
+            top, tied = readable, fields
+    candidate_fields = tuple(sorted({evidence.field for evidence in evidences}))
     if top == (0, 0):
         return RequiredFieldChoice(
             role="principal_parts",
@@ -1046,7 +1048,6 @@ def _principal_choice_requirement(
             ),
             candidates=candidate_fields,
         )
-    tied = sorted(name for name, counts in structural.items() if counts == top)
     if len(tied) > 1:
         return RequiredFieldChoice(
             role="principal_parts",
@@ -1059,6 +1060,50 @@ def _principal_choice_requirement(
     return None
 
 
+def forms_on_lines_warnings(proposal: ProfileSetupProposal) -> tuple[str, ...]:
+    """Name other fields that may hold the principal parts on separate lines, which setup cannot separate.
+
+    Notes can look the same, so the text must be true for them too.
+    """
+    profile = proposal.profile
+    chosen, lexical = profile.fields.principal_parts_field, profile.fields.lexical_entry_field
+    meaning = profile.fields.meaning_field
+
+    def texts(field: str) -> list[str]:
+        return [source_html_to_text(record.fields.get(field, "")).strip() for record in records]
+
+    records = [
+        record
+        for record in _records_for_profile(proposal.records_for_examples, profile)
+        if source_html_to_text(record.fields.get(chosen, "")).strip()
+    ]
+    # Separators can contain entities, as the values can.
+    separators = (*(source_html_to_text(text) or " " for text in profile.principal_parts.separators), "\n")
+    confirmed = sum(
+        any(_matches_principal_part(entry, parts, separator) for separator in separators)
+        for entry, parts in zip(texts(lexical), texts(chosen), strict=True)
+    )
+    if confirmed * 2 >= len(records):
+        return ()
+
+    def may_hold_forms(field: str) -> bool:
+        lines = [sum(1 for line in value.splitlines() if line.strip()) for value in texts(field) if value]
+        return sum(count > 1 for count in lines) * 2 >= len(lines) and any(count in (3, 4) for count in lines)
+
+    def option(field: str) -> str:
+        return shlex.quote(encode_unsafe_controls(field, preserve_line_breaks=False))
+
+    return tuple(
+        f"Field {field!r} has values with several lines, which setup cannot separate. If it holds the principal parts, "
+        f"{chosen!r} is the wrong field: put commas between the parts in the deck and set up a new profile with "
+        f"--principal-parts-field {option(field)}"
+        f"{' and another --lexical-entry-field' if field == lexical else ''}"
+        f"{f', and --meaning-field {option(chosen)} if that is the meaning' if field == meaning else ''}."
+        for field in proposal.fields
+        if field != chosen and may_hold_forms(field)
+    )
+
+
 def _uncertainties(
     inspection: SourceInspection,
     *,
@@ -1066,7 +1111,6 @@ def _uncertainties(
     principal_score: int,
     examples: Sequence[RepresentativeExample],
     meaning_field: str | None,
-    fields_with_lines: Sequence[str],
 ) -> tuple[str, ...]:
     uncertainties = [
         "Field mappings and role names are proposals based on source structure; confirm them before saving.",
@@ -1079,10 +1123,6 @@ def _uncertainties(
         uncertainties.append(
             "CSV records have no confirmed stable ID field; manifest identity review remains required."
         )
-    uncertainties.extend(
-        f"Field {field!r} has values with several lines. If these are the principal parts, setup cannot separate them."
-        for field in fields_with_lines
-    )
     if meaning_field is None:
         uncertainties.append("No optional meaning/gloss field was identified.")
     if principal_score <= 0:
@@ -1113,6 +1153,7 @@ __all__ = [
     "RequiredFieldChoice",
     "apply_profile_overrides",
     "build_representative_examples",
+    "forms_on_lines_warnings",
     "profile_source_issues",
     "propose_profile",
     "propose_profile_from_inspection",

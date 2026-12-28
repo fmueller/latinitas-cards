@@ -11,10 +11,17 @@ from ..destination_state import DestinationSnapshot, load_state, validate_manage
 from ..managed_layouts import layout_version
 from ..managed_plans import compose_plan
 from ..phrase_generation import generate_proposals, load_saved_selections
-from ..phrase_inputs import SelectionRequest, bind_selections, inspect_inputs, load_inputs, save_selections
+from ..phrase_inputs import (
+    SelectionRequest,
+    bind_selections,
+    inspect_inputs,
+    load_inputs,
+    reject_phrase_output,
+    save_selections,
+)
 from ..phrase_recipes import load_recipe_plan, preview_plan
 from ..phrase_review import phrase_workspace
-from ..preview_export import commit_csv_artifacts, decision_files, reject_protected, serialize_anki_csv
+from ..preview_export import commit_csv_artifacts, decision_files, serialize_anki_csv
 from ..profile import load_profile
 from ..reference_templates import REFERENCE_STYLE_VERSION
 from .claims import JsonOption, _emit, _error
@@ -65,11 +72,9 @@ def export_csv(source: Path, selections: Path, recipes: Path, output: Path, mach
     try:
         work = load_inputs(source)
         inputs = {selections: "the phrase selections", recipes: "the phrase recipes"}
-        reject_protected(output, work.protected | inputs | decision_files(recipes, "the phrase recipes"))
+        reject_phrase_output(output, work.protected | inputs | decision_files(recipes, "the phrase recipes"))
         if output.exists():
-            raise ValueError(
-                "choose a new CSV path outside source/review files; existing exercises need managed updates"
-            )
+            raise ValueError(f"{output} already exists; choose a new CSV path. Existing exercises need managed updates")
         _, reviewed = phrase_workspace(source, selections, recipes)
         layout = layout_version("phrase-v1")
         for fields in reviewed.fields:

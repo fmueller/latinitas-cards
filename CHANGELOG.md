@@ -141,11 +141,11 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - `setup` keeps a symbolic link given as `--profile` and saves to the profile behind it. It used to replace the
   link, so the profile kept its old values and rejections in its source streams stopped counting.
 - Line breaks in a source cell no longer stop `setup` with "principal-part separators must not be empty". Forms on
-  separate lines still cannot be separated; the proposal names a field that may hold some.
-- `phrases select`, `recipes` and `export` refuse to replace a file of the deck, such as its recorded decisions or
-  a checkpoint. `select` and `recipes` used to overwrite these.
+  separate lines still cannot be separated; before saving, `setup` warns about a field that may hold some.
+- `phrases select`, `recipes` and `export` refuse to replace files of the deck, checkpoints, and names reserved
+  for state files of any deck, such as recorded decisions. `select` and `recipes` used to overwrite these.
 - Commands refuse a new output path that leads into a source stream; `split` or `pipeline export` could damage or
-  lock one.
+  lock one. Directory names ending in `.streams` are reserved for source streams.
   `pipeline export` and `run` also refuse the folder with the mandates for delegated review.
 - With position-specific separators such as `; `, one entry like `ōdī&nbsp;(Perf.)` no longer
   stops `setup`, `preview` and `generate` for the whole deck. Only that entry is skipped.

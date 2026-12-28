@@ -6,8 +6,7 @@ from typing import Annotated, Literal
 
 import typer
 
-from ..checkpoint import CHECKPOINT_SUFFIX, NOMINAL_CHECKPOINT_SUFFIX
-from ..preview_export import commit_csv_artifacts
+from ..preview_export import commit_csv_artifacts, reject_state_name
 from ..reference_comparison import compare_reference_note_types
 from ..reference_templates import (
     REFERENCE_LAYOUTS,
@@ -18,8 +17,6 @@ from ..reference_templates import (
 )
 from ..source_streams import reject_streams
 from .claims import _plain
-
-_STATE_ENDINGS = (".latinitas.json", CHECKPOINT_SUFFIX, NOMINAL_CHECKPOINT_SUFFIX, ".claims.json")
 
 
 def reference_setup(
@@ -63,14 +60,7 @@ def reference_setup(
 
 def _reject_deck_state(out: Path) -> None:
     """Refuse a place that belongs to a deck, also if its file does not exist yet."""
-    for path in (out.absolute(), out.resolve()):
-        # On a disk that ignores case, as on most Macs, another spelling is the same file.
-        parts = [part.casefold() for part in path.parts]
-        in_streams = any(part.endswith(".streams") for part in parts)
-        # ``claims archive-stale`` keeps copies named ``<source>.claims.json.<digest>.json``.
-        archived = ".claims.json." in parts[-1]
-        if in_streams or archived or parts[-1].removesuffix(".lock").endswith(_STATE_ENDINGS):
-            raise ValueError(f"{out} is a name for this tool's own files about a deck; choose another name.")
+    reject_state_name(out)
     reject_streams(out)
     if not out.parent.is_dir():
         raise ValueError(f"The folder {out.parent} does not exist; create it first or choose another one.")

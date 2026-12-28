@@ -31,6 +31,7 @@ from .profile_setup import (
     ProfileSetupProposal,
     apply_profile_overrides,
     build_representative_examples,
+    forms_on_lines_warnings,
     profile_source_issues,
     propose_profile_from_inspection,
     reconfigure_proposal,
@@ -313,8 +314,11 @@ def setup(
     save = confirm
     # The question comes after the warning, so that the learner can still refuse the name.
     warning = suffix_warning(profile) if confirm or not non_interactive else None
-    if warning is not None and not json_output:
-        typer.echo(f"Warning: {warning}")
+    field_warnings = [] if principal_parts_field is not None else list(forms_on_lines_warnings(proposal))
+    warnings = [*([] if warning is None else [warning]), *field_warnings]
+    if not json_output:
+        for text in warnings:
+            typer.echo(f"Warning: {text}")
     if not confirm and not non_interactive:
         if interaction._is_interactive():
             save = typer.confirm("Save this confirmed profile?", default=False)
@@ -328,6 +332,7 @@ def setup(
                 "field_choices_required": [choice.to_machine_readable() for choice in proposal.field_choices_required],
                 **_differences_payload(saved_profile, proposal),
                 **_parsing_payload(parsing_check),
+                **({"warnings": field_warnings} if field_warnings else {}),
             },
             json_output,
             "Profile setup cancelled; no profile was saved.",
@@ -342,8 +347,8 @@ def setup(
         raise typer.Exit(code=2) from error
     payload = _result_payload("saved", profile, proposal) | _differences_payload(saved_profile, proposal)
     payload |= _parsing_payload(parsing_check)
-    if warning is not None:
-        payload["warnings"] = [warning]
+    if warnings:
+        payload["warnings"] = warnings
     _emit(payload, json_output, f"Saved confirmed profile to {profile}.")
 
 

@@ -287,6 +287,9 @@ def prepare_principal_part_export(
     )
 
 
+_STATE_ENDINGS = (".latinitas.json", CHECKPOINT_SUFFIX, NOMINAL_CHECKPOINT_SUFFIX, ".claims.json")
+
+
 def stream_of(
     source: Path, profile: DeckProfile, profile_path: Path, manifest_path: str | Path | None = None
 ) -> Stream | None:
@@ -538,6 +541,18 @@ def reject_protected(output: Path, protected: Mapping[Path, str]) -> None:
                 raise
             verb = "leads to" if output.is_dir() else "is"
             raise OutputRefused(output, f"{verb} a protected file, {what}; name another file") from error
+
+
+def reject_state_name(out: Path) -> None:
+    """Refuse a name that this tool gives to files about any deck, also if the file does not exist yet."""
+    for path in (out.absolute(), out.resolve()):
+        # On a disk that ignores case, as on most Macs, another spelling is the same file.
+        parts = [part.casefold() for part in path.parts]
+        in_streams = any(part.endswith(".streams") for part in parts)
+        # ``claims archive-stale`` keeps copies named ``<source>.claims.json.<digest>.json``.
+        archived = ".claims.json." in parts[-1]
+        if in_streams or archived or parts[-1].removesuffix(".lock").endswith(_STATE_ENDINGS):
+            raise ValueError(f"{out} is a name for this tool's own files about a deck; choose another name.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -1419,6 +1434,7 @@ __all__ = [
     "deck_files",
     "protected_files",
     "reject_protected",
+    "reject_state_name",
     "stream_of",
     "write_principal_part_csv",
 ]

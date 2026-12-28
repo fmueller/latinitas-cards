@@ -55,8 +55,8 @@ changed code and leave the full suite to CI, as the loop does.
 ### What it does
 
 - `setup`: line breaks never become the proposed separator. Every deck that setup read before keeps
-  its proposal, questions and saved profile. If line breaks were left out of the choice, the proposal
-  names other fields that have values with several lines, without stopping.
+  its proposal and saved profile. Only the question between a readable field and one with line breaks
+  is gone. Before saving, setup warns about another field that may hold the forms on separate lines.
 - `phrases select`, `recipes` and `export` refuse the source, profile, identity file, decisions with
   lock and archived copies, checkpoints and stream files of the deck, also beside the real file
   behind a link. They also refuse their inputs and the decisions about them. `deck_files` and
@@ -89,30 +89,34 @@ Deck state outside of streams is protected by `generate --profile`, `preview --r
 
 ### Exceptions to the acceptance points
 
-- "Never stop `setup`": if a readable field and a field with line breaks score equally, setup still
-  asks for the field, so `--non-interactive --confirm` exits 2. v0.5.0 did too, and the second
-  acceptance point keeps such decks as they are. It needs very small decks or equal line counts.
 - "Never stop `setup`": `csv.Sniffer` can still guess a wrong delimiter for unusual decks, as before.
 - "No output in a source stream": `split`, `annotate`, `cloze` and `generate --usfx` overwrite a
   stream file through a hard link, as before. A link planted in advance at `OUTPUT.lock` or at
   `mandates` in a delegation directory also leads there. `docs/source-streams.md` names the hard link.
 - "Any other target works as before": `pipeline export` refuses every path below
   `.latinitas/delegation`, also a harmless one or one that leaves it with `..`. All commands refuse
-  a new folder in any `*.streams` directory.
+  a new folder in any `*.streams` directory. The `phrases` outputs refuse every name that
+  `reference-setup` refuses: names ending in `.latinitas.json`, `.latinitas-cards.json`,
+  `.latinitas-nominal-cards.json` or `.claims.json`, also with `.lock`, names containing
+  `.claims.json.`, and every path below a `*.streams` name. Some of these worked before.
 
-### Open for the maintainer
+### Forms on separate lines
 
-Forms on separate lines cannot be separated. With another field that has commas, such as glosses,
-`setup --non-interactive --confirm` saves that field as the principal parts and only names the other
-one. It does the same for forms with spaces between them. Before this task it stopped by accident.
-Asking instead would stop setup because of line breaks, which the spec forbids.
+Setup cannot separate them. With another field that has commas, such as glosses, `setup
+--non-interactive --confirm` saves that field as the principal parts, as it does for forms with
+spaces between them. Asking instead would stop setup because of line breaks, which the spec forbids.
+The loop decided on 2026-12-28 to keep saving and to warn.
 
 ### Left to a later task, all as before this change
 
-- `phrases` and `split` can replace mandates, review records and managed state at a path the user
-  names, and `phrases` the decisions of another saved recipe plan or phrase input.
+- `phrases`, `split`, `generate --profile --output` and `preview --report-csv` can replace mandates,
+  review records and managed state at a path the user names. The last three can also replace the
+  decisions about a recipe plan.
+- `pipeline run`, and `pipeline export` without `--delegation`, do not recognize a directory that is
+  used for mandates only through `--delegation` in other commands.
 - `pipeline adapt`, `--save-profile`, `curated export` and `curated preview` can write among mandates.
-- `split`, `annotate`, `cloze`, `generate --usfx` and `setup` can replace deck state outside of streams.
+- `split`, `annotate`, `cloze` and `generate --usfx` can replace deck state outside of streams. `setup`
+  replaced none of the state files tried: it stops because they are no profiles.
 - `setup --profile` can save directly in a `*.streams` directory; a stream of that profile then
   damages the first deck.
 - On a file system that ignores letter case, mandate folders and state files that do not exist yet
@@ -143,4 +147,42 @@ state files beside linked inputs, new folders in `*.streams`, `..` in paths, `de
 an error on Python 3.13, a mandate rule that closed too much, wrong sentences in the documentation
 and gaps in the tests. The challenge rounds were spent before the last change to `setup`, so only
 the coordinator reviewed that one. `comment-hygiene` did not run, because `uncomment` is not installed.
+
+### Follow-up after the independent check of 6e1eea3
+
+The check found nothing blocking. The loop asked for one more commit on 2026-12-28:
+
+- The `phrases` outputs now also refuse the state files of other decks, by the name rule of
+  `reference-setup`, and an existing file that can be read as a checkpoint, whatever its name. An
+  earlier output of the same command can still be replaced.
+- A field with line breaks no longer ties with a field that has a readable separator. So
+  `--non-interactive --confirm` no longer stops there. Two readable fields are still a question.
+- `setup` prints `Warning:` directly before the save question or the "Saved" line, and adds the text
+  to `warnings` with `--json`. It replaces the sentence under "Uncertainty". It does not appear if
+  `--principal-parts-field` was given, or if the chosen field contains the lexical entry in at least
+  half of its filled rows.
+- The warning advises commas between the parts and a new profile. Only choosing the field is not
+  enough: `generate` then stops with `separator_mismatch`.
+- Messages and `docs/source-streams.md` say that names ending in `.streams` are reserved.
+  `phrases export` names the file that already exists.
+
+Limits:
+
+- `phrases` still replaces an identity file with a name of its own, and a checkpoint that this
+  version cannot read.
+- The warning is missing if the lexical entry field is the gloss keyword that the chosen gloss field
+  repeats. It prints a field name with control characters in escaped form, which cannot be pasted.
+
+Checks on the final `src/` and `tests/` of the follow-up: `ruff check`, `ruff format --check` and
+`mypy` (324 files); 28 affected test files (1230 passed), among them the golden replays and the scans
+of the source tree; the three changed test files with terminal colours on as in GitHub Actions (266
+passed). The cases for the first three points failed on 6e1eea3 or on the code before the fix.
+Against 3c71e94, 2,000 runs of `setup` on 500 random decks differ only where the base stopped with
+the separator error or asked the tie question. The full suite is left to CI.
+
+Review of the follow-up: risk tier medium, one reviewer, who also challenged the findings because it
+could not start others. Nothing blocking is left. Its last two proposals, against false warnings for
+emptied fields and `&nbsp;` as a separator, were applied as proposed. The simplifier pass and
+`comment-hygiene` did not run on the follow-up.
+
 - 2026-12-28T09:56:43Z: verification pass
