@@ -159,6 +159,9 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - New cards for existing notes are checked with the import API of Anki 26.9.3, not with its import dialog.
   Taking cards away stays unsupported.
 - Opening the hidden meaning with Enter or Space is not yet checked in Anki itself.
+- The review sheet suggests splits and explanations only for regular verbs like `laudāre`. No suggestion counts
+  until you decide on it, and accepting one accepts no other. The program never accepts these suggestions by itself,
+  because no qualified judge has tested them on independent examples.
 
 ## [0.5.0] - 2026-12-05
 

@@ -1,14 +1,14 @@
 ---
 schema_version: 1
-updated_at: "2026-12-28T01:08:44Z"
+updated_at: "2026-12-28T02:44:54Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
 current_task_title: ""
 status_summary: idle
 blockers: []
-next_action: 'Start task T-293-accept-claims-through-reviewed-calibration: Accept claims through reviewed calibration'
-last_verification_result: pass for T-307-keep-deck-decisions-when-rows-move at 2026-12-28T01:08:43Z
+next_action: Select the next eligible task
+last_verification_result: pass for T-293-accept-claims-through-reviewed-calibration at 2026-12-28T02:44:54Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -34,11 +34,11 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-307-keep-deck-decisions-when-rows-move at 2026-12-28T01:08:43Z
+- pass for T-293-accept-claims-through-reviewed-calibration at 2026-12-28T02:44:54Z
 
 ## Next Action
 
-- Start task T-293-accept-claims-through-reviewed-calibration: Accept claims through reviewed calibration
+- Select the next eligible task
 
 ## Relevant Artifacts
 
@@ -50,8 +50,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 12
+- todo: 11
 - in_progress: 0
-- completed: 294
+- completed: 295
 - blocked: 0
 - cancelled: 0

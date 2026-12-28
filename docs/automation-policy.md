@@ -97,7 +97,7 @@ with exit 3 `unreadable`, `invalid_sidecar` and `unsupported_version`, respectiv
 The policy gates sidecar writes only, not linguistic acceptance. It is not part
 of the deck profile or claim fingerprint and cannot create a claim decision.
 [Automatic linguistic acceptance remains disabled](claim-review-policy.md);
-calibrated acceptance is v0.5.0 scope. No confidence threshold is accepted here.
+acceptance through calibration is off in v0.5.1. No confidence threshold is accepted here.
 
 The committed `tests/fixtures/policy/truth-table.json` contains 600 expected rows:
 200 each for no policy, `first-match.json` and `deny-precedence.json`. Regenerate

@@ -2,6 +2,7 @@
 
 import fcntl
 import hashlib
+import html
 import json
 import unicodedata
 from collections.abc import Callable, Iterator
@@ -86,6 +87,12 @@ def report(source: Path, saved: Path) -> dict[str, Any]:
     return result
 
 
+def exported_suggestions(source: Path, values: set[str]) -> set[str]:
+    """Those of ``values`` that the exported file holds anywhere, also in its hidden review data."""
+    text = html.unescape(source.with_name("cards.csv").read_text(encoding="utf-8"))
+    return {value for value in values if value in text}
+
+
 def check(source: Path, saved: Path, exit_code: int = 0) -> list[str]:
     output = json.loads(cli("claims", "inspect", source, "--profile", saved, "--check", "--json", exit_code=exit_code))
     return [each["code"] for each in output["diagnostics"]]
@@ -99,19 +106,21 @@ def change_table(monkeypatch: pytest.MonkeyPatch, folder: Path, change: Callable
 
 
 def test_only_an_accepted_suggestion_reaches_a_card(tmp_path: Path) -> None:
-    source, saved = deck(tmp_path, LAUDARE, AMBULARE)
-    exported = source.with_name("cards.csv")
-    before = exported.read_bytes()
+    source, saved = deck(tmp_path, LAUDARE, DONARE)
     sheet = export(source, saved)
     split, explanation = (pick(sheet, "laudāvī", kind) for kind in ("segmentation", "explanation"))
     assert (split["proposed_value"], explanation["proposed_value"]) == (SPLIT, EXPLANATION)
     assert (split["acceptable"], split["status"], split["decision"]) == ("yes", "open", "")
     assert "laudo, āvi, ātum, 1, v. a. (entry n26064)" in split["evidence"] and "§118" in split["evidence"]
-    suggested = {(row["form"], row["kind"]) for row in sheet if row["proposed_value"] and row["kind"] != "label"}
+    suggested = [row for row in sheet if row["proposed_value"] and row["kind"] != "label"]
     kinds = ("segmentation", "explanation")
-    assert suggested == {(form, kind) for form in ("laudāre", "laudāvī", "laudātum") for kind in kinds}
+    forms = ("laudāre", "laudāvī", "laudātum", "dōnāre", "dōnāvī", "dōnātum")
+    assert {(row["form"], row["kind"]) for row in suggested} == {(form, kind) for form in forms for kind in kinds}
+    values = {row["proposed_value"] for row in suggested}
+    assert fill(source, saved, sheet)["recorded"] == 0
+    assert {claim["status"] for claim in claims(source, saved)} == {"withheld"}
     cards(source, saved)
-    assert exported.read_bytes() == before
+    assert exported_suggestions(source, values) == set()
 
     participle = pick(sheet, "laudātum")
     assert fill(source, saved, [split | ACCEPT, explanation | REJECT, participle | ACCEPT])["recorded"] == 3
@@ -120,19 +129,25 @@ def test_only_an_accepted_suggestion_reaches_a_card(tmp_path: Path) -> None:
     assert SPLIT in answer and EXPLANATION not in answer
     # An accepted split does not confirm the role, so the participle gets no card and shows no split.
     assert "RecognitionPPP" not in shown["laudāre"] and "-t-" not in answer
-    assert not any("| -v-" in text for card in shown["ambulāre"].values() for text in card)
+    # Nor does it accept anything else, for this verb or for another one of the same pattern.
+    accepted = [claim["value"] for claim in claims(source, saved) if claim["status"] == "accepted"]
+    assert accepted == [SPLIT, participle["proposed_value"]]
+    assert exported_suggestions(source, values) == {SPLIT, EXPLANATION, participle["proposed_value"]}
     assert check(source, saved) == []
 
     fill(source, saved, [pick(sheet, "laudātum", "label") | ACCEPT])
     assert "laudā- | -t- | -um" in cards(source, saved)["laudāre"]["RecognitionPPP"][1]
 
 
-def test_each_verb_without_a_suggestion_is_reported_with_a_reason(tmp_path: Path) -> None:
+def test_each_verb_without_a_suggestion_is_reported_with_a_reason_and_stays_withheld(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     rows = [
         LAUDARE,
         AMBULARE,
         ("domāre", "domāre, domō, domuī, domitum"),
         ("laudare", "laudāre, laudō, laudavi, laudātum"),
+        ("līberāre", "līberāre, liberō, līberāvī, līberātum"),
     ]
     source, saved = deck(tmp_path, *rows)
     found = report(source, saved)
@@ -141,10 +156,26 @@ def test_each_verb_without_a_suggestion_is_reported_with_a_reason(tmp_path: Path
         ("row 3", "ambulāre", "not_in_table"),
         ("row 4", "domāre", "irregular"),
         ("row 5", "laudare", "long_marks_missing"),
+        ("row 6", "līberāre", "long_marks_contradict"),
     ]
     assert "no translations of single Latin forms" in found["translations"]
     text = cli("claims", "export-review", source, "--profile", saved, "--out", tmp_path / "text.csv")
     assert "row 5, laudare (long_marks_missing): Long marks are missing in laudavi. Regular endings: -āvī." in text
+
+    def withheld_lemmas() -> set[str]:
+        """The verbs without a suggestion, none of which can be accepted from the sheet."""
+        assert {claim["status"] for claim in claims(source, saved)} == {"withheld"}
+        sheet = [row for row in export(source, saved) if row["kind"] in ("segmentation", "explanation")]
+        suggested = {row["lemma"] for row in sheet if row["proposed_value"]}
+        empty = [row | ACCEPT for row in sheet if row["lemma"] not in suggested]
+        refused = fill(source, saved, empty, exit_code=1)
+        assert [each["code"] for each in refused["diagnostics"]] == ["not_acceptable"] * len(empty)
+        return {row["lemma"] for row in empty}
+
+    assert withheld_lemmas() == {"ambulāre", "domāre", "laudare", "līberāre"}
+    monkeypatch.setattr(rule, "VERB_TABLE", tmp_path / "absent.tsv")
+    assert withheld_lemmas() == {"laudāre", "ambulāre", "domāre", "laudare", "līberāre"}
+    assert "reference_unavailable" in {each["code"] for each in report(source, saved)["without_suggestion"]}
 
 
 def test_the_text_report_counts_suggestions_and_names_the_first_verbs(tmp_path: Path) -> None:
