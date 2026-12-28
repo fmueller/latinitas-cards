@@ -147,9 +147,11 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - `inspect` shows control characters and markup in names and field values as plain text. Such a deck could change the
   terminal or stop the command.
 - A package whose collection unpacks to more than 512 MiB is refused. A crafted file could use up the memory.
+  Packages compressed with bzip2 or LZMA are refused too; Anki does not write them.
 - `split --output-format apkg` and `generate --usfx` keep an existing package when they cannot write the new one,
   except in a folder where they may not create files. They and `split` to CSV refuse the source deck as output, which
-  they used to destroy.
+  they used to destroy. Both package commands replace an existing output, so another hard link to it keeps the old
+  content.
 - `setup` keeps a symbolic link given as `--profile` and saves to the profile behind it. It used to replace the
   link, so the profile kept its old values and rejections in its source streams stopped counting.
 - Line breaks in a source cell no longer stop `setup` with "principal-part separators must not be empty". Forms on

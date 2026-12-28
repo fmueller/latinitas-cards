@@ -340,7 +340,8 @@ def open_collection(path: Path) -> Iterator[OpenCollection]:
                 con.row_factory = sqlite3.Row
                 # Newer SQLite cannot read Anki's newer tables without their collation. No query sorts by it.
                 con.create_collation("unicase", lambda left, right: (left > right) - (left < right))
-                # A crafted view can run without an end, even when SQLite only lists its columns.
+                # A crafted view can run without an end, even when SQLite only lists its columns. Triggers must not
+                # fire, but a deck may have them, because Anki keeps them, also in a .colpkg file.
                 con.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_VIEW, False)
                 con.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_TRIGGER, False)
                 _refuse_programs(con, path)
@@ -354,15 +355,12 @@ def open_collection(path: Path) -> Iterator[OpenCollection]:
 
 
 def _refuse_programs(con: sqlite3.Connection, path: Path) -> None:
-    # A crafted view, trigger or computed column can run without an end or fill the memory. Anki stores plain tables.
+    # A crafted view or computed column can run without an end or fill the memory. Anki stores plain tables.
     tables = {"col", "notes", "cards", "notetypes", "fields", "templates"}
     # The statement and not the function of the same name, which a table in the file can replace.
     kinds = [(row["name"].lower(), row["type"]) for row in con.execute("PRAGMA table_list")]
-    triggers = con.execute("SELECT lower(tbl_name) FROM sqlite_master WHERE lower(type) = 'trigger'")
-    if (
-        any(name in tables and kind != "table" for name, kind in kinds)
-        or any(name in tables for (name,) in triggers)
-        or any(column["hidden"] for table in tables for column in con.execute(f"PRAGMA table_xinfo({table})"))
+    if any(name in tables and kind != "table" for name, kind in kinds) or any(
+        column["hidden"] for table in tables for column in con.execute(f"PRAGMA table_xinfo({table})")
     ):
         raise CanonicalSourceError(path, "collection database computes data, which Anki's own files never do")
 

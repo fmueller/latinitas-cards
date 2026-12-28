@@ -69,7 +69,8 @@ changed code and leave the full suite to CI, as the loop does.
 - Unpacking goes in small steps and stops at 512 MiB, whatever size the package declares. Only stored
   and deflated files are accepted, because Python unpacks the other methods without a limit.
 - The placeholder next to a newer collection is never read as the deck.
-- Views, triggers, virtual tables and computed columns in place of Anki's tables are refused.
+- Views, virtual tables and computed columns in place of Anki's tables are refused. Triggers are switched
+  off and do not stop a command, because Anki keeps them, also in a `.colpkg` export.
 - `split --output-format apkg` and `generate --usfx` can rewrite newer packages. They finish the new
   file beside the output before they replace it. In a folder that is not writable they write directly.
 
@@ -87,8 +88,11 @@ changed code and leave the full suite to CI, as the loop does.
 
 ### Changes for formerly accepted input
 
-- `inspect`, `split` and the `--usfx` commands refuse wrong data types, notes of a missing note type and
-  invalid note type metadata. Some of these gave a partial result.
+- Every command refuses a note type or field name that is not text, such as a number, a note ID that is not
+  a whole number, and field values that are not readable text. genanki can write a number as a name, but
+  Anki 26.9.3 cannot import such a file either. Damaged tags or GUIDs stop only the commands that use them.
+- `inspect`, `split` and the `--usfx` commands also refuse notes of a missing note type and invalid note
+  type metadata. Some of these gave a partial result.
 - Every command refuses a collection compressed with bzip2, LZMA or zstd inside the ZIP file.
 - `split` and `generate --usfx` refuse the source package as output, also through a link. They used to
   destroy it.
@@ -99,10 +103,11 @@ changed.
 
 ### Limits and follow-ups
 
-- `inspect` and `preview` still advise "If `preview` cannot read the deck, export it from Anki again".
-  It stays because older packages must keep their output. The advice is now rarely needed.
+- `split --output-format apkg` and `generate --usfx` replace an existing output, so another hard link to it
+  keeps the old content. A run that is killed can leave a hidden `.latinitas-…` folder beside the output.
 - A wrong `--source-field` or `--new-field` still ends in a `KeyError` traceback, also with a valid
-  deck. A full or missing output folder still gives a traceback, but an earlier output survives.
+  deck. A full or missing output folder and a read-only output file also still give a traceback, as on the
+  base, but an earlier output survives.
 - `setup --json` prints C1 and bidirectional controls unescaped. Escaping them would change its bytes.
 - A costly `CHECK` or `DEFAULT` expression in a crafted package can still delay `split --output-format
   apkg` or fill the memory.
@@ -132,3 +137,18 @@ position of a media file, followed the last review. The implementer checked them
 packages, and nobody reviewed them again. `comment-hygiene` did not run, because `uncomment` is not
 installed.
 - 2026-12-28T14:19:59Z: verification pass
+
+### Follow-up after the independent check of 792421c
+
+The check found nothing blocking and covered the three fixes that nobody had reviewed again. The loop asked
+for one more commit on 2026-12-28:
+
+- A trigger on one of Anki's tables no longer stops a command. It does not fire while a package is rewritten.
+- `inspect` and `preview` no longer advise another export if `preview` cannot read the deck.
+- The lists of changes and limits above and the changelog are corrected.
+
+Checks on the final `src/` and `tests/` of the follow-up: the same selection as above, 1820 passed and 22
+skipped; `ruff check`, `ruff format --check` and `mypy`; the changed test files with terminal colours on as
+in GitHub Actions (100 passed with `sources_test.py`) and on Python 3.13. Whole-collection exports of Anki
+26.9.3 with three triggers were read and rewritten in both formats without a trigger firing. The full suite
+is left to CI. Review: risk tier medium, one reviewer, nothing blocking; both remarks on this note are applied.

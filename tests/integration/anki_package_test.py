@@ -430,6 +430,8 @@ def test_a_newer_package_can_be_rewritten_and_a_damaged_member_keeps_the_earlier
             " lapses, left, odue, odid, flags, data)"
         )
         con.execute("DELETE FROM notes WHERE mid = 2")
+        # Anki keeps a trigger that somebody added to the collection.
+        con.execute("CREATE TRIGGER added AFTER INSERT ON notes BEGIN UPDATE notes SET tags = 'fired'; END")
 
     make_newer(source, COMPRESS(changed(newer_collection(source), tmp_path, complete)))
     arguments = ("--input", source, "--output", output, "--source-field", "Konstruktion_Hinweise")
@@ -443,6 +445,7 @@ def test_a_newer_package_can_be_rewritten_and_a_damaged_member_keeps_the_earlier
     database.write_bytes(zstandard.ZstdDecompressor().decompressobj().decompress(frame))
     with closing(sqlite3.connect(database)) as con:
         assert con.execute("SELECT count(*) FROM notes").fetchone()[0] > 3
+        assert con.execute("SELECT count(*) FROM notes WHERE tags = 'fired'").fetchone()[0] == 0
 
     # Change one stored byte of a media file, so that only its checksum is wrong.
     whole = shutil.copyfile(output, tmp_path / "whole.apkg")

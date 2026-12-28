@@ -408,7 +408,7 @@ def test_each_reference_note_type_gets_its_own_result_and_others_none(tmp_path: 
 
 def test_a_file_without_a_reference_note_type_says_so(tmp_path: Path) -> None:
     (found,) = findings(add(tmp_path))
-    assert "not_present" in found and "If `preview` cannot read the deck" in found
+    assert "not_present" in found and "Nothing for a source deck. If you expected a note type" in found
 
 
 def test_what_cannot_be_compared_is_unavailable_with_the_reason(tmp_path: Path) -> None:

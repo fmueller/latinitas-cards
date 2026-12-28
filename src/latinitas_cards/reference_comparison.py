@@ -86,9 +86,7 @@ def compare_reference_note_types(path: Path) -> tuple[Finding, ...]:
             "not_present",
             "This file contains no note type for verb cards or for noun and adjective cards. That is normal for a "
             "source deck. Note types for other cards, such as phrases, are not compared.",
-            "Nothing for a source deck. If `preview` cannot read the deck, export it from Anki again with "
-            '"Support older Anki versions" turned on. '
-            "If you expected a note type that you have just built: an .apkg file contains "
+            "Nothing for a source deck. If you expected a note type that you have just built: an .apkg file contains "
             "only note types that have notes. Export the whole collection as a .colpkg file with "
             '"Support older Anki versions" turned on.',
         ),
