@@ -184,6 +184,17 @@ def test_a_package_with_other_note_ids_says_why_its_decisions_are_stale(tmp_path
     assert "The text or the Anki note ID of that note, now note 3," in entry["note"]
 
 
+def test_the_reason_is_not_a_filter_that_archiving_ignores(tmp_path: Path) -> None:
+    kept, left_out = ("a", "Verb", *LEGERE), ("b", "Alt", *DARE)
+    source, saved = package(tmp_path, [kept, left_out], profile({}, **GUID))
+    record(source, saved, {"dedī": "withheld"})
+    changed = ("b", "Alt", "dare", DARE[1].replace("datum", "datus"))
+    package(tmp_path, [kept, changed], profile({}, **GUID, include_source_tag="Verb"))
+    (entry,) = archive(source, saved)["entries"]
+    assert entry["location"] == "note 3" and "of that note, now note 3," in entry["note"]
+    assert "skipped now" not in entry["note"]
+
+
 def test_an_id_that_is_used_twice_stops_every_command(tmp_path: Path) -> None:
     source, saved = deck(tmp_path, [("a", LEGERE), ("b", DARE)])
     record(source, saved, {"lēctum": "accepted"})
@@ -216,7 +227,7 @@ def test_the_identity_file_never_guesses_between_rows_with_the_same_text(tmp_pat
     record(source, saved, {"lēctum": "withheld", "dedī": "withheld"})
     write(source, [("", DARE), ("", LEGERE), ("", LEGERE)], ids=False)
     assert statuses(source, saved) == {("dedī", "label"): "withheld"}
-    assert "or its row waits for an identity decision" in preview(source, saved).replace("\n", " ")
+    assert "its row waits for an identity decision" in preview(source, saved).replace("\n", " ")
     refused = cli("claims", "archive-stale", source, "--profile", saved, "--all", exit_code=1)
     assert "Some rows wait for an identity decision" in refused
     write(source, [("", DARE), ("", LEGERE)], ids=False)

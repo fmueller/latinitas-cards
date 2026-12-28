@@ -73,7 +73,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
   This holds for new decisions; those from v0.5.0 still depend on the row. A returning rejection can hold back a
   note that you already exported.
 - **v0.5.0 cannot read a deck's decision file after your first new decision or archived entry.** Keep a copy of
-  `<source>.claims.json` if you may go back.
+  `<source>.claims.json` if you may go back. Make decisions that are newer than the copy again in v0.5.0;
+  otherwise it can leave their notes out of the export or bring rejected cards back.
 - **Stale decisions no longer block new ones** in deck, phrase and form-parsing files, nor phrase
   selection and generation. They stay in the file and are still reported.
 - `setup --reconfigure` keeps every saved value that still fits the source and shows

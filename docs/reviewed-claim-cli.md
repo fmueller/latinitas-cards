@@ -78,7 +78,8 @@ later package gives the same notes other IDs, the decisions are stale and you ha
 Decisions from v0.5.0 do not record their note. They are stale while their row is not where it was. Put
 the rows back in their old order, or decide again; the new decision then moves with its note. Decide again after
 you have moved the rows: repeating an old decision that still counts changes nothing in the file. If you later
-restore the old order, the old entry counts again too, and a rejection wins over an acceptance.
+restore the old order, the old entry counts again too, and a rejection wins over an acceptance. If the two entries
+accept different texts of your own, they cancel each other: neither counts until you record one of them again.
 
 A decision on a noun or adjective also becomes stale if a newer version gives its form another
 role. No setting brings it back; [decide on the new claim](nominal-cards.md#the-cards) instead.
@@ -277,8 +278,9 @@ same source may still need it. It stays in the file under `archived`, and v0.5.0
 from then on. The replaced file is kept as `<source>.claims.json.<sha256>.json`.
 
 For an entry that records its claim, the list gives the note (`identity`), `role` and `kind`, the row at
-that time (`recorded_row`) and where the note is now (`location`). `location` is null if the note makes no
-claims now, for example because it is skipped. `note` says why the entry is stale.
+that time (`recorded_row`) and where the note is now (`location`). `location` can be set although your source-tag
+filter or word classes leave the note out, because this command ignores them. It is null if the note makes no
+claims even then, for example because its text cannot be read. `note` says why the entry is stale.
 
 The command reads every note of the note type as a verb, as a noun and as an adjective, whatever the
 source-tag filter and the word classes say and also if nominal cards are off. It therefore does not list

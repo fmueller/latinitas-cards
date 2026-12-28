@@ -129,3 +129,29 @@ after these runs.
   number, the adapter, the hidden review data and the golden replay each fail on the fault they
   target.
 - 2026-12-28T01:08:43Z: verification pass
+
+### Follow-up after the independent check
+
+Changed 2026-12-28, after 571c51a:
+
+- `claims archive-stale` takes the reason for a stale entry from the first reading in which its note
+  makes claims, as `location` already did. It no longer blames the source-tag filter, or nominal
+  cards that are off, when the text of the note changed. An entry on a noun or adjective that this
+  version labels differently now names that as the reason.
+- The stale messages also allow for a `claim` that was edited by hand.
+- The guide says that two different own texts, one without `claim` and one recorded after the move,
+  cancel each other in the old order. The guide and contract section 9 say when `location` is set.
+- The changelog says that decisions newer than the copy must be made again in v0.5.0.
+
+Left as it was: if the note makes no claims in any reading, for example `dare, dō, dedī` behind a tag
+filter, the reason still comes from the first reading and names the filter. An entry without `claim`
+on a relabelled noun gets the advice about moved rows while nominal cards are off.
+
+The independent `conventional-review` of this diff, at the low tier, found nothing blocking. It found
+that relabelled nouns had lost their reason, which is fixed and which it checked again.
+
+Checks on the final code of the follow-up, Python 3.14: Ruff and mypy pass; 838 cases passed in 19
+files that the change can affect, among them the claim goldens, `interaction_test.py`,
+`corpus_output_test.py` and `cli_test.py`, and one changelog case of `release_candidate_test.py`;
+with terminal colours on, the 19 cases of `moved_rows_test.py` passed. One case was added there. It
+fails on 571c51a. The full suite is left to CI.

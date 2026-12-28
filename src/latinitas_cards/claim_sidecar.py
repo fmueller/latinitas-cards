@@ -586,11 +586,14 @@ def _why_stale(
     if about.note in present:
         location = present[about.note].claim.evidence[0].reference
         changed = "text" if from_csv else "text or the Anki note ID"
-        return f"{subject}. The {changed} of that note, now {location}, or a setting or a reference has changed since"
+        return (
+            f"{subject}. The {changed} of that note, now {location}, or a setting or a reference has changed since, "
+            "or `claim` was edited in the decision file"
+        )
     reason = absent.get(
         about.note,
         "No note has this identity now: the note was removed, its ID, its word class or the identity file of the "
-        "source has changed, or its row waits for an identity decision",
+        "source has changed, its row waits for an identity decision, or `claim` was edited in the decision file",
     )
     return f"{subject}. {reason}"
 
@@ -635,6 +638,7 @@ def resolve_decisions(
             stale = _ignored("stale", "Stale or unmatched decision ignored", index, entry)
             if (subject := relabelled.get(entry.base_fingerprint)) is not None:
                 verb = "rejected" if entry.decision.status == "withheld" else "accepted"
+                stale_reasons[index] = f"It {verb} {subject}"
                 stale = replace(stale, message=f"{stale.message}: it {verb} {subject}")
             elif reason := _why_stale(entry, from_csv, present, absent or {}):
                 stale_reasons[index] = reason

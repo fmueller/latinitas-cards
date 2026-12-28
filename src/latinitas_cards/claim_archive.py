@@ -128,6 +128,12 @@ def list_entries(sidecar: DeckSidecar, states: Sequence[ReviewState]) -> tuple[L
     resolutions = [resolve_decisions(state.bases, sidecar, state.refused, state.absent) for state in states]
     stale = set.intersection(*(stale_positions(resolution.diagnostics) for resolution in resolutions))
     locations = {base.identity: base.claim.evidence[0].reference for state in reversed(states) for base in state.bases}
+    # The first reading in which each note makes claims.
+    readings = {
+        base.identity: resolution
+        for state, resolution in zip(reversed(states), reversed(resolutions), strict=True)
+        for base in state.bases
+    }
     together = {position: group for group in _cancelled(sidecar, states) for position in group}
     # The claim of each duplicate, and the entry that counts for it.
     duplicates: dict[int, tuple[BoundClaim, StoredDecision | None]] = {}
@@ -149,9 +155,11 @@ def list_entries(sidecar: DeckSidecar, states: Sequence[ReviewState]) -> tuple[L
         text = _NOTES[note]
         if position in together:
             text = _NOTES["cancelled"].format(_options(sidecar, together[position]))
-        if not bound and (reason := resolutions[0].stale_reasons.get(position)):
-            text = f"{text} {reason}."
         recorded = entry.claim if isinstance(entry, RecordedDecision) else None
+        # A setting that leaves the note out is not why the entry is stale: the other readings ignore it.
+        reading = readings.get(recorded.note, resolutions[0]) if recorded else resolutions[0]
+        if not bound and (reason := reading.stale_reasons.get(position)):
+            text = f"{text} {reason.rstrip('.')}."
         about = DecidedClaim.of(bound.claim) if bound else recorded
         listed.append(
             ListedEntry(
