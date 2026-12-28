@@ -32,12 +32,13 @@ from .acceptance_records import (
     digest,
 )
 from .annotation_sidecar import Annotation
-from .claim_review import Claim, Evidence, assess_claim, claim_fingerprints
+from .claim_review import Claim, Evidence, assess_claim
 from .claim_sidecar import (
     BoundClaim,
     CorpusBinding,
-    Sidecar,
+    RecordedSidecar,
     SidecarV2,
+    match_entries,
     parse_sidecar,
     resolve_claims,
     resolve_decisions,
@@ -123,7 +124,8 @@ def _project(proof: HumanProjection, sidecar_bytes: bytes) -> tuple[tuple[Assert
     reviewers = []
     if proof.adapter_version == "human-claims/1":
         original = parse_sidecar(sidecar_bytes)
-        subset = Sidecar.model_validate_json(canonical({"version": 1, "decisions": proof.original_decisions}))
+        # Version 4 holds the entries of every version.
+        subset = RecordedSidecar.model_validate_json(canonical({"version": 4, "decisions": proof.original_decisions}))
         if proof.corpus_bindings or any(d not in original.decisions for d in subset.decisions):
             raise ValueError("unrepresentable_claim: foreign decisions")
         bases = tuple(
@@ -264,7 +266,7 @@ def adapt_deck(
     counting = (resolution.counting.get(b.claim.fingerprint) for b in claims)
     entries = tuple(entry for entry in counting if entry is not None)
     # An entry that names one of these claims but does not match it must not vanish behind another one.
-    named = {fingerprint for b in claims for _, fingerprint in claim_fingerprints(b.claim)}
+    named = match_entries(claims, stored.decisions)
     matching = {index for positions in resolution.positions.values() for index in positions}
     if any(d.base_fingerprint in named and index not in matching for index, d in enumerate(stored.decisions)):
         raise ValueError("unrepresentable_claim: incomplete projection")

@@ -131,6 +131,15 @@ def legacy_case(case: dict[str, Any], *, capture: bool, directory: Path | None =
         assert changed <= set(case["outputs"]) | set(case["exclusions"]), ("unexpected writes", case["name"], changed)
 
 
+def as_version_1(payload: bytes) -> bytes:
+    """A deck decision file of version 4 as v0.4.0 would have written it, without the claims that its entries name."""
+    data = json.loads(payload)
+    assert (data["version"], data["archived"], data["previous_file"]) == (4, [], None)
+    assert all(entry["claim"] for entry in data["decisions"])
+    entries = [{key: value for key, value in entry.items() if key != "claim"} for entry in data["decisions"]]
+    return (json.dumps({"version": 1, "decisions": entries}, indent=2, ensure_ascii=False) + "\n").encode()
+
+
 def claim_case(family: str, *, capture: bool) -> None:
     fixture = CLAIMS / family
     with tempfile.TemporaryDirectory(prefix="lg", dir="/tmp") as directory:
@@ -142,7 +151,10 @@ def claim_case(family: str, *, capture: bool) -> None:
             (work / replay["sidecar"]).unlink(missing_ok=True)
         for replay in config["replay"]:
             invoke(["claims", "record", *replay["args"], "--batch", replay["batch"]], work)
-            compare(fixture / replay["sidecar"], (work / replay["sidecar"]).read_bytes(), capture)
+            recorded = (work / replay["sidecar"]).read_bytes()
+            if family == "principal-parts":
+                recorded = as_version_1(recorded)
+            compare(fixture / replay["sidecar"], recorded, capture)
             compare(fixture / f"{replay['sidecar']}.lock", (work / f"{replay['sidecar']}.lock").read_bytes(), capture)
         # Exports must consume the committed v1 bytes, independently of replay output.
         for replay in config["replay"]:

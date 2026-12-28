@@ -925,11 +925,11 @@ def test_every_claims_command_uses_the_decision_file_of_the_stream(
         json.loads(cli("claims", "import-review", b, "--profile", saved, "--sheet", sheet, "--json"))["accepted"] == 1
     )
     assert label(b, saved, "monitus")["review_status"] == "accepted"
-    # The archive raises the file to version 3 and keeps its copy in the stream.
+    # The archive keeps its copy in the stream.
     earlier = (stream / "claims.json").read_bytes()
     cli("claims", "archive-stale", b, "--profile", saved, "--all")
     archived = parse_sidecar((stream / "claims.json").read_bytes())
-    assert archived.version == 3
+    assert archived.version == 4 and len(archived.archived) == 1
     (copy,) = stream.glob("claims.json.*.json")
     assert copy.read_bytes() == earlier
     generate(b)

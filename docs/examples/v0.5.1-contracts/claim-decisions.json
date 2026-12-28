@@ -1,0 +1,79 @@
+{
+  "version": 4,
+  "decisions": [
+    {
+      "base_fingerprint": "c010a84b7acd2a058bed58924e0cf980c5b7aff4ac46a974ee0310afff8a1f91",
+      "decision": {
+        "claim_fingerprint": "c010a84b7acd2a058bed58924e0cf980c5b7aff4ac46a974ee0310afff8a1f91",
+        "status": "accepted",
+        "reviewer": "Synthetic Reviewer",
+        "reason": "Example"
+      },
+      "value": null,
+      "evidence": null,
+      "selected_sense": null
+    },
+    {
+      "base_fingerprint": "3333333333333333333333333333333333333333333333333333333333333333",
+      "decision": {
+        "claim_fingerprint": "3333333333333333333333333333333333333333333333333333333333333333",
+        "status": "withheld",
+        "reviewer": "Synthetic Reviewer",
+        "reason": "Example"
+      },
+      "value": null,
+      "evidence": null,
+      "selected_sense": null,
+      "claim": {
+        "note": "latinitas-v2-4444444444444444444444444444444444444444444444444444444444444444",
+        "role": "perfect_1s",
+        "kind": "segmentation",
+        "row": 5
+      }
+    }
+  ],
+  "archived": [
+    {
+      "entry": {
+        "base_fingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+        "decision": {
+          "claim_fingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+          "status": "accepted",
+          "reviewer": "Synthetic Reviewer",
+          "reason": "Example"
+        },
+        "value": null,
+        "evidence": null,
+        "selected_sense": null
+      },
+      "archived_at": "2026-12-23T12:00:00Z",
+      "reason": "stale"
+    },
+    {
+      "entry": {
+        "base_fingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+        "decision": {
+          "claim_fingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+          "status": "accepted",
+          "reviewer": "Synthetic Reviewer",
+          "reason": "Example"
+        },
+        "value": null,
+        "evidence": null,
+        "selected_sense": null,
+        "claim": {
+          "note": "latinitas-v2-5555555555555555555555555555555555555555555555555555555555555555",
+          "role": "present_1s",
+          "kind": "label",
+          "row": 9
+        }
+      },
+      "archived_at": "2026-12-23T12:00:00Z",
+      "reason": "stale"
+    }
+  ],
+  "previous_file": {
+    "name": "deck.csv.claims.json.2222222222222222222222222222222222222222222222222222222222222222.json",
+    "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+  }
+}

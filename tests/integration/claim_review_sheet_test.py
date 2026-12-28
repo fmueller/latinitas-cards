@@ -68,7 +68,8 @@ def test_the_contract_sheet_is_exported_and_imported_exactly(tmp_path: Path) -> 
     path = tmp_path / "source.csv.claims.json"
     assert import_contract(path, SHEET) == SheetImport((), accepted=10, rejected=2, blank=10)
     stored = json.loads(path.read_text())
-    assert (stored["version"], list(stored)) == (1, ["version", "decisions"])
+    assert (stored["version"], list(stored)) == (4, ["version", "decisions", "archived", "previous_file"])
+    assert (stored["archived"], stored["previous_file"]) == ([], None)
     assert path.read_text() == json.dumps(stored, indent=2, ensure_ascii=False) + "\n"
     assert [entry["base_fingerprint"] for entry in stored["decisions"]] == [
         row["fingerprint"].removeprefix("sha256:") for row in rows if row["decision"]
@@ -349,7 +350,7 @@ def test_stale_entries_block_nothing_and_are_archived_only_as_chosen(tmp_path: P
     copy = path.with_name(done["previous_file"]["name"])
     assert copy.read_bytes() == before
     stored = json.loads(path.read_text())
-    assert (stored["version"], stored["decisions"]) == (3, entries[1:])
+    assert (stored["version"], stored["decisions"]) == (4, entries[1:])
     (archived,) = stored["archived"]
     assert (archived["entry"], archived["reason"]) == (entries[0], "stale")
     assert cards(source, saved) == made
@@ -519,7 +520,7 @@ def test_duplicates_are_archived_one_at_a_time_and_only_by_name(tmp_path: Path) 
     path = Path(f"{source}.claims.json")
     (rejection,) = json.loads(path.read_text())["decisions"]
     acceptance = {**rejection, "decision": {**rejection["decision"], "status": "accepted"}}
-    path.write_text(json.dumps({"version": 1, "decisions": [rejection, acceptance, rejection]}))
+    path.write_text(json.dumps({"version": 4, "decisions": [rejection, acceptance, rejection]}))
     listing = archive(source, saved)
     listed = listing["entries"]
     assert listing["stale_rejections"] == 0
@@ -538,7 +539,7 @@ def test_duplicates_are_archived_one_at_a_time_and_only_by_name(tmp_path: Path) 
 
     assert {entry["reason"] for entry in json.loads(path.read_text())["archived"]} == {"duplicate"}
 
-    path.write_text(json.dumps({"version": 1, "decisions": [rejection, acceptance]}))
+    path.write_text(json.dumps({"version": 4, "decisions": [rejection, acceptance]}))
     before = path.read_bytes()
     assert "must stay" in str(archive(source, saved, "--entry", name, "--entry", other, exit_code=1))
     assert path.read_bytes() == before
@@ -566,8 +567,9 @@ def test_a_decision_that_only_the_tag_filter_hides_is_not_archived(tmp_path: Pat
     assert archive(source, saved, "--all")["entries"] == [] and path.read_bytes() == before
 
 
-def test_the_contract_archive_is_read_and_written_as_it_is() -> None:
-    path = CONTRACT / "claim-archive.json"
+@pytest.mark.parametrize("name,decisions", [("claim-archive.json", 1), ("claim-decisions.json", 2)])
+def test_the_contract_files_are_read_and_written_as_they_are(name: str, decisions: int) -> None:
+    path = CONTRACT / name
     sidecar = load_sidecar(path)
     assert json.loads(sidecar.model_dump_json()) == json.loads(path.read_text())
-    assert len(sidecar.decisions) == 1
+    assert len(sidecar.decisions) == decisions

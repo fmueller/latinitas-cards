@@ -13,11 +13,15 @@ from typing import Literal
 from .atomic_io import atomic_replace
 from .claim_sidecar import (
     ArchivedDecision,
+    ArchivedDeckDecision,
     ArchivedSidecar,
     BoundClaim,
+    DecidedClaim,
     DeckSidecar,
     HeldWriter,
     PreviousFile,
+    RecordedDecision,
+    RecordedSidecar,
     Sidecar,
     StoredDecision,
     decisions_lock,
@@ -68,11 +72,14 @@ class ListedEntry:
     value: str | None
     # Whether it is the one entry that decides its claim now.
     counts: bool
-    # The claim of a duplicate. The file does not record which claim a stale entry was about.
+    # The claim. For a stale entry these are the note, role and kind that it records, if it does.
     identity: str | None
     form: str | None
     role: str | None
     kind: str | None
+    # Where the note is now, and the CSV row that the entry records.
+    location: str | None
+    recorded_row: int | None
     note: str
 
 
@@ -118,8 +125,9 @@ def _options(sidecar: DeckSidecar, positions: Iterable[int]) -> str:
 
 def list_entries(sidecar: DeckSidecar, states: Sequence[ReviewState]) -> tuple[ListedEntry, ...]:
     """Every entry that is stale in all readings, or that shares its claim with another one."""
-    resolutions = [resolve_decisions(state.bases, sidecar, state.refused) for state in states]
+    resolutions = [resolve_decisions(state.bases, sidecar, state.refused, state.absent) for state in states]
     stale = set.intersection(*(stale_positions(resolution.diagnostics) for resolution in resolutions))
+    locations = {base.identity: base.claim.evidence[0].reference for state in reversed(states) for base in state.bases}
     together = {position: group for group in _cancelled(sidecar, states) for position in group}
     # The claim of each duplicate, and the entry that counts for it.
     duplicates: dict[int, tuple[BoundClaim, StoredDecision | None]] = {}
@@ -141,6 +149,10 @@ def list_entries(sidecar: DeckSidecar, states: Sequence[ReviewState]) -> tuple[L
         text = _NOTES[note]
         if position in together:
             text = _NOTES["cancelled"].format(_options(sidecar, together[position]))
+        if not bound and (reason := resolutions[0].stale_reasons.get(position)):
+            text = f"{text} {reason}."
+        recorded = entry.claim if isinstance(entry, RecordedDecision) else None
+        about = DecidedClaim.of(bound.claim) if bound else recorded
         listed.append(
             ListedEntry(
                 entry_sha256=entry_sha256(entry),
@@ -151,10 +163,12 @@ def list_entries(sidecar: DeckSidecar, states: Sequence[ReviewState]) -> tuple[L
                 reason=entry.decision.reason,
                 value=entry.value,
                 counts=entry is counting,
-                identity=bound.identity if bound else None,
+                identity=about.note if about else None,
                 form=bound.claim.candidate_text if bound else None,
-                role=bound.feature if bound else None,
-                kind=bound.claim.kind if bound else None,
+                role=about.role if about else None,
+                kind=about.kind if about else None,
+                location=locations.get(about.note) if about else None,
+                recorded_row=recorded.row if recorded else None,
                 note=text,
             )
         )
@@ -197,7 +211,7 @@ def archive_entries(
             if matching[0].why == "duplicate" and len(matching) > 1:
                 del matching[-1]  # One of several identical entries stays.
             chosen |= {entry.position: entry for entry in matching}
-        kept = {_claim(entry) for entry in listed if entry.position not in chosen}
+        kept = {_claim(entry) for entry in listed if entry.why == "duplicate" and entry.position not in chosen}
         if any(entry.why == "duplicate" and _claim(entry) not in kept for entry in chosen.values()):
             raise ValueError("One entry of each claim must stay; name fewer of its duplicates")
         for group in _cancelled(sidecar, states):
@@ -215,12 +229,15 @@ def archive_entries(
         atomic_replace(path.with_name(previous.name), payload)
         now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         entries = tuple(chosen[position] for position in sorted(chosen))
-        moved = (ArchivedDecision(entry=sidecar.decisions[e.position], archived_at=now, reason=e.why) for e in entries)
-        earlier = sidecar.archived if isinstance(sidecar, ArchivedSidecar) else ()
-        updated = ArchivedSidecar(
-            decisions=tuple(entry for i, entry in enumerate(sidecar.decisions) if i not in chosen),
-            archived=(*earlier, *moved),
-            previous_file=previous,
-        )
+        remaining = tuple(entry for i, entry in enumerate(sidecar.decisions) if i not in chosen)
+        moved = [(sidecar.decisions[e.position], e.why) for e in entries]
+        updated: DeckSidecar
+        if isinstance(sidecar, RecordedSidecar):
+            newly = (ArchivedDeckDecision(entry=entry, archived_at=now, reason=why) for entry, why in moved)
+            updated = RecordedSidecar(decisions=remaining, archived=(*sidecar.archived, *newly), previous_file=previous)
+        else:
+            old = sidecar.archived if isinstance(sidecar, ArchivedSidecar) else ()
+            plain = (ArchivedDecision(entry=entry, archived_at=now, reason=why) for entry, why in moved)
+            updated = ArchivedSidecar(decisions=remaining, archived=(*old, *plain), previous_file=previous)
         write_sidecar(path, updated, held)
         return Archived(listed, entries, previous)

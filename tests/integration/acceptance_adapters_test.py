@@ -15,7 +15,11 @@ from latinitas_cards.claim_sidecar import (
     ArchivedDecision,
     ArchivedSidecar,
     BoundClaim,
+    DecidedClaim,
+    DeckSidecar,
     PreviousFile,
+    RecordedDecision,
+    RecordedSidecar,
     Sidecar,
     StoredDecision,
 )
@@ -73,6 +77,17 @@ def test_deck_projection_uses_the_one_decision_that_counts(tmp_path: Path) -> No
         )
         return ArchivedDecision(entry=entry, archived_at="2026-12-26T12:00:00Z", reason="duplicate")
 
+    def adapt(stored: DeckSidecar) -> Acceptance:
+        sidecar = tmp_path / "claims.json"
+        sidecar.write_text(stored.model_dump_json())
+        return adapt_deck(
+            tmp_path / "store",
+            sidecar=sidecar,
+            claims=(BoundClaim("note", "present_1s", claim),),
+            binding=binding,
+            versions=versions,
+        )
+
     def project(
         *decisions: tuple[str, Literal["accepted", "withheld"], str],
         extra: tuple[StoredDecision, ...] = (),
@@ -82,19 +97,11 @@ def test_deck_projection_uses_the_one_decision_that_counts(tmp_path: Path) -> No
             StoredDecision(base_fingerprint=f, decision=ReviewDecision(f, status, reviewer, "Checked"))
             for f, status, reviewer in decisions
         )
-        sidecar = tmp_path / "claims.json"
         stored: Sidecar | ArchivedSidecar = Sidecar(decisions=(*entries, *extra))
         if archive is not None:
             previous = PreviousFile(name="old.json", sha256="0" * 64)
             stored = ArchivedSidecar(decisions=stored.decisions, archived=(archive,), previous_file=previous)
-        sidecar.write_text(stored.model_dump_json())
-        return adapt_deck(
-            tmp_path / "store",
-            sidecar=sidecar,
-            claims=(BoundClaim("note", "present_1s", claim),),
-            binding=binding,
-            versions=versions,
-        )
+        return adapt(stored)
 
     accepted = project((claim.primary_fingerprint, "accepted", "First"), (claim.fingerprint, "accepted", "Last"))
     assert accepted.human is not None and accepted.human.reviewer == "Last"
@@ -114,6 +121,17 @@ def test_deck_projection_uses_the_one_decision_that_counts(tmp_path: Path) -> No
     )
     with pytest.raises(ValueError, match="incomplete projection"):
         project((claim.primary_fingerprint, "accepted", "Last"), extra=(damaged,))
+
+    # A decision that was recorded before the note moved to row 2.
+    earlier = replace(claim, evidence=(replace(claim.evidence[0], reference="row 5"),))
+    recorded = RecordedDecision(
+        base_fingerprint=earlier.fingerprint,
+        decision=ReviewDecision(earlier.fingerprint, "accepted", "Moved", "Checked"),
+        claim=DecidedClaim.of(earlier),
+    )
+    moved = adapt(RecordedSidecar(decisions=(recorded,)))
+    assert moved.human is not None and moved.human.reviewer == "Moved"
+    verify_projection(tmp_path / "store", moved, moved.assertions)
 
 
 def test_deck_authored_projection_roundtrip_and_added_clause(tmp_path: Path) -> None:

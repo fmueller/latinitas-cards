@@ -53,8 +53,10 @@ evidence replaces the earlier decision, also after a rejection and also when the
 itself stays the same. File locks
 serialize writers; inspection and listing acquire no locks and write nothing.
 
-Decisions live in `<source>.claims.json`, a human-readable sidecar. It has version 1, or
-version 3 once a deck file has [archived entries](#stale-and-duplicate-entries).
+Decisions live in `<source>.claims.json`, a human-readable sidecar. A phrase or form-parsing file has
+version 1. **A deck file gets version 4 with your first new decision, and v0.5.0 cannot read it from then on.**
+Until then it keeps version 1, or gets version 3 when you archive entries, which v0.5.0 cannot read either.
+Reading never changes a file.
 If the source belongs to a [source stream](source-streams.md), all deck commands use the
 `claims.json` of that stream instead, so decisions survive a renamed export.
 Principal-part preview/export and form-parsing preview/export load it automatically.
@@ -63,6 +65,21 @@ Stale/unmatched decisions are reported and ignored. They stay in the file and do
 other decisions, but you cannot record a decision for a fingerprint that is no longer current.
 A stale entry counts again when the earlier setting or note returns, for example after you
 remove a tag filter.
+
+**You can insert, remove and sort the rows of a CSV deck.** Each new decision records its note, role and kind,
+and it keeps counting while the note keeps its ID and its text. Without an ID column, the identity file
+`<source>.latinitas.json` recognizes an unchanged row. A decision never moves to another note: if the ID or the
+identity file is lost, if an ID now belongs to other text, or if the note is gone, the decision is stale, and the
+message says so. Export a new review sheet after you move rows, because an old sheet names the old rows.
+
+Decisions on an Anki package do not depend on the order of its notes, but on their numeric Anki note IDs. If a
+later package gives the same notes other IDs, the decisions are stale and you have to decide again.
+
+Decisions from v0.5.0 do not record their note. They are stale while their row is not where it was. Put
+the rows back in their old order, or decide again; the new decision then moves with its note. Decide again after
+you have moved the rows: repeating an old decision that still counts changes nothing in the file. If you later
+restore the old order, the old entry counts again too, and a rejection wins over an acceptance.
+
 A decision on a noun or adjective also becomes stale if a newer version gives its form another
 role. No setting brings it back; [decide on the new claim](nominal-cards.md#the-cards) instead.
 A stale rejection does not count, so its cards can return. Deck, phrase and form-parsing
@@ -205,9 +222,11 @@ without it. If a new decision would not count because of that, `claims record` r
 
 **When a reference changes.** A new version of the package can correct an entry of the table, a cited section of
 the grammar or a text. Only the decisions on suggestions that this changes become stale, also rejections and
-your own text in place of such a suggestion. `claims inspect --check` then fails and the changed suggestions are
-open again. If your own text is stale and contains a form or the stem of the verb, the verb gets no suggestions
-until you archive that text. A decision that only the tag filter or the word class hides holds nothing back.
+your own text in place of such a suggestion. `claims inspect --check` then fails. A suggestion that you had
+accepted is open again. One that you had rejected or replaced by your own text is open without a proposal until
+you decide again or archive the old entry. Your own text in an entry from v0.5.0, or in one whose note is gone,
+can only be matched by its words: if it contains a form or the stem of a verb, the whole verb gets no suggestions
+until you archive it. A decision that only the tag filter or the word class hides holds nothing back.
 To solve this:
 
 1. List the old entries with `claims archive-stale source.csv --profile profile.json`. Archive the acceptances
@@ -217,9 +236,11 @@ To solve this:
 2. Export a new sheet with `claims export-review` and decide on the open rows, or record your own text again.
 3. Export the cards again.
 
-If you change the text of a note, its decisions become stale too, as before. The decision file does not say
-which claim a stale entry was about. A suggestion can therefore appear for a split that you rejected earlier, or
-where your own stale text does not name the verb.
+**When you change the text of a note**, its decisions become stale too, as before. A split or an explanation that
+you rejected is not suggested again: its row in the sheet is open without a proposal, and `claims export-review`
+reports the verb as `earlier_decision`. The same holds for a claim with your own stale text. Decide on the open
+row, or archive the old entry with `--entry` to get the suggestion. An old entry from v0.5.0 does not record its
+claim, so a suggestion can still appear for a split that you rejected with that version.
 
 ### A damaged reference
 
@@ -252,8 +273,12 @@ ignored entries show the same digest. Nothing changes until you choose:
   entry warns you, so check the claim with `claims list` afterwards.
 
 **An archived entry never counts again**, even if its exact text returns. Another profile of the
-same source may still need it. It stays in the file under `archived`, which then has version 3 and
-cannot be read by v0.5.0. The replaced file is kept as `<source>.claims.json.<sha256>.json`.
+same source may still need it. It stays in the file under `archived`, and v0.5.0 cannot read the file
+from then on. The replaced file is kept as `<source>.claims.json.<sha256>.json`.
+
+For an entry that records its claim, the list gives the note (`identity`), `role` and `kind`, the row at
+that time (`recorded_row`) and where the note is now (`location`). `location` is null if the note makes no
+claims now, for example because it is skipped. `note` says why the entry is stale.
 
 The command reads every note of the note type as a verb, as a noun and as an adjective, whatever the
 source-tag filter and the word classes say and also if nominal cards are off. It therefore does not list
@@ -304,7 +329,7 @@ Recording takes the persistent blocking `<corpus>.claims.json.lock`, validates
 everything, then atomically replaces the decision file. Identical retries are
 idempotent. In corpus files, stale/unmatched decisions must be resolved before further recording.
 
-Deck commands reject version 2 and corpus mode rejects versions 1 and 3 with
+Deck commands reject version 2 and corpus mode rejects versions 1, 3 and 4 with
 `unsupported_version`. Claims keeps its legacy JSON
 objects and diagnostics, not a `CliResult` envelope. Unreadable or malformed
 inputs and invalid batches exit 1; Click usage errors exit 2.

@@ -16,6 +16,7 @@ from latinitas_cards.claim_sidecar import (
     StoredDecision,
     authored_claim,
     claim_report,
+    load_sidecar,
     record_batch,
     resolve_decisions,
 )
@@ -232,7 +233,7 @@ def test_recording_finds_and_replaces_decisions_through_any_fingerprint(tmp_path
     path.write_text(Sidecar(decisions=(stored(legacy, "withheld"), stored(primary, "accepted"))).model_dump_json())
     written = {"value": own.value, "evidence": [{"source": "a", "reference": "b", "version": "1", "text": "c"}]}
     assert record(path, bound, legacy, "accepted", **written) == []
-    (entry,) = Sidecar.model_validate_json(path.read_bytes()).decisions
+    (entry,) = load_sidecar(path).decisions
     assert entry.base_fingerprint == primary and entry.decision.status == "accepted"
     result = resolve_decisions(bound, Sidecar(decisions=(entry,)))
     assert result.claims[0].decision == entry.decision and result.diagnostics == ()
@@ -246,7 +247,8 @@ def test_recording_settles_two_acceptances_that_cancelled_out(tmp_path: Path) ->
     path.write_text(Sidecar(decisions=(first, authored(base, "from lēctus"))).model_dump_json())
     evidence = [asdict(item) for item in EVIDENCE]
     assert record(path, bound, base.fingerprint, "accepted", value="from legō", evidence=evidence) == []
-    assert Sidecar.model_validate_json(path.read_bytes()).decisions == (first,)
+    (entry,) = load_sidecar(path).decisions
+    assert entry.model_dump(exclude={"claim"}) == first.model_dump()
 
 
 def test_another_selected_sense_is_a_newly_written_value(tmp_path: Path) -> None:
@@ -259,7 +261,7 @@ def test_another_selected_sense_is_a_newly_written_value(tmp_path: Path) -> None
         ("pick", "accepted", []),
     ):
         # Recording names the current claim, which contains the value written last.
-        sidecar = Sidecar.model_validate_json(path.read_bytes()) if path.exists() else Sidecar()
+        sidecar = load_sidecar(path)
         bound = (BoundClaim("synthetic-note", "role", base),)
         current = resolve_decisions(bound, sidecar).claims[0].claim.fingerprint
         assert record(path, bound, current, status, **written, selected_sense=sense) == codes
@@ -408,9 +410,10 @@ def test_phrase_and_parsing_claims_keep_their_v0_5_0_fingerprints(tmp_path: Path
     arguments = ["claims", "record", source, "--phrase-input", "--batch", str(batch), "--json"]
     refused = runner.invoke(app, arguments)
     assert refused.exit_code == 1 and "Stored decision 0 is stale but names the same claim" in refused.stdout
-    # Only deck files can hold archived entries.
-    phrase_file.write_bytes((CONTRACT / "claim-archive.json").read_bytes())
-    assert "unsupported_version" in runner.invoke(app, arguments).stdout
+    # Only deck files can hold archived entries or name the claim of a decision.
+    for name in ("claim-archive.json", "claim-decisions.json"):
+        phrase_file.write_bytes((CONTRACT / name).read_bytes())
+        assert "unsupported_version" in runner.invoke(app, arguments).stdout
 
     parsing = tmp_path / "parsing.json"
     data = json.loads((CLAIM_GOLDENS / "form-parsing/parsing.json").read_text())

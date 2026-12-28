@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from claim_review_sheet_test import archive, export, fill
 from skip_report_test import GUID, NOMINAL, package
-from verb_parsing_test import cards, claims, cli, profile, write_deck
+from verb_parsing_test import cards, claims, cli, profile, record, write_deck
 
 from latinitas_cards import cited_morphology as rule
 from latinitas_cards import latin_library, review_adapters, review_inspection
@@ -67,6 +67,14 @@ def write_own(source: Path, saved: Path, form: str, value: str, kind: str = "seg
     claim = pick(claims(source, saved), form, kind)
     decision = ("--status", "accepted", "--reviewer", "R", "--reason", "x", "--value", value, "--evidence", evidence)
     cli("claims", "record", source, "--profile", saved, "--fingerprint", claim["fingerprint"], *decision)
+
+
+def as_version_1(path: Path) -> list[dict[str, Any]]:
+    """Replace the decision file by the one that v0.5.0 would have written, and return its entries."""
+    entries = [{k: v for k, v in entry.items() if k != "claim"} for entry in json.loads(path.read_text())["decisions"]]
+    text = json.dumps({"version": 1, "decisions": entries}, indent=2, ensure_ascii=False) + "\n"
+    path.write_text(text, encoding="utf-8")
+    return entries
 
 
 def report(source: Path, saved: Path) -> dict[str, Any]:
@@ -235,19 +243,22 @@ def test_a_changed_grammar_section_affects_only_what_cites_it(tmp_path: Path, mo
 
 
 @pytest.mark.parametrize(
-    "kind,value",
+    "kind,value,earlier",
     [
-        ("segmentation", "laudā + v + ī (Perfektstamm laudāv-)"),
-        ("segmentation", "laudā-v-"),
-        ("explanation", unicodedata.normalize("NFD", "Perfekt zu LAUDŌ̆")),
+        ("segmentation", "laudā + v + ī (Perfektstamm laudāv-)", True),
+        ("segmentation", "laudā-v-", True),
+        ("explanation", unicodedata.normalize("NFD", "Perfekt zu LAUDŌ̆"), True),
+        ("explanation", "ohne Namen des Verbs", False),
     ],
-    ids=["split", "stem", "explanation"],
+    ids=["split", "stem", "explanation", "recorded"],
 )
 def test_a_stale_value_of_your_own_holds_the_suggestion_back(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, value: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, value: str, earlier: bool
 ) -> None:
     source, saved = deck(tmp_path, LAUDARE, DONARE)
     write_own(source, saved, "laudāvī", value, kind)
+    if earlier:  # Only the text of such an entry tells which verb it is about.
+        as_version_1(Path(f"{source}.claims.json"))
     assert state(source, saved, "laudāvī", kind) == ("accepted", value)
     change_table(monkeypatch, tmp_path, lambda text: text.replace("\tlaudo\tv. a.", "\tlaudo\tv. n. and a."))
     assert state(source, saved, "laudāvī", kind) == ("open", None)
@@ -259,6 +270,17 @@ def test_a_stale_value_of_your_own_holds_the_suggestion_back(
     (listed,) = archive(source, saved)["entries"]
     archive(source, saved, "--entry", listed["entry_sha256"])
     assert state(source, saved, "laudāvī", kind)[1] is not None and check(source, saved) == []
+
+
+def test_a_damaged_entry_is_named_by_its_place_in_the_file(tmp_path: Path) -> None:
+    source, saved = deck(tmp_path, LAUDARE)
+    record(source, saved, {"laudāvī": "accepted"})
+    write_own(source, saved, "laudāvī", "V1")
+    decisions = Path(f"{source}.claims.json")
+    data = json.loads(decisions.read_text())
+    data["decisions"][1]["evidence"] = None
+    decisions.write_text(json.dumps(data))
+    assert "Stored decision 1:" in cli("claims", "list", source, "--profile", saved, exit_code=1)
 
 
 def test_a_decision_on_an_earlier_reading_of_a_form_holds_the_suggestion_back(tmp_path: Path) -> None:
@@ -279,6 +301,7 @@ def test_a_decision_on_an_earlier_reading_of_a_form_holds_the_suggestion_back(tm
 def test_a_stale_text_about_another_word_holds_nothing_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     source, saved = deck(tmp_path, LAUDARE, ("fōrmāre", "fōrmāre, fōrmō, fōrmāvī, fōrmātum"))
     write_own(source, saved, "laudāvī", "laudāvī ist formal ein v-Perfekt.", "explanation")
+    as_version_1(Path(f"{source}.claims.json"))
     change_table(monkeypatch, tmp_path, lambda text: text.replace("\tlaudo\tv. a.", "\tlaudo\tv. n. and a."))
     assert [each["lemma"] for each in report(source, saved)["without_suggestion"]] == ["laudāre"]
 
@@ -527,7 +550,7 @@ def test_archiving_one_of_two_cancelled_texts_does_not_replace_a_suggestion(tmp_
     fill(source, saved, [pick(export(source, saved), "laudāvī") | ACCEPT])
     entries += json.loads(decisions.read_text())["decisions"]
     entries.append(entries[0] | {"value": "V3"})  # Edited by hand, so it never counts and cancels nothing.
-    decisions.write_text(json.dumps({"version": 1, "decisions": entries}))
+    decisions.write_text(json.dumps({"version": 4, "decisions": entries}))
     stored = decisions.read_bytes()
     *listed, broken = archive(source, saved)["entries"]
     assert [each["value"] for each in listed] == ["V1", "V2"] and all("together" in each["note"] for each in listed)
@@ -550,7 +573,7 @@ def test_archiving_one_of_two_cancelled_acceptances_does_not_replace_an_earlier_
     entries += json.loads(decisions.read_text())["decisions"]
     write_own(source, saved, "laudātum", "V1")
     entries += json.loads(decisions.read_text())["decisions"]
-    decisions.write_text(json.dumps({"version": 1, "decisions": entries}))
+    decisions.write_text(json.dumps({"version": 4, "decisions": entries}))
     assert state(source, saved, "laudātum") == ("rejected_before_separation", None)
     digests = [each["entry_sha256"] for each in archive(source, saved)["entries"]]
     refused = cli("claims", "archive-stale", source, "--profile", saved, "--entry", digests[0], exit_code=1)

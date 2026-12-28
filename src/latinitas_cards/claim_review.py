@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass, field, replace
@@ -151,12 +152,21 @@ def _claim_json(claim: Claim) -> dict[str, str]:
     return {key: _json(value) for key, value in data.items()}
 
 
+def _around_profile(
+    claim_json: dict[str, str], extraction: SourceExtraction | _RoleExtraction | None
+) -> tuple[str, str]:
+    """The text that a fingerprint hashes, before and after the profile, with its keys sorted."""
+    parts = sorted({**claim_json, "extraction": _extraction_json(extraction)}.items())
+    before = "".join(f'"{key}": {value}, ' for key, value in parts if key < "profile")
+    after = "".join(f', "{key}": {value}' for key, value in parts if key > "profile")
+    return f'{{{before}"profile": ', f"{after}}}"
+
+
 def _fingerprint(
     claim_json: dict[str, str], profile: DeckProfile, extraction: SourceExtraction | _RoleExtraction | None
 ) -> str:
-    parts = {**claim_json, "profile": _profile_json(profile), "extraction": _extraction_json(extraction)}
-    text = "{" + ", ".join(f'"{key}": {parts[key]}' for key in sorted(parts)) + "}"
-    return hashlib.sha256(text.encode()).hexdigest()
+    before, after = _around_profile(claim_json, extraction)
+    return hashlib.sha256(f"{before}{_profile_json(profile)}{after}".encode()).hexdigest()
 
 
 @lru_cache(maxsize=64)
@@ -175,7 +185,6 @@ def _primary_profile(profile: DeckProfile) -> DeckProfile:
     )
 
 
-@lru_cache(maxsize=64)
 def _legacy_profiles(profile: DeckProfile) -> tuple[DeckProfile, ...]:
     """Every v0.5.0 profile a stored decision may have been made with, as far as the file lets us tell."""
     completion, recognition = DEFAULT_SELECTED_RECIPES
@@ -198,8 +207,29 @@ def _legacy_profiles(profile: DeckProfile) -> tuple[DeckProfile, ...]:
     )
 
 
+@lru_cache(maxsize=64)
+def _earlier_profiles(profile: DeckProfile) -> tuple[tuple[DeckProfile, str], ...]:
+    """Every other profile a stored decision may have been made with, likeliest first, and its JSON text."""
+    return tuple((each, _profile_json(each)) for each in (_primary_profile(profile), *_legacy_profiles(profile)))
+
+
 def _role(claim: Claim) -> str:
     return claim.candidate_id.partition(":")[2]
+
+
+def csv_row(claim: Claim) -> int | None:
+    """The row that the evidence of a deck claim names; None for a package, which names the Anki note ID."""
+    row = re.fullmatch(r"row (\d+)", claim.evidence[0].reference) if claim.is_deck_claim else None
+    return None if row is None else int(row[1])
+
+
+def at_row(claim: Claim, row: int | None) -> Claim:
+    """The same claim as it was when its CSV note stood in ``row``; the claim itself if that changes nothing."""
+    if row is None or csv_row(claim) in (None, row):
+        return claim
+    here = claim.evidence[0].reference
+    moved = (replace(each, reference=f"row {row}") if each.reference == here else each for each in claim.evidence)
+    return replace(claim, evidence=tuple(moved))
 
 
 @lru_cache(maxsize=_NOTES)
@@ -308,8 +338,15 @@ def claim_fingerprints(claim: Claim) -> Iterator[tuple[DeckProfile, str]]:
     yield claim.profile, claim.fingerprint
     if claim.is_deck_claim:
         claim_json = _claim_json(claim)
-        for profile in (_primary_profile(claim.profile), *_legacy_profiles(claim.profile)):
-            yield profile, _fingerprint(claim_json, profile, _baseline_extraction(claim, profile.principal_parts))
+        # These profiles read the note in at most four ways: they differ in no other setting of the layout.
+        texts: dict[tuple[bool, bool], tuple[str, str]] = {}
+        for profile, profile_json in _earlier_profiles(claim.profile):
+            layout = profile.principal_parts
+            settings = (layout.pipe_alternatives, layout.trailing_poet_hint)
+            if settings not in texts:
+                texts[settings] = _around_profile(claim_json, _baseline_extraction(claim, layout))
+            before, after = texts[settings]
+            yield profile, hashlib.sha256(f"{before}{profile_json}{after}".encode()).hexdigest()
 
 
 def fingerprints_under_other_labels(claim: Claim) -> Iterator[tuple[str, str]]:

@@ -46,7 +46,7 @@ Notable user-facing changes to Latinitas Cards are documented here.
   and grammar sections as evidence. Nothing counts until you accept it. For other verbs, `claims export-review`
   says why there is no suggestion. See `docs/reviewed-claim-cli.md`.
 - `claims archive-stale` lists stale and duplicate deck decisions and archives those you choose. Stale
-  rejections must be named one by one. v0.5.0 cannot read a decision file with archived entries.
+  rejections must be named one by one.
 - **Keep your checkpoint and decisions when you export a collection under a new name.** `streams
   confirm` records that several files are one collection; `streams list` and `streams recover`
   show the stored files and undo an interrupted write. See `docs/source-streams.md`.
@@ -69,6 +69,11 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Changed
 
+- **Decisions on a CSV deck survive inserted, removed and sorted rows** while the note keeps its ID and its text.
+  This holds for new decisions; those from v0.5.0 still depend on the row. A returning rejection can hold back a
+  note that you already exported.
+- **v0.5.0 cannot read a deck's decision file after your first new decision or archived entry.** Keep a copy of
+  `<source>.claims.json` if you may go back.
 - **Stale decisions no longer block new ones** in deck, phrase and form-parsing files, nor phrase
   selection and generation. They stay in the file and are still reported.
 - `setup --reconfigure` keeps every saved value that still fits the source and shows

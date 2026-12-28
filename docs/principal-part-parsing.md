@@ -227,8 +227,8 @@ In the CSV file, `related`, `fragments` and `word_class` are JSON, and a cell th
 could read as a formula starts with `'`. `--json` also lists `rematched_decisions`: recorded
 decisions that match a current claim although v0.5.0 would treat them as stale. The list can
 include decisions that another one overrides. It can also include decisions recorded after the
-upgrade if the profile changes the default note type, target deck, base tags, selected recipes,
-source-tag filter, `pipe_alternatives` or `trailing_poet_hint`.
+upgrade if the CSV row of the note has moved or the profile changes the default note type, target
+deck, base tags, selected recipes, source-tag filter, `pipe_alternatives` or `trailing_poet_hint`.
 
 ## Structured outcomes
 
