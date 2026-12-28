@@ -372,7 +372,7 @@ def test_setup_asks_only_about_what_the_source_contains(tmp_path: Path, monkeypa
     source, saved = write_deck(tmp_path, rows, {})
 
     def answer(*answers: str) -> str:
-        lines = [*[""] * 6, *answers, *[""] * 8, "y", ""]
+        lines = [*[""] * 6, *answers, *[""] * 9, "y", ""]
         arguments = ["setup", "--input", str(source), "--profile", str(saved), "--reconfigure"]
         result = CliRunner().invoke(app, arguments, input="\n".join(lines))
         assert result.exit_code == 0, result.output
@@ -398,7 +398,7 @@ def test_setup_reports_an_invalid_separator_answer(tmp_path: Path, monkeypatch: 
     monkeypatch.setattr("latinitas_cards.interaction._is_interactive", lambda: True)
     source, saved = write_deck(tmp_path, [("dare", "dare, dō, dedī, datum + Dat.")], {"usage_notes": "usage-notes/1"})
     arguments = ["setup", "--input", str(source), "--profile", str(saved), "--reconfigure"]
-    result = CliRunner().invoke(app, arguments, input="\n".join([*[""] * 5, '[""]', *[""] * 9]))
+    result = CliRunner().invoke(app, arguments, input="\n".join([*[""] * 5, '[""]', *[""] * 10]))
     assert result.exit_code == 2 and "separators must not be empty" in result.output
 
 

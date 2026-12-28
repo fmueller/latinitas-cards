@@ -5,7 +5,7 @@ from pathlib import Path
 
 import typer
 
-from ..profile import DeckProfile
+from ..profile import DeckProfile, suffix_warning
 from ..terminology import terminology_report
 
 app = typer.Typer(help="Upgrade legacy profile terminology without changing linguistic review data.")
@@ -19,6 +19,8 @@ def upgrade(source: Path, output: Path) -> None:
         if not isinstance(data, dict):
             raise ValueError("profile JSON must contain an object")
         profile = DeckProfile.upgrade_terminology(data)
+        if warning := suffix_warning(output):
+            typer.echo(f"Warning: {warning}")
         with output.open("x", encoding="utf-8") as stream:
             stream.write(profile.to_json())
     except (OSError, ValueError) as error:

@@ -818,6 +818,15 @@ def resolve_profile(
     return loaded if overrides is None else loaded.apply_overrides(overrides)
 
 
+def suffix_warning(path: Path) -> str | None:
+    """Warn about a name that suggests another format; a name without a suffix suggests none."""
+
+    # A final dot is a suffix only since Python 3.14.
+    if path.suffix.lower() in {"", ".", ".json"}:
+        return None
+    return "This file contains JSON. Use a name ending in .json."
+
+
 def load_profile(path: str | Path) -> DeckProfile:
     return DeckProfile.from_json(Path(path).read_text(encoding="utf-8"))
 

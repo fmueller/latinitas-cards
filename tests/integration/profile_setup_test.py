@@ -9,7 +9,7 @@ from click.testing import CliRunner, Result
 from typer.main import get_command as _typer_get_command
 
 from latinitas_cards.cli import app
-from latinitas_cards.profile import DeckProfile, load_profile
+from latinitas_cards.profile import DeckProfile, load_profile, suffix_warning
 from latinitas_cards.profile_setup import apply_profile_overrides, propose_profile, propose_profile_from_inspection
 from latinitas_cards.sources import CanonicalSourceRecord, SourceInspection, SourceProvenance
 
@@ -166,7 +166,7 @@ def test_setup_interactive_flow_shows_examples_uncertainty_and_requires_confirma
     source = tmp_path / "source.csv"
     profile_path = tmp_path / "interactive.json"
     _write_csv(source)
-    prompts = "\n" * 12 + "y\n"
+    prompts = "\n" * 13 + "y\n"
 
     result = CliRunner().invoke(
         cast(click.Command, _typer_get_command(app)),
@@ -622,7 +622,7 @@ def test_interactive_tied_setup_requires_typing_an_explicit_field_choice(
     saved = CliRunner().invoke(
         cast(click.Command, _typer_get_command(app)),
         ["setup", "--input", str(source), "--profile", str(profile_path)],
-        input="Wort A\n" + "\n" * 12 + "y\n",
+        input="Wort A\n" + "\n" * 13 + "y\n",
     )
 
     assert saved.exit_code == 0
@@ -633,7 +633,7 @@ def test_interactive_tied_setup_requires_typing_an_explicit_field_choice(
     rejected = CliRunner().invoke(
         cast(click.Command, _typer_get_command(app)),
         ["setup", "--input", str(source), "--profile", str(empty_choice_path)],
-        input="\n" + "\n" * 12 + "y\n",
+        input="\n" + "\n" * 13 + "y\n",
     )
 
     assert rejected.exit_code != 0
@@ -652,7 +652,7 @@ def test_interactive_rejected_final_confirmation_writes_nothing(
     result = CliRunner().invoke(
         cast(click.Command, _typer_get_command(app)),
         ["setup", "--input", str(source), "--profile", str(profile_path)],
-        input="\n" * 12 + "n\n",
+        input="\n" * 13 + "n\n",
     )
 
     assert result.exit_code == 0
@@ -751,7 +751,7 @@ def test_interactive_principal_choice_prompt_rejects_empty_and_unknown_answers(
     saved = CliRunner().invoke(
         cast(click.Command, _typer_get_command(app)),
         ["setup", "--input", str(source), "--profile", str(profile_path)],
-        input="FormenA\nFormen A\n" + "\n" * 12 + "y\n",
+        input="FormenA\nFormen A\n" + "\n" * 13 + "y\n",
     )
 
     assert saved.exit_code == 0
@@ -762,7 +762,7 @@ def test_interactive_principal_choice_prompt_rejects_empty_and_unknown_answers(
     rejected = CliRunner().invoke(
         cast(click.Command, _typer_get_command(app)),
         ["setup", "--input", str(source), "--profile", str(rejected_path)],
-        input="\n" + "\n" * 12 + "y\n",
+        input="\n" + "\n" * 13 + "y\n",
     )
 
     assert rejected.exit_code != 0
@@ -970,13 +970,15 @@ def test_reconfigure_keeps_every_saved_value_and_shows_other_proposals(tmp_path:
     assert result.exit_code == 0, result.output
     assert profile_path.read_bytes() == before
     assert 'language_tag: saved "en"; new proposal "de"; kept' in result.output
+    assert "Grammatical terms on answers: user (en)" in result.output
+    assert 'morphology.terminology.language: saved "user"; new proposal "latin"; kept' in result.output
     assert 'target_deck: saved "Schule::Latein"; new proposal "Latin::Latinitas"; kept' in result.output
 
     changed = _reconfigure(
         source,
         profile_path,
         *("--meaning-front", "hide", "--meaning-back", "disclosure", "--withheld-analysis", "hide"),
-        *("--language-tag", "de", "--no-include-source-tag", "--json"),
+        *("--language-tag", "de", "--no-include-source-tag", "--terminology", "latin", "--json"),
     )
     assert changed.exit_code == 0, changed.output
     expected = saved.apply_overrides(
@@ -984,6 +986,7 @@ def test_reconfigure_keeps_every_saved_value_and_shows_other_proposals(tmp_path:
             "presentation": {"meaning_front": "hide", "meaning_back": "disclosure", "withheld_analysis": "hide"},
             "language_tag": "de",
             "include_source_tag": None,
+            "morphology": {"terminology": {"language": "latin"}},
         }
     )
     assert load_profile(profile_path) == expected
@@ -999,6 +1002,7 @@ def test_reconfigure_keeps_every_saved_value_and_shows_other_proposals(tmp_path:
     front = _reconfigure(source, profile_path, "--meaning-front", "show")
     assert front.exit_code == 0, front.output
     assert "Withheld analysis on answers: hide" in front.output
+    assert "Grammatical terms on answers: latin (la)" in front.output
     assert "Meaning on card backs: disclosure" in front.output and "by hand with disclosure-de-1" in front.output
     assert load_profile(profile_path) == expected.apply_overrides({"presentation": {"meaning_front": "show"}})
     # Turning only the new settings off again restores the rest, byte for byte.
@@ -1006,7 +1010,7 @@ def test_reconfigure_keeps_every_saved_value_and_shows_other_proposals(tmp_path:
         source,
         profile_path,
         *("--meaning-back", "inline", "--withheld-analysis", "placeholders"),
-        *("--language-tag", "en", "--include-source-tag", "Verb"),
+        *("--language-tag", "en", "--include-source-tag", "Verb", "--terminology", "user"),
     )
     assert restored.exit_code == 0, restored.output
     assert profile_path.read_bytes() == before
@@ -1104,28 +1108,40 @@ def test_interactive_reconfigure_defaults_to_saved_values(tmp_path: Path, monkey
     saved = _customised(source).apply_overrides({"presentation": {"meaning_front": "hide"}, "tags": ("a,b", "c")})
     saved.save(profile_path)
     before = profile_path.read_bytes()
-    # Eleven settings, the meaning on front and back, and withheld analysis: Enter keeps each of them.
-    kept = _reconfigure(source, profile_path, answers="\n" * 14 + "y\n")
+    # Eleven settings, the meaning on front and back, withheld analysis and terms: Enter keeps each of them.
+    kept = _reconfigure(source, profile_path, answers="\n" * 15 + "y\n")
     assert kept.exit_code == 0, kept.output
     assert profile_path.read_bytes() == before
-    shown = _reconfigure(source, profile_path, answers="\n" * 11 + "maybe\nshow\nshow\ndisclosure\nno\nneutral\ny\n")
+    shown = _reconfigure(
+        source, profile_path, answers="\n" * 11 + "maybe\nshow\nshow\ndisclosure\nno\nneutral\ngerman\nlatin\ny\n"
+    )
     assert shown.exit_code == 0, shown.output
     assert "by hand" in next(line for line in shown.output.splitlines() if "(inline or disclosure" in line)
     answered = {"meaning_front": "show", "meaning_back": "disclosure", "withheld_analysis": "neutral"}
-    disclosed = saved.apply_overrides({"presentation": answered})
+    disclosed = saved.apply_overrides({"presentation": answered, "morphology": {"terminology": {"language": "latin"}}})
     assert load_profile(profile_path) == disclosed
     # Enter also keeps these answers.
-    assert _reconfigure(source, profile_path, answers="\n" * 14 + "y\n").exit_code == 0
+    assert _reconfigure(source, profile_path, answers="\n" * 15 + "y\n").exit_code == 0
     assert load_profile(profile_path) == disclosed
+    # An option is the default of its question, and the answer decides.
+    for answer, language in (("", "user"), ("latin", "latin")):
+        asked = _reconfigure(source, profile_path, "--terminology", "user", answers="\n" * 14 + f"{answer}\ny\n")
+        assert asked.exit_code == 0, asked.output
+        assert load_profile(profile_path).morphology.terminology.language == language
+    # Setup asks for the terms in every language, and refuses an answer that has no labels.
+    before = profile_path.read_bytes()
+    french = _reconfigure(source, profile_path, "--language-tag", "fr", answers="\n" * 14 + "user\ny\n")
+    assert french.exit_code == 2 and "Unsupported terminology user language" in french.output
+    assert profile_path.read_bytes() == before
     # A column answered for another field is no longer offered as the meaning, and setup says why.
-    moved = _reconfigure(source, profile_path, answers="\nGerman gloss\n" + "\n" * 10 + "y\n")
+    moved = _reconfigure(source, profile_path, answers="\nGerman gloss\n" + "\n" * 11 + "y\n")
     assert moved.exit_code == 0, moved.output
     fields = load_profile(profile_path).fields
     assert (fields.lexical_entry_field, fields.meaning_field) == ("German gloss", None)
     assert "The meaning field German gloss is now used for another field" in moved.output
     saved.save(profile_path)
     # Without a meaning field there is nothing to hide, so setup does not ask.
-    cleared = _reconfigure(source, profile_path, answers="\n" * 3 + "-\n" + "\n" * 8 + "y\n")
+    cleared = _reconfigure(source, profile_path, answers="\n" * 3 + "-\n" + "\n" * 9 + "y\n")
     assert cleared.exit_code == 0, cleared.output
     assert load_profile(profile_path).fields.meaning_field is None
 
@@ -1134,7 +1150,7 @@ def test_interactive_reconfigure_defaults_to_saved_values(tmp_path: Path, monkey
     propose_profile(source).profile.apply_overrides(
         {"fields": {"lexical_entry_field": "Gone", "meaning_field": "German gloss"}}
     ).save(profile_path)
-    chosen = _reconfigure(source, profile_path, answers="German gloss\n" + "\n" * 12 + "y\n")
+    chosen = _reconfigure(source, profile_path, answers="German gloss\n" + "\n" * 13 + "y\n")
     assert chosen.exit_code == 0, chosen.output
     assert "The meaning field German gloss is now used for another field" in chosen.output
 
@@ -1146,6 +1162,97 @@ def test_setup_says_that_options_without_reconfigure_are_not_saved(tmp_path: Pat
     assert _command(CliRunner(), [*arguments, "--confirm"]).exit_code == 0
     before = profile_path.read_bytes()
     assert "were not saved" not in _command(CliRunner(), arguments).output
-    result = _command(CliRunner(), [*arguments, "--meaning-front", "hide"])
-    assert result.exit_code == 0 and "were not saved; add --reconfigure" in result.output
-    assert profile_path.read_bytes() == before
+    for option in (("--meaning-front", "hide"), ("--terminology", "user")):
+        result = _command(CliRunner(), [*arguments, *option])
+        assert result.exit_code == 0 and "were not saved; add --reconfigure" in result.output
+        assert profile_path.read_bytes() == before
+
+
+def test_setup_changes_only_the_terminology_and_refuses_what_generate_would_refuse(tmp_path: Path) -> None:
+    source, profile_path = tmp_path / "source.csv", tmp_path / "profile.json"
+    _write_csv(source)
+    old = _customised(source).to_machine_readable()
+    old["morphology"]["terminology"]["language"] = "latin"
+    profile_path.write_text(json.dumps(old), encoding="utf-8")
+    result = _reconfigure(source, profile_path, "--terminology", "user")
+    assert result.exit_code == 0, result.output
+    morphology = old["morphology"] | {"terminology": {"version": 1, "language": "user"}}
+    assert json.loads(profile_path.read_text()) == old | {"morphology": morphology}
+
+    before = profile_path.read_bytes()
+    # The language can also change below a saved setting.
+    refused = _reconfigure(source, profile_path, "--language-tag", "fr")
+    assert refused.exit_code == 2 and profile_path.read_bytes() == before
+    new = tmp_path / "new.json"
+    refused = _reconfigure(source, new, "--language-tag", "fr", "--terminology", "user")
+    assert refused.exit_code == 2 and not new.exists()
+    assert "Unsupported terminology user language; German (de) or English (en) is required" in refused.output
+
+    # The option does not migrate a profile from before the setting; `terminology upgrade` does.
+    legacy = {name: value for name, value in old.items() if name != "morphology"} | {"schema_version": 1}
+    profile_path.write_text(json.dumps(legacy), encoding="utf-8")
+    refused = _reconfigure(source, profile_path, "--terminology", "user")
+    assert refused.exit_code == 2 and "run terminology upgrade SOURCE OUTPUT" in refused.output
+    assert json.loads(profile_path.read_text()) == legacy
+
+
+SUFFIX_WARNING = "This file contains JSON. Use a name ending in .json."
+
+
+@pytest.mark.parametrize(
+    ("name", "warns"),
+    [
+        ("deck.toml", True),
+        ("deck.json.bak", True),
+        ("deck.json", False),
+        ("deck.JSON", False),
+        ("deck", False),
+        # Python 3.14 calls the final dot a suffix, 3.13 does not.
+        ("deck.", False),
+    ],
+)
+def test_only_a_misleading_suffix_gives_a_warning(name: str, warns: bool) -> None:
+    assert suffix_warning(Path(name)) == (SUFFIX_WARNING if warns else None)
+
+
+@pytest.mark.parametrize(("name", "warns"), [("deck.toml", True), ("deck.json", False)])
+def test_saving_a_profile_warns_about_a_misleading_suffix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, warns: bool
+) -> None:
+    source, profile_path = tmp_path / "source.csv", tmp_path / name
+    _write_csv(source)
+    arguments = ["--input", str(source), "--profile", str(profile_path)]
+
+    cancelled = _command(CliRunner(), [*arguments, "--non-interactive"])
+    assert "no profile was saved" in cancelled.output and SUFFIX_WARNING not in cancelled.output
+    cancelled = _command(CliRunner(), [*arguments, "--non-interactive", "--json"])
+    assert json.loads(cancelled.stdout)["status"] == "cancelled" and "warnings" not in cancelled.stdout
+    saved = _command(CliRunner(), [*arguments, "--non-interactive", "--confirm", "--json"])
+    assert json.loads(saved.stdout).get("warnings") == ([SUFFIX_WARNING] if warns else None)
+    content = profile_path.read_bytes()
+    # The file loads under either name, and reading it is no reason to warn.
+    reused = _command(CliRunner(), [*arguments, "--non-interactive"])
+    assert reused.exit_code == 0 and SUFFIX_WARNING not in reused.output
+
+    # A learner sees the warning in time to refuse the name.
+    monkeypatch.setattr("latinitas_cards.interaction._is_interactive", lambda: True)
+    asked = _reconfigure(source, profile_path, answers="\n" * 30).output
+    assert (f"Warning: {SUFFIX_WARNING}\nSave this confirmed profile?" in asked) is warns
+    assert asked.count(SUFFIX_WARNING) == warns and "no profile was saved" in asked
+    assert profile_path.read_bytes() == content
+
+    legacy = json.loads(content)
+    del legacy["morphology"]["terminology"]
+    (tmp_path / "legacy.json").write_text(json.dumps(legacy))
+    upgrade = ["terminology", "upgrade", str(tmp_path / "legacy.json")]
+    command = cast(click.Command, _typer_get_command(app))
+    upgraded = CliRunner().invoke(command, [*upgrade, str(tmp_path / f"new-{name}")])
+    assert upgraded.exit_code == 0 and (f"Warning: {SUFFIX_WARNING}" in upgraded.output) is warns
+    assert (tmp_path / f"new-{name}").read_bytes() == content
+
+    # Both commands warn before they try to write.
+    failed = CliRunner().invoke(command, [*upgrade, str(tmp_path / "missing" / name)])
+    assert failed.exit_code == 2 and (f"Warning: {SUFFIX_WARNING}" in failed.output) is warns
+    monkeypatch.setattr(DeckProfile, "save", lambda *_: (_ for _ in ()).throw(OSError("full")))
+    failed = _reconfigure(source, profile_path)
+    assert failed.exit_code == 2 and (f"Warning: {SUFFIX_WARNING}" in failed.output) is warns

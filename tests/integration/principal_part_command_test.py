@@ -147,7 +147,12 @@ def test_principal_preview_reports_terminology_override(tmp_path: Path) -> None:
         _command(), ["preview", "--input", str(source), "--profile", str(profile_path), "--terminology", "user"]
     )
     assert result.exit_code == 0, result.output
-    assert "Effective terminology v1: user (de); override: user" in result.output
+    assert "Effective terminology v1: user (de); source: override" in result.output
+    # The option is the source even if it repeats the value of the profile.
+    equal = CliRunner().invoke(
+        _command(), ["preview", "--input", str(source), "--profile", str(profile_path), "--terminology", "latin"]
+    )
+    assert "Effective terminology v1: latin (la); source: override" in equal.output
     assert "Präsens, 1. Person Singular" in result.output
     assert "renewed payload approval" in result.output
     assert "retained-slot payload application unsupported" not in result.output
@@ -176,7 +181,7 @@ def test_english_profile_localizes_principal_cards_but_not_identity(tmp_path: Pa
         generate = CliRunner().invoke(_command(), ["generate", *args, "--output", str(output)])
         assert preview.exit_code == generate.exit_code == 0, preview.output + generate.output
         if terminology == "user":
-            assert f"Effective terminology v1: user ({tag}); override: none" in preview.output
+            assert f"Effective terminology v1: user ({tag}); source: profile" in preview.output
         lines = output.read_text(encoding="utf-8").splitlines()
         columns = next(line for line in lines if line.startswith("#columns:")).removeprefix("#columns:").split(",")
         [rows[name]] = list(csv.DictReader(io.StringIO("\n".join(lines[6:])), fieldnames=columns))

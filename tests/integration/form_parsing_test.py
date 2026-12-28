@@ -133,8 +133,11 @@ def test_terminology_override_preserves_review_and_identity(tmp_path: Path) -> N
     source.write_text(data.model_dump_json())
     result = CliRunner().invoke(app, ["form-parsing", "preview", str(source), "--terminology", "user"])
     assert result.exit_code == 0, result.output
-    assert "Effective terminology v1: user (de); override: user" in result.stderr
+    assert "Effective terminology v1: user (de); source: override" in result.stderr
     assert json.loads(result.stdout)[0]["answer"] == german["answer"]
+    for option, origin in (((), "profile"), (("--terminology", "latin"), "override")):
+        result = CliRunner().invoke(app, ["form-parsing", "preview", str(source), *option])
+        assert f"Effective terminology v1: latin (la); source: {origin}" in result.stderr
     english_profile = data.profile.apply_overrides(
         {"language_tag": "en-GB", "morphology": {"terminology": {"language": "user"}}}
     )

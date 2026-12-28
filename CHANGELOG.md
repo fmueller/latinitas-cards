@@ -22,6 +22,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
   behind a control. Replace the ten backs in Anki by hand; see `docs/reference-note-type.md`.
 - `setup --withheld-analysis neutral` or `hide` shortens cards whose analysis still waits for
   review, and leaves withheld forms out of the forms field. It accepts nothing and adds no card.
+- `setup --terminology user` saves German or English grammatical terms for answers; `latin` returns to Latin.
+  Interactive setup asks. `--terminology` in `preview` and `generate` still overrides it for one run.
 - `managed capture` names the card backs it found on stderr, and `managed plan` reports
   backs that differ from the profile. Content updates work with any backs.
 - `setup --usage-notes` separates usage text such as `+ Dat.` from the forms, so these notes
@@ -77,6 +79,10 @@ Notable user-facing changes to Latinitas Cards are documented here.
   otherwise it can leave their notes out of the export or bring rejected cards back.
 - **Stale decisions no longer block new ones** in deck, phrase and form-parsing files, nor phrase
   selection and generation. They stay in the file and are still reported.
+- `setup` and `terminology upgrade` warn before saving a profile under a suffix other than `.json`,
+  because profiles are JSON. Existing files with other names still load.
+- `preview`, `generate` and `form-parsing` name the source of the terminology: `source: profile` or
+  `source: override` replaces `override: …`.
 - `setup --reconfigure` keeps every saved value that still fits the source and shows
   where a new proposal differs. It used to reset language, roles, deck, tags and recipes.
 - Principal-part decisions stay valid when you change recipes, the source-tag filter,

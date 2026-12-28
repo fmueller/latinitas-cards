@@ -192,6 +192,10 @@ latinitas-cards generate \
   --approve-fresh-import
 ```
 
+Profiles are JSON files, so give them a name ending in `.json`. `setup` and `terminology upgrade`
+warn before they save under another suffix such as `.toml`; the content is JSON all the same.
+A profile that already has such a name still loads.
+
 For an interactive setup, omit `--non-interactive --confirm`; review the proposed
 examples and answer the confirmation prompt. Field suggestions rank sampled content
 (values matching principal-part forms, single-word shapes) alongside field names, and
@@ -369,8 +373,8 @@ See the [guide](https://github.com/fmueller/latinitas-cards/blob/main/docs/refer
 
 ## Explanations and themes
 
-Set the look of principal-part answers in the saved profile's `morphology` section;
-`setup` has no flags for it.
+Set the look of principal-part answers in the saved profile's `morphology` section.
+`setup` has an option only for its [`terminology`](#grammatical-terminology); edit the rest by hand.
 
 ```json
 "morphology": {
@@ -443,9 +447,18 @@ a single run.
 ### Grammatical terminology
 
 Principal-part answers and contextual form-parsing answers default to Latin terminology.
-To use the profile's language, add `"terminology": {"version": 1, "language": "user"}`
-inside `morphology`; `"language": "latin"` selects Latin. `user` uses the profile's
-`language_tag` and supports German (`de`) and English (`en`), including regional tags.
+To use the profile's language, save the choice, or override it for one run:
+
+```sh
+latinitas-cards setup --input source.csv --profile profile.json --reconfigure --terminology user
+latinitas-cards preview --input source.csv --profile profile.json --terminology latin
+```
+
+Interactive setup asks when it creates or reconfigures a profile. The profile stores the choice as
+`"terminology": {"version": 1, "language": "user"}` inside `morphology`. `setup` writes deck
+profiles only; in a form-parsing input or a corpus profile, edit this entry by hand.
+`user` uses the profile's `language_tag` and supports German (`de`) and English (`en`),
+including regional tags.
 Unknown settings, unsupported versions and unsupported user languages fail validation.
 Latin terminology works with any `language_tag`.
 
@@ -454,7 +467,8 @@ to Latin defaults with `latinitas-cards terminology upgrade old-profile.json new
 the old file is untouched and existing output files are never overwritten.
 An explicitly supplied `terminology` object must include `"version": 1`.
 Both `preview`/`generate --profile` and `form-parsing preview`/`export` accept
-`--terminology latin|user` and report the effective setting and override.
+`--terminology latin|user`. They print the effective setting with `source: profile`, or
+`source: override` if you gave the option, even with the value of the profile.
 Form-parsing reports go to stderr so stdout remains JSON.
 
 Controlled feature values (such as `nominativus` and `pluralis`) remain canonical
@@ -462,12 +476,21 @@ in reviewed claims and display as `Kasus: Nominativ`, `Numerus: Plural` in Germa
 Values outside the vocabulary still need explicit individual review and display
 verbatim, never machine-translated. Changing terminology does not change reviewed
 explanatory prose or translations.
-Changing terminology preserves claim fingerprints, linguistic reviews, identities and
-frozen card slots. Changed answer payloads require renewed managed approval, not renewed
+Outside `pipeline` runs, changing terminology preserves claim fingerprints, linguistic reviews,
+identities and frozen card slots. Changed answer payloads require renewed managed approval, not renewed
 linguistic review. Separately approved retained-slot updates are available for current
 principal-part, parsing and phrase layouts. CSV installs no templates or CSS. Your own CSS
 and card backs are kept and must survive each import; changed fields, template names,
 ordinals or fronts fail closed and need reviewed manual setup, never silent rebinding.
+
+Use a separate profile for the other terminology if a `pipeline` run uses this one. A copied profile
+does not find the [source streams](https://github.com/fmueller/latinitas-cards/blob/main/docs/source-streams.md)
+of the original, nor the rejections stored only there. After you save another value, `pipeline preview`,
+`export` and `resume` stop with `changed profile/input`. With the changed profile, earlier
+human and automatic acceptances do not count, nor do decisions by agents if the reviewed question or
+answer changes. Refusals and objections cover only the exact text that was reviewed. To go back,
+restore the deck profile and the pipeline files exactly, before you use the changed profile to export,
+resume or run a stage.
 
 ### Card language
 

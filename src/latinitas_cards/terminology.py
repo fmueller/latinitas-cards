@@ -343,6 +343,5 @@ def gender_answer(abbreviation: str, settings: TerminologySettings, language_tag
 
 def terminology_report(settings: TerminologySettings, language_tag: str, override: str | None = None) -> str:
     language = terminology_language(settings, language_tag)
-    return (
-        f"Effective terminology v{settings.version}: {settings.language} ({language}); override: {override or 'none'}"
-    )
+    source = "profile" if override is None else "override"
+    return f"Effective terminology v{settings.version}: {settings.language} ({language}); source: {source}"

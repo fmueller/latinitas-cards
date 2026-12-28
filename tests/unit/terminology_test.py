@@ -88,7 +88,10 @@ def test_unknown_keys_render_verbatim() -> None:
 def test_terminology_report_names_the_effective_language(
     settings: TerminologySettings, tag: str, effective: str
 ) -> None:
-    assert terminology_report(settings, tag, "user") == f"Effective terminology v1: {effective}; override: user"
+    assert terminology_report(settings, tag) == f"Effective terminology v1: {effective}; source: profile"
+    # An option counts as the source even if the profile has the same value.
+    overridden = terminology_report(settings, tag, settings.language)
+    assert overridden == f"Effective terminology v1: {effective}; source: override"
 
 
 def test_every_fixed_card_string_has_german_and_english() -> None:

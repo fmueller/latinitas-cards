@@ -96,15 +96,17 @@ def test_reviewed_card_alone_exports_from_llm_off_run(tmp_path: Path) -> None:
     assert shown["binding"]["mapping_sha256"] == mapping
     data = PhraseInputV2.model_validate_json(inputs["inputs.json"])
     deck = DeckProfile.model_validate_json(inputs["deck-profile.json"])
-    for setting, value, same in (
-        ("meaning_front", "show", True),
-        ("meaning_front", "hide", False),
-        ("meaning_back", "inline", True),
-        ("meaning_back", "disclosure", False),
-        ("withheld_analysis", "placeholders", True),
-        ("withheld_analysis", "neutral", False),
+    for section, setting, value, same in (
+        ("presentation", "meaning_front", "show", True),
+        ("presentation", "meaning_front", "hide", False),
+        ("presentation", "meaning_back", "inline", True),
+        ("presentation", "meaning_back", "disclosure", False),
+        ("presentation", "withheld_analysis", "placeholders", True),
+        ("presentation", "withheld_analysis", "neutral", False),
+        ("morphology", "terminology", {"language": "user"}, True),
+        ("morphology", "terminology", {"language": "latin"}, False),
     ):
-        changed = deck.apply_overrides({"presentation": {setting: value}})
+        changed = deck.apply_overrides({section: {setting: value}})
         assert (consumers.input_binding(data, changed, b"", "scope").mapping_sha256 == mapping) is same
     assertions = tuple(Assertion.read_json(json.dumps(a)) for a in shown["assertions"])
     assert [a["id"] for a in shown["assertions"]] == [a["id"] for a in card["assertions"]]

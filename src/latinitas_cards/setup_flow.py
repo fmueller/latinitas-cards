@@ -22,6 +22,7 @@ from .profile import (
     ProfileValidationError,
     load_profile,
     resolve_profile,
+    suffix_warning,
 )
 from .profile_setup import (
     FieldChoiceRole,
@@ -36,6 +37,7 @@ from .profile_setup import (
 )
 from .reference_templates import manual_back_step
 from .sources import CanonicalSourceError, SourceInspection, inspect_source
+from .terminology import terminology_language
 
 _FIELD_CHOICE_PROMPTS: dict[FieldChoiceRole, tuple[str, str]] = {
     "lexical_entry": ("lexical-entry", "lexical_entry_field"),
@@ -55,7 +57,7 @@ def setup(
     ],
     profile: Annotated[
         Path,
-        typer.Option(help="Versioned profile path to read or save"),
+        typer.Option(help="JSON profile to read or save; use a name ending in .json"),
     ] = Path(".latinitas/profile.json"),
     note_type: Annotated[
         str | None,
@@ -98,6 +100,10 @@ def setup(
     withheld_analysis: Annotated[
         str | None,
         typer.Option(help="Withheld analysis on answers: placeholders, neutral (one line) or hide"),
+    ] = None,
+    terminology: Annotated[
+        str | None,
+        typer.Option(help="Grammatical terms on answers: latin, or user for German or English by the language tag"),
     ] = None,
     separator: Annotated[
         list[str] | None,
@@ -232,6 +238,7 @@ def setup(
             meaning_front=meaning_front,
             meaning_back=meaning_back,
             withheld_analysis=withheld_analysis,
+            terminology=terminology,
             separator=separator,
             role=role,
             usage_notes=usage_notes,
@@ -301,6 +308,10 @@ def setup(
         _print_parsing_check(parsing_check, new_profile=saved_profile is None)
 
     save = confirm
+    # The question comes after the warning, so that the learner can still refuse the name.
+    warning = suffix_warning(profile) if confirm or not non_interactive else None
+    if warning is not None and not json_output:
+        typer.echo(f"Warning: {warning}")
     if not confirm and not non_interactive:
         if interaction._is_interactive():
             save = typer.confirm("Save this confirmed profile?", default=False)
@@ -328,6 +339,8 @@ def setup(
         raise typer.Exit(code=2) from error
     payload = _result_payload("saved", profile, proposal) | _differences_payload(saved_profile, proposal)
     payload |= _parsing_payload(parsing_check)
+    if warning is not None:
+        payload["warnings"] = [warning]
     _emit(payload, json_output, f"Saved confirmed profile to {profile}.")
 
 
@@ -402,6 +415,7 @@ def _build_overrides(
     meaning_front: str | None,
     meaning_back: str | None,
     withheld_analysis: str | None,
+    terminology: str | None,
     separator: list[str] | None,
     role: list[str] | None,
     usage_notes: bool | None,
@@ -475,6 +489,8 @@ def _build_overrides(
     }
     if any(value is not None for value in presentation.values()):
         values["presentation"] = presentation
+    if terminology is not None:
+        values["morphology"] = {"terminology": {"language": terminology}}
     if tag:
         values["tags"] = tuple(tag)
     if recipe:
@@ -709,6 +725,11 @@ def _prompt_for_corrections(
         ("placeholders", "neutral", "hide"),
         current.presentation.withheld_analysis,
     )
+    terminology = _prompt_for_choice(
+        "Grammatical terms on answers (latin, or user for German or English by the language tag)",
+        ("latin", "user"),
+        current.morphology.terminology.language,
+    )
     overrides = {
         "note_type": note_type,
         "fields": {
@@ -732,6 +753,7 @@ def _prompt_for_corrections(
             "meaning_back": meaning_back,
             "withheld_analysis": withheld_analysis,
         },
+        "morphology": {"terminology": {"language": terminology}},
     }
     return apply_profile_overrides(proposal, overrides)
 
@@ -783,6 +805,11 @@ def _print_proposal(proposal: ProfileSetupProposal, *, status: str) -> None:
         manual_step = manual_back_step(back, profile.language_tag, nominal=profile.nominal is not None)
         typer.echo(f"Meaning on card backs: {back}{manual_step}")
     typer.echo(f"Withheld analysis on answers: {profile.presentation.withheld_analysis}")
+    terminology = profile.morphology.terminology
+    typer.echo(
+        f"Grammatical terms on answers: {terminology.language} "
+        f"({terminology_language(terminology, profile.language_tag)})"
+    )
     typer.echo(f"Separators: {list(profile.principal_parts.separators)!r}")
     typer.echo(f"Named role order: {', '.join(profile.principal_parts.roles)}")
     if parsing := _parsing_summary(profile.principal_parts):

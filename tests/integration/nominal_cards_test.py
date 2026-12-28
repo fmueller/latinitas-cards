@@ -375,6 +375,42 @@ def test_answers_follow_the_terminology_and_fronts_the_card_language(
     assert panel in notes(source.with_name("verbs.nominal.csv"))["īnsula"]["NominalCompletionGenSgAnswer"]
 
 
+def test_saved_terminology_exports_the_same_bytes_as_the_option_and_keeps_decisions(tmp_path: Path) -> None:
+    rows = [AMARE, ("laudāre, laudō, laudāvī, laudātum", "Verb"), NOUNS[0], ADJECTIVES[0]]
+    source, saved = write_deck(tmp_path, rows)
+    generate(source, saved, "--approve-scope", "--approve-fresh-nominal-import")
+    record(source, saved, {"laudātum": "accepted", "amō": "withheld"})
+    exported = [source.with_name(name) for name in ("verbs.csv", "verbs.nominal.csv")]
+    exported += [Path(f"{source}{end}") for end in STATE]
+    decisions = source.with_name("source.csv.claims.json").read_bytes()
+
+    def export(*options: str) -> tuple[list[bytes], str]:
+        output = generate(source, saved, *options)
+        [line] = [line for line in output.splitlines() if line.startswith("Effective terminology")]
+        return [path.read_bytes() for path in exported], line.partition("v1: ")[2]
+
+    latin_profile = saved.read_bytes()
+    latin, shown = export()
+    assert shown == "latin (la); source: profile"
+    assert export("--terminology", "latin") == (latin, "latin (la); source: override")
+    user, shown = export("--terminology", "user")
+    assert shown == "user (de); source: override"
+    # German names also stand on the fronts of the Latin export, so only the Latin ones tell the two apart.
+    for number, label in enumerate((b"Praesens, persona prima", b"Genetivus singularis")):
+        assert label in latin[number] and label not in user[number]
+    assert saved.read_bytes() == latin_profile
+
+    setup(source, saved, *SAVE, "--terminology", "user")
+    assert export() == (user, "user (de); source: profile")
+    assert export("--terminology", "user") == (user, "user (de); source: override")
+    assert export("--terminology", "latin") == (latin, "latin (la); source: override")
+    states, _ = listed_claims(source, saved)
+    assert (states["laudātum"], states["amō"]) == ("accepted", "withheld")
+    assert source.with_name("source.csv.claims.json").read_bytes() == decisions
+    setup(source, saved, *SAVE, "--terminology", "latin")
+    assert saved.read_bytes() == latin_profile
+
+
 def test_turning_nominal_cards_on_keeps_the_verb_deck_and_its_decisions(tmp_path: Path) -> None:
     rows = [AMARE, ("dīcere, dīcō, dīxī, dictum", ""), NOUNS[0]]
     source, saved = write_deck(tmp_path, rows, profile(nominal=None))
@@ -798,7 +834,7 @@ def test_setup_asks_about_typical_tags_and_turns_nothing_on_by_itself(
     source, saved = package(tmp_path, deck_notes, deck)
 
     def answer(*answers: str) -> str:
-        lines = [*[""] * 11, *answers, "", "", "", "y", ""]
+        lines = [*[""] * 11, *answers, *[""] * 4, "y", ""]
         arguments = ["setup", "--input", str(source), "--profile", str(saved), "--reconfigure"]
         result = CliRunner().invoke(app, arguments, input="\n".join(lines))
         assert result.exit_code == 0, result.output
