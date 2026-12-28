@@ -88,8 +88,9 @@ than retyping it.
 Latinitas keeps your decisions and its own records in ordinary files. No command replaces one of
 them because you named it as an output, **whatever its name is and whichever deck it belongs to**:
 
-- recorded decisions, also archived copies, and review records of the pipeline, of authored cards
-  and of curated cards
+- recorded decisions, also archived copies, review records of the pipeline, of authored cards and of
+  curated cards, and the submissions of agent reviews
+- the `run.json` of a pipeline run, without which its reviews cannot be read
 - identity files, and verb and nominal checkpoints
 - the managed state of a destination, and the receipts of earlier exports
 - delegation mandates and revocations
@@ -106,9 +107,9 @@ An output is also refused if no file is there yet, but Latinitas would read one 
   of archived decision files; the same goes for a folder that the command would have to create
 - `.latinitas/delegation`, and a `mandates` or `revocations` folder if either of the two holds a
   record, with every path below them. A new `--delegation` directory cannot lie below them either.
-- a `*.latinitas-review` directory, a `curated-history` folder, and in the directory of a pipeline
-  or curated run the `selection` folder and the folder of one card in `decisions`, with every path
-  below them
+- a `*.latinitas-review` directory and a `curated-history` folder, with every path below them
+- in the directory of a pipeline run the folders `decisions`, `stages`, `artifacts`, `analyses` and
+  `selection`, and beside a `curated-history` folder the `selection` folder, with every path below them
 
 `preview --report-csv`, `generate`, `phrases` and `claims export-review` also refuse a path that
 differs only in letter case from the source, the profile or a state file of the deck, because on many
@@ -116,19 +117,21 @@ disks it is the same file.
 
 Commands that continue a file still do so: `claims`, `streams`, `managed emit --state`, `observe` and
 `reconcile`, `delegation`, and `generate` with `--manifest`, `--checkpoint` or `--nominal-checkpoint`.
-These three options accept only a file of their own kind.
+These three options accept only a file of their own kind. `generate` refuses a wrong `--manifest` or
+`--checkpoint` before it reads the deck.
 
 A file counts as state by the start of its content, also if the rest is damaged or a newer version
 wrote it. **These cases are not protected:**
 
 - a state file whose beginning is damaged, unless it still has one of the usual names
+- a file in UTF-16, or one that begins with more than 256 KB of blank space
 - a checkpoint at its usual place beside the deck that holds something else, if you approve a fresh
   import with `--approve-fresh-import` or `--approve-fresh-nominal-import`
 - a hard link to a file that has no such content, such as a lock or `pending.json` of a stream
 - a mandate folder that you link to under another name, if you name its real path. `pipeline export`
   and `authored export` recognize it if they use that directory.
 - files that are not listed above, such as profiles, review sheets, corpus files with their manifests
-  and annotations, and the other files of a pipeline run
+  and annotations, and the files of a pipeline run outside `run.json` and the folders named above
 - a file that you replace with other programs, or by redirecting the terminal output
 
 ## ID-less CSV manifests

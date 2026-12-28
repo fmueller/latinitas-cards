@@ -22,7 +22,6 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Literal
 
 from .atomic_io import reject_aliases
 from .checkpoint import (
@@ -1067,8 +1066,7 @@ def write_principal_part_csv(
             raise PrincipalPartExportError("The nominal output directory does not exist; no output was written.")
     if result.candidate_manifest is not None and result.manifest_path is not None:
         _validate_regular_file_destination("manifest", result.manifest_path)
-        with refusals_noted(""):
-            reject_other_state(result.manifest_path, "identity")
+        reject_other_manifest(result.manifest_path)
     candidate_checkpoint_path = result.checkpoint_path if not result.scope_pending else None
     if candidate_checkpoint_path is not None:
         _validate_regular_file_destination("checkpoint", candidate_checkpoint_path)
@@ -1321,7 +1319,42 @@ def _same_path(first: Path, second: Path) -> bool:
         return False
 
 
-def _reject_other_checkpoint(source: Path, path: Path, kind: Literal["checkpoint", "nominal-checkpoint"]) -> None:
+def reject_other_manifest(manifest: Path) -> None:
+    """Refuse ``--manifest`` with another kind of state before a run reads anything."""
+    with refusals_noted(""):
+        reject_other_state(manifest, "identity")
+
+
+def reject_checkpoint_options(
+    source: Path,
+    manifest: Path | None,
+    stream: Stream | None,
+    checkpoint: Path | None,
+    nominal_checkpoint: Path | None,
+    *,
+    approve_new_scope: bool,
+) -> None:
+    """Refuse before a run reads the deck what it would refuse after that, with the same checks.
+
+    ``nominal_checkpoint`` is given only if the run may replace it. One that does not fit only withholds the
+    nominal CSV, so the run itself reports it.
+    """
+    scope = committed_scope(source, manifest)
+    options: dict[CheckpointKind, Path | None] = {"checkpoint": checkpoint, "nominal-checkpoint": nominal_checkpoint}
+    for kind, option in options.items():
+        if option is None:
+            continue
+        refusal = None
+        # Without a scope and its approval, the run stops at the scope and says how to approve it.
+        if scope is not None or approve_new_scope:
+            _, refusal = _find_checkpoint(kind, source, option, stream, scope)
+        if refusal is None:
+            _reject_other_checkpoint(source, option, kind)
+        elif kind == "checkpoint":
+            raise refusal
+
+
+def _reject_other_checkpoint(source: Path, path: Path, kind: CheckpointKind) -> None:
     """Refuse other state, except at the default place, where approving a fresh import replaces a wrong file."""
     if not _same_path(path, adjacent_file(source, kind)):
         with refusals_noted(""):
@@ -1464,6 +1497,8 @@ __all__ = [
     "protected_files",
     "refusals_noted",
     "reject_protected",
+    "reject_checkpoint_options",
+    "reject_other_manifest",
     "reject_run_outputs",
     "stream_of",
     "write_principal_part_csv",

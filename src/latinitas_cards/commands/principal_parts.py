@@ -20,6 +20,8 @@ from ..preview_export import (
     PrincipalPartExportResult,
     default_nominal_output,
     prepare_principal_part_export,
+    reject_checkpoint_options,
+    reject_other_manifest,
     reject_run_outputs,
     stream_of,
     write_principal_part_csv,
@@ -293,7 +295,17 @@ def run_principal_part_export(
     if nominal_output is None and saved.nominal is not None:
         nominal_output = default_nominal_output(output_path)
     reject_run_outputs(f"{NOT_OVERWRITTEN}: ", source_path, profile_path, output_path, nominal_output)
+    if manifest_path is not None:
+        reject_other_manifest(manifest_path)
     with held_stream(lambda: stream_of(source_path, saved, profile_path, manifest_path)) as stream:
+        reject_checkpoint_options(
+            source_path,
+            manifest_path,
+            stream,
+            checkpoint_path,
+            nominal_checkpoint_path if saved.nominal is not None and approve_fresh_nominal_import else None,
+            approve_new_scope=approve_new_scope,
+        )
         result = _prepare(
             source_path=source_path,
             profile_path=profile_path,

@@ -20,7 +20,7 @@ from .source_streams import OutputRefused, folders_on_the_way, link_chain, rejec
 
 type StateKind = Literal[
     "decisions", "identity", "checkpoint", "nominal-checkpoint", "managed", "mandate", "revocation", "review",
-    "receipt", "stream",
+    "receipt", "stream", "run",
 ]  # fmt: skip
 
 DEFAULT_DIRECTORY = (".latinitas", "delegation")
@@ -38,6 +38,7 @@ _DESCRIPTIONS: dict[StateKind, str] = {
     "review": "a review record",
     "receipt": "the receipt of an earlier export",
     "stream": "the record of a source stream",
+    "run": "the record of a pipeline run",
 }
 _FORMATS: dict[str, StateKind] = {
     "latinitas-observed-baseline": "managed",
@@ -45,23 +46,26 @@ _FORMATS: dict[str, StateKind] = {
     "latinitas-mandate-revocation": "revocation",
     "latinitas-acceptance": "review",
     "latinitas-curated-approval": "review",
+    "latinitas-human-review-provenance": "review",
     "latinitas-export-receipt": "receipt",
     "latinitas-selection-receipt": "receipt",
     "latinitas-selection-index": "receipt",
     "latinitas-source-stream": "stream",
+    "latinitas-grammar-run": "run",
 }
 # Keys at the top, or in the first level of objects below a key. They tell the files without a format name, and
 # those whose format name comes after content that can fill many megabytes or can be cut off before it.
 _SHAPES: tuple[tuple[StateKind, str | None, frozenset[str]], ...] = (
     ("decisions", "decisions", frozenset({"base_fingerprint"})),
-    ("decisions", None, frozenset({"version", "decisions"})),
+    ("decisions", "archived", frozenset({"entry", "archived_at"})),
     ("identity", "entries", frozenset({"source_identity", "fingerprint"})),
     ("identity", None, frozenset({"source_columns", "entries"})),
     ("checkpoint", None, frozenset({"checkpoint_version"})),
     ("checkpoint", None, frozenset({"source_scope", "note_schema", "template_registry_digest"})),
     ("managed", "anchors", frozenset({"approval", "fields"})),
     ("review", None, frozenset({"assertions", "binding", "checks"})),
-    ("review", None, frozenset({"decision_id", "created_at"})),
+    ("review", "author", frozenset({"configuration_sha256", "session_id"})),
+    ("review", None, frozenset({"attestation", "check_input_sha256s"})),
     ("receipt", "cards", frozenset({"decision_ids", "owned_fields"})),
     ("receipt", "emitted_cards", frozenset({"note_id", "card_key"})),
 )
@@ -75,10 +79,10 @@ _NAMES: dict[str, StateKind] = {
 }
 _ARCHIVED = re.compile(r"\.claims\.json\.[0-9a-f]{64}\.json\Z")
 _RECORD_FILE = re.compile(r"[0-9a-f]{64}\.json", re.IGNORECASE)
-# A pipeline run has the first and a curated run the second.
-_RUN_FILES = ("run.json", "curated-history")
-_CARD_FOLDER = re.compile(r"[0-9a-f]{64}")
+# Where a pipeline run keeps its reviews, what they rest on, and its receipts.
+_RUN_FOLDERS = ("decisions", "stages", "artifacts", "analyses", "selection")
 
+_BLANK = b"\xef\xbb\xbf \t\r\n"
 _FIRST_READ = 4096
 _MOST_READ = 256 * 1024
 # A string can also end where the text was cut. Otherwise the search would start again at every quote in it.
@@ -93,8 +97,13 @@ def state_kind(path: Path) -> StateKind | None:
     if not os.path.isfile(path):
         return None
     with path.open("rb") as stream:
-        head = stream.read(_FIRST_READ)
-        if not head.lstrip(b"\xef\xbb\xbf \t\r\n").startswith((b"{", b"[")):
+        head = b""
+        while not head and stream.tell() < _MOST_READ:
+            block = stream.read(_FIRST_READ)
+            if not block:
+                return None
+            head = block.lstrip(_BLANK)
+        if not head.startswith((b"{", b"[")):
             return None
         head += stream.read(_MOST_READ - len(head))
     return _kind(head.decode("utf-8", errors="replace"))
@@ -103,30 +112,41 @@ def state_kind(path: Path) -> StateKind | None:
 def _kind(text: str) -> StateKind | None:
     found: StateKind | None = None
     seen: dict[str | None, set[str]] = {}
+    values: dict[str, str] = {}
     for parent, key, value in _keys(text):
-        if parent is None and key == "format" and value is not None:
-            return _FORMATS.get(value)
-        if parent is None and key == "note_family" and value is not None and found == "checkpoint":
-            return "nominal-checkpoint" if value == NOMINAL_CHECKPOINT.note_family else found
+        if value is not None:
+            values.setdefault(key, value)
+            if key == "format" and value.startswith('"'):
+                return _FORMATS.get(value.strip('"'))
         keys = seen.setdefault(parent, set())
         keys.add(key)
         if found is None:
             found = next((kind for kind, below, shape in _SHAPES if below == parent and shape <= keys), None)
+        if found == "checkpoint" and "note_family" in values:
+            nominal = values["note_family"].strip('"') == NOMINAL_CHECKPOINT.note_family
+            return "nominal-checkpoint" if nominal else found
         if found not in (None, "checkpoint"):
             return found
+    if found is None and "decisions" in values and values.get("version", "")[:1].isdigit():
+        # Damaged entries, or none at all. Other programs also write these two keys.
+        empty = values["decisions"] == "[" and "decisions" not in seen
+        return "decisions" if empty or '_fingerprint"' in text else None
     return found
 
 
 def _keys(text: str) -> Iterator[tuple[str | None, str, str | None]]:
     """The keys of the first object, and of the objects one level below each of them, in the order of the text.
 
-    The text can stop or be damaged anywhere. A key at the top comes again with its value if that is a string.
+    The text can stop or be damaged anywhere. A key at the top comes again with the first token of its value, and
+    an entry of a list below it that is no object counts as an object with an empty key.
     """
     containers: list[str] = []
     top = ""
     expects_key = False
     for match in _TOKEN.finditer(text, max(text.find("{"), 0)):
         token = match[0]
+        if len(containers) == 1 and not expects_key and token not in "}],:":
+            yield None, top, token
         if token in ("{", "["):
             containers.append(token)
             expects_key = token == "{"
@@ -137,15 +157,15 @@ def _keys(text: str) -> Iterator[tuple[str | None, str, str | None]]:
             expects_key = False
         elif token == ",":
             expects_key = containers[-1] == "{"
-        elif token[0] == '"':
-            if expects_key and len(containers) == 1:
+        elif token[0] == '"' and expects_key:
+            if len(containers) == 1:
                 top = token[1:-1]
                 yield None, top, None
-            elif expects_key and len(containers) == 3:
+            elif len(containers) == 3:
                 yield top, token[1:-1], None
-            elif len(containers) == 1:
-                yield None, top, token[1:-1]
             expects_key = False
+        elif token != ":" and len(containers) == 2 and containers[-1] == "[":
+            yield top, "", None
 
 
 # Names and folders -----------------------------------------------------------------------------------
@@ -208,17 +228,26 @@ def among_mandates(path: Path, *directories: Path) -> bool:
     return False
 
 
+def _is_pipeline_run(folder: Path) -> bool:
+    """Whether a pipeline run keeps its files here, also if its ``run.json`` is damaged or missing."""
+    if os.path.lexists(folder / "accounting-custody.json"):
+        return True
+    try:
+        return state_kind(folder / "run.json") == "run"
+    except OSError:
+        return True
+
+
 def _among_reviews(path: Path) -> bool:
-    """Whether a path is or lies in a review directory, approval history, or a run's decisions or receipts."""
+    """Whether a path is or lies in a review directory, approval history, or a run's reviews or receipts."""
     for folder in _leads_to(path):
-        *_, parent, name = ("", *_folded(folder))
+        name = _folded(folder)[-1]
         if name.endswith(REVIEW_SUFFIX) or name == "curated-history":
             return True
-        if parent == "decisions" and _CARD_FOLDER.fullmatch(name):
+        if name in _RUN_FOLDERS and _is_pipeline_run(folder.parent):
             return True
-        # A selection of `corpus-cards` can have this name too, but it is a file.
-        in_run = any(os.path.lexists(folder.parent / own) for own in _RUN_FILES)
-        if name == "selection" and in_run and not os.path.isfile(folder):
+        # A curated run keeps its receipts in a folder. A selection of `corpus-cards` can have this name too.
+        if name == "selection" and os.path.lexists(folder.parent / "curated-history") and not os.path.isfile(folder):
             return True
     return False
 
@@ -280,7 +309,9 @@ def reject_other_state(path: Path, kind: StateKind) -> None:
     """Refuse a file that a command reads and writes again as one kind of state, but that is another kind."""
     found = _existing_kind(path) or next(filter(None, map(_named_kind, _spellings(path))), None)
     if found not in (None, kind):
-        raise OutputRefused(path, f"is {_DESCRIPTIONS[found]}, not {_DESCRIPTIONS[kind]}; name another file")
+        raise OutputRefused(
+            path, f"is {_DESCRIPTIONS[found]}, not {_DESCRIPTIONS[kind]}; name another file", "The file"
+        )
     if not path.exists():
         _reject_records(path, path)
 

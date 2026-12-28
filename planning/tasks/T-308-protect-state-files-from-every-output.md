@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.1.md#profile-setup-clarity
 dependencies:
     - T-306-read-newer-anki-packages-and-refuse-damaged
-updated_at: "2026-12-28T17:44:58Z"
+updated_at: "2026-12-28T20:23:56Z"
 ---
 
 # T-308-protect-state-files-from-every-output Protect state files from every output
@@ -66,23 +66,26 @@ changed code and leave the full suite to CI, as the loop does.
 
 - `state_files.py` holds the one rule. `reject_state` takes all outputs of a command before its first
   write. It recognizes a state file by the start of its content: at most 4 KB of a file that is not
-  JSON and 256 KB of one that is. It also refuses the names and folders that the tool reads as state,
-  in any letter case. The lists that `phrases` and `preview_export.py` had for this are gone.
+  JSON and 256 KB of one that is, after at most 256 KB of blank space. It also refuses the names and
+  folders that the tool reads as state, in any letter case. The lists that `phrases` and `preview_export.py` had for this are gone.
 - `reject_other_state` lets `--manifest`, `--checkpoint` and `--nominal-checkpoint` continue only a file
-  of their own kind. `reject_new_store` does the same for the place of a new `--delegation` directory.
+  of their own kind. `generate` refuses a wrong `--manifest` or `--checkpoint`
+  before it reads the deck. `reject_new_store` does the same for the place of a new `--delegation` directory.
 - A damaged state file and one from a newer version are recognized like any other. One whose beginning
   is damaged is known only by its usual name.
 - No stored format changed, and the contract did not contradict the code.
 
 ### Targets that worked before and are refused now
 
-- every existing state file of any deck, whatever its name
+- every existing state file of any deck, whatever its name, among them the `run.json` of a pipeline run
+  and the submissions of agent reviews
 - new files, and folders that a command would create, with a name ending in `.claims.json`,
   `.latinitas.json`, `.latinitas-cards.json`, `.latinitas-nominal-cards.json`, `.streams` or
   `.latinitas-review`, also with `.lock`, or with the name of an archived decision file
 - paths at or below `.latinitas/delegation`, a `mandates` or `revocations` folder if either holds a
-  record, a `*.latinitas-review` directory, a `curated-history` folder, and the `selection` and
-  `decisions/<card>` folders of a pipeline or curated run
+  record, a `*.latinitas-review` directory, a `curated-history` folder, the `selection` folder of a
+  curated run, and the `decisions`, `stages`, `artifacts`, `analyses` and `selection` folders of a
+  pipeline run
 - a new `--delegation` directory below one of these mandate folders
 - for `preview --report-csv`, `generate` and `claims export-review`, a path that differs only in letter
   case from the source, the profile or a state file of the deck
@@ -110,13 +113,56 @@ The guide lists what remains unprotected.
 
 ### Checks
 
-All on the final `src/` and `tests/`: `ruff check`, `ruff format --check` and `mypy` (327 files); the
-affected test files in two runs (1149 passed and 6 skipped; 768 passed and 2 skipped), among them the
-golden replays and the scans of the source tree; the seven changed and added test files with terminal
+All on `src/` and `tests/` of 634672e: `ruff check`, `ruff format --check` and `mypy` (327 files); the
+affected test files as selected then in two runs (1149 passed and 6 skipped; 768 passed and 2
+skipped), among them the golden replays and the scans of the source tree; the seven changed and added test files with terminal
 colours on as in GitHub Actions (440 passed, 6 skipped). The full suite did not run; it is left to CI.
+The selection missed `destination_capture_test.py`, which reaches the changed code through `managed
+adopt` and failed in CI.
 
 Review: risk tier high. One coordinator and two specialists reviewed, and one of them checked every
-later fix. Nothing is left open. One regression came from the tests instead: a wrong nominal checkpoint
-at its usual place could no longer be replaced with an approval. `comment-hygiene` did not run, because
+later fix. Nothing was left open then; the follow-up below lists what a later check found. One
+regression came from the tests instead: a wrong nominal checkpoint at its usual place could no longer
+be replaced with an approval. `comment-hygiene` did not run, because
 `uncomment` is not installed. The simplifier did not run on the last two fixes, one condition each.
 - 2026-12-28T17:44:58Z: verification pass
+
+### Follow-up to 634672e
+
+The loop thread checked the pushed commit, found seven points and asked for one more commit:
+
+- The Build failed in `destination_capture_test.py`, which expected the old message. It expects the new one.
+- An output could still replace the human reviews of a pipeline run, or the `run.json` without which they
+  cannot be read. Both are refused now, and so is every path in the run's own folders. A damaged `run.json`
+  does not open them.
+- Decision files with only archived entries, or with blank space before the content, were not recognized.
+- A nominal checkpoint was taken for a verb checkpoint if its keys stood in another order.
+- Two ordinary files were refused by mistake: JSON with the keys `version` and `decisions`, and JSON with
+  `decision_id` and `created_at`. Folders like `decisions/<64 hex digits>` are refused only in a pipeline run.
+- `generate` refused a wrong `--checkpoint` only after reading the deck: 6.1 s with 2,500 verbs, now 1.4 s. A
+  decision file as `--manifest` was refused in 1.5 s before and is now; the message now says what the file is.
+- `form-parsing export` and `terminology upgrade` printed control characters of a refused path. The
+  changelog did not name `corpus normalize` and `corpus-cards select --report`.
+
+The contract limits the sixth point. Its section "Which checkpoint is used" says that a refused nominal
+checkpoint withholds only the nominal CSV. So with a decision file as `--nominal-checkpoint`, `generate`
+keeps that file, writes the verb CSV and exits with 0, as before.
+
+Not recognized under a name of its own: a decision file cut off right after `"decisions":`, and one from
+a newer version whose entries have no key ending in `_fingerprint`.
+
+Checks of the follow-up:
+
+- The selection now has every test file that uses the command line or a changed module, directly or through
+  the helpers of another test file, and all of `tests/e2e`: 114 of 151 files. They ran on the final `src/`:
+  4517 passed, 8 skipped, 1 failed. The failure was the list of comparisons in `corpus_output_test.py`,
+  which still named one that the new code no longer has.
+- After that run only two test files changed: this list lost the entry, and the new test for control
+  characters uses a sequence that the terminal colours of GitHub Actions do not contain. Then the three
+  changed test files passed with these colours on Python 3.13 and 3.14 (147 tests each), and `ruff check`,
+  `ruff format --check` and `mypy` passed on the final code. The full suite is left to CI.
+- Review: risk tier high, one independent reviewer in three rounds. It found one blocking, one medium and
+  four low points or wording remarks, all fixed, and nothing blocking in the last round. It did not see the
+  two test changes above. Two optional remarks on the wording of messages stay as they are. The simplifier
+  saw only the first version of the follow-up, and `comment-hygiene` did not run.
+- 2026-12-28T20:23:56Z: verification pass

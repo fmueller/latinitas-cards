@@ -13,6 +13,7 @@ import click
 import pytest
 from card_lifecycle_test import fixture, generated
 from nominal_cards_test import write_deck
+from pipeline_human_review_test import evidence_file, offline_run, packet, review, states
 from source_streams_test import CORPUS, IN, OUT, WRITERS
 from typer.testing import CliRunner
 
@@ -21,6 +22,8 @@ from latinitas_cards.checkpoint import NOMINAL_CHECKPOINT, PriorExportCheckpoint
 from latinitas_cards.cli import app
 from latinitas_cards.curated import make_approval
 from latinitas_cards.destination_state import save_state
+from latinitas_cards.form_parsing import ParsingInput
+from latinitas_cards.profile import DeckProfile
 from latinitas_cards.state_files import state_kind
 
 ROOT = Path(__file__).parents[2]
@@ -121,6 +124,72 @@ def test_a_state_file_is_known_by_its_content(deck: Path, name: str) -> None:
         assert tree(deck) == before
 
 
+ENTRY = {"base_fingerprint": "0" * 64, "decision": {"claim_fingerprint": "0" * 64, "status": "withheld"}}
+ARCHIVED = {"archived_at": "2026-01-01T00:00:00Z", "entry": ENTRY, "reason": "stale"}
+
+
+@pytest.mark.parametrize(
+    "text, kind",
+    [
+        (json.dumps({"archived": [ARCHIVED] * 2000, "decisions": [ENTRY], "version": 3}), "decisions"),
+        (" \n" * 50_000 + json.dumps({"version": 1, "decisions": [ENTRY]}), "decisions"),
+        ('{"decisions": [], "version": 99}', "decisions"),
+        ('{"version": 1, "decisions": [', "decisions"),
+        # The first key of the only entry is damaged.
+        (json.dumps({"version": 1, "decisions": [ENTRY]}).replace("base", "b\0se"), "decisions"),
+        (json.dumps({"version": 1, "decisions": [ENTRY] * 2}).replace("[", "", 1), "decisions"),
+        # Records whose format name is lost.
+        (contract("delegated-review.json", "decisions", "authored").decode().partition('"excerpts"')[0], "review"),
+        ('{"attestation":"I","card_key":"c","check_input_sha256s":["0"],"decision":"acc', "review"),
+        ('{"version": "1.0", "decisions": [{"id": "ADR-1"}]}', None),
+        ('{"version": 1, "decisions": [{"id": "ADR-1"}]}', None),
+        ('{"decisions": ["adopt"], "version": 1}', None),
+        ('{"version": 1, "decisions": {"ADR-1": {"status": "accepted"}}}', None),
+        ('{"decision_id": "D-1", "created_at": "2026-01-01", "author": "A"}', None),
+    ],
+)
+def test_decision_files_differ_from_similar_files_of_other_programs(
+    tmp_path: Path, text: str, kind: str | None
+) -> None:
+    (tmp_path / "x").write_text(text)
+    assert state_kind(tmp_path / "x") == kind
+
+
+@pytest.mark.parametrize("name", ["checkpoint", "nominal-checkpoint"])
+def test_the_order_of_keys_does_not_change_the_kind_of_a_checkpoint(tmp_path: Path, name: str) -> None:
+    value = json.loads(STATE[name][1](tmp_path))
+    (tmp_path / "x").write_text(json.dumps({"note_family": value["note_family"]} | value))
+    assert state_kind(tmp_path / "x") == name
+
+
+def test_a_review_by_a_person_survives_every_output(tmp_path: Path) -> None:
+    output, _, (card, *_) = offline_run(tmp_path)
+    run = output / "run"
+    shown = packet(run, card)
+    evidence = evidence_file(tmp_path / "evidence.json", shown)
+    code, shown_text = invoke(
+        *review(run, card, shown["reviewed_sha256"], evidence, "--decision", "accepted", "--attest-human-review")
+    )
+    assert code == 0, shown_text
+    reviewed = states(run)
+    assert reviewed[card["note_id"], card["card_key"]][0] == "accepted"
+    words = tmp_path / "words.csv"
+    words.write_text("Latein,Deutsch\namāre,lieben\n")
+    (artifact,) = (run / "artifacts").glob("human-review-provenance.*.json")
+    (stage,) = (run / "stages").glob("human-review-provenance.*.json")
+    copy = tmp_path / "copy.json"
+    shutil.copy(artifact, copy)
+    before = tree(tmp_path)
+    new = [run / folder / "new.csv" for folder in ("decisions", "stages", "artifacts", "analyses", "selection")]
+    for target in (artifact, stage, copy, run / "run.json", *new):
+        code, message = invoke("split", "--input", words, "--source-field", "Latein", "--output", target)
+        assert code == 2 and target.name in message, message
+    assert tree(tmp_path) == before and states(run) == reviewed
+    # With a backup of this file the review counts again, so it must outlive the damage.
+    (run / "run.json").write_text("{")
+    assert invoke("split", "--input", words, "--source-field", "Latein", "--output", stage)[0] == 2
+
+
 def test_a_history_of_curated_approvals_is_a_review_record(tmp_path: Path) -> None:
     approval = make_approval(
         supersedes=(),
@@ -202,6 +271,7 @@ PLACES = {
     "course.jsonl.Latinitas-Review/new.csv": "reviews",
     "Curated-History/new.csv": "reviews",
     "run/selection/index.json": "reviews",
+    "curated/selection/index.json": "reviews",
     "other.csv.CLAIMS.json": "ownfiles",
     f"other.csv.claims.json.{'0A' * 32}.json": "ownfiles",
     "other.csv.latinitas-cards.json": "ownfiles",
@@ -221,7 +291,8 @@ def test_no_command_replaces_state_or_writes_among_it(deck: Path, command: tuple
         (deck / folder).mkdir(parents=True)
     (deck / "course.jsonl.Latinitas-Review").mkdir()
     (deck / "run/selection").mkdir()
-    (deck / "run/run.json").touch()
+    (deck / "curated/curated-history").mkdir(parents=True)
+    (deck / "run/run.json").write_text('{"format":"latinitas-grammar-run"}')
     (deck / "store/mandates" / MANDATE).write_text("{")
     (deck / "own-decisions.json").write_bytes((CONTRACTS / "claim-decisions.json").read_bytes())
     (deck / "link.csv").symlink_to("own-decisions.json")
@@ -285,6 +356,10 @@ def test_profile_commands_check_every_output_before_they_read_the_deck(tmp_path:
         ("preview", *common, "--json", "--report-csv", kept),
         ("generate", *common, "--output", kept),
         ("generate", *common, "--output", tmp_path / "a.csv", "--nominal-output", kept),
+        *(
+            ("generate", *common, "--output", tmp_path / "a.csv", "--approve-fresh-nominal-import", option, kept)
+            for option in ("--manifest", "--checkpoint", "--nominal-checkpoint")
+        ),
     ):
         code, shown = invoke(*command)
         assert code == 2 and "recordeddecisions" in shown and "kept.csv" in shown, shown
@@ -337,6 +412,43 @@ def test_an_option_for_one_kind_of_state_never_replaces_another(tmp_path: Path, 
         assert b"earlier-sha256" not in own.read_bytes()
 
 
+@pytest.mark.parametrize(
+    "option, reason",
+    [("--checkpoint", "checkpoint_scope_mismatch"), ("--nominal-checkpoint", "notanominalcheckpoint")],
+)
+def test_a_wrong_checkpoint_stops_an_export_before_it_reads_the_deck(tmp_path: Path, option: str, reason: str) -> None:
+    source, saved = write_deck(tmp_path, [("amāre, amō, amāvī, amātum", "Verb"), ("īnsula, īnsulae f.", "Substantiv")])
+    fresh = ("--approve-fresh-import", "--approve-fresh-nominal-import")
+    common = ("generate", "--input", source, "--profile", saved, "--output", tmp_path / "out.csv", *fresh)
+    assert invoke(*common, "--approve-scope")[0] == 0
+    wrong = tmp_path / "wrong.json"
+    decisions = CONTRACTS / "claim-decisions.json"
+    shutil.copy(decisions if option == "--checkpoint" else f"{source}.latinitas-cards.json", wrong)
+    source.write_bytes(b"\xff not a deck")
+    before = tree(tmp_path)
+    code, shown = invoke(*common, option, wrong)
+    assert code == 2 and reason in shown and "wrong.json" in shown and tree(tmp_path) == before, shown
+
+
+def test_a_wrong_nominal_checkpoint_without_approval_withholds_only_the_nominal_csv(tmp_path: Path) -> None:
+    source, saved = write_deck(tmp_path, [("amāre, amō, amāvī, amātum", "Verb"), ("īnsula, īnsulae f.", "Substantiv")])
+    output, wrong = tmp_path / "out.csv", tmp_path / "wrong.json"
+    common = ("generate", "--input", source, "--profile", saved, "--output", output)
+    assert invoke(*common, "--approve-scope", "--approve-fresh-nominal-import")[0] == 0
+    shutil.copy(f"{source}.latinitas-cards.json", wrong)
+    kept, verbs = wrong.read_bytes(), output.read_bytes()
+    for target in (wrong, tmp_path / "missing.csv.claims.json"):
+        output.unlink()
+        code, shown = invoke(*common, "--nominal-checkpoint", target)
+        assert code == 0 and "Nominaloutput:withheld" in shown and output.read_bytes() == verbs, shown
+    assert wrong.read_bytes() == kept and not target.exists()
+    # Two swapped files are still distinct.
+    default = Path(f"{source}.latinitas-nominal-cards.json")
+    default.rename(tmp_path / "nominal.json")
+    shutil.copy(wrong, default)
+    assert invoke(*common, "--checkpoint", default, "--nominal-checkpoint", tmp_path / "nominal.json")[0] == 0
+
+
 def test_setup_saves_no_profile_where_state_is_read_but_reads_and_continues_one(deck: Path) -> None:
     (deck / IN).write_text('Latein,Deutsch,Formen\namāre,lieben,"amāre, amō, amāvī, amātum"\n')
     streams = deck / "profile.json.streams"
@@ -356,10 +468,27 @@ def test_setup_saves_no_profile_where_state_is_read_but_reads_and_continues_one(
     assert "New" in (deck / "old.latinitas.json").read_text() and "New" not in (streams / "folder/old.json").read_text()
 
 
+def test_a_refused_path_cannot_control_the_terminal(deck: Path) -> None:
+    parsing = ParsingInput(
+        profile=DeckProfile.default(note_type="Latin", lexical_entry_field="Lemma", principal_parts_field="Forms"),
+        cases=(),
+    )
+    (deck / "cases.json").write_text(parsing.model_dump_json())
+    target = "a\x1b[2J\nb.claims.json"
+    for command in (
+        ("form-parsing", "export", "cases.json", target, "--approve-fresh-import"),
+        ("terminology", "upgrade", IN, target),
+    ):
+        result = CliRunner().invoke(app, command)
+        assert result.exit_code == 2 and "\x1b[2J" not in result.output, result.output
+        assert "a\\x1b[2J\\x0ab" in re.sub(r"[│\s]", "", click.unstyle(result.output))
+
+
 def test_ordinary_outputs_are_still_replaced(deck: Path) -> None:
     (deck / "latin.streams/first").mkdir(parents=True)
     (deck / "mandates").mkdir()
     (deck / "selection").mkdir()
+    (deck / f"decisions/{'0a' * 32}").mkdir(parents=True)
     # `corpus-cards select` can leave these beside a selection with this name.
     (deck / "mine").mkdir()
     (deck / "mine/selection.lock").touch()
@@ -370,6 +499,7 @@ def test_ordinary_outputs_are_still_replaced(deck: Path) -> None:
         "mandates/out.csv",
         "selection/out.csv",
         "mine/selection",
+        f"decisions/{'0a' * 32}/out.csv",
         "deck.claims.json.csv",
         "a.json",
     ):

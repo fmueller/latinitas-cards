@@ -69,8 +69,8 @@ class StreamError(ValueError):
 class OutputRefused(ContractError, ValueError):
     """An output among files that this tool keeps. Some commands report one base class, some the other."""
 
-    def __init__(self, output: Path, reason: str) -> None:
-        super().__init__(Code.ALIAS, f"The output {reason}: {output}", path=str(output))
+    def __init__(self, output: Path, reason: str, subject: str = "The output") -> None:
+        super().__init__(Code.ALIAS, f"{subject} {reason}: {output}", path=str(output))
 
 
 class _Record(BaseModel):

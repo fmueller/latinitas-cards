@@ -157,10 +157,10 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - Line breaks in a source cell no longer stop `setup` with "principal-part separators must not be empty". Forms on
   separate lines still cannot be separated; before saving, `setup` warns about a field that may hold some.
 - **No command replaces recorded decisions or another state file because you named it as an output.** `split`,
-  `annotate`, `cloze`, `generate`, `preview --report-csv`, `authored export` and `phrases` used to overwrite
-  decisions, checkpoints, managed state, mandates and review records without a message. They now stop, whatever the
-  file is called and whichever deck it belongs to, and also refuse names and folders that are reserved for such
-  files. See `docs/deterministic-csv-export.md#files-that-no-output-replaces`.
+  `annotate`, `cloze`, `generate`, `preview --report-csv`, `authored export`, `phrases`, `corpus normalize` and
+  `corpus-cards select --report` used to overwrite decisions, checkpoints, managed state, mandates and review records
+  without a message. They now stop, whatever the file is called and whichever deck it belongs to, and also refuse
+  names and folders that are reserved for such files. See `docs/deterministic-csv-export.md#files-that-no-output-replaces`.
 - Commands refuse a new output path that leads into a source stream; `split` or `pipeline export` could damage or
   lock one. Directory names ending in `.streams` are reserved for source streams.
   All commands also refuse the folder with the mandates for delegated review, and `setup` saves no profile below a

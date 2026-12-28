@@ -270,7 +270,7 @@ def test_capture_and_adopt_actual_rows(backup: tuple[Path, Path, str], tmp_path:
     assert baseline["plans"] == {}
     original = state.read_bytes()
     result = runner.invoke(app, args)
-    assert result.exit_code == 1 and "exists" in result.output
+    assert result.exit_code == 1 and "is a managed state file" in result.output
     assert state.read_bytes() == original
 
 

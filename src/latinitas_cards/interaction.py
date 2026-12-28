@@ -22,6 +22,12 @@ def prompt_required(*flags: str) -> typer.BadParameter:
     return typer.BadParameter(f"prompt_required: Cannot prompt; supply {' / '.join(flags)}.")
 
 
+def bad_parameter(error: Exception) -> typer.BadParameter:
+    """The error for a wrong argument. A refused path cannot control the terminal, also not with a line break."""
+    text = encode_unsafe_controls(str(error), preserve_line_breaks=not isinstance(error, OutputRefused))
+    return typer.BadParameter(text)
+
+
 def refuse_state_output(output: Path) -> None:
     """Stop a command before it replaces a state file or writes among them."""
     try:

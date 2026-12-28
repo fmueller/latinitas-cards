@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from .. import interaction
 from ..form_parsing import ParsingInput, generate_parsing, parsing_csv
 from ..review_adapters import parsing_review
 from ..state_files import reject_state
@@ -28,7 +29,7 @@ def _load(source: Path, terminology: str | None = None) -> ParsingInput:
         )
         return data
     except (OSError, ValueError) as error:
-        raise typer.BadParameter(str(error)) from error
+        raise interaction.bad_parameter(error) from error
 
 
 @app.command()
@@ -77,5 +78,5 @@ def export_csv(
         with output.open("xb") as stream:
             stream.write(payload)
     except (OSError, ValueError) as error:
-        raise typer.BadParameter(str(error)) from error
+        raise interaction.bad_parameter(error) from error
     typer.echo("Fresh contextual CSV only; managed application and template provisioning unsupported.")
