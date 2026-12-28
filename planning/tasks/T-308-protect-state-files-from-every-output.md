@@ -166,3 +166,17 @@ Checks of the follow-up:
   two test changes above. Two optional remarks on the wording of messages stay as they are. The simplifier
   saw only the first version of the follow-up, and `comment-hygiene` did not run.
 - 2026-12-28T20:23:56Z: verification pass
+
+### Second follow-up
+
+An independent recheck found four low points:
+
+- A verb checkpoint, a decision file or a reserved name given as `--nominal-checkpoint` got advice that could not
+  work. The message now says what the file is and asks for another one. Exit codes and the verb CSV stay the same.
+- A file that does not exist but has a reserved name was called a file with recorded decisions. The message now
+  says that the name is reserved.
+- `annotations segment` and `claims export-review` refuse a state file before they read their input.
+- The guide lists that a submission or review record under a name of its own may not be recognized if more than
+  256 KB come before the keys that identify it.
+
+The third follow-up in the note of T-213 lists the checks and the review of both commits.

@@ -1393,6 +1393,11 @@ def test_a_checkpoint_of_an_earlier_option_is_adopted_like_the_one_next_to_the_i
     assert "checkpoint_stream_mismatch" in generate(source, "--checkpoint", elsewhere, exit_code=2)
     own = ("--checkpoint", stream / "checkpoint.json")
     assert "after an export into the stream has written it" in generate(source, *own, exit_code=2)
+    # A file of another kind is named as what it is, and the stream's own file as the one expected.
+    (tmp_path / "decisions.json").write_text('{"version": 1, "decisions": []}')
+    shown = generate(source, "--checkpoint", tmp_path / "decisions.json", exit_code=2)
+    assert "checkpoint_stream_mismatch" in shown and "is a file with recorded decisions" in shown
+    assert f"the stream's own file {stream / 'checkpoint.json'}" in shown
     (tmp_path / "junk.json").write_text("junk")
     assert "take over" not in generate(source, "--checkpoint", tmp_path / "junk.json", exit_code=2)
     generate(source)

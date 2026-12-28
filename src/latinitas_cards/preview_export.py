@@ -705,6 +705,9 @@ def _find_checkpoint(
         try:
             found = checkpoint_file(kind, source, option, stream, scope)
         except StreamError as error:
+            # A file of another kind can be neither recovered nor taken over, so say what it is instead.
+            if option is not None and error.path == option and (other := _other_state(source, option, kind, stream)):
+                return option, StreamError(error.code, other, option)
             return error.path or found, error
     elif option is not None and os.path.lexists(option):
         message = (
@@ -757,7 +760,12 @@ def _apply_prior_export_evidence(
         result = replace(
             result,
             nominal=_nominal_export_state(
-                result, nominal_file, nominal_refusal, approve_fresh_nominal_import, scope_binding=scope_binding
+                result,
+                nominal_file,
+                nominal_refusal,
+                approve_fresh_nominal_import,
+                option=state.nominal_checkpoint,
+                scope_binding=scope_binding,
             ),
         )
     verb_file, refusal = _find_checkpoint(
@@ -841,6 +849,7 @@ def _nominal_export_state(
     refusal: StreamError | None,
     approve_fresh_import: bool,
     *,
+    option: Path | None,
     scope_binding: str,
 ) -> NominalExportState:
     """Compare the nominal notes with their own checkpoint; without one, only an approval permits the CSV.
@@ -864,6 +873,10 @@ def _nominal_export_state(
         return NominalExportState(path, scope_binding, prior, withheld_ids, reviews)
     if approve_fresh_import:
         return NominalExportState(path, scope_binding, approved_prior_checkpoint=prior)
+    # An approval would be refused too for a file of another kind, so the advice to recover or approve does not fit.
+    if option is not None and (other := _other_state(result.source_path, option, "nominal-checkpoint", result.stream)):
+        review = _checkpoint_confirmation(f"Nominal CSV withheld. {other}")
+        return NominalExportState(path, scope_binding, card_eligibility_reviews=(review,), withheld=True, refusal=other)
     review = _checkpoint_confirmation(
         "Nominal CSV withheld. Recover its checkpoint or use --approve-fresh-nominal-import. " + pending_reason
     )
@@ -1455,6 +1468,16 @@ def _reject_other_checkpoint(source: Path, path: Path, kind: CheckpointKind) -> 
     if not _same_path(path, adjacent_file(source, kind)):
         with refusals_noted(""):
             reject_other_state(path, kind)
+
+
+def _other_state(source: Path, option: Path, kind: CheckpointKind, stream: Stream | None) -> str | None:
+    """What a file named as a checkpoint is instead, and the ways on; None if it can be one."""
+    try:
+        _reject_other_checkpoint(source, option, kind)
+    except NotedExportError as error:
+        own = "" if stream is None else f" to use the stream's own file {stream.file(kind)}"
+        return f"{error}. Or leave out --{kind}{own}."
+    return None
 
 
 def _would_replace(output: Path, kept: Path) -> bool:

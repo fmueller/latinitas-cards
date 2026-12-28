@@ -157,7 +157,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - Line breaks in a source cell no longer stop `setup` with "principal-part separators must not be empty". Forms on
   separate lines still cannot be separated; before saving, `setup` warns about a field that may hold some.
 - When `generate` cannot use a checkpoint or an identity file, the message names the file, says whether it is missing or
-  cannot be used, and gives the safe step before the approval. It used to say only "Checkpoint unusable".
+  cannot be used, and gives the safe step before the approval. It used to say only "Checkpoint unusable". For a file
+  of another kind, such as a verb checkpoint given as `--nominal-checkpoint`, it says what the file is.
 - **No command replaces recorded decisions or another state file because you named it as an output.** `split`,
   `annotate`, `cloze`, `generate`, `preview --report-csv`, `authored export`, `phrases`, `corpus normalize` and
   `corpus-cards select --report` used to overwrite decisions, checkpoints, managed state, mandates and review records

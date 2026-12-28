@@ -69,8 +69,10 @@ class StreamError(ValueError):
 class OutputRefused(ContractError, ValueError):
     """An output among files that this tool keeps. Some commands report one base class, some the other."""
 
-    def __init__(self, output: Path, reason: str, subject: str = "The output") -> None:
-        super().__init__(Code.ALIAS, f"{subject} {reason}: {output}", path=str(output))
+    def __init__(self, output: Path, reason: str, *, is_option: bool = False) -> None:
+        # The file of an option such as --checkpoint is read too, so it is not called an output.
+        message = f"{output} {reason}" if is_option else f"The output {reason}: {output}"
+        super().__init__(Code.ALIAS, message, path=str(output))
 
 
 class _Record(BaseModel):

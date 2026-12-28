@@ -55,7 +55,7 @@ STATE: dict[str, tuple[str, Callable[[Path], bytes]]] = {
     "no-decisions": ("recorded decisions", lambda _: b'{"version": 1, "decisions": []}\n'),
     "identity": ("identity file", lambda _: Path(f"{OLD_DECK}.latinitas.json").read_bytes()),
     "checkpoint": (
-        "a checkpoint of an earlier export",
+        "a verb checkpoint of an earlier export",
         lambda _: (GOLDENS / "v0-4-0/principal-de-auto-user.checkpoint.json").read_bytes(),
     ),
     "nominal-checkpoint": (
@@ -365,6 +365,14 @@ def test_profile_commands_check_every_output_before_they_read_the_deck(tmp_path:
         assert code == 2 and "recordeddecisions" in shown and "kept.csv" in shown, shown
         if "--json" in command:
             assert json.loads(shown)["status"] == "error"
+    for command in (
+        ("claims", "export-review", source, "--profile", saved, "--out", kept),
+        ("annotations", "segment", source, "--output", kept),
+    ):
+        code, shown = invoke(*command)
+        assert code in (1, 3) and "recordeddecisions" in shown and "kept.csv" in shown, shown
+    # A folder as corpus is still a wrong input, not an internal failure.
+    assert invoke("annotations", "segment", ".")[0] == 3
     # Without the option, the nominal CSV gets a name beside the output.
     for other, reason in ((source.name.upper(), "lettercase"), ("a.nominal.csv.CLAIMS.json", "ownfiles")):
         code, shown = invoke("generate", *common, "--output", tmp_path / other)
@@ -398,11 +406,13 @@ def test_an_option_for_one_kind_of_state_never_replaces_another(tmp_path: Path, 
     # A damaged file is known by its name.
     damaged = tmp_path / "other.csv.claims.json"
     damaged.write_text("damaged")
-    invoke(*common, *approved, option, damaged)
-    assert damaged.read_text() == "damaged"
     missing = tmp_path / "missing.csv.claims.json"
-    invoke(*common, *approved, option, missing)
-    assert not missing.exists()
+    for named in (damaged, missing):
+        code, shown = invoke(*common, *approved, option, named)
+        # An existing nominal checkpoint that does not fit only holds back its own CSV.
+        assert code == (0 if named == damaged and option == "--nominal-checkpoint" else 2), shown
+        assert f"{named.name}hasanamethatisreservedforthistool'sownfiles" in shown, shown
+    assert damaged.read_text() == "damaged" and not missing.exists()
     if option != "--manifest":
         # Its own kind is continued, also under a name of its own.
         suffix = {"--checkpoint": ".latinitas-cards.json", "--nominal-checkpoint": ".latinitas-nominal-cards.json"}
@@ -437,10 +447,20 @@ def test_a_wrong_nominal_checkpoint_without_approval_withholds_only_the_nominal_
     assert invoke(*common, "--approve-scope", "--approve-fresh-nominal-import")[0] == 0
     shutil.copy(f"{source}.latinitas-cards.json", wrong)
     kept, verbs = wrong.read_bytes(), output.read_bytes()
-    for target in (wrong, tmp_path / "missing.csv.claims.json"):
+    decisions = tmp_path / "decisions.json"
+    shutil.copy(CONTRACTS / "claim-decisions.json", decisions)
+    for target, reason in (
+        (wrong, "isaverbcheckpoint"),
+        (decisions, "isafilewithrecordeddecisions"),
+        (tmp_path / "missing.csv.claims.json", "reservedforthistool'sownfiles"),
+    ):
         output.unlink()
         code, shown = invoke(*common, "--nominal-checkpoint", target)
         assert code == 0 and "Nominaloutput:withheld" in shown and output.read_bytes() == verbs, shown
+        # No approval can help, so none is offered.
+        told = shown.partition("Nominaloutput:withheld")[2]
+        assert reason in told and "nameanotherfile" in told and "approve" not in told, told
+        assert reason in invoke("preview", *common[1:5], "--nominal-checkpoint", target)[1]
     assert wrong.read_bytes() == kept and not target.exists()
     # Two swapped files are still distinct.
     default = Path(f"{source}.latinitas-nominal-cards.json")

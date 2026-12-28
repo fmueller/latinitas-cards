@@ -26,8 +26,8 @@ from ..phrase_review import phrase_workspace
 from ..preview_export import (
     PrincipalPartExportResult,
     commit_csv_artifacts,
+    deck_files,
     prepare_principal_part_export,
-    protected_files,
     reject_protected,
     stream_of,
 )
@@ -332,8 +332,8 @@ def export_review(
 ) -> None:
     """Write the open claims of a deck as a CSV review sheet with empty decision cells."""
     try:
+        reject_protected(out, deck_files(source, profile))
         result = _deck(source, profile)
-        reject_protected(out, protected_files(result))
         state, notes = principal_review(result), sheet_notes(result)
         data, rows = sheet_bytes(state.claims, notes, decided=decided)
         try:

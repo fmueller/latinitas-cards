@@ -30,7 +30,7 @@ _MANDATE_FOLDERS = ("mandates", "revocations")
 _DESCRIPTIONS: dict[StateKind, str] = {
     "decisions": "a file with recorded decisions",
     "identity": "the identity file of a deck",
-    "checkpoint": "a checkpoint of an earlier export",
+    "checkpoint": "a verb checkpoint of an earlier export",
     "nominal-checkpoint": "a nominal checkpoint of an earlier export",
     "managed": "a managed state file",
     "mandate": "a delegation mandate",
@@ -307,11 +307,15 @@ def reject_state(
 
 def reject_other_state(path: Path, kind: StateKind) -> None:
     """Refuse a file that a command reads and writes again as one kind of state, but that is another kind."""
-    found = _existing_kind(path) or next(filter(None, map(_named_kind, _spellings(path))), None)
+    found = _existing_kind(path)
     if found not in (None, kind):
         raise OutputRefused(
-            path, f"is {_DESCRIPTIONS[found]}, not {_DESCRIPTIONS[kind]}; name another file", "The file"
+            path, f"is {_DESCRIPTIONS[found]}, not {_DESCRIPTIONS[kind]}; name another file", is_option=True
         )
+    named = next(filter(None, map(_named_kind, _spellings(path))), None)
+    if found is None and named not in (None, kind):
+        reason = f"has a name that is reserved for this tool's own files, but not for {_DESCRIPTIONS[kind]}"
+        raise OutputRefused(path, f"{reason}; name another file", is_option=True)
     if not path.exists():
         _reject_records(path, path)
 

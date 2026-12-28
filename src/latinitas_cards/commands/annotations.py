@@ -100,6 +100,9 @@ def segment(
     def body() -> tuple[JsonValue, list[Diagnostic]]:
         if timestamp is not None:
             resolve_created(timestamp, os.environ)
+        # A corpus without a file name, such as ".", is a folder; reading it reports that.
+        target = output or (corpus.with_suffix(".annotations.jsonl") if corpus.name else corpus)
+        reject_state(target)
         passages: list[CorpusPassage] = []
 
         def records() -> Iterable[Any]:
@@ -117,8 +120,6 @@ def segment(
                 *diagnostics,
             ]
         sentences = segment_work(passages)
-        target = output if output is not None else corpus.with_suffix(".annotations.jsonl")
-        reject_state(target)
         counts = {"appended": 0, "skipped": 0}
 
         def additions(existing: list[Annotation | Retraction]) -> Iterable[Annotation]:
