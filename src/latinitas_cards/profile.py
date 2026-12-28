@@ -7,6 +7,7 @@ prompting flow or a source adapter.
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
@@ -65,6 +66,12 @@ def _validated_language_tag(value: str) -> str:
     if not _LANGUAGE_TAG_RE.fullmatch(value):
         raise ValueError("language_tag must be a valid language tag")
     return value
+
+
+def has_user_terminology(language_tag: str) -> bool:
+    """Whether the terminology ``user`` has labels for this language."""
+
+    return language_tag.lower().split("-")[0] in {"de", "en"}
 
 
 def tag_character_violation(tag: str) -> str | None:
@@ -591,8 +598,7 @@ class DeckProfile(_ProfileModel):
             raise ValueError(
                 "Legacy profile requires explicit terminology upgrade; run terminology upgrade SOURCE OUTPUT"
             )
-        primary_subtag = self.language_tag.lower().split("-")[0]
-        if self.morphology.terminology.language == "user" and primary_subtag not in {"de", "en"}:
+        if self.morphology.terminology.language == "user" and not has_user_terminology(self.language_tag):
             raise ValueError("Unsupported terminology user language; German (de) or English (en) is required")
         if self.source_identity.strategy == "source_id_field":
             mapped_fields = {
@@ -714,6 +720,11 @@ class DeckProfile(_ProfileModel):
 
     def save(self, path: str | Path) -> None:
         destination = Path(path)
+        if destination.is_symlink():
+            # Replacing the link itself would leave the real profile, and the streams next to it, behind.
+            destination = destination.resolve()
+            if destination.is_symlink():
+                raise OSError(errno.ELOOP, os.strerror(errno.ELOOP), str(path))
         temporary_path: str | None = None
         open_file_descriptor = -1
         try:

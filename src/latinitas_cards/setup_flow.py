@@ -20,6 +20,7 @@ from .profile import (
     PrincipalPartLayout,
     ProfileOverrides,
     ProfileValidationError,
+    has_user_terminology,
     load_profile,
     resolve_profile,
     suffix_warning,
@@ -704,7 +705,7 @@ def _prompt_for_corrections(
 
     generated_note_type = typer.prompt("Generated note type", default=current.generated_note_type)
     target_deck = typer.prompt("Target deck", default=current.target_deck)
-    language_tag = typer.prompt("Generated-content language tag", default=current.language_tag)
+    language_tag = typer.prompt("Generated-content language tag", default=current.language_tag).strip()
     tags = _prompt_for_names("Generated tags, comma-separated", current.tags)
     recipes = _prompt_for_names("Confirmed recipes, comma-separated", current.selected_recipes)
     nominal = _prompt_for_nominal(proposal, current.model_copy(update={"note_type": note_type}))
@@ -725,11 +726,18 @@ def _prompt_for_corrections(
         ("placeholders", "neutral", "hide"),
         current.presentation.withheld_analysis,
     )
-    terminology = _prompt_for_choice(
-        "Grammatical terms on answers (latin, or user for German or English by the language tag)",
-        ("latin", "user"),
-        current.morphology.terminology.language,
-    )
+    terminology: str = current.morphology.terminology.language
+    while True:
+        terminology = _prompt_for_choice(
+            "Grammatical terms on answers (latin, or user for German or English by the language tag)",
+            ("latin", "user"),
+            terminology,
+        )
+        if terminology == "latin" or has_user_terminology(language_tag):
+            break
+        shown = safe_source_value(language_tag, "language tag")
+        typer.echo(f"The language tag {shown} has no terms for user, only de and en have; answer latin.", err=True)
+        terminology = "latin"
     overrides = {
         "note_type": note_type,
         "fields": {

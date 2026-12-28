@@ -93,6 +93,34 @@ defect was found. Fixed: README sentences about pipeline decisions, form-parsing
 source streams that were wrong or too broad, gaps in the tests, and a suffix test that repeated
 whole commands for six names. `comment-hygiene` did not run, because `uncomment` is not installed.
 
+### Follow-up after acceptance
+
+An independent check of 619d177 found three gaps, fixed in one later commit:
+
+- `setup --reconfigure` through a symbolic link replaced the link. The profile behind it kept its old
+  value, and rejections in its source streams stopped counting: a preview went from 0 to 6 cards.
+  `DeckProfile.save` now writes the file behind the link and keeps the link, also for relative links,
+  chains, linked folders and a missing target file. A link loop is refused, and a failed write changes
+  neither file. v0.5.0 replaced links too.
+- Interactive setup ended with exit 2 after all questions if the learner answered a language without
+  labels and kept `user`. It now says that `latin` is needed and asks again, with `latin` as default.
+  The non-interactive refusal stays.
+- The README names the `checkpoint_conflict` that an export with a copied profile causes in a source
+  stream, and the `streams confirm` options that end it. Both were run, with and without noun cards.
+
+Checks: `ruff check`, `ruff format --check` and `mypy` (324 files) passed on the committed code. All unit
+and end-to-end tests with the golden replays, the three scans of the source tree, the tests that read the
+README and the tests of setup, profiles, streams and terminology passed on the final `src/` and README
+(2901 tests). `profile_setup_test.py` got two more cases after that; it and `profile_test.py` passed on
+their final state, also with terminal colours on (89 tests). `grammar_pipeline`, `delegated_review` and
+`deck_evidence` did not run. The full suite is left to CI on the pushed commit. One test function is new
+and one has more cases. Eleven planted faults each fail a test.
+
+Review: risk tier medium, one coordinator and one fresh verifier, of this diff only. Fixed: the README
+command failed for decks with noun cards, a space around the language tag made setup refuse `user`, and
+two gaps in the tests. Kept: a link into a missing folder now stops with an error that names a temporary
+file, and the suffix warning looks at the name given, not at the name behind a link.
+
 ### Left open
 
 - `preview --help` and `generate --help` still say `user (German)`, although English works too. The

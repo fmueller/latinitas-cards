@@ -1128,11 +1128,35 @@ def test_interactive_reconfigure_defaults_to_saved_values(tmp_path: Path, monkey
         asked = _reconfigure(source, profile_path, "--terminology", "user", answers="\n" * 14 + f"{answer}\ny\n")
         assert asked.exit_code == 0, asked.output
         assert load_profile(profile_path).morphology.terminology.language == language
-    # Setup asks for the terms in every language, and refuses an answer that has no labels.
+    # Setup asks for the terms in every language, and asks again after an answer that has no labels.
+    # Enter keeps the saved value only the first time; after a refused answer it takes the one that works.
+    for repeated in ("", "user\n"):
+        saved.save(profile_path)
+        french = _reconfigure(source, profile_path, answers="\n" * 8 + "fr\n" + "\n" * 6 + f"{repeated}\ny\n")
+        assert french.exit_code == 0, french.output
+        assert "The language tag fr has no terms for user, only de and en have; answer latin." in french.output
+        assert load_profile(profile_path) == saved.apply_overrides(
+            {"language_tag": "fr", "morphology": {"terminology": {"language": "latin"}}}
+        )
+    # A space around the tag does not count, so the saved terms stay available.
+    saved.save(profile_path)
+    spaced = _reconfigure(source, profile_path, answers="\n" * 8 + "de \n" + "\n" * 6 + "y\n")
+    assert spaced.exit_code == 0, spaced.output
+    assert load_profile(profile_path) == saved.apply_overrides({"language_tag": "de"})
+    # An option that does not fit the saved terms still stops setup before the first question.
     before = profile_path.read_bytes()
-    french = _reconfigure(source, profile_path, "--language-tag", "fr", answers="\n" * 14 + "user\ny\n")
-    assert french.exit_code == 2 and "Unsupported terminology user language" in french.output
+    stopped = _reconfigure(source, profile_path, "--language-tag", "fr", answers="\n" * 15 + "y\n")
+    assert stopped.exit_code == 2 and "Source note type [" not in stopped.output
     assert profile_path.read_bytes() == before
+    # Without questions, setup still refuses the pair.
+    saved.apply_overrides({"language_tag": "fr", "morphology": {"terminology": {"language": "latin"}}}).save(
+        profile_path
+    )
+    before = profile_path.read_bytes()
+    refused = _reconfigure(source, profile_path, "--terminology", "user")
+    assert refused.exit_code == 2 and "Unsupported terminology user language" in refused.output
+    assert profile_path.read_bytes() == before
+    disclosed.save(profile_path)
     # A column answered for another field is no longer offered as the meaning, and setup says why.
     moved = _reconfigure(source, profile_path, answers="\nGerman gloss\n" + "\n" * 11 + "y\n")
     assert moved.exit_code == 0, moved.output

@@ -485,8 +485,12 @@ ordinals or fronts fail closed and need reviewed manual setup, never silent rebi
 
 Use a separate profile for the other terminology if a `pipeline` run uses this one. A copied profile
 does not find the [source streams](https://github.com/fmueller/latinitas-cards/blob/main/docs/source-streams.md)
-of the original, nor the rejections stored only there. After you save another value, `pipeline preview`,
-`export` and `resume` stop with `changed profile/input`. With the changed profile, earlier
+of the original, nor the rejections stored only there. If the deck belongs to such a stream, an export
+with the copy rewrites the checkpoint next to the deck, and the next `generate` with the original stops
+with `checkpoint_conflict` until you run the `streams confirm` command from the message with
+`--ignore-adjacent-state checkpoint`. If you also exported noun or adjective cards, add
+`--ignore-adjacent-state nominal-checkpoint` to the same command. After you save another value,
+`pipeline preview`, `export` and `resume` stop with `changed profile/input`. With the changed profile, earlier
 human and automatic acceptances do not count, nor do decisions by agents if the reviewed question or
 answer changes. Refusals and objections cover only the exact text that was reviewed. To go back,
 restore the deck profile and the pipeline files exactly, before you use the changed profile to export,

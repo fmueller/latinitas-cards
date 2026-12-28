@@ -135,6 +135,48 @@ def test_profile_save_uses_atomic_replace(tmp_path: Path, monkeypatch: pytest.Mo
     assert DeckProfile.from_json(destination.read_text(encoding="utf-8")) == profile
 
 
+def test_profile_save_through_a_link_writes_the_profile_and_keeps_the_link(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    profile = _profile()
+    (tmp_path / "decks").mkdir()
+    (tmp_path / "links").mkdir()
+    real = tmp_path / "decks" / "profile.json"
+    (tmp_path / "links" / "relative.json").symlink_to("../decks/profile.json")
+    (tmp_path / "chain.json").symlink_to("links/relative.json")
+    # A relative target counts from the real folder of the link, not from the folder that was named.
+    (tmp_path / "decks" / "nested").mkdir()
+    (tmp_path / "decks" / "nested" / "up.json").symlink_to("../profile.json")
+    (tmp_path / "folder").symlink_to("decks/nested")
+    links = [tmp_path / name for name in ("links/relative.json", "chain.json", "folder/up.json")]
+    for link in links:
+        # The first save finds no file behind the link, the second one replaces it.
+        real.unlink(missing_ok=True)
+        for deck in ("First", "Second"):
+            changed = profile.apply_overrides({"target_deck": deck})
+            changed.save(link)
+            assert link.is_symlink() and not real.is_symlink()
+            assert DeckProfile.from_json(real.read_text(encoding="utf-8")) == changed
+
+    looped = tmp_path / "loop.json"
+    looped.symlink_to("loop.json")
+    with pytest.raises(OSError):
+        profile.save(looped)
+    assert looped.is_symlink()
+
+    before, names = real.read_bytes(), sorted(tmp_path.rglob("*"))
+
+    def fail(source: Any, target: Any) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr("latinitas_cards.profile.os.replace", fail)
+    for link in links:
+        with pytest.raises(OSError, match="disk full"):
+            profile.save(link)
+    assert real.read_bytes() == before and sorted(tmp_path.rglob("*")) == names
+    assert all(link.is_symlink() for link in links)
+
+
 def test_effective_profile_applies_explicit_overrides_deterministically() -> None:
     profile = _profile()
     overrides = ProfileOverrides(

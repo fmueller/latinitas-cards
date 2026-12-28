@@ -138,6 +138,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Fixed
 
+- `setup` keeps a symbolic link given as `--profile` and saves to the profile behind it. It used to replace the
+  link, so the profile kept its old values and rejections in its source streams stopped counting.
 - With position-specific separators such as `; `, one entry like `ōdī&nbsp;(Perf.)` no longer
   stops `setup`, `preview` and `generate` for the whole deck. Only that entry is skipped.
 - An entry such as `dedī (selten<br>Perf.)<div>poet.</div>` no longer stops the whole deck with
