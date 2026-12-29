@@ -1,6 +1,7 @@
 """The comparison behind the native checks must report every change that a step does not allow."""
 
 import copy
+import json
 import runpy
 from collections.abc import Callable
 from pathlib import Path
@@ -104,6 +105,13 @@ def test_missing_rows_are_reported(tables: tuple[str, ...]) -> None:
     assert problems(lambda after: after["tables"].update({table: [] for table in tables}))
 
 
+@pytest.mark.parametrize(
+    ("table", "row"), [("notes", {"id": 2, "guid": "h"}), ("cards", {"id": 12, "ord": 4}), ("revlog", {"id": 101})]
+)
+def test_added_rows_are_reported(table: str, row: State) -> None:
+    assert problems(lambda after: after["tables"][table].append({**after["tables"][table][-1], **row}))
+
+
 @pytest.mark.parametrize("part", ["front", "back"])
 def test_an_unapproved_template_change_is_reported(part: str) -> None:
     assert problems(lambda after: after["types"]["Verbs"]["templates"][0].update({part: "other"}))
@@ -152,10 +160,11 @@ def test_only_the_markup_that_the_editor_rewrites_may_differ(after: str, accepte
 )
 @pytest.mark.parametrize("meaning", ["führen", ""])
 def test_a_front_shows_exactly_the_expected_lines(front: str, accepted: bool, meaning: str) -> None:
-    others = "<strong>Infinitiv:</strong> dūcere<br><strong>Perfekt, 1. Person Singular:</strong> dūxī<br>"
-    marker = "<strong>Partizip Perfekt Passiv (PPP):</strong> — (sprachliche Prüfung erforderlich)<br>"
+    before = "<strong>Infinitiv:</strong> dūcere<br>"
+    others = "<strong>Perfekt, 1. Person Singular:</strong> dūxī<br>"
+    marker = "<strong>Partizip Perfekt Passiv (PPP):</strong> — (sprachliche Prüfung erforderlich)"
     found = KIT["front_problem"](
-        "de", KIT["VERBS"], "dūcere", 0, f"{marker}{others}{front}<br>führen", [0, 1, 2], meaning
+        "de", KIT["VERBS"], "dūcere", 0, f"{before}{front}<br>{others}{marker}<br>führen", [0, 1, 2], meaning
     )
     assert (found == "") is (accepted and meaning == "führen")
 
@@ -186,3 +195,288 @@ def test_the_answer_has_exactly_the_expected_texts(changed: str, to: str, accept
     )
     found = KIT["answer_problem"]("de", KIT["VERBS"], "timēre", 0, answer.replace(changed, to), [0, 1, 2], "neutral")
     assert (found == "") is accepted
+
+
+def judged(
+    kit: Path, monkeypatch: pytest.MonkeyPatch, case: str, step: str, later: State, **stubs: object
+) -> list[str]:
+    """Run `after` on prepared rows instead of Anki files; its exit code, report and result must agree."""
+    folder = kit / case
+    (folder / f"{step}-plan").mkdir(parents=True)
+    (folder / f"{step}-plan/bound.json").write_text("{}")
+    states = {"start.anki2": state(), f"{step}.anki2": later}
+    for name in states:
+        (folder / name).touch()
+    stubs = {
+        "snapshot": lambda case, step: case / f"{step}.anki2",
+        "native": lambda: {"tables": lambda path: states[path.name]["tables"]},
+        "note_types": lambda path: states[path.name]["types"],
+        **stubs,
+    }
+    for name, stub in stubs.items():
+        monkeypatch.setitem(KIT["after"].__globals__, name, stub)
+    with pytest.raises(SystemExit) as stopped:
+        KIT["after"](kit, case, step)
+    report = json.loads((folder / f"{step}-report.json").read_text())
+    found: list[str] = report["problems"]
+    assert (stopped.value.code, report["result"]) == ((1, "FAIL") if found else (0, "PASS"))
+    return found
+
+
+@pytest.mark.parametrize(
+    ("meaning", "observed", "expected"),
+    [
+        ("führen", [], []),
+        ("führen", ["one operation is not confirmed"], ["not confirmed"]),
+        ("führen", SystemExit("unexpected exit 1: managed observe"), ["managed observe"]),
+        ("leiten", SystemExit("unexpected exit 1: managed observe"), ["Meaning changed", "managed observe"]),
+    ],
+)
+def test_a_managed_step_reports_the_comparison_and_the_observation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    meaning: str,
+    observed: list[str] | SystemExit,
+    expected: list[str],
+) -> None:
+    later = state()
+    note = later["tables"]["notes"][0]
+    note["flds"] = note["flds"].replace("führen", meaning)
+
+    def observe(*_: object) -> list[str]:
+        if isinstance(observed, SystemExit):
+            raise observed
+        return observed
+
+    stubs = {"expected": lambda *_: KIT["Change"](), "observe": observe}
+    found = judged(tmp_path, monkeypatch, "journey", "renamed-verbs", later, **stubs)
+    assert len(found) == len(expected)
+    assert all(part in problem for part, problem in zip(expected, found, strict=True))
+
+
+def test_a_crash_of_the_observation_leaves_no_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def observe(*_: object) -> list[str]:
+        raise ValueError
+
+    with pytest.raises(ValueError):
+        judged(tmp_path, monkeypatch, "journey", "renamed-verbs", state(), observe=observe)
+    assert json.loads((tmp_path / "journey/renamed-verbs-report.json").read_text())["result"] == "INCOMPLETE"
+
+
+@pytest.mark.parametrize(
+    ("after", "accepted"),
+    [
+        ("dīcere<br>____<br>sagen", True),
+        ("dīcere<br>sagen<br>____", False),
+        ("dīcere<br>____<br>sagen<br>sagen", False),
+        ("dīcere<br>____", False),
+    ],
+)
+def test_a_returned_front_ends_with_its_meaning(after: str, accepted: bool) -> None:
+    check = KIT["front_returned"]().fields["dīcere"]["CompletionPresentPrompt"]
+    assert check("dīcere<br>____", after) is accepted
+
+
+@pytest.mark.parametrize("reviews", [0, 1, 2])
+def test_a_study_step_needs_the_exact_number_of_reviews(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reviews: int
+) -> None:
+    later = state()
+    later["tables"]["revlog"] += [{"id": 101 + index, "cid": 10, "ease": 3} for index in range(reviews)]
+    assert (judged(tmp_path, monkeypatch, "authored", "studied", later) == []) is (reviews == 1)
+
+
+@pytest.mark.parametrize(
+    ("case", "step", "checks"),
+    [
+        ("journey", "verb-type", ["type_problems"]),
+        ("journey", "import-verbs", ["value_problems", "content_problems"]),
+        ("pipeline", "import", ["value_problems", "content_problems", "delegated_problems", "origin tags"]),
+    ],
+)
+def test_a_step_reports_each_check_of_its_content(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str, step: str, checks: list[str]
+) -> None:
+    change = KIT["Change"](new_notes={"Verbs": {"dūcere": [0]}})
+    stubs: State = {name: lambda *_, name=name: [name] for name in checks if name != "origin tags"}
+    stubs |= {"expected": lambda *_: change, "imported_file": lambda *_: None}
+    found = judged(tmp_path, monkeypatch, case, step, state(), **stubs)
+    assert [name for name in checks if not any(name in problem for problem in found)] == []
+
+
+def test_an_open_collection_is_refused_also_without_pending_writes(tmp_path: Path) -> None:
+    folder = tmp_path / "base/Kit"
+    folder.mkdir(parents=True)
+    (folder / "collection.anki2").touch()
+    (folder / "collection.anki2-wal").touch()
+    with pytest.raises(SystemExit, match="close Anki"):
+        KIT["snapshot"](tmp_path, "start")
+
+
+@pytest.mark.parametrize(
+    ("change", "accepted"), [({}, True), ({"Meaning": "leiten"}, False), ({"Personal Notes": "x"}, False)]
+)
+def test_an_imported_note_has_the_values_of_the_file(tmp_path: Path, change: State, accepted: bool) -> None:
+    file = tmp_path / "notes.csv"
+    file.write_text("#separator:Comma\n#columns:LatinitasID,Meaning,Tags\nx,führen,Verb\n", encoding="utf-8")
+    values = {"LatinitasID": "x", "Meaning": "führen", "Personal Notes": "", **change}
+    notes = {1: {"label": "dūcere", "values": values, "row": {"tags": " Verb "}}}
+    assert (KIT["value_problems"](file, notes) == []) is accepted
+
+
+SOURCE_FORM = "Quellform im bestätigten Rollenprofil; Analyse benötigt gesonderte Prüfung."
+FRONT = "<strong>maskulin/feminin:</strong> fortis<br><strong>neutrum:</strong> ____<br>tapfer"
+ANSWER = (
+    "forte<section><div>Lemma: fortis</div><div>Weitere Stämme: Analyse zurückgehalten.</div>"
+    "<div>Analyse zurückgehalten; einzelne Belege prüfen.</div>"
+    '<section class="morphology-static"><h3>Formen vergleichen</h3>'
+    f"<div>neutrum: forte · {SOURCE_FORM}</div><div>maskulin/feminin: fortis · {SOURCE_FORM}</div></section></section>"
+)
+
+
+@pytest.mark.parametrize(
+    ("field", "old", "new"),
+    [
+        ("", "", ""),
+        ("Dictionary Form", "forte", "fortī"),
+        ("Meaning", "tapfer", "stark"),
+        ("NominalCompletionNeutPrompt", "____", "____ forte"),
+        ("NominalCompletionNeutPrompt", FRONT, "<br>".join(("tapfer", *FRONT.split("<br>")[:2]))),
+        ("NominalCompletionNeutAnswer", "neutrum: forte", "neutrum: fortem"),
+        ("NominalCompletionNeutAnswer", "</section></section>", "</section></section>Menschlich geprüft"),
+    ],
+)
+def test_an_imported_card_has_exactly_the_expected_texts(field: str, old: str, new: str) -> None:
+    values = {
+        "Dictionary Form": "fortis, forte",
+        "Meaning": "tapfer",
+        "NominalCompletionNeutPrompt": FRONT,
+        "NominalCompletionNeutAnswer": ANSWER,
+    }
+    if field:
+        values[field] = values[field].replace(old, new)
+    notes = {1: {"type": KIT["NOMINALS"], "label": "fortis", "values": values}}
+    assert len(KIT["content_problems"]({"cards": [{"nid": 1, "ord": 7}]}, notes)) == bool(field)
+
+
+@pytest.mark.parametrize(
+    ("below", "shown", "accepted"),
+    [
+        ("fortis, forte · tapfer", None, True),
+        ("tapfer · fortis, forte", None, False),
+        ("fortis, fortī · tapfer", None, False),
+        ("fortis, forte<br>Menschlich geprüft · tapfer", None, False),
+        ("fortis, forte", None, False),
+        ("fortis, forte · tapfer", "fortis, forte", False),
+        ("fortis, forte · tapfer<p>Menschlich geprüft</p>", "fortis, forte · tapfer", False),
+    ],
+)
+def test_a_shown_back_has_exactly_the_expected_text_below_the_comparison(
+    below: str, shown: str | None, accepted: bool
+) -> None:
+    markup = f"{ANSWER}</div>\n<div>fortis · {below}</div>"
+    page = markup if shown is None else markup.replace(below, shown)  # the text that the styling leaves visible
+    side = {"night": False, "open": []}
+    front = {**side, "html": FRONT, "text": KIT["visible"](FRONT)}
+    back = {**side, "html": markup, "text": "\n".join(KIT["visible_lines"](page))}
+    card = {"type": KIT["NOMINALS"], "lemma": "fortis", "ordinal": 7, "front": front, "back": back}
+    missing, *found = KIT["display_problems"]("show-1", False, [card])
+    assert missing.startswith("cards differ")  # only one of the 125 cards is here
+    assert (found == []) is accepted
+
+
+@pytest.mark.parametrize(("controls", "accepted"), [([False], True), ([True], False), ([], False)])
+def test_a_back_with_a_control_shows_it_closed(controls: list[bool], accepted: bool) -> None:
+    lines = [f"<div>{line}</div>" for line in ("Lemma: fortis", "neutrum: forte", "maskulin/feminin: fortis")]
+    answer = (
+        f'forte<section>{lines[0]}<section class="morphology-static"><h3>Formen vergleichen</h3>'
+        f"{lines[1]}{lines[2]}</section></section>"
+    )
+    below = "fortis · fortis, forte"
+    details = "<details><summary>Bedeutung</summary><div>tapfer</div></details>"
+    front = {"night": False, "html": FRONT, "text": KIT["visible"](FRONT)}
+    text = f"{KIT['visible'](answer)}\n{below}\nBedeutung"
+    back = {"night": False, "html": f"{answer}<div>{below}</div>\n{details}", "text": text, "open": controls}
+    card = {"type": KIT["NOMINALS"], "lemma": "fortis", "ordinal": 7, "front": front, "back": back}
+    _, *found = KIT["display_problems"]("show-3", False, [card])
+    assert (found == []) is accepted
+
+
+@pytest.mark.parametrize(
+    ("label", "mode", "text"),
+    [
+        ("castra", "placeholders", "castra, castrōrum n. (Pl.)"),
+        ("ācer", "placeholders", "ācer, ācris (sprachliche Prüfung erforderlich; Zielform zurückgehalten), ācre"),
+        ("ācer", "neutral", "ācer, ācre"),
+    ],
+)
+def test_the_dictionary_form_marks_or_omits_a_blocked_form(label: str, mode: str, text: str) -> None:
+    kind = KIT["NOMINALS"]
+    assert KIT["listed"]("de", kind, label, KIT["unblocked"](kind, label), mode) == text
+
+
+@pytest.mark.parametrize(
+    ("field", "old", "new"),
+    [
+        ("", "", ""),
+        ("Answer", "puellam", "puellum"),
+        ("Prompt", "Femininum", "Femininum<br>puellam"),
+        ("Prompt", "<div>", '<div title="puellam">'),
+        ("Hint", "", "reviewed by a human"),
+    ],
+)
+def test_a_delegated_card_has_exact_texts_and_no_human_claim(field: str, old: str, new: str) -> None:
+    values = {
+        "Prompt": (
+            "<div>Bilde die lateinische Form: puella<br>Kasus: Akkusativ; Numerus: Singular; Genus: Femininum</div>"
+        ),
+        "Answer": "<div>puellam<br>Stamm/Basis: puellā</div>",
+        "Hint": "",
+    }
+    if field:
+        values[field] = values[field].replace(old, new)
+    types = {"Grammar": {"templates": [{"front": "{{#Prompt}}{{Prompt}}{{/Prompt}}", "back": "{{Answer}}"}]}}
+    notes = {1: {"type": "Grammar", "label": "x", "values": values}}
+    assert bool(KIT["delegated_problems"]("pipeline", types, notes, [{"nid": 1, "ord": 0}])) is bool(field)
+
+
+@pytest.mark.parametrize("leak", ["", " {0}{1}", " {0}<b>{1}</b>", '<i title="{0}{1}"></i>'])
+def test_a_front_with_the_answer_fails_the_nine_cards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, leak: str
+) -> None:
+    (tmp_path / "nine").mkdir()
+    file, copied = tmp_path / "nine.csv", tmp_path / "copy.anki2"
+    copied.touch()
+    recipes = sorted(set(KIT["NINE"].values()))
+    fields = [
+        "LatinitasID",
+        *(f"Grammar{i}{part}" for i in range(3) for part in ("Prompt", "Answer")),
+        "Personal Notes",
+    ]
+    templates = [{"name": name, "front": f"{{{{Grammar{i}Prompt}}}}"} for i, name in enumerate(recipes)]
+    tag = "latinitas::acceptance::automatic"
+    lines, notes, cards = [f"#deck:Kit\n#columns:{','.join(fields[:-1])},Tags\n"], [], []
+    for index, (form, recipe) in enumerate(KIT["NINE"].items()):
+        values = dict.fromkeys(fields, "") | {"LatinitasID": f"n{index}"}
+        slot = f"Grammar{recipes.index(recipe)}"
+        values |= {
+            f"{slot}Prompt": f"Bilde{leak.format(form[:2], form[2:])}",
+            f"{slot}Answer": f"{form}<br>Automatisch geprüft",
+        }
+        quoted = ('"' + values[name].replace('"', '""') + '"' for name in fields[:-1])
+        lines.append(f"{','.join(quoted)},{tag}\n")
+        notes.append({"id": index, "mid": 7, "flds": "\x1f".join(values.values()), "tags": f" {tag} "})
+        cards.append({"nid": index, "did": 3, "ord": recipes.index(recipe), **dict.fromkeys(KIT["NEW_CARD"], 0)})
+    file.write_text("".join(lines), encoding="utf-8")
+    tables = {"notes": notes, "cards": cards, "revlog": [], "decks": [{"id": 3, "name": "Kit"}]}
+    stubs = {
+        "snapshot": lambda *_: copied,
+        "native": lambda: {"tables": lambda _: tables},
+        "note_types": lambda _: {"Grammar": {"id": 7, "fields": fields, "templates": templates}},
+    }
+    for name, stub in stubs.items():
+        monkeypatch.setitem(KIT["nine"].__globals__, name, stub)
+    with pytest.raises(SystemExit) as stopped:
+        KIT["nine"](tmp_path, [file])
+    assert stopped.value.code == (1 if leak else 0)
+    assert len(json.loads((tmp_path / "nine/report.json").read_text())["problems"]) == (9 if leak else 0)

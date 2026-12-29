@@ -175,6 +175,25 @@ NOMINAL_FORMS = {
     "fortis": {7: "forte", 8: "fortis"},
     "fēlīx": {1: "fēlīcis", 9: "fēlīx"},
 }
+# Section 5 of the contract: Dictionary Form lists the forms with the gender and the (Pl.) or (Gen. Pl. …) note.
+DICTIONARY = {
+    "īnsula": "īnsula, īnsulae f.",
+    "castra": "castra, castrōrum n. (Pl.)",
+    "pars": "pars, partis f. (Gen. Pl. partium)",
+    "aliēnus": "aliēnus, aliēna, aliēnum",
+    "ācer": "ācer, ācris, ācre",
+    "fortis": "fortis, forte",
+    "fēlīx": "fēlīx, fēlīcis",
+}
+# Front and back of the two cards of delegated review. The Latin follows from their synthetic inputs; the
+# wording around it is that of v0.5.0. Neither card may say that a human reviewed it.
+DELEGATED_CARDS = {
+    "authored": (["īnsula", "īnsula, īnsulae f."], ["īnsula", "īnsula, īnsulae f.", "Insel", "S. 3"]),
+    "pipeline": (
+        ["Bilde die lateinische Form: puella", "Kasus: Akkusativ; Numerus: Singular; Genus: Femininum"],
+        ["puellam", "Stamm/Basis: puellā"],
+    ),
+}
 FORMS = {VERBS: {lemma: dict(enumerate(forms)) for lemma, forms in VERB_FORMS.items()}, NOMINALS: NOMINAL_FORMS}
 BLOCKED = {"dūcere": 3, "ācer": 6}  # the role without its needed acceptance
 OMITTED = ("ad|esse", "esse", "timēre")  # the source writes `-` for the PPP
@@ -278,7 +297,7 @@ def source_packages(folder: Path, *names: str, english: bool = False, special_gu
             note = collection.new_note(collection.models.by_name("Vokabel"))
             note.fields = [lexical, parts, ENGLISH[meaning] if english else meaning]
             note.tags = tags.split()
-            # Anki's own GUIDs may contain & < > ". `managed capture` at 0837411 refuses those.
+            # Anki's own GUIDs can contain & < and >, which the export escapes. The quote is one more escaped character.
             note.guid = 'kit&<>"' if special_guid and lexical == "dūcere" else f"kit-{index:02}"
             collection.add_note(note, collection.decks.id("Vokabeln"))
         for name in names:
@@ -757,7 +776,7 @@ def snapshot(case: Path, name: str) -> Path:
     path = case / "base/Kit/collection.anki2"
     for suffix in ("-wal", "-journal"):
         side = path.with_name(path.name + suffix)
-        if side.exists() and side.stat().st_size:
+        if side.exists():  # also an empty one: Anki removes it when it closes
             raise SystemExit(f"{side} exists: close Anki first")
     target = case / f"{name}.anki2"
     if target.exists():
@@ -996,7 +1015,7 @@ def answer_problem(
     if label == "laudāre" and not own:
         lines.append(words["related"])
     elif mode == "placeholders":
-        lines.append(words["placeholders"][0])
+        lines.append(words["placeholder"])
     if mode == "neutral" or (mode == "placeholders" and not own):
         lines.append(words["neutral"])
     table = []
@@ -1014,16 +1033,19 @@ def answer_problem(
     if kind == VERBS and len(forms) == 3:
         table.append(f"{words['ppp']}: {words['absent']}")
     above, found, rest = panel(markup)
-    if sorted(above) != sorted(lines):
+    if sorted(above) != sorted(lines):  # the contract gives no order for the panel
         return f"the analysis says {above}, want {lines}"
     if sorted(found) != sorted(table) or rest != words["heading"][kind]:
         return f"the comparison has {found} {rest}, want {table}"
     return ""
 
 
+PANEL_END = "</section></section>"
+
+
 def panel(markup: str) -> tuple[list[str], list[str], str]:
     """The lines above the comparison, its rows, and all other text, which must be the heading."""
-    whole = markup[markup.find("<section") :].partition("</section></section>")[0]
+    whole = markup[markup.find("<section") :].partition(PANEL_END)[0]
     above, _, table = whole.partition('<section class="morphology-static">')
     block = r"<div[^>]*>(.*?)</div>"
     rest = visible(re.sub(block, "", whole)).strip()
@@ -1034,10 +1056,32 @@ def panel(markup: str) -> tuple[list[str], list[str], str]:
     )
 
 
-def form_lines(language: str, kind: str, label: str, shown: Iterable[int]) -> list[str]:
-    """The role and form of each shown form, and the line for a PPP that the source omits."""
-    lines = [f"{role_label(language, kind, label, role)}: {FORMS[kind][label][role]}" for role in shown]
-    return lines + [f"{ROLE_LABELS[language]['ppp']}: —"] * (label in OMITTED)
+def source_order(kind: str, label: str) -> list[int]:
+    """The roles of a note in the order of its source: the infinitive first, or as in the dictionary form."""
+    forms = FORMS[kind][label]
+    if kind == VERBS:
+        return [role for role in (1, 0, 2, 3) if role in forms]
+    return sorted(forms, key=lambda role: DICTIONARY[label].index(forms[role]))
+
+
+def listed(language: str, kind: str, label: str, shown: Iterable[int], mode: str = "placeholders") -> str:
+    """The list of forms below the comparison; a blocked form has its marker or, without placeholders, is left out."""
+    words: Any = ROLE_LABELS[language]
+    forms = FORMS[kind][label]
+    blocked = {forms[role] for role in set(forms) - set(shown)}
+    if kind == NOMINALS:
+        parts = [(form, form) for form in DICTIONARY[label].split(", ")]
+    else:
+        parts = [(forms[r], f"{role_label(language, kind, label, r)}: {forms[r]}") for r in source_order(kind, label)]
+        parts += [("", f"{words['ppp']}: —")] * (label in OMITTED)
+    texts = [f"{text} ({words['marker']})" if form in blocked else text for form, text in parts]
+    if mode != "placeholders":
+        texts = [text for form, text in parts if form not in blocked]
+    return (", " if kind == NOMINALS else " ").join(texts)
+
+
+def spaced(text: str) -> str:
+    return " ".join(text.split())
 
 
 def front_problem(
@@ -1047,15 +1091,14 @@ def front_problem(
     completion, role = asked(kind, ordinal)
     words: Any = ROLE_LABELS[language]
     if completion:
-        want = form_lines(language, kind, label, set(shown) - {role})
-        want.append(f"{role_label(language, kind, label, role)}: ____")
-        blocked = set(FORMS[kind][label]) - set(shown) - {role}
-        want += [f"{role_label(language, kind, label, r)}: {words['review']}" for r in blocked]
+        texts = {r: form if r in shown else words["review"] for r, form in FORMS[kind][label].items()} | {role: "____"}
+        want = [f"{role_label(language, kind, label, r)}: {texts[r]}" for r in source_order(kind, label)]
+        want += [f"{words['ppp']}: —"] * (label in OMITTED)
     else:
         want = [FORMS[kind][label][role], label]
     want += [meaning] * bool(meaning)
     lines = [line.strip() for line in visible_lines(markup) if line.strip()]
-    if sorted(lines) != sorted(want):
+    if lines != want:
         return f"the front shows {lines}, want {want}"
     extra = re.findall(r"<(?!/?strong>|br>)[^>]*>", markup)
     return f"the front has the markup {extra}" if extra else ""
@@ -1065,14 +1108,21 @@ def unblocked(kind: str, label: str) -> list[int]:
     return [role for role in FORMS[kind][label] if role != BLOCKED.get(label)]
 
 
+def field_problem(
+    language: str, kind: str, label: str, ordinal: int, markup: str, shown: Iterable[int], mode: str = "placeholders"
+) -> str:
+    """The stored answer ends with the comparison and has exactly the expected texts."""
+    if rest := markup.partition(PANEL_END)[2]:
+        return f"text after the comparison: {short(rest)}"
+    return answer_problem(language, kind, label, ordinal, markup, shown, mode)
+
+
 def answers(label: str, ordinals: Iterable[int], shown: Iterable[int], mode: str = "placeholders") -> dict[str, Test]:
     """Tests of the German answers of a verb, by field."""
 
     def test(ordinal: int) -> Test:
         return lambda before, after: (
-            before != after
-            and after.endswith("</section></section>")
-            and not answer_problem("de", VERBS, label, ordinal, after, shown, mode)
+            before != after and not field_problem("de", VERBS, label, ordinal, after, shown, mode)
         )
 
     return {VERB_PREFIXES[ordinal] + "Answer": test(ordinal) for ordinal in ordinals}
@@ -1126,7 +1176,7 @@ def withheld(mode: str) -> Change:
         return lambda before, after: (
             before != after
             and "benötigt gesonderte Prüfung" not in after
-            and sorted(visible_lines(after)) == sorted(form_lines("de", VERBS, label, unblocked(VERBS, label)))
+            and spaced(" ".join(visible_lines(after))) == listed("de", VERBS, label, unblocked(VERBS, label), mode)
             and decisions(before) == decisions(after) != []
         )
 
@@ -1154,6 +1204,16 @@ def decisions(markup: str) -> list[Json]:
     ]
 
 
+def front_returned() -> Change:
+    """The fronts of dīcere show their meaning again."""
+    added = f"<br>{meaning_of('dīcere')}"
+    prompts = dict.fromkeys(
+        slot_fields(VERBS, "dīcere", "Prompt"),
+        lambda before, after: after == before + added,
+    )
+    return Change({"dīcere": {"Profile": altered} | prompts})
+
+
 def ppp_added() -> Change:
     guards = dict.fromkeys(("CompletionPPPEnabled", "RecognitionPPPEnabled"), equals("1"))
     texts = answers("dūcere", [3, 8], range(4)) | fronts("dūcere", [3, 8], range(4))
@@ -1163,11 +1223,11 @@ def ppp_added() -> Change:
 def content_only() -> Change:
     """Every offered text change of dūcere without its two new cards: `ductum` is now an accepted PPP."""
     texts = answers("dūcere", VERB_CARDS["dūcere"], range(4)) | fronts("dūcere", [0, 1, 2], range(4))
-    want = sorted(form_lines("de", VERBS, "dūcere", range(4)))
+    want = listed("de", VERBS, "dūcere", range(4))
 
     def parts(_: str, after: str) -> bool:
         claims = [claim["status"] for entry in decisions(after) for claim in entry["claims"]]
-        return sorted(visible_lines(after)) == want and claims == ["accepted"]
+        return spaced(" ".join(visible_lines(after))) == want and claims == ["accepted"]
 
     return Change({"dūcere": {"Principal Parts": parts} | texts})
 
@@ -1206,6 +1266,7 @@ def expected(kit: Path, case: str, step: str) -> Change:
         ("meaning", "backs-verbs"): lambda: Change(layout=layout(kit, VERBS, "disclosure")),
         ("meaning", "backs-nominal"): lambda: Change(layout=layout(kit, NOMINALS, "disclosure")),
         ("meaning", "backs-return"): lambda: Change(layout=layout(kit, VERBS, "inline")),
+        ("meaning", "front-return"): front_returned,
         ("meaning", "restored"): Change,
         ("withheld", "neutral"): lambda: withheld("neutral"),
         ("withheld", "hide"): lambda: withheld("hide"),
@@ -1264,8 +1325,11 @@ def after(kit: Path, case: str, step: str) -> None:
     if step in ("verb-type", "nominal-type"):
         problems += type_problems(kit, current, step.removesuffix("-type"))
     if step in ("import-verbs", "import-nominal", "import") and change.new_notes:
-        notes = named(now, note_types(current))
-        problems += value_problems(imported_file(kit, case, step), notes) + imported_answers(now, notes)
+        types = note_types(current)
+        notes = named(now, types)
+        problems += value_problems(imported_file(kit, case, step), notes) + content_problems(now, notes)
+        if case in DELEGATED_CARDS:
+            problems += delegated_problems(case, types, notes, now["cards"])
     if case in ("authored", "pipeline") and step == "import":
         origins = {tag for note in now["notes"] for tag in note["tags"].split()}
         if origins != {DELEGATED}:
@@ -1277,18 +1341,26 @@ def after(kit: Path, case: str, step: str) -> None:
             problems.append(
                 f"{len(graded)} new reviews of {len(set(graded))} cards, expected {GRADED[case]}, one per card"
             )
+
+    def report(result: str) -> None:
+        entry = {
+            "case": case,
+            "step": step,
+            "against": previous.name,
+            "problems": problems,
+            "result": result,
+            "counts": {k: len(v) for k, v in now.items()},
+            "sha256": {p.name: digest(p) for p in (previous, current)},
+        }
+        write(folder / f"{step}-report.json", entry)
+
     if (case, step) in PLANS:
-        problems += observe(folder, step, current)
-    report = {
-        "case": case,
-        "step": step,
-        "against": previous.name,
-        "problems": problems,
-        "result": "FAIL" if problems else "PASS",
-        "counts": {k: len(v) for k, v in now.items()},
-        "sha256": {p.name: digest(p) for p in (previous, current)},
-    }
-    write(folder / f"{step}-report.json", report)
+        report("INCOMPLETE")  # the comparison is kept, whatever the commands of the program do
+        try:
+            problems += observe(folder, step, current)
+        except SystemExit as stopped:
+            problems.append(str(stopped))
+    report("FAIL" if problems else "PASS")
     write(log, [*done, step])
     conclude(f"{case} {step}", problems)
 
@@ -1335,16 +1407,62 @@ def value_problems(file: Path, notes: dict[int, Json]) -> list[str]:
     return problems
 
 
-def imported_answers(tables: Tables, notes: dict[int, Json]) -> list[str]:
-    """The German answers of the deck cards against the handwritten forms."""
+def content_problems(tables: Tables, notes: dict[int, Json]) -> list[str]:
+    """The German deck notes and cards against the handwritten tables."""
     problems = []
+    for entry in notes.values():
+        if (kind := entry["type"]) in PREFIXES:
+            label, values = entry["label"], entry["values"]
+            field = "Principal Parts" if kind == VERBS else "Dictionary Form"
+            text, want = (
+                spaced(" ".join(visible_lines(values[field]))),
+                listed("de", kind, label, unblocked(kind, label)),
+            )
+            if text != want:
+                problems.append(f"{label}: {field} says {text!r}, want {want!r}")
+            if values["Meaning"] != meaning_of(label):
+                problems.append(f"{label}: Meaning is {values['Meaning']!r}, want {meaning_of(label)!r}")
     for card in tables["cards"]:
         entry, ordinal = notes[card["nid"]], card["ord"]
         if (kind := entry["type"]) in PREFIXES:
-            text = entry["values"][PREFIXES[kind][ordinal] + "Answer"]
-            shown = unblocked(kind, entry["label"])
-            if problem := answer_problem("de", kind, entry["label"], ordinal, text, shown):
-                problems.append(f"{entry['label']} {ordinal}: {problem}")
+            label, shown = entry["label"], unblocked(kind, entry["label"])
+            front, answer = (entry["values"][PREFIXES[kind][ordinal] + part] for part in ("Prompt", "Answer"))
+            found = [
+                front_problem("de", kind, label, ordinal, front, shown, meaning_of(label)),
+                field_problem("de", kind, label, ordinal, answer, shown),
+            ]
+            problems += [f"{label} {ordinal}: {problem}" for problem in found if problem]
+    return problems
+
+
+def filled(template: str, values: dict[str, str], front: str = "") -> str:
+    """A card side as Anki fills it, for the plain field and condition marks that these note types use."""
+    text = template.replace("{{FrontSide}}", front)
+    text = re.sub(r"{{#([^}]+)}}(.*?){{/\1}}", lambda m: m[2] if values[m[1]] else "", text, flags=re.DOTALL)
+    return re.sub(r"{{([^}]+)}}", lambda m: values[m[1]], text)
+
+
+def delegated_problems(case: str, types: dict[str, Json], notes: dict[int, Json], cards: list[Json]) -> list[str]:
+    """The card of a synthetic agent: its exact texts, and no claim of human review in any field or template."""
+    problems = []
+    for card in cards:
+        entry = notes[card["nid"]]
+        template = types[entry["type"]]["templates"][card["ord"]]
+        front = filled(template["front"], entry["values"])
+        back = filled(template["back"], entry["values"], front)
+        for side, markup, want in zip(("front", "back"), (front, back), DELEGATED_CARDS[case], strict=True):
+            plain = html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"</div>|<br>", "\n", markup)))
+            lines = [line.strip() for line in plain.split("\n") if line.strip()]
+            if lines != want:
+                problems.append(f"the {side} shows {lines}, want {want}")
+        if (answer := {"authored": "Insel", "pipeline": "puellam"}[case]) in html.unescape(front):
+            problems.append(f"the front contains the answer {answer}")
+        texts = {**entry["values"], "front template": template["front"], "back template": template["back"]}
+        problems += [
+            f"{name} claims a review: {short(text)}"
+            for name, text in texts.items()
+            if re.search("mensch|human|geprüft|reviewed", html.unescape(text), re.IGNORECASE)
+        ]
     return problems
 
 
@@ -1357,6 +1475,7 @@ PLANS: dict[tuple[str, str], tuple[str, str, str | None, str]] = {
     ("meaning", "front-verbs"): (VERBS, "front-hide", None, "field"),
     ("meaning", "front-nominal"): (NOMINALS, "front-hide", None, "field"),
     ("meaning", "old-plan"): (VERBS, "A", "dīcere", "field"),
+    ("meaning", "front-return"): (VERBS, "A", "dīcere", "field"),
     ("withheld", "neutral"): (VERBS, "neutral", None, "field"),
     ("withheld", "hide"): (VERBS, "hide", None, "field"),
     ("slots", "content"): (VERBS, "ppp", "dūcere", "field"),
@@ -1586,10 +1705,14 @@ def nine(kit: Path, files: list[Path]) -> None:
     deck = header(files[0], "deck")
     for card in tables["cards"]:
         entry = notes[card["nid"]]
-        template = types[entry["type"]]["templates"][card["ord"]]["name"]
+        template = types[entry["type"]]["templates"][card["ord"]]
         answer = entry["values"][f"Grammar{card['ord']}Answer"]
-        found[visible(re.split(r"<br|</div>|<section", answer)[0]).strip()] = template
-        front = entry["values"][f"Grammar{card['ord']}Prompt"]
+        form = visible(re.split(r"<br|</div>|<section", answer)[0]).strip()
+        found[form] = template["name"]
+        front = html.unescape(filled(template["front"], entry["values"]))
+        plain = re.sub(r"<[^>]+>|\u00ad", "", front)
+        if re.search(rf"\b{re.escape(form)}\b", f"{front} {plain}"):
+            problems.append(f"{entry['label']}: the front contains the answer {form}")
         if "acceptance-panel" in front or "Automatisch geprüft" in front:
             problems.append(f"{entry['label']}: the front contains the acceptance panel")
         if "Automatisch geprüft" not in answer:
@@ -1878,6 +2001,7 @@ def render(kit: Path, case: str, dark: bool) -> None:
 
 
 # From sections 5 to 8 of the contract and its example files; the rest is the text of v0.5.0, which stays "as today".
+# Only the heading of the nominal comparison has no such source: it is the program's own wording since T-209.
 ROLE_LABELS = {
     "de": {
         VERBS: ("Präsens, 1. Person Singular", "Infinitiv", "Perfekt, 1. Person Singular"),
@@ -1897,8 +2021,9 @@ ROLE_LABELS = {
             *("maskulin", "feminin", "neutrum", "maskulin/feminin", "alle Genera"),
         ),
         "neutral": "Analyse zurückgehalten; einzelne Belege prüfen.",
-        "placeholders": ("Weitere Stämme: Analyse zurückgehalten.", "Zurückgehalten", "gesonderte Prüfung"),
+        "placeholder": "Weitere Stämme: Analyse zurückgehalten.",
         "review": "— (sprachliche Prüfung erforderlich)",
+        "marker": "sprachliche Prüfung erforderlich; Zielform zurückgehalten",
         "withheld": "— (Zurückgehalten) · Sprachliche Prüfung erforderlich; Zielform zurückgehalten. "
         "Einzelne Rollenbelege ausdrücklich prüfen.",
         "absent": "— (Nicht vorhanden) · Nicht vorhanden; Quelle oder Rollenprofil prüfen.",
@@ -1926,8 +2051,9 @@ ROLE_LABELS = {
             *("masculine", "feminine", "neuter", "masculine/feminine", "all genders"),
         ),
         "neutral": "Analysis withheld; check the individual evidence.",
-        "placeholders": ("Other stems: analysis withheld.", "Withheld)", "separate review"),
+        "placeholder": "Other stems: analysis withheld.",
         "review": "— (linguistic review required)",
+        "marker": "linguistic review required; target withheld",
         "withheld": "— (Withheld) · Linguistic review required; target withheld. "
         "Explicitly check each role's evidence.",
         "absent": "— (Not present) · Not present; check the source or role profile.",
@@ -1987,27 +2113,15 @@ def display_problems(case: str, dark: bool, cards: list[Json]) -> list[str]:
         own, _, repeated = back["text"].partition(f"\n{label} · ")
         above, table, _ = panel(back["html"])
         check(all(squeezed(line) in squeezed(own) for line in above + table), "the styling hides a part of the answer")
-        if kind == VERBS:
-            lines = {line.split(" · ")[0] for line in repeated.splitlines()}
-            want = set(form_lines(language, kind, label, shown_roles))
-            check(lines >= want, f"below the comparison: {sorted(lines)}")
-        texts = html.unescape(re.sub(r"<span hidden.*?</span>", "", back["html"]))
-        neutral = texts.count(words["neutral"])
-        placeholders = any(part in texts for part in words["placeholders"])
-        if mode == "placeholders":
-            check(placeholders, "the default placeholders are missing")
-        else:
-            check(not placeholders, "a placeholder is left")
-            check(neutral == (mode == "neutral"), f"{neutral} neutral lines")
-            check("ductum" not in texts and "ācris" not in texts, "the back shows a blocked form")
-        controls = back["open"]
-        if back_meaning == "disclosure" and meaning:
-            check(controls == [False] and words["meaning"] in back["text"], f"disclosure is {controls}")
-            check(meaning not in back["text"].replace(front["text"], ""), "the closed control shows the meaning")
-            check(meaning in texts, "the control does not contain the meaning")
-        else:
-            check(controls == [], f"unexpected controls {controls}")
-            check(not meaning or meaning in back["text"], "the meaning is not on the back")
+        control = back_meaning == "disclosure" and bool(meaning)
+        check(back["open"] == [False] * control, f"the controls are open: {back['open']}")
+        want = listed(language, kind, label, shown_roles, mode)
+        if meaning:
+            want += f" {words['meaning']}" if control else f" · {meaning}"
+        check(spaced(repeated) == want, f"below the comparison: {spaced(repeated)}, want {want}")
+        want = f"{label} · {want}{meaning * control}"  # the closed control contains the meaning
+        rest = spaced(" ".join(visible_lines(back["html"].partition(PANEL_END)[2])))
+        check(rest == want, f"the markup below the comparison has {rest}, want {want}")
     return problems
 
 

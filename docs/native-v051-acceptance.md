@@ -34,7 +34,7 @@ git diff --stat CANDIDATE -- src       # CANDIDATE: the revision that T-296 acce
 sudo apt-get install -y libxkbcommon-x11-0 libxcb-cursor0 libxcb-util1 libxcb-image0 \
   libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1
 uv venv --python 3.14 "$HOME/kit-venv"
-uv pip install --python "$HOME/kit-venv/bin/python" 'aqt[qt6]==26.9.3' anki==26.9.3 pytest -e .
+uv pip install --python "$HOME/kit-venv/bin/python" aqt==26.9.3 anki==26.9.3 pytest -e .
 
 export PATH="$HOME/kit-venv/bin:$PATH" DISPLAY=:0
 export QTWEBENGINE_DISABLE_SANDBOX=1   # only for this disposable setup, never for a real profile
@@ -97,9 +97,11 @@ reviewer, but picks them itself instead of studying the queue. The `check-manage
 **What a check compares.** `after` prints `PASS` or `FAIL` with each difference. It compares every column of
 every note, card and review, all note types, decks and deck options. Only what the step names may
 change, together with the change time of the notes concerned. New cards must be new and in the deck that the
-file names. The Latin on each answer is compared with a handwritten table. After studying, only the reviewed
+file names. After a first import it also compares every front, answer, form list and Meaning with handwritten
+tables, so an error that is both in the file and in Anki is found. After studying, only the reviewed
 cards may have a new schedule, and the older reviews must be unchanged. After a managed update it also runs
-`managed capture` and `managed observe`, and expects every approved operation to be confirmed.
+`managed capture` and `managed observe`, and expects every approved operation to be confirmed. If one of these
+commands refuses, `after` prints `FAIL` with its message, below the differences that it found itself.
 
 **Evidence to keep.** Keep the whole `$KIT` directory: `kit.json`, the collection copies `*.anki2`, each
 `*-report.json` with hashes, `commands.jsonl` with every command and its output, and the pictures. Record a
@@ -115,10 +117,10 @@ step that failed or could not run as such. Do not repair a collection to get a p
 | Old and custom CSS, explicit migration | C1–C4 |
 | Compound pipes, deponent and semi-deponent labels | D1, D2 |
 | Default, hidden, neutral and mixed morphology; German and English; light and dark; no front leakage | D1, D2; W1 and W2 as updates |
-| FR-9: approved update and layout, Meaning choices, closed copies before and after | M1–M4 |
+| FR-9: approved update and layout, Meaning choices, closed copies before and after | M1–M4, M7 |
 | FR-9: keyboard disclosure | D3 |
-| FR-9: incompatible and stale refusal | M5–M7 |
-| FR-9: rollback | M6 by the old backs, M8 by the backup |
+| FR-9: incompatible and stale refusal | M5, M6, M8 |
+| FR-9: rollback | M6 by the old backs, with an update after it in M7; M9 by the backup |
 | FR-10: import, revoke, manual handoff; no invented human origin; no import or edit authority | A1–A4, P1–P5 |
 | FR-11: PPP cards on a reviewed note with own CSS and backs; refusal of stale and unapproved additions | S1–S5 |
 | Calibration withdrawal | not applicable, see [Limits](#limits) |
@@ -133,9 +135,9 @@ changed meanings.
 | Step | Do | Expected |
 | --- | --- | --- |
 | J1 | **Layout** `journey verb-type`. Tools > Manage Note Types > Add > *Add: Basic*, name `Latinitas Principal Parts`. Enter fields, card types and styling from `$KIT/setup/verb-inline.md` | The note type equals the printed setup character by character |
-| J2 | **Import** `exports/verbs-only.csv` into `journey`, **check** `import-verbs` | 13 new notes and 90 new cards, no nominal note; every column is on its note; Personal Notes are empty; the deck `Latein::Kit` exists |
+| J2 | **Import** `exports/verbs-only.csv` into `journey`, **check** `import-verbs` | 13 new notes and 90 new cards, no nominal note; every column is on its note; Personal Notes are empty; the deck `Latein::Kit` exists. Fronts, answers, Principal Parts and Meaning have exactly the expected texts |
 | J3 | **Layout** `journey nominal-type` with the name `Latinitas Nominal Forms` and `$KIT/setup/nominal-inline.md` | As J1; the verb note type, notes and cards are unchanged |
-| J4 | **Import** `exports/A.nominal.csv`, **check** `import-nominal` | 7 new notes and 35 new cards; all 90 verb cards keep ID and card type |
+| J4 | **Import** `exports/A.nominal.csv`, **check** `import-nominal` | 7 new notes and 35 new cards with exactly the expected texts, Dictionary Form included; all 90 verb cards keep ID and card type |
 | J5 | Open. Study the deck and grade exactly three cards. Suspend the next one without grading it (`@`). Edit the note `dīcere` in Browse: write a text into Personal Notes and add the tag `privat`. Close Browse, then Anki. **Check** `journey studied` | Three new reviews. Only the three graded cards have a new schedule, one other card is suspended, and only `dīcere` has the text and the tag |
 | J6 | **Update** `journey renamed-verbs` | 9 operations, or 10 if the editor in J5 rewrote the markup of Principal Parts (see [Known problems](#known-problems)). Only `dīcere` changes: Meaning becomes `sagen, sprechen`, also on its eight fronts. Principal Parts keep their content. Personal text, tags, schedules and reviews stay |
 | J7 | **Update** `journey renamed-nominal` | 6 operations, or 7 with Dictionary Form if the editor opened `īnsula` in J5. Only `īnsula` changes: Meaning becomes `die Insel`, also on its five fronts |
@@ -152,8 +154,9 @@ The collection holds all 20 notes and 125 cards with unequal schedules.
 | M4 | **Layout** `meaning backs-nominal` with `$KIT/setup/nominal-disclosure.md`. **Look** at `dīcere` and `gaudēre` | Only the 19 backs differ. `dīcere` has a closed control *Bedeutung* on the back, `gaudēre` has none |
 | M5 | `kit plan "$KIT" meaning old-plan` | 9 operations are approved for the disclosure backs, nothing is written for import |
 | M6 | **Layout** `meaning backs-return` with the backs of `$KIT/setup/verb-inline.md`, then `kit refuse "$KIT" meaning old-plan` | Only the backs return. The plan from M5 is refused at planning and at emission. The message names both sets of backs and the next step |
-| M7 | Open Cards of `Latinitas Principal Parts`, add `<p>Eigener Zusatz</p>` to the front of the first card type, save, close (or `kit layout "$KIT" meaning front-changed`). `kit refuse "$KIT" meaning front-changed` | `managed capture` refuses the incompatible note type and says what to do. Nothing is written |
-| M8 | With Anki closed: `cp "$KIT/meaning/start.anki2" "$KIT/meaning/base/Kit/collection.anki2"`. Open, close, **check** `meaning restored` | The collection equals the backup taken before M1 in every compared row |
+| M7 | **Update** `meaning front-return` | 9 operations. Updates work again with the old backs and the journal from M1: the eight fronts of `dīcere` show `sagen` again and its Profile changes, nothing else |
+| M8 | Open Cards of `Latinitas Principal Parts`, add `<p>Eigener Zusatz</p>` to the front of the first card type, save, close (or `kit layout "$KIT" meaning front-changed`). `kit refuse "$KIT" meaning front-changed` | `managed capture` refuses the incompatible note type and says what to do. Nothing is written |
+| M9 | With Anki closed: `cp "$KIT/meaning/start.anki2" "$KIT/meaning/base/Kit/collection.anki2"`. Open, close, **check** `meaning restored` | The collection equals the backup taken before M1 in every compared row |
 
 ## W: withheld analysis
 
@@ -169,10 +172,10 @@ File > Export, *Anki Collection Package*, without media.
 
 | Step | Do | Expected |
 | --- | --- | --- |
-| C1 | Export to `$KIT/CASE/before.colpkg`, close, `latinitas-cards inspect --input "$KIT/CASE/before.colpkg"` | For both note types: `recognized_old`, version 2 or 3, current is 4; for `css-custom`: `custom_or_unknown` |
+| C1 | Export to `$KIT/CASE/before.colpkg`, close, `latinitas-cards inspect --input "$KIT/CASE/before.colpkg" > "$KIT/CASE/before.txt"`. Keep both files | For both note types: `recognized_old`, version 2 or 3, current is 4; for `css-custom`: `custom_or_unknown` |
 | C2 | **Update** `CASE import` | 9 operations; only `dīcere` changes, as in J6. The CSS in Anki stays byte for byte |
 | C3 | **Look** at the answers of `dīcere` and `pars` | Text is readable, no markup is visible |
-| C4 | **Layout** `CASE styled`: paste the styling of `$KIT/setup/verb-inline.md` into both note types. Export to `after.colpkg` and inspect it as in C1 | Only the CSS differs; `inspect` says `current` for both |
+| C4 | **Layout** `CASE styled`: paste the styling of `$KIT/setup/verb-inline.md` into both note types. Export to `after.colpkg` and inspect it as in C1, into `after.txt`. Keep both files | Only the CSS differs; `inspect` says `current` for both |
 
 For `css-custom`, C4 is a deliberate replacement of the learner's styling. No command does it.
 
@@ -204,10 +207,12 @@ D1. For each case run `kit render "$KIT" CASE` and `kit render "$KIT" CASE --dar
 repeat it; the pictures then go to `light-2` and so on. Expected: `PASS` with 125
 cards. The command checks on every card:
 
-- the front has exactly the expected lines: the asked role and the other forms, or the form and its lemma, then the
+- the front has exactly the expected lines in the order of the source: the asked role and the other forms, or the form and its lemma, then the
   meaning if it is shown. It has no other markup, so neither the answer nor a hidden meaning can be in it;
 - the answer starts with the right form or role. Its analysis and its comparison have exactly the expected texts,
-  pipes included;
+  pipes included. Their order is not checked, because the contract gives none;
+- below the comparison stand exactly the lemma, the Principal Parts or the Dictionary Form, and the meaning or
+  the closed control;
 - with `neutral` and `hide` the blocked forms `ductum` and `ācris` are on no back;
 - deponent and semi-deponent roles, the accepted analysis of `laudāre`, the placeholders or
   the neutral line are as the contract says;
@@ -228,6 +233,10 @@ D3. Use `show-2` and `show-5` after D1. Open, select the deck, study.
    If not, record a failure and use Escape and `3` again.
 4. Close. **Check** `CASE studied`. Expected: exactly two new reviews.
 
+5. The pictures of D1 show the control closed only. Look at it open once in light and once in dark: study `show-2`
+   in the light theme and `show-5` in the dark theme (Tools > Preferences > Appearance), and take a picture after
+   the click in point 3. Expected: the meaning is readable and nothing overlaps.
+
 Record a short video of this step.
 
 ## A and P: delegated review
@@ -237,7 +246,7 @@ Use `authored` for A and `pipeline` for P.
 
 | Step | Do | Expected |
 | --- | --- | --- |
-| A1, P1 | **Import** `authored/csv/vocab.csv` or `pipeline/cards.csv`, **check** `CASE import` | One note and one new card. Its only origin tag is `latinitas::acceptance::agent-delegated`; nothing says that a human reviewed it |
+| A1, P1 | **Import** `authored/csv/vocab.csv` or `pipeline/cards.csv`, **check** `CASE import` | One note and one new card. Its only origin tag is `latinitas::acceptance::agent-delegated`; front and back have exactly the expected texts, and no field or card type claims a human review |
 | A2, P2 | Open, grade the card once, close, **check** `CASE studied` | One review, and only this card's schedule changes |
 | A3, P3 | `kit revoke "$KIT" CASE` | The card is withheld with `mandate_revoked`, is not exported again. No preview shows it as human or automatic; `pipeline` may still name the stored origin `agent-delegated`. One manual action names the card and says that nothing was applied |
 | P4 | Open `pipeline` and import `pipeline/after.csv`, which has no rows. Close, **check** `pipeline omitted` | Anki says that the file is empty. The installed card is unchanged: leaving out a card does not withdraw it. The authored export writes no file |
@@ -254,8 +263,8 @@ fresh ordinary run, one or several; do not copy private inputs into the reposito
 | --- | --- | --- |
 | N1 | `kit nine-start "$KIT" FILES` | An empty collection. Its note type has the printed `acceptance-1` fields, card types and CSS, and the name and deck that the files give |
 | N2 | **Import** each file into `nine` | Anki adds each note once and updates none |
-| N3 | `kit nine "$KIT" FILES` | Nine notes with one new card each: `īnsulās`, `dominās`, `amīcās`, `viās`, `silvās`, `puellās` as noun forms, `amās`, `laudant` as verb forms and `bonam` as an adjective form. Each answer says *Automatisch geprüft*, no front does, and `latinitas::acceptance::automatic` is among the tags. `magnīs` (E10) is absent |
-| N4 | **Look** at front and back of all nine cards in the light and the dark theme (Tools > Preferences > Appearance) | No acceptance panel on a front. On the back the panel is closed; a click on *Warum diese Antwort?* opens it. The answer equals the form in N3 |
+| N3 | `kit nine "$KIT" FILES` | Nine notes with one new card each: `īnsulās`, `dominās`, `amīcās`, `viās`, `silvās`, `puellās` as noun forms, `amās`, `laudant` as verb forms and `bonam` as an adjective form. No front contains its answer. Each answer says *Automatisch geprüft*, no front does, and `latinitas::acceptance::automatic` is among the tags. `magnīs` (E10) is absent |
+| N4 | **Look** at front and back of all nine cards in the light and the dark theme (Tools > Preferences > Appearance) | No answer and no acceptance panel on a front: read each front before you turn the card. On the back the panel is closed; a click on *Warum diese Antwort?* opens it. The answer equals the form in N3 |
 
 To try the commands without the real files, use `$KIT/nine/stand-in.csv`. Its nine rows are marked `STAND-IN`;
 they are no evidence for T-298. This uses up the case: delete `$KIT/nine/base` and
@@ -269,7 +278,7 @@ expect the steps to pass without the exception named here.
 | Problem | Effect on this kit |
 | --- | --- |
 | While the *Bedeutung* control has the focus, also after a click, Anki ignores `3` and the other review keys. Escape, Tab or a click elsewhere brings them back. The cause is `contenteditable` on the control: without it `3` works, but Enter grades the card instead of opening the control | D3 fails at its second and third point. FR-9 says that ordinary review keys still work, so record a failure |
-| Anki's note editor rewrites hidden markup in Principal Parts and Dictionary Form as soon as it opens the note: `&quot;` becomes `"`, `hidden` becomes `hidden=""`. The text stays the same | In J6 and J7 the update writes the field back, as one more operation. If a learner opens the note after its first managed update, the next plan reports this field as `unresolved conflict`. So open Browse only in J5, A4 and P5, and otherwise in a copy |
+| Anki's note editor rewrites hidden markup in Principal Parts and Dictionary Form as soon as it opens the note: `&quot;` becomes `"`, `hidden` becomes `hidden=""`. The text stays the same | In J6 and J7 the update writes the field back, as one more operation. If a learner opens the note after its first managed update, the next plan reports this field as `unresolved conflict`. So open Browse only in J5, A4 and P5, and otherwise in a copy. **A learner gets out of it with `managed reconcile`**: close Anki, copy and capture the collection, run `managed reconcile` with a review that states the owner of every tag, and plan again ([steps](managed-capture-and-adoption.md#after-studying-or-editing)). It accepts the current notes as they are and gives up pending updates, so read [its warning](managed-capture-and-adoption.md#refreshing-german-status-text-on-imported-notes) first. No step of this kit needs it |
 
 ## Dry run of 2026-12-29
 
@@ -278,23 +287,26 @@ under [Set up](#set-up) and the candidate `0837411`, in an orb. A helper script 
 
 | Part | Result |
 | --- | --- |
-| `prepare`, J1–J7, M1–M8, W1, W2, C2, C4, S1–S5, A1–A4, P1–P5 | Every check printed `PASS`. J6 had 10 operations, because the editor had rewritten the field in J5 |
+| `prepare`, J1–J7, M1–M9, W1, W2, C2, C4, S1–S5, A1–A4, P1–P5 | Every check printed `PASS`. J6 had 10 operations, because the editor had rewritten the field in J5 |
 | Look for M4, C3, S5 and N4 | One or two cards each, light theme; they looked as expected. In S5 both new cards had the learner's extra line |
+| The same steps and N1–N3 again with the fix of T-309 (`3a6b0e5`) and `--special-guid` | Every check printed `PASS`, all through the dialogs of Anki Desktop. `dūcere` with the GUID `kit&<>"` was updated and got its two cards |
 | D1, all six cases in both themes | `PASS`, 125 cards each |
 | D2 | Eight cards of `show-1` in light and `show-5` in dark looked right. Nobody looked at the other pictures |
-| D3 | Enter and Space worked. **`3` was ignored while the control had the focus**, after Tab and after a click, in `show-2`, `show-3` and `show-5`. Escape and then `3` graded the card. `show-3` was finished that way and its check passed |
+| D3 | Enter and Space worked. **`3` was ignored while the control had the focus**, after Tab and after a click, in `show-2`, `show-3` and `show-5`. Escape and then `3` graded the card. Finished that way, the check passed in all three. The open control was readable in `show-2` light and `show-5` dark, one card each |
 | N1–N3 | `PASS`, with the stand-in file only |
 | C1 and the inspection in C4 | The expected states for all three cases, on packages that Anki's Python API exported, not File > Export |
 | `check-managed-desktop.py`, `check-managed-capture.py` | Six cases `observed`, `tag-unmapped` `skipped; unresolved`; the capture check passed |
 
-The dialogs and pictures were made with earlier states of the script, whose checks were less strict. The committed
-checks judged all kept collections and all 1,500 shown cards again, with the same result.
+The run used a state of the script whose checks were slightly less strict. The committed checks judged all its
+collections and all 1,500 shown cards again, with the same result.
+
+Wrong results were tried too: wrong Latin, Meaning or Dictionary Form, an answer on the front and a claim of human
+review went through the import dialog; other changes were made in the collection. The check of the step printed `FAIL`
+for each. They cover J2, J4, A1, P1, N3, D1 for `show-4`, and C2 with changed styling, front, back or an extra note.
 
 Not done or not possible:
 
 - typing the note type texts by hand and importing by hand: `layout` and `drive` did both;
-- managed steps with `--special-guid` in Anki Desktop, because `0837411` refuses the verb updates with it. With the
-  fix of T-309 the managed steps passed with Anki's Python API in place of the import and note type dialogs;
 - the real nine cards, which do not exist before T-298;
 - a video of D3, and N4 in the dark theme.
 

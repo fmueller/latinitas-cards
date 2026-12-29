@@ -82,3 +82,37 @@ passed: `uv run ruff check`, `uv run mypy`, and pytest on the 41 test files that
 planning, specs or docs, or scan the source tree (1,872 passed, none skipped). `tests/unit/native_v051_kit_test.py`
 also passed with GitHub's terminal settings. The full suite is left to CI.
 - 2026-12-29T11:23:03Z: verification pass
+
+### Follow-up after the independent check
+
+The independent check found the steps workable, but the kit printed `PASS` for wrong cards. This follow-up changes only
+the kit, its unit tests and the guide.
+
+- `render` requires the exact text below the comparison for verbs and nominals. A handwritten Dictionary Form per
+  nominal note includes `(Pl.)`, `(Gen. Pl. …)` and the marker of the blocked `ācris`.
+- After a first import, fronts, answers, form lists and Meaning are compared with handwritten tables. The two
+  delegated cards have handwritten fronts and backs, and any claim of a human review is refused.
+- `nine` refuses a front that contains its answer.
+- A managed step writes its comparison before `managed observe` runs. A refusal of that command is a `FAIL` with a
+  report; a crash leaves the report `INCOMPLETE`.
+- `snapshot` refuses every `-wal` file. An open Anki 26.09.3 always had one, often empty; a closed one left none.
+- The new step M7 runs one update after the old backs returned. The guide names `managed reconcile` as the way out of
+  rewritten markup; it was tried with a synthetic note.
+- "Formen vergleichen" and "Compare forms" have no source in a spec or the contract. They are the program's wording
+  since T-209, and the kit says so.
+
+Wrong results for each of these checks went through the import dialog or the reviewer of Anki Desktop, or were made in
+the collection after the import. The previous script passed them or stopped without a report; the new one prints `FAIL`,
+and the unchanged cases still pass. A second independent review found six more points, among them a report that kept
+`PASS` after a crash and a front whose lines were in the wrong order. All six are fixed.
+
+The full dry run in Anki passed again, now with M7. Only the grading keys in D3 failed, as before. The committed
+script judged all collections and all shown cards of that run once more, with the same result.
+
+After T-309 was pushed, all steps except D and the looks ran again on its code with `--special-guid`, through the
+dialogs of Anki Desktop, and passed. The managed updates of `dūcere` with the GUID `kit&<>"` were confirmed.
+
+Tests on the code that includes T-309: `uv run ruff check`, `uv run mypy`, and pytest on the same 41 files (1,923
+passed). After the last edits, which changed one comment of the script, the guide and this note, Ruff, mypy, the kit's
+unit tests and the tests that read `docs/` or `planning/` as a whole passed again.
+`tests/unit/native_v051_kit_test.py` also passed with GitHub's terminal settings. The full suite is left to CI.
