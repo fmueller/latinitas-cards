@@ -229,13 +229,11 @@ D3. Use `show-2` and `show-5` after D1. Open, select the deck, study.
    Press Enter, Enter, Space, Space. Expected: it opens, closes, opens, closes, and the card stays.
 2. Press `3`. Expected: the card is graded and the next front appears. If nothing happens, record a failure, press
    Escape and then `3`, and continue.
-3. Second card: show the answer, click the control, press `3`. Expected: it opens; then the card is graded.
-   If not, record a failure and use Escape and `3` again.
+3. Second card: show the answer and click the control. Expected: it opens. Take a picture now, because the pictures of
+   D1 show the control closed only: `show-2` in the light theme, `show-5` in the dark theme (Tools > Preferences >
+   Appearance, before you study). Expected: the meaning is readable and nothing overlaps. Then press `3`. Expected:
+   the card is graded. If not, record a failure and use Escape and `3` again.
 4. Close. **Check** `CASE studied`. Expected: exactly two new reviews.
-
-5. The pictures of D1 show the control closed only. Look at it open once in light and once in dark: study `show-2`
-   in the light theme and `show-5` in the dark theme (Tools > Preferences > Appearance), and take a picture after
-   the click in point 3. Expected: the meaning is readable and nothing overlaps.
 
 Record a short video of this step.
 
@@ -263,7 +261,7 @@ fresh ordinary run, one or several; do not copy private inputs into the reposito
 | --- | --- | --- |
 | N1 | `kit nine-start "$KIT" FILES` | An empty collection. Its note type has the printed `acceptance-1` fields, card types and CSS, and the name and deck that the files give |
 | N2 | **Import** each file into `nine` | Anki adds each note once and updates none |
-| N3 | `kit nine "$KIT" FILES` | Nine notes with one new card each: `īnsulās`, `dominās`, `amīcās`, `viās`, `silvās`, `puellās` as noun forms, `amās`, `laudant` as verb forms and `bonam` as an adjective form. No front contains its answer. Each answer says *Automatisch geprüft*, no front does, and `latinitas::acceptance::automatic` is among the tags. `magnīs` (E10) is absent |
+| N3 | `kit nine "$KIT" FILES` | Nine notes with one new card each: `īnsulās`, `dominās`, `amīcās`, `viās`, `silvās`, `puellās` as noun forms, `amās`, `laudant` as verb forms and `bonam` as an adjective form. No front contains its answer. Each answer says *Automatisch geprüft*, no front does. `latinitas::acceptance::automatic` is the only tag for the origin, and nothing claims a human review. The note type is the same as in N1. `magnīs` (E10) is absent |
 | N4 | **Look** at front and back of all nine cards in the light and the dark theme (Tools > Preferences > Appearance) | No answer and no acceptance panel on a front: read each front before you turn the card. On the back the panel is closed; a click on *Warum diese Antwort?* opens it. The answer equals the form in N3 |
 
 To try the commands without the real files, use `$KIT/nine/stand-in.csv`. Its nine rows are marked `STAND-IN`;

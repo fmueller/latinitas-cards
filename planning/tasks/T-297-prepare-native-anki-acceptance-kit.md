@@ -116,3 +116,23 @@ Tests on the code that includes T-309: `uv run ruff check`, `uv run mypy`, and p
 passed). After the last edits, which changed one comment of the script, the guide and this note, Ruff, mypy, the kit's
 unit tests and the tests that read `docs/` or `planning/` as a whole passed again.
 `tests/unit/native_v051_kit_test.py` also passed with GitHub's terminal settings. The full suite is left to CI.
+
+### Second follow-up
+
+A recheck of the first follow-up found smaller gaps in the kit. Each was reproduced with the previous
+script after an import in Anki Desktop, and is a `FAIL` with a report now. Changed note types and unknown notes were
+made in the collection after the import, and the extra cards of `render` before it ran.
+
+- `nine` accepted a claim of human review, a changed note type, and an answer on the front in capitals or hyphenated.
+  It now compares every note type with the start, checks the back as Anki fills it, and allows only the automatic origin.
+- An extra card in a slot that the note must not have, an unknown note and a wrong Lemma ended in a crash without a
+  report. The check now names the card or note. `render` skips such a card after it has reported it.
+- Word Class has a handwritten value per nominal note.
+
+The guide now asks for the picture of the open control in point 3 of D3, before the card is graded. The nine stand-in
+cards also passed with the program's own automatic panel, tags and metadata, imported in Anki. All kept correct
+collections and shown cards of the two last dry runs still pass; the dry run itself was not repeated.
+
+Checks on the committed files: Ruff, mypy, the kit's unit tests (also with GitHub's terminal settings), the tests that
+scan the source tree, and those that read `docs/` or `planning/` as a whole. `src/` did not change. The full suite is
+left to CI.

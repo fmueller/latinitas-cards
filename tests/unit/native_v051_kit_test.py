@@ -339,6 +339,7 @@ ANSWER = (
     [
         ("", "", ""),
         ("Dictionary Form", "forte", "fortī"),
+        ("Word Class", "adjective", "noun"),
         ("Meaning", "tapfer", "stark"),
         ("NominalCompletionNeutPrompt", "____", "____ forte"),
         ("NominalCompletionNeutPrompt", FRONT, "<br>".join(("tapfer", *FRONT.split("<br>")[:2]))),
@@ -349,6 +350,7 @@ ANSWER = (
 def test_an_imported_card_has_exactly_the_expected_texts(field: str, old: str, new: str) -> None:
     values = {
         "Dictionary Form": "fortis, forte",
+        "Word Class": "adjective",
         "Meaning": "tapfer",
         "NominalCompletionNeutPrompt": FRONT,
         "NominalCompletionNeutAnswer": ANSWER,
@@ -357,6 +359,18 @@ def test_an_imported_card_has_exactly_the_expected_texts(field: str, old: str, n
         values[field] = values[field].replace(old, new)
     notes = {1: {"type": KIT["NOMINALS"], "label": "fortis", "values": values}}
     assert len(KIT["content_problems"]({"cards": [{"nid": 1, "ord": 7}]}, notes)) == bool(field)
+
+
+@pytest.mark.parametrize(("label", "ordinal"), [("fortis", 0), ("fortem", 7)])
+def test_a_card_or_note_that_must_not_exist_is_named(label: str, ordinal: int) -> None:
+    kind = KIT["NOMINALS"]
+    values = {"Dictionary Form": "fortis, forte", "Word Class": "adjective", "Meaning": "tapfer"}
+    notes = {1: {"type": kind, "label": label, "values": values}}
+    (problem,) = KIT["content_problems"]({"cards": [{"nid": 1, "ord": ordinal}]}, notes)
+    assert problem.startswith(label)
+    shown = {"type": kind, "lemma": label, "ordinal": ordinal, "front": {}, "back": {}}
+    (problem,) = KIT["display_problems"]("show-1", False, [shown])
+    assert f"extra [('{kind}', '{label}', {ordinal})]" in problem
 
 
 @pytest.mark.parametrize(
@@ -440,43 +454,88 @@ def test_a_delegated_card_has_exact_texts_and_no_human_claim(field: str, old: st
     assert bool(KIT["delegated_problems"]("pipeline", types, notes, [{"nid": 1, "ord": 0}])) is bool(field)
 
 
-@pytest.mark.parametrize("leak", ["", " {0}{1}", " {0}<b>{1}</b>", '<i title="{0}{1}"></i>'])
-def test_a_front_with_the_answer_fails_the_nine_cards(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, leak: str
+def edited(field: str, old: str, new: str) -> Callable[[State], None]:
+    """The same error in the file and in Anki, on the note of laudant."""
+
+    def change(nine: State) -> None:
+        values = nine["values"]["laudant"]
+        assert old in values[field]
+        values[field] = values[field].replace(old, new)
+
+    return change
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        None,
+        edited("Grammar2Prompt", "Bilde", "Bilde laudant"),
+        edited("Grammar2Prompt", "Bilde", "Bilde lau<b>dant</b>"),
+        edited("Grammar2Prompt", "Bilde", '<i title="laudant">Bilde</i>'),
+        edited("Grammar2Prompt", "Bilde", "Bilde LAUDANT"),
+        edited("Grammar2Prompt", "Bilde", "Bilde lauda-nt"),
+        edited("Grammar2Answer", "laudant", "laudat"),
+        edited("Grammar2Answer", "Automatisch geprüft", "Von Agenten im Auftrag geprüft"),
+        edited("Grammar2Answer", "</small>", "</small>Menschlich geprüft"),
+        edited("Tags", "automatic", "human"),
+        edited("Tags", "automatic", "automatic latinitas::acceptance::human"),
+        lambda nine: nine["types"]["Grammar"].update(css=""),
+        lambda nine: nine["types"]["Grammar"]["templates"][2].update(back="{{Grammar2Prompt}}"),
+        lambda nine: nine["values"].pop("laudant"),
+        lambda nine: nine["cards"][0].update(reps=1),
+        lambda nine: nine["cards"][0].update(did=1),
+    ],
+)
+def test_the_nine_cards_refuse_a_wrong_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: Callable[[State], None] | None
 ) -> None:
-    (tmp_path / "nine").mkdir()
-    file, copied = tmp_path / "nine.csv", tmp_path / "copy.anki2"
-    copied.touch()
     recipes = sorted(set(KIT["NINE"].values()))
     fields = [
         "LatinitasID",
         *(f"Grammar{i}{part}" for i in range(3) for part in ("Prompt", "Answer")),
         "Personal Notes",
     ]
-    templates = [{"name": name, "front": f"{{{{Grammar{i}Prompt}}}}"} for i, name in enumerate(recipes)]
-    tag = "latinitas::acceptance::automatic"
-    lines, notes, cards = [f"#deck:Kit\n#columns:{','.join(fields[:-1])},Tags\n"], [], []
+    templates = [
+        {"name": name, "front": f"{{{{Grammar{i}Prompt}}}}", "back": f"{{{{Grammar{i}Answer}}}}"}
+        for i, name in enumerate(recipes)
+    ]
+    types = {"Grammar": {"id": 7, "fields": fields, "templates": templates, "css": ".card {}"}}
+    nine: State = {"types": copy.deepcopy(types), "values": {}, "cards": []}
     for index, (form, recipe) in enumerate(KIT["NINE"].items()):
-        values = dict.fromkeys(fields, "") | {"LatinitasID": f"n{index}"}
         slot = f"Grammar{recipes.index(recipe)}"
-        values |= {
-            f"{slot}Prompt": f"Bilde{leak.format(form[:2], form[2:])}",
-            f"{slot}Answer": f"{form}<br>Automatisch geprüft",
+        nine["values"][form] = dict.fromkeys(fields, "") | {
+            "LatinitasID": f"n{index}",
+            f"{slot}Prompt": "Bilde",
+            f"{slot}Answer": f"{form}<br><small>Automatisch geprüft</small>",
+            "Tags": "latinitas::acceptance::automatic",
         }
-        quoted = ('"' + values[name].replace('"', '""') + '"' for name in fields[:-1])
-        lines.append(f"{','.join(quoted)},{tag}\n")
-        notes.append({"id": index, "mid": 7, "flds": "\x1f".join(values.values()), "tags": f" {tag} "})
-        cards.append({"nid": index, "did": 3, "ord": recipes.index(recipe), **dict.fromkeys(KIT["NEW_CARD"], 0)})
-    file.write_text("".join(lines), encoding="utf-8")
-    tables = {"notes": notes, "cards": cards, "revlog": [], "decks": [{"id": 3, "name": "Kit"}]}
+        nine["cards"].append({"nid": index, "did": 3, "ord": recipes.index(recipe)} | dict.fromkeys(KIT["NEW_CARD"], 0))
+    if change:
+        change(nine)
+    columns = [name for name in fields if name != "Personal Notes"] + ["Tags"]
+    lines = [",".join('"' + v[name].replace('"', '""') + '"' for name in columns) for v in nine["values"].values()]
+    file = tmp_path / "nine.csv"
+    file.write_text(
+        "\n".join(("#notetype:Grammar", "#deck:Kit", f"#columns:{','.join(columns)}", *lines)), encoding="utf-8"
+    )
+    notes = [
+        {"id": int(v["LatinitasID"][1:]), "mid": 7, "flds": "\x1f".join(v[f] for f in fields), "tags": v["Tags"]}
+        for v in nine["values"].values()
+    ]
+    cards = [card for card in nine["cards"] if any(note["id"] == card["nid"] for note in notes)]
+    decks = [{"id": 1, "name": "Default"}, {"id": 3, "name": "Kit"}]
+    tables = {"notes": notes, "cards": cards, "revlog": [], "decks": decks}
+    (tmp_path / "nine").mkdir()
+    copied = tmp_path / "copy.anki2"
+    copied.touch()
     stubs = {
         "snapshot": lambda *_: copied,
         "native": lambda: {"tables": lambda _: tables},
-        "note_types": lambda _: {"Grammar": {"id": 7, "fields": fields, "templates": templates}},
+        "note_types": lambda path: nine["types"] if path == copied else types,
     }
     for name, stub in stubs.items():
         monkeypatch.setitem(KIT["nine"].__globals__, name, stub)
     with pytest.raises(SystemExit) as stopped:
         KIT["nine"](tmp_path, [file])
-    assert stopped.value.code == (1 if leak else 0)
-    assert len(json.loads((tmp_path / "nine/report.json").read_text())["problems"]) == (9 if leak else 0)
+    assert stopped.value.code == (1 if change else 0)
+    assert bool(json.loads((tmp_path / "nine/report.json").read_text())["problems"]) is bool(change)

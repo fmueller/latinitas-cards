@@ -22,6 +22,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import unicodedata
 from collections.abc import Callable, Iterable
 from contextlib import closing
 from datetime import UTC, datetime
@@ -184,6 +185,16 @@ DICTIONARY = {
     "ācer": "ācer, ācris, ācre",
     "fortis": "fortis, forte",
     "fēlīx": "fēlīx, fēlīcis",
+}
+# The class that the source tag of each nominal note confirms, as in the contract's nominal-layout.json.
+WORD_CLASS = {
+    "īnsula": "noun",
+    "castra": "noun",
+    "pars": "noun",
+    "aliēnus": "adjective",
+    "ācer": "adjective",
+    "fortis": "adjective",
+    "fēlīx": "adjective",
 }
 # Front and back of the two cards of delegated review. The Latin follows from their synthetic inputs; the
 # wording around it is that of v0.5.0. Neither card may say that a human reviewed it.
@@ -1413,6 +1424,11 @@ def content_problems(tables: Tables, notes: dict[int, Json]) -> list[str]:
     for entry in notes.values():
         if (kind := entry["type"]) in PREFIXES:
             label, values = entry["label"], entry["values"]
+            if label not in FORMS[kind]:
+                problems.append(f"{label}: {kind} must not have this note")
+                continue
+            if kind == NOMINALS and values["Word Class"] != WORD_CLASS[label]:
+                problems.append(f"{label}: Word Class is {values['Word Class']!r}, want {WORD_CLASS[label]!r}")
             field = "Principal Parts" if kind == VERBS else "Dictionary Form"
             text, want = (
                 spaced(" ".join(visible_lines(values[field]))),
@@ -1424,8 +1440,11 @@ def content_problems(tables: Tables, notes: dict[int, Json]) -> list[str]:
                 problems.append(f"{label}: Meaning is {values['Meaning']!r}, want {meaning_of(label)!r}")
     for card in tables["cards"]:
         entry, ordinal = notes[card["nid"]], card["ord"]
-        if (kind := entry["type"]) in PREFIXES:
-            label, shown = entry["label"], unblocked(kind, entry["label"])
+        if (kind := entry["type"]) in PREFIXES and (label := entry["label"]) in FORMS[kind]:
+            if ordinal not in INVENTORY[kind][label]:
+                problems.append(f"{label} {ordinal}: the note must not have this card")
+                continue
+            shown = unblocked(kind, label)
             front, answer = (entry["values"][PREFIXES[kind][ordinal] + part] for part in ("Prompt", "Answer"))
             found = [
                 front_problem("de", kind, label, ordinal, front, shown, meaning_of(label)),
@@ -1438,8 +1457,8 @@ def content_problems(tables: Tables, notes: dict[int, Json]) -> list[str]:
 def filled(template: str, values: dict[str, str], front: str = "") -> str:
     """A card side as Anki fills it, for the plain field and condition marks that these note types use."""
     text = template.replace("{{FrontSide}}", front)
-    text = re.sub(r"{{#([^}]+)}}(.*?){{/\1}}", lambda m: m[2] if values[m[1]] else "", text, flags=re.DOTALL)
-    return re.sub(r"{{([^}]+)}}", lambda m: values[m[1]], text)
+    text = re.sub(r"{{#([^}]+)}}(.*?){{/\1}}", lambda m: m[2] if values.get(m[1]) else "", text, flags=re.DOTALL)
+    return re.sub(r"{{([^}]+)}}", lambda m: values.get(m[1], m[0]), text)
 
 
 def delegated_problems(case: str, types: dict[str, Json], notes: dict[int, Json], cards: list[Json]) -> list[str]:
@@ -1692,33 +1711,52 @@ def revoke(kit: Path, case: str) -> None:
 # --- The nine automatic cards of T-298 ------------------------------------------
 
 
+def leaked(form: str, front: str) -> bool:
+    """Whether a front contains the form, also in capitals, in an attribute, or split by markup, hyphens or spaces."""
+    text = unicodedata.normalize("NFC", html.unescape(f"{front} {re.sub(r'<[^>]+>', ' ', front)}"))
+    split = r"[\W_]*".join(map(re.escape, form))
+    return re.search(rf"\b{split}\b", text, re.IGNORECASE) is not None
+
+
 def nine(kit: Path, files: list[Path]) -> None:
     """Check the collection after the import of the nine cards against the imported files."""
     current = snapshot(kit / "nine", f"imported-{datetime.now(UTC):%H%M%S}")
     types, tables = note_types(current), native()["tables"](current)
     notes = named(tables, types)
+    kind, automatic = header(files[0], "notetype"), "latinitas::acceptance::automatic"
     imported = [row for file in files for row in rows(file)]
     problems = [problem for file in files for problem in value_problems(file, notes)]
     if len(imported) != 9 or len(notes) != 9 or len(tables["cards"]) != 9 or tables["revlog"]:
         problems.append(f"{len(imported)} rows, {len(notes)} notes, {len(tables['cards'])} cards; expected 9 each")
+    if types != note_types(kit / "nine/start.anki2"):
+        problems.append("a note type differs from the start: fields, card types, styling or settings")
+    for entry in notes.values():
+        origins = [tag for tag in entry["row"]["tags"].split() if tag.startswith("latinitas::acceptance::")]
+        if origins != [automatic]:
+            problems.append(f"{entry['label']}: the origin tags are {origins}, not only {automatic}")
+        problems += [
+            f"{entry['label']}: {name} claims a human review: {short(text)}"
+            for name, text in entry["values"].items()
+            if re.search("mensch|human", html.unescape(text), re.IGNORECASE)
+        ]
     found = {}
     deck = header(files[0], "deck")
     for card in tables["cards"]:
         entry = notes[card["nid"]]
-        template = types[entry["type"]]["templates"][card["ord"]]
-        answer = entry["values"][f"Grammar{card['ord']}Answer"]
+        if entry["type"] != kind:
+            problems.append(f"{entry['label']}: the card belongs to the note type {entry['type']}")
+            continue
+        template = types[kind]["templates"][card["ord"]]
+        front = filled(template["front"], entry["values"])
+        answer = filled(template["back"], entry["values"], front)
         form = visible(re.split(r"<br|</div>|<section", answer)[0]).strip()
         found[form] = template["name"]
-        front = html.unescape(filled(template["front"], entry["values"]))
-        plain = re.sub(r"<[^>]+>|\u00ad", "", front)
-        if re.search(rf"\b{re.escape(form)}\b", f"{front} {plain}"):
+        if leaked(form, front):
             problems.append(f"{entry['label']}: the front contains the answer {form}")
         if "acceptance-panel" in front or "Automatisch geprüft" in front:
             problems.append(f"{entry['label']}: the front contains the acceptance panel")
-        if "Automatisch geprüft" not in answer:
-            problems.append(f"{entry['label']}: the answer does not say Automatisch geprüft")
-        if "latinitas::acceptance::automatic" not in entry["row"]["tags"].split():
-            problems.append(f"{entry['label']}: tags are {entry['row']['tags']!r}")
+        if (status := re.findall(r"<small[^>]*>(.*?)</small>", answer)) != ["Automatisch geprüft"]:
+            problems.append(f"{entry['label']}: the panel says {status}, not only Automatisch geprüft")
         if any(card[column] for column in NEW_CARD):
             problems.append(f"{entry['label']}: the card is not new")
         if deck_names(tables).get(card["did"]) != deck:
@@ -1961,7 +1999,8 @@ def render(kit: Path, case: str, dark: bool) -> None:
             card = window.col.get_card(ids[index])
             card.start_timer()
             window.reviewer.card = card
-            entry: Json = {"lemma": card.note()["Lemma"], "type": card.note_type()["name"], "ordinal": card.ord}
+            lemma = dict(card.note().items()).get("Lemma", f"note {card.nid}")
+            entry: Json = {"lemma": lemma, "type": card.note_type()["name"], "ordinal": card.ord}
             window.reviewer._showQuestion()
             keep(entry, "front", lambda: answer(entry, index))
 
@@ -1978,7 +2017,8 @@ def render(kit: Path, case: str, dark: bool) -> None:
                 if tries and not (shown and result["html"] == last):
                     keep(entry, side, then, result["html"], tries - 1)
                     return
-                name = f"{entry['lemma'].replace('|', '')}-{entry['type'].split()[1]}-{entry['ordinal']}-{side}.png"
+                kind = entry["type"].removeprefix("Latinitas ").split()[0]
+                name = f"{entry['lemma'].replace('|', '')}-{kind}-{entry['ordinal']}-{side}.png"
                 window.grab().save(str(target / name))
                 markup = re.sub(r"<style>.*?</style>", "", result["html"], flags=re.DOTALL)
                 entry[side] = result | {"html": markup, "picture": name}
@@ -2094,6 +2134,8 @@ def display_problems(case: str, dark: bool, cards: list[Json]) -> list[str]:
     for card in cards:
         front, back = card["front"], card["back"]
         kind, label, ordinal = card["type"], card["lemma"], card["ordinal"]
+        if (kind, label, ordinal) not in wanted:
+            continue  # reported above
         name = f"{label} {ordinal}"
         meaning = meaning_of(label)
         meaning = ENGLISH[meaning] if language == "en" else meaning
