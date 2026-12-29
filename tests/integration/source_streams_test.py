@@ -11,6 +11,8 @@ import re
 import shlex
 import shutil
 import signal
+import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -1251,10 +1253,12 @@ def test_preview_shows_in_full_why_the_nominal_export_waits(tmp_path: Path) -> N
         result = CliRunner().invoke(app, [str(argument) for argument in arguments])
         assert result.exit_code == 0 and result.output.count("--ignore-adjacent-state nominal-checkpoint") == 1
         assert options != ("--json",) or json.loads(result.stdout)
+        review = result.output.partition("checkpoint_confirmation: ")[2].partition("\n")[0]
+        assert options or "--ignore-adjacent-state nominal-checkpoint" in review
     assert "checkpoint_conflict" not in report.read_text()
 
 
-@pytest.mark.parametrize("problem", ["does not exist", "cannot be read", "different note family"])
+@pytest.mark.parametrize("problem", ["does not exist", "cannot be read", "another kind"])
 @pytest.mark.parametrize("kind", ["checkpoint", "nominal-checkpoint"])
 @pytest.mark.parametrize("package_source", [True, False])
 def test_a_checkpoint_error_names_the_file_and_ways_on_that_work(
@@ -1272,17 +1276,37 @@ def test_a_checkpoint_error_names_the_file_and_ways_on_that_work(
         (other,) = {"checkpoint", "nominal-checkpoint"} - {kind}
         expected.write_bytes(b"{" if problem == "cannot be read" else adjacent(source, other).read_bytes())
     before = files(tmp_path)
+    listed = cli("preview", "--input", source, "--profile", tmp_path / "profile.json")
+    if package_source or kind == "nominal-checkpoint" or problem != "does not exist":
+        # The golden previews hold the text for the case left out, which names no file.
+        line = listed.partition("checkpoint_confirmation: ")[2].partition("\n")[0]
+        said = "is a " if problem == "another kind" else problem
+        assert (
+            0
+            < line.index(str(expected))
+            < line.index(said)
+            < line.index("restore it")
+            < line.index(f"with {fresh[kind]}")
+        )
+        assert package_source or f"{source}.latinitas.json" in line
     # Only the verb checkpoint stops the run; the nominal one holds back its own CSV.
     shown = generate(source, exit_code=2 if kind == "checkpoint" else 0)
     assert kind != "checkpoint" or files(tmp_path) == before
-    told = shown.partition(f"checkpoint {expected} ")[2]
-    assert told.startswith(problem) or f"does not fit this export: the checkpoint records a {problem}" in told
-    assert 0 < told.index("restore it from a backup") < told.index(fresh[kind]) < told.index("new scheduling")
+    told = shown.rpartition(f" {expected} ")[2]
+    if problem == "another kind":
+        names = {"checkpoint": "a verb checkpoint", "nominal-checkpoint": "a nominal checkpoint"}
+        assert told.startswith(
+            f"is {names[other]} of an earlier export, not {names[kind]} of an earlier export. Move it"
+        )
+    else:
+        assert told.startswith(problem)
+    assert 0 < told.index("restore it from a backup") < told.index(f"add {fresh[kind]}") < told.index("new scheduling")
     if package_source:
-        # The command for a copy at another path can be pasted.
-        assert ("move the unusable file away" in told) == ("use that version" in told) == expected.exists()
+        # The command for a copy at another path, which comes last, can be pasted.
+        assert ("move the unusable file away" in told) == expected.exists()
+        assert ("use that version" in told) == (problem == "cannot be read")
         expected.unlink(missing_ok=True)
-        command = shlex.split(told.partition("`streams ")[2].partition("`")[0])
+        command = shlex.split(told.rpartition("`streams ")[2].partition("`")[0])
         cli("streams", *({"NAME": "Schule", "FILE": str(copy)}.get(part, part) for part in command), *SAID)
         assert "withheld, no file" not in generate(source)
     else:
@@ -1340,6 +1364,339 @@ def test_errors_about_the_identity_file_or_a_missing_folder_name_the_file(tmp_pa
     assert f"{identity} cannot be read: manifest is not valid JSON" in shown
     assert 0 < shown.index("restore it from a backup") < shown.index("--manifest") < shown.index("--approve-scope")
     assert files(tmp_path) == before | {identity.name: b"{"}
+
+
+def test_a_lost_identity_file_is_named_by_preview_and_every_claims_command(tmp_path: Path) -> None:
+    source, saved = write_deck(tmp_path, [("amāre, amō, amāvī, amātum", "Verb")])
+    identity, sheet, deck_profile = Path(f"{source}.latinitas.json"), tmp_path / "sheet.csv", ("--profile", saved)
+    generate(source, "--approve-scope", "--approve-fresh-nominal-import")
+    cli("claims", "export-review", source, *deck_profile, "--out", sheet)
+    (claim, *_) = json.loads(cli("claims", "list", source, *deck_profile, "--json"))["claims"]
+    decision = ("--fingerprint", claim["fingerprint"], "--status", "withheld", "--reviewer", "L", "--reason", "r")
+    kept = identity.read_bytes()
+    identity.unlink()
+    before = files(tmp_path)
+
+    def advises(text: str) -> bool:
+        return (
+            0
+            <= text.index(f"{identity} does not exist")
+            < text.index("restore that file")
+            < text.index("For a first export, run generate with --approve-scope")
+        )
+
+    shown = cli("preview", "--input", source, *deck_profile)
+    assert advises(shown) and "--manifest" in shown
+    assert str(identity) in shown.partition("scope_confirmation: ")[2].partition("\n")[0]
+    for command, options, exit_code in (
+        ("list", (), 0),
+        ("inspect", (), 0),
+        ("inspect", ("--check",), 1),
+        ("record", decision, 1),
+        ("export-review", ("--out", tmp_path / "new.csv"), 1),
+        ("import-review", ("--sheet", sheet), 1),
+        ("archive-stale", (), 1),
+        ("archive-stale", ("--all",), 1),
+    ):
+        report = json.loads(cli("claims", command, source, *deck_profile, *options, "--json", exit_code=exit_code))
+        (diagnostic,) = report["diagnostics"]
+        assert advises(diagnostic["message"]) and "--manifest" not in diagnostic["message"]
+        assert "if you keep it elsewhere, copy it to this place" in diagnostic["message"]
+        assert (diagnostic["code"] == "source_scope_unconfirmed") == (command in ("list", "inspect"))
+    assert advises(cli("claims", "list", source, *deck_profile))
+    assert files(tmp_path) == before
+    old = json.loads(kept) | {"schema_version": 1}
+    del old["source_scope"]
+    identity.write_text(json.dumps(old))
+    for shown in (
+        cli("claims", "list", source, *deck_profile),
+        cli("preview", "--input", source, *deck_profile),
+        generate(source, exit_code=2),
+    ):
+        assert f"{identity} comes from an old version and has none" in shown
+    # The first step of the advice brings the claims back.
+    identity.write_bytes(kept)
+    cli("claims", "record", source, *deck_profile, *decision)
+
+
+def test_preview_says_what_a_checkpoint_option_of_another_kind_is(tmp_path: Path) -> None:
+    source, saved = write_deck(tmp_path, [("amāre, amō, amāvī, amātum", "Verb"), ("īnsula, īnsulae f.", "Substantiv")])
+    generate(source, "--approve-scope", "--approve-fresh-nominal-import")
+    for kind, other in (("checkpoint", "nominal-checkpoint"), ("nominal-checkpoint", "checkpoint")):
+        wrong = tmp_path / f"{other}.json"
+        shutil.copy(adjacent(source, other), wrong)
+        shown = cli("preview", "--input", source, "--profile", saved, f"--{kind}", wrong)
+        line = shown.partition("checkpoint_confirmation: ")[2].partition("\n")[0]
+        assert f"{wrong} is a " in line and "name another file" in line and "--approve" not in line
+
+
+def test_a_path_that_is_not_utf_8_stops_neither_preview_nor_generate(tmp_path: Path) -> None:
+    folder = Path(os.fsdecode(os.fsencode(tmp_path) + b"/caf\xe9"))
+    try:
+        folder.mkdir()
+    except OSError:
+        pytest.skip("this file system takes only UTF-8 names")
+    source, saved = write_deck(folder, [("amāre, amō, amāvī, amātum", "Verb"), ("īnsula, īnsulae f.", "Substantiv")])
+    output = tmp_path / "out.csv"
+
+    def run(command: str, *options: object) -> str:
+        arguments = (command, "--input", source, "--profile", saved, *options)
+        return subprocess.run(
+            [sys.executable, "-m", "latinitas_cards", *(os.fspath(str(each)) for each in arguments)],
+            env=os.environ | {"PYTHONIOENCODING": "utf-8:strict"},
+            check=True,
+            capture_output=True,
+        ).stdout.decode()
+
+    assert "caf\\udce9" in run("preview").partition("scope_confirmation: ")[2]
+    # Only the nominal CSV waits for an approval.
+    assert (
+        "caf\\udce9" in run("generate", "--output", output, "--approve-scope").partition("checkpoint_confirmation: ")[2]
+    )
+    assert output.exists()
+
+
+@pytest.mark.parametrize("nominal", [None, NOMINAL])
+@pytest.mark.parametrize("only_a_copy", [False, True])
+def test_following_the_advice_for_a_renamed_package_keeps_its_rejection(
+    only_a_copy: bool, nominal: dict[str, Any] | None, tmp_path: Path
+) -> None:
+    deck_profile = profile(**GUID, **({} if nominal is None else {"nominal": nominal}))
+    a, saved = deck(tmp_path, "a.apkg", (AMARE, DARE), deck_profile), tmp_path / "profile.json"
+    record(a, saved, {"dedī": "withheld"})
+    generate(a, "--approve-fresh-import", *(("--approve-fresh-nominal-import",) if nominal else ()))
+    kept = ready(tmp_path / "out.csv"), (tmp_path / "out.csv").read_bytes()
+    b = deck(tmp_path, "b.apkg", (AMARE, DARE), deck_profile)
+    shown = generate(b, exit_code=2).rpartition("Error: ")[2]
+    first, second, copy = (shlex.split(part.partition("`")[0]) for part in shown.split("`streams ")[1:])
+    assert shown.index("rejection") < shown.index("--approve-fresh-import")
+    named = {"EARLIER": str(a), "NAME": "Schule", "FILE": str(adjacent(a, "checkpoint"))}
+    if only_a_copy:
+        assert f"first copy the decision file of that export to {adjacent(b, 'claims')}" in shown
+        shutil.copy(adjacent(a, "claims"), adjacent(b, "claims"))
+    for command in (copy,) if only_a_copy else (first, second):
+        cli("streams", *(named.get(part, part) for part in command), *SAID)
+    generate(b)
+    assert label(b, saved, "dedī")["review_status"] == "withheld"
+    assert (ready(tmp_path / "out.csv"), (tmp_path / "out.csv").read_bytes()) == kept
+
+
+def test_a_checkpoint_option_for_a_package_gives_the_same_advice(tmp_path: Path) -> None:
+    a = deck(tmp_path, "a.apkg", (AMARE, DARE))
+    generate(a, "--approve-fresh-import")
+    shown = generate(deck(tmp_path, "b.apkg"), "--checkpoint", adjacent(a, "checkpoint"), exit_code=2)
+    assert 0 < shown.index("--input EARLIER") < shown.index("--continue NAME") < shown.index("also no rejection")
+
+
+def test_following_the_advice_for_a_copied_csv_keeps_its_rejection(tmp_path: Path) -> None:
+    entries = [
+        ("amāre, amō, amāvī, amātum", "Verb"),
+        ("dare, dō, dedī, datum", "Verb"),
+        ("īnsula, īnsulae f.", "Subst"),
+    ]
+    source, saved = write_deck(tmp_path, entries)
+    later = source.with_name("later.csv")
+    generate(source, "--approve-scope", "--approve-fresh-nominal-import")
+    record(source, saved, {"dedī": "withheld"})
+    generate(source)
+    kept = (tmp_path / "out.csv").read_bytes()
+    shutil.copy(source, later)
+    warning = f"To take them over, first copy the decision file of that export to {adjacent(later, 'claims')}"
+    options: list[object] = []
+    for option, path in (
+        ("--manifest", Path(f"{source}.latinitas.json")),
+        ("--checkpoint", adjacent(source, "checkpoint")),
+        ("--nominal-checkpoint", adjacent(source, "nominal-checkpoint")),
+    ):
+        # Only the nominal checkpoint does not stop the verb CSV.
+        stops = option != "--nominal-checkpoint"
+        shown = generate(later, *options, exit_code=2 if stops else 0)
+        shown = shown.rpartition("Error: " if stops else "Nominal output: ")[2]
+        assert 0 < shown.index("also no rejection") < shown.index(warning) < shown.index(f"copy with {option}")
+        options += [option, path]
+    shutil.copy(adjacent(source, "claims"), adjacent(later, "claims"))
+    generate(later, *options)
+    assert (tmp_path / "out.csv").read_bytes() == kept
+    # An existing decision file is not to be replaced.
+    adjacent(source, "checkpoint").unlink()
+    shown = generate(later, *options[:2], exit_code=2)
+    assert "copy the decision file" not in shown and f"Only those in {adjacent(later, 'claims')} do" in shown
+
+
+def test_a_file_at_the_wrong_place_is_named_for_what_it_is(tmp_path: Path) -> None:
+    source, saved = write_deck(tmp_path, [("amāre, amō, amāvī, amātum", "Verb")])
+    generate(source, "--approve-scope", "--approve-fresh-nominal-import")
+    for wrong, name in ((saved, "profile"), (source, "source")):
+        for shown in (
+            generate(source, "--manifest", wrong, exit_code=2),
+            cli("preview", "--input", source, "--profile", saved, "--manifest", wrong, exit_code=2),
+            confirm(source, "--new", "Schule", "--manifest", wrong, exit_code=1),
+        ):
+            assert f"{wrong} is the {name}, not an identity file" in shown and "move" not in shown
+    record(source, saved, {"amāvī": "withheld"})
+    checkpoint = adjacent(source, "checkpoint")
+    shutil.copy(adjacent(source, "claims"), checkpoint)
+    before = files(tmp_path)
+    shown = generate(source, exit_code=2).rpartition("Error: ")[2]
+    assert shown.startswith(f"The file {checkpoint} is a file with recorded decisions, not a verb checkpoint")
+    assert 0 < shown.index("Move it") < shown.index("would replace it") < shown.index("add --approve-fresh-import")
+    assert files(tmp_path) == before
+
+
+def test_a_damaged_or_unreadable_state_file_is_named_with_a_next_step(tmp_path: Path) -> None:
+    source, saved = deck(tmp_path, "a.apkg", (AMARE,)), tmp_path / "profile.json"
+    generate(source, "--approve-fresh-import")
+    decisions, preview = adjacent(source, "claims"), ("preview", "--input", source, "--profile", saved)
+    for damaged, problem in (("{", "cannot be read"), ('{"version": 9}', "has another one")):
+        decisions.write_text(damaged)
+        for shown in (
+            generate(source, exit_code=2),
+            cli(*preview, exit_code=2),
+            cli("claims", "list", source, "--profile", saved, exit_code=1),
+        ):
+            assert f"The decision file {decisions} {problem}" in shown
+            assert ("restore it from a backup" if damaged == "{" else "use that version") in shown
+    decisions.unlink()
+    confirm(source, "--new", "Schule", "--adopt-state")
+    checkpoint = adjacent(source, "checkpoint")
+    checkpoint.chmod(0)
+    if os.access(checkpoint, os.R_OK):
+        pytest.skip("this user can read every file")
+    for shown in (
+        generate(source, exit_code=2),
+        cli(*preview, exit_code=2),
+        confirm(source, "--continue", "Schule", exit_code=1),
+    ):
+        assert f"{checkpoint} next to the input cannot be read" in shown and "restore it from a backup" in shown
+    checkpoint.chmod(0o644)
+    # A decision file that cannot be opened, and one whose many errors do not push the next step out.
+    other = deck(tmp_path, "b.apkg", (AMARE,))
+    record(other, _second_profile(tmp_path), {"amāvī": "withheld"})
+    decisions = adjacent(other, "claims")
+    good = json.loads(decisions.read_text())
+    entry = good["decisions"][0] | {"unknown": 1}
+    decisions.write_text(json.dumps(good | {"decisions": [entry] * 30}))
+    for mode in (0o644, 0):
+        decisions.chmod(mode)
+        shown = generate(other, exit_code=2, saved="second.json")
+        assert f"The decision file {decisions} cannot be read" in shown and "restore it from a backup" in shown
+    decisions.chmod(0o644)
+    shown = confirm(other, "--new", "Schule", "--adopt-state", exit_code=1, saved="second.json")
+    assert f"The decision file {decisions} cannot be read" in shown and "restore it from a backup" in shown
+
+
+def _second_profile(folder: Path) -> Path:
+    return Path(shutil.copy(folder / "profile.json", folder / "second.json"))
+
+
+def test_an_unreadable_nominal_checkpoint_next_to_a_stream_input_withholds_only_the_nominal_csv(tmp_path: Path) -> None:
+    source = deck(tmp_path, "a.apkg", (AMARE,), profile(**GUID, nominal=NOMINAL))
+    generate(source, "--approve-fresh-import", "--approve-fresh-nominal-import")
+    confirm(source, "--new", "Schule", "--adopt-state")
+    checkpoint = adjacent(source, "nominal-checkpoint")
+    checkpoint.chmod(0)
+    if os.access(checkpoint, os.R_OK):
+        pytest.skip("this user can read every file")
+    (tmp_path / "out.csv").unlink()
+    assert f"{checkpoint} next to the input cannot be read" in generate(source).rpartition("Nominal output: ")[2]
+    assert (tmp_path / "out.csv").exists()
+
+
+@pytest.mark.parametrize("way", ["earlier", "copy"])
+def test_a_renamed_package_keeps_its_rejection_if_the_profile_already_has_a_stream(way: str, tmp_path: Path) -> None:
+    a, saved = deck(tmp_path, "a.apkg", (AMARE, DARE)), tmp_path / "profile.json"
+    record(a, saved, {"dedī": "withheld"})
+    generate(a, "--approve-fresh-import")
+    kept = (tmp_path / "out.csv").read_bytes()
+    confirm(deck(tmp_path, "x.apkg", (MONERE,)), "--new", "Andere")
+    b = deck(tmp_path, "b.apkg", (AMARE, DARE))
+    if way == "earlier":
+        shown = generate(b, exit_code=2)
+        second, first = (shlex.split(part.partition("`")[0]) for part in shown.split("`streams ")[1:])
+        for command in (first, second):
+            cli("streams", *({"EARLIER": str(a), "NAME": "Schule"}.get(part, part) for part in command), *SAID)
+    else:
+        confirm(b, "--new", "Schule")
+        warning = f"first copy the decision file of that export to {adjacent(b, 'claims')}"
+        shown = generate(b, exit_code=2)
+        adopt = shown.index("add `--adopt-state claims` to that command")
+        assert 0 < shown.index("also no rejection") < adopt < shown.index("add --approve-fresh-import")
+        shown = generate(b, "--checkpoint", adjacent(a, "checkpoint"), exit_code=2)
+        assert 0 < shown.index("also no rejection") < shown.index(warning) < shown.index("`streams confirm --input")
+        shutil.copy(adjacent(a, "claims"), adjacent(b, "claims"))
+        command = shlex.split(shown.rpartition("`streams ")[2].partition("`")[0])
+        assert "add `--adopt-state claims` to the next command" in shown
+        cli("streams", *command, "--adopt-state", "claims", *SAID)
+    generate(b)
+    assert label(b, saved, "dedī")["review_status"] == "withheld"
+    assert (tmp_path / "out.csv").read_bytes() == kept
+    # A stream with decisions: nothing is to be copied over them.
+    own = stream_file(tmp_path, "claims.json")
+    stream_file(tmp_path, "checkpoint.json").unlink()
+    confirm(b, "--continue", "Schule", "--without-state", "checkpoint")
+    shown = generate(b, exit_code=2)
+    assert f"Only those in {own} do" in shown and "--adopt-state claims" not in shown
+
+
+def stream_file(folder: Path, name: str) -> Path:
+    """The file of the only stream that has one with this name."""
+    (found,) = (folder / "profile.json.streams").glob(f"stream-*/{name}")
+    return found
+
+
+def test_a_stream_that_lost_its_files_takes_known_decisions_back_as_advised(tmp_path: Path) -> None:
+    a, saved = deck(tmp_path, "a.apkg", (AMARE, DARE)), tmp_path / "profile.json"
+    record(a, saved, {"dedī": "withheld"})
+    generate(a, "--approve-fresh-import")
+    kept = (tmp_path / "out.csv").read_bytes()
+    confirm(a, "--new", "Schule", "--adopt-state")
+    b = deck(tmp_path, "b.apkg", (AMARE, DARE))
+    confirm(b, "--continue", "Schule")
+    for name in ("claims", "checkpoint"):
+        stream_file(tmp_path, f"{name}.json").unlink()
+    confirm(b, "--continue", "Schule", "--without-state", "claims", "--without-state", "checkpoint")
+    shown = generate(b, exit_code=2)
+    assert "If FILE has a decision file next to it, add `--adopt-state claims` to that command" in shown
+    command = shlex.split(shown.partition("`streams ")[2].partition("`")[0])
+    # The stream knows this decision file already, so without the option the command would not ask about it.
+    cli("streams", *({"FILE": str(a)}.get(part, part) for part in command), "--adopt-state", "claims", *SAID)
+    generate(b)
+    assert label(b, saved, "dedī")["review_status"] == "withheld"
+    assert (tmp_path / "out.csv").read_bytes() == kept
+
+
+def test_a_copied_csv_keeps_its_rejection_if_streams_exist(tmp_path: Path) -> None:
+    source, saved = write_deck(tmp_path, [("amāre, amō, amāvī, amātum", "Verb"), ("dare, dō, dedī, datum", "Verb")])
+    generate(source, "--approve-scope", "--approve-fresh-nominal-import")
+    record(source, saved, {"dedī": "withheld"})
+    generate(source)
+    kept = (tmp_path / "out.csv").read_bytes()
+    other = source.with_name("other.csv")
+    shutil.copy(source, other)
+    generate(other, "--approve-scope", "--approve-fresh-nominal-import")
+    confirm(other, "--new", "Andere", "--adopt-state")
+    later, identity = source.with_name("later.csv"), Path(f"{source}.latinitas.json")
+    shutil.copy(source, later)
+    shown = generate(later, exit_code=2)
+    assert "in a source stream, copy and record no decisions" in shown
+    shown = generate(later, "--manifest", identity, exit_code=2)
+    assert "in no stream and uses the same identity file" in shown and "first command with that NAME" not in shown
+    command = shlex.split(shown.rpartition("`streams ")[2].partition("`")[0])
+    cli("streams", *({"EARLIER": str(source), "NAME": "Schule"}.get(part, part) for part in command), *SAID)
+    generate(later, "--manifest", identity)
+    assert (tmp_path / "out.csv").read_bytes() == kept
+
+
+def test_a_message_about_a_state_file_is_shown_for_every_field_name(tmp_path: Path) -> None:
+    source, saved = write_deck(tmp_path, [("amāre, amō, amāvī, amātum", "Verb")])
+    for path in (source, saved):
+        assert "Latein" in path.read_text()
+        path.write_text(path.read_text().replace("Latein", "Token"))
+    for approvals in ((), ("--approve-scope",)):
+        if approvals:
+            generate(source, *approvals)
+        shown = cli("preview", "--input", source, "--profile", saved)
+        assert "_confirmation: " in shown and "latinitas" in shown.partition("_confirmation: ")[2].partition("\n")[0]
 
 
 def test_two_confirmations_at_once_never_put_a_file_into_two_streams(

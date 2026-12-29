@@ -73,6 +73,8 @@ class CardEligibilityReview:
     source_identity: str | None
     card_keys: tuple[str, ...]
     message: str
+    # Whether the message names a file, so that a preview must not cut it off.
+    names_file: bool = False
 
 
 @dataclass(frozen=True, slots=True)

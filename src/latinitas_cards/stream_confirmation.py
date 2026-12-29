@@ -15,9 +15,9 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .checkpoint import GLOBAL_SOURCE_SCOPE, PriorExportCheckpoint
-from .claim_sidecar import StoredDecision, parse_sidecar
+from .claim_sidecar import StoredDecision, parse_sidecar, unreadable_decisions
 from .identity import resolve_source_identities
-from .preview_export import committed_scope, prepare_principal_part_export
+from .preview_export import committed_scope, prepare_principal_part_export, reject_input_as_manifest
 from .profile import DeckProfile, load_profile
 from .review_adapters import principal_assessments, principal_review
 from .source_streams import (
@@ -49,6 +49,7 @@ from .source_streams import (
     own_stream_directories,
     own_streams,
     pending_name,
+    read_adjacent,
     recover,
     source_key,
     stage,
@@ -177,7 +178,7 @@ def _validated(kind: StateKind, path: Path, payload: bytes, scope: str, stream_i
         try:
             parse_sidecar(payload)
         except ValueError as error:
-            raise StreamError("review_state_corrupt", f"{path} cannot be read as a decision file.", path) from error
+            raise StreamError("review_state_corrupt", str(unreadable_decisions(path, error)), path) from error
         return
     named = check_checkpoint(kind, payload, scope, path).source_stream
     if named not in (None, stream_id):
@@ -222,6 +223,7 @@ def make_plan(request: Request) -> Plan:
     """Check everything and say what would be written; reads only."""
     profile = load_profile(request.profile_path)
     own = own_streams(request.profile_path)
+    reject_input_as_manifest(request.manifest_path, request.source, request.profile_path)
     key = source_key(request.source, committed_scope(request.source, request.manifest_path))
     if key is None:
         raise StreamError(
@@ -249,7 +251,7 @@ def make_plan(request: Request) -> Plan:
         owners = (containing_stream(paths[kind]), containing_stream(paths[kind].resolve()))
         if owner := next((found for found in owners if found not in (None, directory.resolve())), None):
             raise StreamError("checkpoint_stream_mismatch", f"{paths[kind]} belongs to another stream ({owner.name}).")
-    adjacent = {kind: path.read_bytes() for kind, path in paths.items() if path.exists()}
+    adjacent = {kind: found for kind, path in paths.items() if (found := read_adjacent(kind, path)) is not None}
     stored = {k: p.read_bytes() for k in KINDS if target is not None and (p := target.file(k)).exists()}
     choices = request.choices
     hashes = {kind: content_sha256(payload) for kind, payload in adjacent.items()}
@@ -290,8 +292,8 @@ def make_plan(request: Request) -> Plan:
             migrated.append(entry)
     for kind in request.checkpoints:
         beside = adjacent_file(request.source, kind)
-        found = file_sha256(beside)
-        if found is not None and not any((e.kind, e.sha256) == (kind, found) for e in migrated):
+        content = read_adjacent(kind, beside)
+        if content is not None and not any((e.kind, e.sha256) == (kind, content_sha256(content)) for e in migrated):
             notices.append(f"{beside} also exists; the next export stops until you choose about it too.")
     files |= _left_out(target, choices, copied, stored, notices)
     _check_kept(target, copied | choices.without)

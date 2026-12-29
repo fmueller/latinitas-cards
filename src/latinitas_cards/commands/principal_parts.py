@@ -12,6 +12,7 @@ from typing import Annotated
 import typer
 
 from .. import interaction
+from ..claim_sidecar import DecisionFileError
 from ..generation import GenerationSkip
 from ..notes import GeneratedNote, NominalNote
 from ..preview_export import (
@@ -22,8 +23,10 @@ from ..preview_export import (
     default_nominal_output,
     prepare_principal_part_export,
     reject_checkpoint_options,
+    reject_input_as_manifest,
     reject_other_manifest,
     reject_run_outputs,
+    scope_advice,
     stream_of,
     write_principal_part_csv,
 )
@@ -182,6 +185,7 @@ def run_principal_part_preview(
 
     if limit < 0:
         raise ValueError("preview limit must not be negative")
+    reject_input_as_manifest(manifest_path, source_path, profile_path)
     full_report = json_report or table_report or csv_report is not None
     if csv_report is not None:
         reject_run_outputs(REPORT_NOT_WRITTEN, source_path, profile_path, csv_report)
@@ -214,19 +218,12 @@ def run_principal_part_preview(
         meaning_front_override=meaning_front,
         meaning_back_override=meaning_back,
     )
-    _show_nominal_refusal(result)
     left_out = result.source_entry_count - _notes_shown(result, limit)
     typer.echo(
         f"Source notes not shown above: {left_out} of {result.source_entry_count}. "
         "For one row per note, use --json, --report-csv PATH or --report-table."
     )
     show_reference_comparison(source_path)
-
-
-def _show_nominal_refusal(result: PrincipalPartExportResult, *, err: bool = False) -> None:
-    """Say in full why no export would write the nominal CSV; the review list cuts the reason off."""
-    if result.nominal is not None and result.nominal.refusal is not None:
-        typer.echo("Nominal output: an export would withhold it. " + _plain(result.nominal.refusal), err=err)
 
 
 def _notes_shown(result: PrincipalPartExportResult, limit: int) -> int:
@@ -256,7 +253,8 @@ def _emit_skip_report(
         typer.echo(report.to_table() if as_table else report.summary())
     for stream_note in result.stream_notes:
         typer.echo("Source stream: " + _plain(stream_note), err=True)
-    _show_nominal_refusal(result, err=True)
+    if result.nominal is not None and result.nominal.refusal is not None:
+        typer.echo("Nominal output: an export would withhold it. " + _plain(result.nominal.refusal), err=True)
     if csv_path is not None:
         typer.echo(f"Skip report: {safe_source_value(str(csv_path), 'report path', limit=4096)}", err=as_json)
 
@@ -296,6 +294,7 @@ def run_principal_part_export(
     if nominal_output is None and saved.nominal is not None:
         nominal_output = default_nominal_output(output_path)
     reject_run_outputs(f"{NOT_OVERWRITTEN}: ", source_path, profile_path, output_path, nominal_output)
+    reject_input_as_manifest(manifest_path, source_path, profile_path)
     if manifest_path is not None:
         reject_other_manifest(manifest_path)
     with held_stream(lambda: stream_of(source_path, saved, profile_path, manifest_path)) as stream:
@@ -443,14 +442,7 @@ def render_principal_part_preview(
     typer.echo(f"Withheld roles without claim assessments: {missing}/{present} non-absent comparison roles")
     typer.echo("No calibration or linguistic accuracy is measured by these counts.")
     if result.scope_pending:
-        typer.echo(
-            "Source scope confirmation required: "
-            + safe_source_value(
-                "a read-only preview does not mint stable identities; run generate with --approve-scope "
-                "to allocate and commit a unique source scope with the first export.",
-                "source scope",
-            )
-        )
+        typer.echo("Source scope confirmation required: " + _plain(scope_advice(result, "preview")))
 
     field_context = _preview_field_context(result)
     examples: tuple[GeneratedNote | NominalNote, ...] = (
@@ -500,9 +492,10 @@ def render_principal_part_preview(
             candidates = ", ".join(review.candidate_identities) or "none"
             typer.echo(
                 "  "
-                + safe_source_value(
+                + _plain(
                     f"{review.kind}: row={row}; source={identity}; candidates={candidates}; {review.message}",
-                    field_context,
+                    # This message holds a path and no source value, so no field name may redact it.
+                    *(("state file", 4096) if review.kind == "scope_confirmation" else (field_context, 160)),
                 )
             )
         _render_omitted_count("manifest reviews", len(result.manifest_reviews))
@@ -519,10 +512,10 @@ def render_principal_part_preview(
             keys = ", ".join(card_review.card_keys) or "none"
             typer.echo(
                 "  "
-                + safe_source_value(
+                + _plain(
                     f"{card_review.kind}: note={note_id}; source={identity}; affected keys={keys}; "
                     f"{card_review.message}",
-                    field_context,
+                    *(("state file", 4096) if card_review.names_file else (field_context, 160)),
                 )
             )
         _render_omitted_count("card eligibility reviews", len(card_reviews))
@@ -638,9 +631,8 @@ def _effective_profile(
 
 def _error_text(error: Exception) -> str:
     # A refusal of a source stream names the expected file and the next step, which must not be cut off.
-    return safe_source_value(
-        str(error), "error", limit=4096 if isinstance(error, (StreamError, NotedExportError)) else 160
-    )
+    names_file = isinstance(error, (StreamError, NotedExportError, DecisionFileError))
+    return safe_source_value(str(error), "error", limit=4096 if names_file else 160)
 
 
 def _presentation_source(profile: DeckProfile, setting: str, override: str | None) -> str:

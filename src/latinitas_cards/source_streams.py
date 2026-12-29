@@ -166,6 +166,42 @@ def streams_command(*arguments: object) -> str:
     return f"`streams {shlex.join(map(str, arguments))}`"
 
 
+def decisions_stay(source: Path, stream: Stream | None = None, *, input_is_earlier: bool = False) -> str:
+    """Say before an advice to take over files of another export that its decisions do not come along.
+
+    ``input_is_earlier`` says that the command of the advice has that export, FILE, as its input.
+    """
+    own = sidecar_path(source)
+    counting = own if stream is None else stream.file("claims")
+    if counting.exists():
+        then = f"Only those in {counting} do. Record the others here again before you export."
+    elif input_is_earlier:
+        then = "If FILE has a decision file next to it, add `--adopt-state claims` to that command to take them over."
+    else:
+        then = f"To take them over, first copy the decision file of that export to {own}"
+        if own.exists():
+            then += " (it exists; if it is another one, keep it under a new name)"
+        # The command asks only about a file that the stream does not know yet, and passes over any other in silence.
+        then += "." if stream is None else ", and add `--adopt-state claims` to the next command."
+    return f"Decisions recorded next to another export do not count for this one, also no rejection. {then}"
+
+
+def take_over_package(source: Path, profile: Path | str, kind: StateKind, checkpoint: Path | str) -> str:
+    """The ways to continue an earlier export of a package in a new stream; only the first one keeps its decisions."""
+
+    def confirm(file: Path | str, *options: object) -> str:
+        return streams_command("confirm", "--input", file, "--profile", profile, *options)
+
+    return (
+        "If this is a later export under a new name, confirm the earlier export EARLIER first, with its files still "
+        f"next to it: {confirm('EARLIER', '--new', 'NAME', '--adopt-state')}. Then confirm this one: "
+        f"{confirm(source, '--continue', 'NAME')}. This also keeps the decisions. There is another way, only for the "
+        f"case that you have no more than a copy of the checkpoint{'' if checkpoint != 'FILE' else ', FILE'}. "
+        f"{decisions_stay(source)} Then run "
+        f"{confirm(source, '--new', 'NAME', f'--{kind}', checkpoint, '--adopt-state')}."
+    )
+
+
 def folders_on_the_way(path: Path) -> list[Path]:
     """Every folder that a path leads through, also as a symbolic link to another one."""
     current, rest, links = Path("/"), list(path.absolute().parts[1:]), 0
@@ -843,11 +879,19 @@ def find_stream(
     if own:
         named = ", ".join(f'"{stream.record.name}"' for stream in own)
         command = streams_command("confirm", "--input", source, "--profile", profile_path, "--continue", "NAME")
+        earlier = ("confirm", "--input", "EARLIER", "--profile", profile_path, "--new", "NAME", "--adopt-state")
+        # A CSV then belongs to the new stream through its scope.
+        package = key.scope == GLOBAL_SOURCE_SCOPE
+        then = ", then run the first command with that NAME" if package else ""
+        same_scope = "" if package else " and uses the same identity file"
         raise StreamError(
             "source_stream_unconfirmed",
             f"{source} is not confirmed for any stream of this profile ({named}). If it is a later export of one of "
-            f"them, run {command}. Use --new NAME for another collection, or after the note type or the source "
-            "identity of the profile changed.",
+            f"them, run {command}. If it continues an export EARLIER that is in no stream{same_scope}, first "
+            f"confirm that one, with its files still next to it: {streams_command(*earlier)}{then}. This also keeps "
+            "its decisions. Use --new NAME for this file only if it is another collection, or after the note type or "
+            "the source identity of the profile changed; decisions of other exports then do not count for it, also no "
+            "rejection.",
         )
     return None
 
@@ -855,11 +899,26 @@ def find_stream(
 # Which files count -----------------------------------------------------------------------------------
 
 
+def read_adjacent(kind: StateKind, path: Path) -> bytes | None:
+    """The content of a state file next to the input, or None if there is none."""
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        raise StreamError(
+            "review_state_corrupt" if kind == "claims" else "checkpoint_corrupt",
+            f"{path} next to the input cannot be read: {error}. Make it readable or restore it from a backup, then "
+            "repeat the command.",
+            path,
+        ) from error
+
+
 def _reject_unlisted(stream: Stream, source: Path, kind: StateKind, code: str) -> None:
     """Step 8: a file next to the input must not be passed over in silence."""
     adjacent = adjacent_file(source, kind)
-    found = file_sha256(adjacent)
-    if found is None or stream.choice(kind, found) is not None:
+    content = read_adjacent(kind, adjacent)
+    if content is None or stream.choice(kind, content_sha256(content)) is not None:
         return
     raise StreamError(
         code,
@@ -901,12 +960,9 @@ def checkpoint_file(
         if option is None:
             return adjacent_file(source, kind)
         if scope == GLOBAL_SOURCE_SCOPE:
-            new = ("confirm", "--input", source, "--profile", "PROFILE", "--new", "NAME")
-            command = streams_command(*new, f"--{kind}", option, "--adopt-state")
+            advice = take_over_package(source, "PROFILE", kind, option)
             raise StreamError(
-                "source_stream_unconfirmed",
-                f"--{kind} needs a source stream for a package. To take over that file into one, run {command}.",
-                option,
+                "source_stream_unconfirmed", f"--{kind} needs a source stream for a package. {advice}", option
             )
         if os.path.lexists(option):
             _check_scope(kind, option, scope)
@@ -1004,7 +1060,9 @@ def _check_stream_name(kind: StateKind, source: Path, option: Path, stream: Stre
         listed = stream.choice(kind, file_sha256(option) or "")
         if found is None and listed in (None, "ignored") and containing_stream(option) is None:
             command = stream.confirm_command(source, f"--{kind}", str(option), "--replace-state", kind)
-            leave_out += f" To take over this file instead, run {command}."
+            leave_out += (
+                f" You can also take over this file instead. {decisions_stay(source, stream)} Then run {command}."
+            )
     raise StreamError("checkpoint_stream_mismatch", f"The file {option} {problem}. {leave_out}", option)
 
 
@@ -1044,6 +1102,9 @@ __all__ = [
     "StreamError",
     "StreamRecord",
     "adjacent_file",
+    "decisions_stay",
+    "read_adjacent",
+    "take_over_package",
     "check_orphans",
     "checkpoint_file",
     "decision_file",

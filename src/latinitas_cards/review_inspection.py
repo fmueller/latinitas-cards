@@ -8,7 +8,7 @@ import io
 import json
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from itertools import takewhile
 from pathlib import Path
 
@@ -19,7 +19,7 @@ from .form_parsing import PARSING_SLOT, _escape, generate_parsing, parsing_expor
 from .html_text import generated_html_to_text
 from .managed_layouts import known_layouts
 from .nominal_cards import NOMINAL_COLUMNS, NOMINAL_REGISTRY
-from .preview_export import PrincipalPartExportResult, prepare_principal_part_export
+from .preview_export import PrincipalPartExportResult, prepare_principal_part_export, scope_advice
 from .profile import DeckProfile, load_profile
 from .review_adapters import ReviewState, parsing_review, principal_review
 from .review_packages import read_review_package
@@ -110,6 +110,12 @@ def workspace(source: Path, profile: Path | None) -> ReviewWorkspace:
         source, effective, profile_path=profile, read_review_sidecar=False, require_checkpoint=False
     )
     state = principal_review(baseline)
+    if baseline.scope_pending:
+        unread = (
+            "No claims can be listed, and stored decisions look stale, because the notes have no IDs. "
+            + scope_advice(baseline, "claims")
+        )
+        state = replace(state, diagnostics=(Diagnostic("source_scope_unconfirmed", unread), *state.diagnostics))
     result = prepare_principal_part_export(source, effective, profile_path=profile, require_checkpoint=False)
     generation = result.generation
     fields = tuple(dict(note.to_anki_fields()) for note in generation.all_notes)

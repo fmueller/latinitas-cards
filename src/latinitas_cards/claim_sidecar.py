@@ -208,7 +208,11 @@ class SidecarV2(BaseModel):
         return value
 
 
-class UnsupportedVersion(ValueError):
+class DecisionFileError(ValueError):
+    """The message names the decision file and the next step."""
+
+
+class UnsupportedVersion(DecisionFileError):
     code = "unsupported_version"
 
 
@@ -242,8 +246,28 @@ def parse_sidecar(payload: bytes) -> DeckSidecar:
     return Sidecar.model_validate_json(payload)
 
 
+def unreadable_decisions(path: Path, error: Exception) -> DecisionFileError:
+    """Name the decision file and the next step for an error of ``parse_sidecar`` or of reading the file."""
+    if isinstance(error, UnsupportedVersion):
+        return UnsupportedVersion(
+            f"{error}. The decision file {path} has another one. If a newer version of this tool wrote it, use that "
+            "version."
+        )
+    # The reason comes last, because it can be so long that it is cut off.
+    return DecisionFileError(
+        f"The decision file {path} cannot be read. Make it readable or restore it from a backup, then repeat the "
+        "command. If you move it away instead, its decisions no longer count, also its rejections. "
+        f"Reason: {error}"
+    )
+
+
 def load_sidecar(path: Path) -> DeckSidecar:
-    return parse_sidecar(path.read_bytes()) if path.exists() else Sidecar()
+    if not path.exists():
+        return Sidecar()
+    try:
+        return parse_sidecar(path.read_bytes())
+    except (OSError, ValueError) as error:
+        raise unreadable_decisions(path, error) from error
 
 
 def load_decisions(path: Path, claims: Sequence[BoundClaim]) -> DeckSidecar:

@@ -159,6 +159,14 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - When `generate` cannot use a checkpoint or an identity file, the message names the file, says whether it is missing or
   cannot be used, and gives the safe step before the approval. It used to say only "Checkpoint unusable". For a file
   of another kind, such as a verb checkpoint given as `--nominal-checkpoint`, it says what the file is.
+- If the identity file of a CSV is missing, `preview` and the `claims` commands name it and tell you to restore it first.
+  The `claims` commands used to send you to `--approve-scope`, which gives every card a new ID. `claims list` and
+  `claims inspect` showed an empty deck without a reason, and `claims inspect --check` could pass; now it fails.
+- `preview` names the checkpoint that an export waits for, except a missing verb checkpoint of a CSV; `generate` names
+  that one too.
+- For an export under a new name, `generate` now shows the way that also keeps your decisions. Its earlier advice took over
+  only the checkpoint, so rejected cards came back without a message. For a copied CSV it says which file to copy.
+- Messages about a damaged decision file name the file and the next step, also for one that cannot be opened.
 - **No command replaces recorded decisions or another state file because you named it as an output.** `split`,
   `annotate`, `cloze`, `generate`, `preview --report-csv`, `authored export`, `phrases`, `corpus normalize` and
   `corpus-cards select --report` used to overwrite decisions, checkpoints, managed state, mandates and review records

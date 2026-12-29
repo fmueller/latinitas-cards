@@ -29,6 +29,7 @@ from ..preview_export import (
     deck_files,
     prepare_principal_part_export,
     reject_protected,
+    scope_advice,
     stream_of,
 )
 from ..profile import load_profile
@@ -53,11 +54,11 @@ def _emit(report: dict[str, object], machine: bool, *, err: bool = False) -> Non
             typer.echo(json.dumps(value, indent=2, ensure_ascii=True))
 
 
-def _plain(text: str) -> str:
+def _plain(text: str, field_name: str = "stream", limit: int = 4096) -> str:
     """Text for people: the commands in it can be pasted, and it cannot control the terminal."""
     # Names can hold characters that the encoding of the output does not have.
     encoding = sys.stdout.encoding or "utf-8"
-    return safe_source_value(text, "stream", limit=4096).encode(encoding, "backslashreplace").decode(encoding)
+    return safe_source_value(text, field_name, limit=limit).encode(encoding, "backslashreplace").decode(encoding)
 
 
 def _error(error: Exception, machine: bool, *, exit_code: int = 1) -> None:
@@ -153,7 +154,7 @@ def _deck(source: Path, profile: Path) -> PrincipalPartExportResult:
         source, load_profile(profile), profile_path=profile, read_review_sidecar=False, require_checkpoint=False
     )
     if result.scope_pending:
-        raise ValueError("The source scope is not confirmed; run generate with --approve-scope first")
+        raise ValueError(scope_advice(result, "claims"))
     return result
 
 
@@ -295,6 +296,8 @@ def record(
                 work = workspace(source, profile)
                 if work.principal is None:
                     raise ValueError("the deck cannot be read")
+                if work.principal.scope_pending:
+                    raise ValueError(scope_advice(work.principal, "claims"))
                 diagnostics = refuse_contested(work.state, items) or record_batch(
                     work.principal.decisions_path,
                     work.state.bases,

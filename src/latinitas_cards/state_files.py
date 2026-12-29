@@ -305,13 +305,17 @@ def reject_state(
             raise OutputRefused(output, "has a name for this tool's own files about a deck; choose another name")
 
 
+def other_state(path: Path, kind: StateKind) -> str | None:
+    """What a file is, if it is another kind of state than ``kind``."""
+    found = _existing_kind(path)
+    return None if found in (None, kind) else f"is {_DESCRIPTIONS[found]}, not {_DESCRIPTIONS[kind]}"
+
+
 def reject_other_state(path: Path, kind: StateKind) -> None:
     """Refuse a file that a command reads and writes again as one kind of state, but that is another kind."""
+    if (other := other_state(path, kind)) is not None:
+        raise OutputRefused(path, f"{other}; name another file", is_option=True)
     found = _existing_kind(path)
-    if found not in (None, kind):
-        raise OutputRefused(
-            path, f"is {_DESCRIPTIONS[found]}, not {_DESCRIPTIONS[kind]}; name another file", is_option=True
-        )
     named = next(filter(None, map(_named_kind, _spellings(path))), None)
     if found is None and named not in (None, kind):
         reason = f"has a name that is reserved for this tool's own files, but not for {_DESCRIPTIONS[kind]}"

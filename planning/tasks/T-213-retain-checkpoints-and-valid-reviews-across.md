@@ -215,5 +215,43 @@ One independent reviewer checked both commits at tier medium in three rounds. It
 fix of the first round: advice for a stream could have led to moving recorded rejections away. The last change,
 two sentences that the reviewer proposed, was not reviewed again. The simplifier and `comment-hygiene` did not run.
 
-Left open: `claims` commands still answer a CSV without a scope with "run generate with --approve-scope first".
-If the identity file was only lost, that starts a new scope. "The stream changed meanwhile" names no file.
+Left open: "The stream changed meanwhile" names no file.
+
+### Fourth follow-up: `claims`, `preview` and renamed exports
+
+The third follow-up left `claims` and `preview` without the new messages, and its advice for a renamed export
+took over the checkpoint but not the decisions, so rejected cards came back without a message.
+
+- `claims` commands share the text of `generate` for a lost identity file and put restoring it first.
+  `claims list` and `claims inspect` report it as the diagnostic `source_scope_unconfirmed` and keep exit 0,
+  because `docs/agent-cli-contract.md` fixes the legacy exit codes. `claims inspect --check` now exits 1.
+- `preview` names the unusable checkpoint and its problem in full. One line is unchanged: a missing verb
+  checkpoint of a CSV. Line 45 of the four v0.4.0 `principal-*-preview.stdout` goldens fixes it.
+- For a renamed package the advice confirms the earlier export first and continues it with the new one. For a
+  mere copy of a checkpoint, and for a copied CSV, it says before the command which decision file to copy.
+  The advice for a profile that already has streams keeps the decisions too.
+- A file of another kind at the place of a checkpoint is named for what it is. `--manifest` with the profile or
+  the source says so. Damaged and unreadable state files are named with a next step.
+- An unreadable nominal checkpoint next to an input of a stream withholds only the nominal CSV (exit 0, before 2),
+  as section 11 of the contract checks the two kinds separately.
+- Stored formats and exported files are unchanged.
+
+Checks on the final `src/` and `tests/`, unchanged during the runs: `ruff check`, `ruff format --check`, `mypy`, and 80 of
+151 test files (3037 passed, 6 skipped): all that call `claims` or `preview`, the golden replays, the three scans of
+the source tree and other direct users of the changed modules. Left out are `grammar_pipeline_test.py` and files that
+only depend on it, which use only `serialize_anki_csv` from these modules. The two changed test files also passed with
+the terminal settings of GitHub Actions on Python 3.13 and 3.14 (272 tests each). They have 17 new test cases; none was
+removed. The full suite is left to CI.
+
+One independent reviewer checked the commit at tier medium in several rounds. It found nothing blocking. The
+medium findings, all fixed: a path that is not UTF-8 stopped `preview` and `generate`, and two ways in which the
+advice still lost a rejection silently when the profile already had a stream. The simplifier did not run.
+
+Left open:
+
+- The `streams confirm` commands in stream errors do not repeat `--manifest`. If the identity file of a CSV is
+  elsewhere, the command stops with an error that names the option. Nothing is lost.
+- `streams confirm --checkpoint` says nothing about missing decisions if a user skips the copy that the advice
+  asks for.
+- `generate` into a folder whose name is not UTF-8 writes its files and then exits 2 at the `Output:` line.
+- "The stream changed meanwhile" names no file.
