@@ -11,6 +11,7 @@ import json
 import re
 import shutil
 import subprocess
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,7 @@ from latinitas_cards.generation import generate_learning_object_notes
 from latinitas_cards.notes import AUTHORITATIVE_NOTE_FIELDS, CSV_EXPORT_FIELD_NAMES
 from latinitas_cards.profile import DeckProfile, SourceIdentityConfig
 from latinitas_cards.reference_templates import (
+    NOMINAL_BACK_VARIANTS,
     REFERENCE_BACK_VARIANTS,
     REFERENCE_CARD_CSS,
     REFERENCE_CARD_TEMPLATES,
@@ -198,6 +200,75 @@ def test_published_back_variants_are_the_approved_ones() -> None:
     assert REFERENCE_BACK_VARIANTS["inline-1"] == tuple(template.back for template in REFERENCE_CARD_TEMPLATES)
     example = approved["example"]
     assert REFERENCE_BACK_VARIANTS[example["back_variant"]][0] == example["templates"][0]["back"]
+
+
+def test_meaning_control_toggles_with_enter_and_space_and_releases_the_focus_for_other_keys() -> None:
+    controls: set[str] = set()
+
+    class Summary(HTMLParser):
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            if tag == "summary":
+                controls.add(json.dumps(dict(attrs)))
+
+    for variants in (REFERENCE_BACK_VARIANTS, NOMINAL_BACK_VARIANTS):
+        for name in ("disclosure-de-1", "disclosure-en-1"):
+            for back in variants[name]:
+                assert back.count("<summary ") == 1
+                Summary().feed(back)
+    (control,) = controls
+    # Without an input context, Anki takes Enter and Space as grades before the page sees them.
+    assert json.loads(control)["contenteditable"] == "true"
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is needed to execute the exported HTML event handlers")
+    subprocess.run(
+        [
+            node,
+            "-e",
+            """
+const assert = require('node:assert/strict');
+const attrs = JSON.parse(process.argv[1]);
+const handle = new Function('event', attrs.onkeydown);
+function press(key, options = {}, open = false) {
+    const seen = [];
+    const summary = {parentElement: {open}, blur() {seen.push('blur')}, focus() {seen.push('focus')}};
+    handle.call(summary, {key, target: summary, repeat: false, altKey: false, ctrlKey: false, metaKey: false,
+        shiftKey: false, preventDefault() {seen.push('prevent')}, stopPropagation() {seen.push('stop')}, ...options});
+    return [summary.parentElement.open !== open, ...seen];
+}
+// Without the focus in between, Shift+Tab after a click would stop at the control again.
+const released = [false, 'blur', 'focus', 'blur'];
+for (const key of ['Enter', ' ']) {
+    for (const open of [false, true]) {
+        assert.deepEqual(press(key, {}, open), [true, 'prevent', 'stop']);
+        assert.deepEqual(press(key, {repeat: true}, open), [false, 'prevent', 'stop']);
+    }
+    // Shift can still be held after Shift+Tab.
+    assert.deepEqual(press(key, {shiftKey: true}), [true, 'prevent', 'stop']);
+}
+for (const key of ['1', '2', '3', '4', 'u', 'e', '-', 'Escape']) assert.deepEqual(press(key), released);
+const chords = [['Shift', 'shiftKey'], ['@', 'shiftKey'], ['Control', 'ctrlKey'], ['z', 'ctrlKey']];
+for (const [key, modifier] of chords)
+    assert.deepEqual(press(key, {[modifier]: true}), released);
+for (const shiftKey of [false, true]) assert.deepEqual(press('Tab', {shiftKey}), [false]);
+assert.deepEqual(press('3', {target: {}}), [false]);
+for (const name of ['onbeforeinput', 'onpaste', 'ondrop'])
+    assert.equal(new Function('event', attrs[name]).call({}, {}), false);
+// Text of an input method arrives although beforeinput refuses it.
+const label = {textContent: 'Meaning'};
+for (const text of ['Meaning\u4f60', 'Mean\u4f60ing']) {
+    new Function(attrs.onfocus).call(label);
+    label.textContent = text;
+    new Function(attrs.oninput).call(label);
+    assert.equal(label.textContent, 'Meaning');
+}
+""",
+            control,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
 
 
 def test_back_css_classes_exist_in_the_shared_styling() -> None:

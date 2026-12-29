@@ -60,14 +60,14 @@
     "ordinal": 0,
     "semantic_key": "principal_part_completion:present_1s",
     "front": "{{#CompletionPresentEnabled}}{{CompletionPresentPrompt}}{{/CompletionPresentEnabled}}",
-    "back": "{{#CompletionPresentEnabled}}\n<div class=\"latinitas-answer\">{{CompletionPresentAnswer}}</div>\n<div class=\"latinitas-context\">{{Lemma}} &#183; {{Principal Parts}}</div>\n{{#Meaning}}<details class=\"latinitas-context\" lang=\"de\"><summary contenteditable=\"true\" spellcheck=\"false\" onbeforeinput=\"return false\" onpaste=\"return false\" ondrop=\"return false\" onkeydown=\"if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}\">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}\n{{#Personal Notes}}<div class=\"latinitas-personal-notes\">{{Personal Notes}}</div>{{/Personal Notes}}\n{{/CompletionPresentEnabled}}"
+    "back": "{{#CompletionPresentEnabled}}\n<div class=\"latinitas-answer\">{{CompletionPresentAnswer}}</div>\n<div class=\"latinitas-context\">{{Lemma}} &#183; {{Principal Parts}}</div>\n{{#Meaning}}<details class=\"latinitas-context\" lang=\"de\"><summary contenteditable=\"true\" spellcheck=\"false\" onbeforeinput=\"return false\" onpaste=\"return false\" ondrop=\"return false\" onfocus=\"this.label ??= this.textContent\" oninput=\"this.textContent = this.label\" onkeydown=\"if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}\">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}\n{{#Personal Notes}}<div class=\"latinitas-personal-notes\">{{Personal Notes}}</div>{{/Personal Notes}}\n{{/CompletionPresentEnabled}}"
    }
   ]
  },
  "back_variants": {
   "inline-1": "8196b5569f8e689d133cda35ac4fac6d0bc3de16cf4e9f129b7ecb7ad42ba641",
-  "disclosure-de-1": "98d902457da49f24223fc7aebaeecbae8c333fa8f59a618aa48e78cb27a607a3",
-  "disclosure-en-1": "d52bb0809c595d359d1ee555296b181b0452a8d1624d7991cdbf86174d7882f6"
+  "disclosure-de-1": "a23dee1f4e22cef34cd9b933fff1f387e8ec7842be377f623ebdacb7ea78b2d8",
+  "disclosure-en-1": "e9e8d7312646988571b7c16a4e025d4151d9e133bc9b59724548e01fa1cd7681"
  },
  "css_versions": [
   {

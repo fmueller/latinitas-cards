@@ -412,8 +412,8 @@ decisions on `pipeline` cards that use this profile; a separate profile keeps th
 
 Card backs show the meaning in line by default. `--meaning-back disclosure`, in `setup`,
 `preview` and `generate`, asks for backs that hide it behind a control you open by click,
-Enter or Space. Keyboard use was checked in a browser, not yet in Anki. The two settings do
-not depend on each other. A CSV cannot change card backs:
+Enter or Space. In Anki Desktop, `1` to `4` still grade the card while the control has the focus.
+The two settings do not depend on each other. A CSV cannot change card backs:
 [replace the ten backs in Anki by hand](https://github.com/fmueller/latinitas-cards/blob/main/docs/reference-note-type.md#switching-to-other-card-backs).
 Saving `disclosure` affects `pipeline` decisions as described above.
 

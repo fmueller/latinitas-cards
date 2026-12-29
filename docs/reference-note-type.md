@@ -530,7 +530,7 @@ fields and styling stay as above.
 {{#CompletionPresentEnabled}}
 <div class="latinitas-answer">{{CompletionPresentAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/CompletionPresentEnabled}}
 ```
@@ -541,7 +541,7 @@ fields and styling stay as above.
 {{#CompletionInfinitiveEnabled}}
 <div class="latinitas-answer">{{CompletionInfinitiveAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/CompletionInfinitiveEnabled}}
 ```
@@ -552,7 +552,7 @@ fields and styling stay as above.
 {{#CompletionPerfectEnabled}}
 <div class="latinitas-answer">{{CompletionPerfectAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/CompletionPerfectEnabled}}
 ```
@@ -563,7 +563,7 @@ fields and styling stay as above.
 {{#CompletionPPPEnabled}}
 <div class="latinitas-answer">{{CompletionPPPAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/CompletionPPPEnabled}}
 ```
@@ -574,7 +574,7 @@ fields and styling stay as above.
 {{#CompletionSupineEnabled}}
 <div class="latinitas-answer">{{CompletionSupineAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/CompletionSupineEnabled}}
 ```
@@ -585,7 +585,7 @@ fields and styling stay as above.
 {{#RecognitionPresentEnabled}}
 <div class="latinitas-answer">{{RecognitionPresentAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/RecognitionPresentEnabled}}
 ```
@@ -596,7 +596,7 @@ fields and styling stay as above.
 {{#RecognitionInfinitiveEnabled}}
 <div class="latinitas-answer">{{RecognitionInfinitiveAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/RecognitionInfinitiveEnabled}}
 ```
@@ -607,7 +607,7 @@ fields and styling stay as above.
 {{#RecognitionPerfectEnabled}}
 <div class="latinitas-answer">{{RecognitionPerfectAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/RecognitionPerfectEnabled}}
 ```
@@ -618,7 +618,7 @@ fields and styling stay as above.
 {{#RecognitionPPPEnabled}}
 <div class="latinitas-answer">{{RecognitionPPPAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/RecognitionPPPEnabled}}
 ```
@@ -629,7 +629,7 @@ fields and styling stay as above.
 {{#RecognitionSupineEnabled}}
 <div class="latinitas-answer">{{RecognitionSupineAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/RecognitionSupineEnabled}}
 ```
@@ -642,7 +642,7 @@ fields and styling stay as above.
 {{#CompletionPresentEnabled}}
 <div class="latinitas-answer">{{CompletionPresentAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/CompletionPresentEnabled}}
 ```
@@ -653,7 +653,7 @@ fields and styling stay as above.
 {{#CompletionInfinitiveEnabled}}
 <div class="latinitas-answer">{{CompletionInfinitiveAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/CompletionInfinitiveEnabled}}
 ```
@@ -664,7 +664,7 @@ fields and styling stay as above.
 {{#CompletionPerfectEnabled}}
 <div class="latinitas-answer">{{CompletionPerfectAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/CompletionPerfectEnabled}}
 ```
@@ -675,7 +675,7 @@ fields and styling stay as above.
 {{#CompletionPPPEnabled}}
 <div class="latinitas-answer">{{CompletionPPPAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/CompletionPPPEnabled}}
 ```
@@ -686,7 +686,7 @@ fields and styling stay as above.
 {{#CompletionSupineEnabled}}
 <div class="latinitas-answer">{{CompletionSupineAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/CompletionSupineEnabled}}
 ```
@@ -697,7 +697,7 @@ fields and styling stay as above.
 {{#RecognitionPresentEnabled}}
 <div class="latinitas-answer">{{RecognitionPresentAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/RecognitionPresentEnabled}}
 ```
@@ -708,7 +708,7 @@ fields and styling stay as above.
 {{#RecognitionInfinitiveEnabled}}
 <div class="latinitas-answer">{{RecognitionInfinitiveAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/RecognitionInfinitiveEnabled}}
 ```
@@ -719,7 +719,7 @@ fields and styling stay as above.
 {{#RecognitionPerfectEnabled}}
 <div class="latinitas-answer">{{RecognitionPerfectAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/RecognitionPerfectEnabled}}
 ```
@@ -730,7 +730,7 @@ fields and styling stay as above.
 {{#RecognitionPPPEnabled}}
 <div class="latinitas-answer">{{RecognitionPPPAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/RecognitionPPPEnabled}}
 ```
@@ -741,7 +741,7 @@ fields and styling stay as above.
 {{#RecognitionSupineEnabled}}
 <div class="latinitas-answer">{{RecognitionSupineAnswer}}</div>
 <div class="latinitas-context">{{Lemma}} &#183; {{Principal Parts}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 {{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}
 {{/RecognitionSupineEnabled}}
 ```
@@ -899,8 +899,19 @@ separate setting and works with every set.
 6. Turn automatic syncing on again, then review and sync as usual.
 
 Fields, fronts, names and order stay the same, so this step should not add, remove or
-reschedule cards. That has not been checked in Anki yet, nor has the control's keyboard
-behaviour in Anki's reviewer, so try it on a copy first.
+reschedule cards. That was tried in Anki only with synthetic cards, so try it on a copy first.
+
+Enter and Space open and close the focused control. Any other key except Tab releases the focus
+and does its normal work, so `1` to `4` grade the card with one press. **After such a key, also
+Shift alone, the control no longer has the focus**, and Enter or Space grades the card as usual.
+Shortcuts typed with Shift, such as `@` to suspend, may rarely have to be pressed again. This was
+tried in Anki Desktop 26.09.3 on Linux, not in other versions or on phones.
+
+If `1` to `4` do nothing while the control has the focus, you have the backs of an earlier
+development version. `inspect` then reports that the backs differ, `managed capture` prints
+`custom`, and `claims inspect` calls the templates unsupported. Do not keep these backs, even
+though `inspect` says that you can keep your own. Repeat the steps above with the backs from this
+page or, for nouns and adjectives, from [their page](nominal-cards.md#backs-that-hide-the-meaning).
 
 ### Going back
 

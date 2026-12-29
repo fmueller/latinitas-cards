@@ -9,7 +9,7 @@ script holds them as handwritten tables and never derives them from the program'
 Every input is synthetic. Do not use a personal profile or a private collection. The kit therefore
 cannot show how many cards a real collection yields; record that limit.
 
-The dry run found two problems that affect these steps. One makes D3 fail, the other changes what you see in J6 and J7.
+The dry run found two problems. T-311 fixed the one that made D3 fail; the other changes what you see in J6 and J7.
 Read [Known problems](#known-problems) before you start.
 
 ## Set up
@@ -270,13 +270,13 @@ they are no evidence for T-298. This uses up the case: delete `$KIT/nine/base` a
 
 ## Known problems
 
-The dry run found these at `0837411`. Fixing them belongs to other tasks. If the candidate contains a fix,
-expect the steps to pass without the exception named here.
+The dry run found the problem with the note editor at `0837411`; if the candidate contains a fix, expect the steps to
+pass without the exception named here. The one with *Warum diese Antwort?* is a limit that the maintainer accepted.
 
 | Problem | Effect on this kit |
 | --- | --- |
-| While the *Bedeutung* control has the focus, also after a click, Anki ignores `3` and the other review keys. Escape, Tab or a click elsewhere brings them back. The cause is `contenteditable` on the control: without it `3` works, but Enter grades the card instead of opening the control | D3 fails at its second and third point. FR-9 says that ordinary review keys still work, so record a failure |
 | Anki's note editor rewrites hidden markup in Principal Parts and Dictionary Form as soon as it opens the note: `&quot;` becomes `"`, `hidden` becomes `hidden=""`. The text stays the same | In J6 and J7 the update writes the field back, as one more operation. If a learner opens the note after its first managed update, the next plan reports this field as `unresolved conflict`. So open Browse only in J5, A4 and P5, and otherwise in a copy. **A learner gets out of it with `managed reconcile`**: close Anki, copy and capture the collection, run `managed reconcile` with a review that states the owner of every tag, and plan again ([steps](managed-capture-and-adoption.md#after-studying-or-editing)). It accepts the current notes as they are and gives up pending updates, so read [its warning](managed-capture-and-adoption.md#refreshing-german-status-text-on-imported-notes) first. No step of this kit needs it |
+| While *Warum diese Antwort?* on an automatically accepted card has the focus, also after a click, Anki ignores `1` to `4`. Press Escape first. The panel keeps this, because the accepted cards are bound to its text. The control *Bedeutung* or *Meaning* had the same problem until T-311 | In N4 it matters only if you also grade a card. D3 must pass without Escape |
 
 ## Dry run of 2026-12-29
 
@@ -291,6 +291,7 @@ under [Set up](#set-up) and the candidate `0837411`, in an orb. A helper script 
 | D1, all six cases in both themes | `PASS`, 125 cards each |
 | D2 | Eight cards of `show-1` in light and `show-5` in dark looked right. Nobody looked at the other pictures |
 | D3 | Enter and Space worked. **`3` was ignored while the control had the focus**, after Tab and after a click, in `show-2`, `show-3` and `show-5`. Escape and then `3` graded the card. Finished that way, the check passed in all three. The open control was readable in `show-2` light and `show-5` dark, one card each |
+| D3 again with the fix of T-311, `show-2` and `show-5` | `PASS` without Escape, after Tab and after a click. `1` to `4` also graded once from the open and the closed control, on verb and nominal cards. Undo, edit, bury, suspend and the other shortcuts tried worked with one press, but 2 of 95 presses of `@`, one after the other, did nothing and stored no review; the cause was not found |
 | N1–N3 | `PASS`, with the stand-in file only |
 | C1 and the inspection in C4 | The expected states for all three cases, on packages that Anki's Python API exported, not File > Export |
 | `check-managed-desktop.py`, `check-managed-capture.py` | Six cases `observed`, `tag-unmapped` `skipped; unresolved`; the capture check passed |
@@ -306,7 +307,7 @@ Not done or not possible:
 
 - typing the note type texts by hand and importing by hand: `layout` and `drive` did both;
 - the real nine cards, which do not exist before T-298;
-- a video of D3, and N4 in the dark theme.
+- N4 in the dark theme.
 
 ## Limits
 

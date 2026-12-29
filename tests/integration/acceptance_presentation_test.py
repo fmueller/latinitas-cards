@@ -529,14 +529,21 @@ def test_evidence_disclosure_owns_activation_keys_without_editing_text() -> None
 
     class Summary(HTMLParser):
         attributes: dict[str, str | None]
+        markup: str | None
 
         def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
             if tag == "summary":
-                self.attributes = dict(attrs)
+                self.attributes, self.markup = dict(attrs), self.get_starttag_text()
 
     parser = Summary()
     parser.feed(Presentation("card", "human", (), (), (), ()).answer("de"))
     attributes = parser.attributes
+    # Accepted automatic cards are bound to these bytes; the Meaning control of the deck backs has its own text.
+    assert parser.markup is not None
+    assert (
+        hashlib.sha256(parser.markup.encode()).hexdigest()
+        == "9abd41c6844052837075fe217f1a0cef5ba3df49499afe97448bd633f4eec333"
+    )
     # Qt reserves reviewer shortcuts before DOM keydown outside input contexts.
     assert attributes.get("contenteditable") == "true"
     assert attributes.get("inputmode") != "none"

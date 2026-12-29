@@ -215,7 +215,7 @@ Notable user-facing changes to Latinitas Cards are documented here.
   So does the comparison of its note types in `inspect` and `preview`, unless `anki` 26.9.3 is installed.
 - New cards for existing notes are checked with the import API of Anki 26.9.3, not with its import dialog.
   Taking cards away stays unsupported.
-- Opening the hidden meaning with Enter or Space is not yet checked in Anki itself.
+- The keys of the control that hides the meaning were tried only in Anki Desktop 26.09.3 on Linux.
 - The review sheet suggests splits and explanations only for regular verbs like `laudāre`. No suggestion counts
   until you decide on it, and accepting one accepts no other. The program never accepts these suggestions by itself,
   because no qualified judge has tested them on independent examples.

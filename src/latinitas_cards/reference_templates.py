@@ -75,6 +75,21 @@ DISCLOSURE_SUMMARY_ATTRIBUTES = (
     'if (!event.repeat) this.parentElement.open = !this.parentElement.open;}"'
 )
 
+# The Meaning control of the deck backs also releases the focus for every key except Enter, Space and Tab, so that
+# review keys work. In Anki 26.9.3, after a click, a plain blur() lets Shift+Tab stop at the control again, and focus()
+# on the focused control does nothing; hence blur, focus, blur.
+# A page cannot refuse the text of an input method, so oninput puts the label back.
+# The acceptance panel keeps the text above, because accepted cards are bound to its bytes.
+_MEANING_SUMMARY_ATTRIBUTES = (
+    'contenteditable="true" spellcheck="false" '
+    'onbeforeinput="return false" onpaste="return false" ondrop="return false" '
+    'onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" '
+    "onkeydown=\"if (event.target !== this || event.key === 'Tab') return; "
+    "if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); "
+    "if (!event.repeat) this.parentElement.open = !this.parentElement.open;} "
+    'else {this.blur(); this.focus({preventScroll: true}); this.blur();}"'
+)
+
 
 def _disclosure_back(slot: CardSlot, language: CardLanguage, forms_field: str = "Principal Parts") -> str:
     label = "Meaning" if language == "en" else "Bedeutung"
@@ -83,14 +98,14 @@ def _disclosure_back(slot: CardSlot, language: CardLanguage, forms_field: str = 
         f'<div class="latinitas-answer">{{{{{slot.answer_field}}}}}</div>\n'
         f'<div class="latinitas-context">{{{{Lemma}}}} &#183; {{{{{forms_field}}}}}</div>\n'
         f'{{{{#Meaning}}}}<details class="latinitas-context" lang="{language}">'
-        f"<summary {DISCLOSURE_SUMMARY_ATTRIBUTES}>{label}</summary>"
+        f"<summary {_MEANING_SUMMARY_ATTRIBUTES}>{label}</summary>"
         "<div>{{Meaning}}</div></details>{{/Meaning}}\n"
         '{{#Personal Notes}}<div class="latinitas-personal-notes">{{Personal Notes}}</div>{{/Personal Notes}}\n'
         f"{{{{/{slot.enabled_field}}}}}"
     )
 
 
-#: Published backs of layout 3 in registry order. A published set never changes; a new wording needs a new name.
+#: Published backs of layout 3 in registry order. A released set never changes; a new wording needs a new name.
 REFERENCE_BACK_VARIANTS: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
         "inline-1": tuple(template.back for template in REFERENCE_CARD_TEMPLATES),

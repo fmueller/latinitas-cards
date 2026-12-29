@@ -167,8 +167,8 @@ templates below and the [shared styling](reference-note-type.md#shared-styling-p
 Then follow the [import checklist](reference-note-type.md#first-and-repeat-import-checklist). To hide the
 meaning behind a control, see [switching to other card backs](reference-note-type.md#switching-to-other-card-backs);
 here all 19 backs change. `latinitas-cards reference-setup --layout nominal` prints the whole setup with the styling.
-Import, scheduling and keyboard use of this note type have not been checked in Anki
-yet.
+Import and scheduling of this note type were tried in Anki only with synthetic cards, and so were
+[the keys of the control](reference-note-type.md#switching-to-other-card-backs).
 
 <!-- latinitas-nominal-setup begin -->
 Setup of layout `nominal-v1`, template registry `v1` (digest `nominal-registry-sha256:e061721d582bf6521c2fd42ad50e12feaddc3f799ea5dce8b9c83cb763841991`).
@@ -607,13 +607,13 @@ The backs above are the set `inline-1`. For another set, replace these lines in 
 
 ```html
 <div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="de"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Bedeutung</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 ```
 
 `disclosure-en-1`, English label:
 
 ```html
 <div class="latinitas-context">{{Lemma}} &#183; {{Dictionary Form}}</div>
-{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onkeydown="if (event.target !== this || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
+{{#Meaning}}<details class="latinitas-context" lang="en"><summary contenteditable="true" spellcheck="false" onbeforeinput="return false" onpaste="return false" ondrop="return false" onfocus="this.label ??= this.textContent" oninput="this.textContent = this.label" onkeydown="if (event.target !== this || event.key === 'Tab') return; if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); event.stopPropagation(); if (!event.repeat) this.parentElement.open = !this.parentElement.open;} else {this.blur(); this.focus({preventScroll: true}); this.blur();}">Meaning</summary><div>{{Meaning}}</div></details>{{/Meaning}}
 ```
 <!-- latinitas-nominal-setup end -->
