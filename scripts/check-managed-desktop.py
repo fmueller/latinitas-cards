@@ -156,7 +156,7 @@ def gui(folder: Path) -> None:
     pm.create("Fixture")
     pm.load("Fixture")
     pm.meta["defaultLang"] = "en_US"
-    pm.meta["updates"] = False
+    pm.set_update_check(False)
     pm.profile["autoSync"] = False
     pm.save()
     pm.db.close()
@@ -190,10 +190,10 @@ def gui(folder: Path) -> None:
     (folder / "closed").write_text("native GUI exited gracefully\n")
 
 
-def drive(folder: Path, ref: dict[str, Any]) -> None:
+def drive(folder: Path, ref: dict[str, Any], port: int) -> None:
     def browser(*args: str) -> dict[str, Any]:
         result = subprocess.run(
-            ["agent-browser", "--session", "t076", "--cdp", "9223", "--json", *args],
+            ["agent-browser", "--session", "t076", "--cdp", str(port), "--json", *args],
             check=False,
             capture_output=True,
             text=True,
@@ -349,6 +349,7 @@ def main() -> None:
     modes.add_argument("--gui", choices=CASES)
     modes.add_argument("--drive", choices=CASES)
     modes.add_argument("--finish", choices=CASES)
+    parser.add_argument("--cdp-port", type=int, default=9223, help="QTWEBENGINE_REMOTE_DEBUGGING port of the GUI")
     args = parser.parse_args()
     root = args.output_dir.resolve()
     ref = runpy.run_path(str(REFERENCE))
@@ -357,7 +358,7 @@ def main() -> None:
     elif args.gui:
         gui(root / args.gui)
     elif args.drive:
-        drive(root / args.drive, ref)
+        drive(root / args.drive, ref, args.cdp_port)
     else:
         finish(root / args.finish, ref)
 

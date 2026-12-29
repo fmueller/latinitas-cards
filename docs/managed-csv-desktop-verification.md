@@ -99,6 +99,10 @@ agent-browser --session t076 close
 amp orb service stop "managed-desktop-$case"
 ```
 
+If another process already uses port 9223, choose another one in
+`QTWEBENGINE_REMOTE_DEBUGGING` and pass the same number to `--drive` with `--cdp-port`.
+If another Anki is open, also set `ANKI_SINGLE_INSTANCE_KEY` to any text for this one.
+
 Use the installed environment's absolute Python path in service commands. The
 Linux test-only sandbox override is not advice for a real user installation.
 Do not run these helpers against a live/user profile. A GUI phase is single-use;

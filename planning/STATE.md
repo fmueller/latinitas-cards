@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-12-29T07:25:47Z"
+updated_at: "2026-12-29T11:23:03Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
@@ -8,7 +8,7 @@ current_task_title: ""
 status_summary: idle
 blockers: []
 next_action: Select the next eligible task
-last_verification_result: pass for T-296-accept-offline-workflows-and-linguistic-evidence at 2026-12-29T07:25:47Z
+last_verification_result: pass for T-297-prepare-native-anki-acceptance-kit at 2026-12-29T11:23:03Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -34,7 +34,7 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-296-accept-offline-workflows-and-linguistic-evidence at 2026-12-29T07:25:47Z
+- pass for T-297-prepare-native-anki-acceptance-kit at 2026-12-29T11:23:03Z
 
 ## Next Action
 
@@ -50,8 +50,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 7
+- todo: 6
 - in_progress: 0
-- completed: 300
+- completed: 301
 - blocked: 0
 - cancelled: 0
