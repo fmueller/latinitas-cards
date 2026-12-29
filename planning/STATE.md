@@ -1,13 +1,13 @@
 ---
 schema_version: 1
-updated_at: "2026-12-29T12:49:54Z"
+updated_at: "2026-12-29T15:06:11Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
 current_task_title: ""
 status_summary: idle
 blockers: []
-next_action: 'Start task T-216-accept-deck-follow-up-workflows-with-linguistic: Accept deck follow-up workflows with linguistic and native evidence'
+next_action: 'Start task T-310-correct-late-refusals-and-misleading-advice: Correct late refusals and misleading advice'
 last_verification_result: pass for T-309-manage-notes-with-html-characters-in-ids at 2026-12-29T12:49:54Z
 relevant_artifacts: []
 continuation_notes:
@@ -38,7 +38,7 @@ continuation_notes:
 
 ## Next Action
 
-- Start task T-216-accept-deck-follow-up-workflows-with-linguistic: Accept deck follow-up workflows with linguistic and native evidence
+- Start task T-310-correct-late-refusals-and-misleading-advice: Correct late refusals and misleading advice
 
 ## Relevant Artifacts
 
@@ -50,7 +50,7 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 6
+- todo: 7
 - in_progress: 0
 - completed: 302
 - blocked: 0

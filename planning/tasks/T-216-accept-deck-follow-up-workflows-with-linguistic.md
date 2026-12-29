@@ -8,6 +8,7 @@ dependencies:
     - T-296-accept-offline-workflows-and-linguistic-evidence
     - T-297-prepare-native-anki-acceptance-kit
     - T-309-manage-notes-with-html-characters-in-ids
+    - T-310-correct-late-refusals-and-misleading-advice
 updated_at: "2026-12-22T00:40:00Z"
 ---
 
