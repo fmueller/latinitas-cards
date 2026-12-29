@@ -21,6 +21,12 @@ migration", which is false if only the checkpoint was lost: the export then has 
 
 The maintainer approved both changes on 2026-12-29.
 
+On the same day the maintainer added a third change. `generate --input b.csv --manifest
+a.csv.latinitas.json --approve-scope` replaces the identity file of `a.csv` without a message if
+that file is in the older format without a source scope. The file links the notes of `a.csv` to
+their cards in Anki. The code before T-310 does the same; v0.5.0 is not checked yet. `generate`
+must refuse this and leave the file alone.
+
 ## Acceptance
 
 - A new interactive `setup` shows the recognized meaning field as the default. Enter keeps it and
@@ -33,13 +39,25 @@ The maintainer approved both changes on 2026-12-29.
   scheduling. The option for nominal cards says nothing that contradicts it.
 - Only the golden `cloze-jsonl/generate-help.stdout` changes, and only in this sentence. The
   behaviour of the option stays the same.
+- `generate --approve-scope` stops if `--manifest` names an unscoped identity file at the default
+  place of another CSV that exists. It exits 2 before the first write and changes no file. The
+  message names the identity file and the CSV it belongs to, and says to copy the file and to name
+  the copy with `--manifest`. Following that step literally works and leaves the first file as it was.
+- Relative paths, `..` and links to that file are refused too. Other letter case is tested where the
+  disk allows it, otherwise simulated and named as such.
+- These cases keep their exit codes, messages and files: the CSV's own identity file, an identity
+  file with a free name, one whose CSV no longer exists (a renamed deck), a missing or damaged
+  file, a file that already has a scope, and every run without `--approve-scope`.
+- `docs/deterministic-csv-export.md` describes the refusal next to `--approve-scope`, and the
+  changelog names it.
 - Guides and README examples that show the prompt or repeat the claim match the new texts.
 
 ## Verification Notes
 
 Use a real terminal session for the prompt, for a CSV and a package, with and without a
-recognized field, and compare the saved profiles with v0.5.0. Run the checks for the changed code
-and leave the full suite to CI.
+recognized field, and compare the saved profiles with v0.5.0. For the identity file, reproduce the
+silent replacement on the base commit and on v0.5.0 first, and compare the bytes of every file
+before and after. Run the checks for the changed code and leave the full suite to CI.
 
 ## Implementation Notes
 
