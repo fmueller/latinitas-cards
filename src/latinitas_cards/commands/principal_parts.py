@@ -353,8 +353,6 @@ def run_principal_part_export(
     typer.echo(f"Output: {safe_source_value(str(output_path), 'output path')}")
     if nominal_path is not None:
         typer.echo(f"Nominal output: {safe_source_value(str(nominal_path), 'output path')}")
-    elif result.nominal is not None and result.nominal.refusal is not None:
-        typer.echo("Nominal output: withheld, no file was written or changed. " + _plain_lines(result.nominal.refusal))
     elif result.nominal is not None:
         advice = checkpoint_advice(result, "nominal-checkpoint")
         typer.echo("Nominal output: withheld, no file was written or changed. " + _plain_lines(advice))

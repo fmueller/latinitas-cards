@@ -76,6 +76,7 @@ from .source_streams import (
     own_streams,
     reject_streams,
     stream_files,
+    streams_command,
     take_over_package,
     way_back,
 )
@@ -321,13 +322,19 @@ def _with_stream_notes(result: PrincipalPartExportResult, state: _StateFiles) ->
     if result.profile_path is None:
         return result
     notes: list[str] = []
-    new_scope = result.manifest_path is not None and not (result.loaded_manifest and result.loaded_manifest.is_scoped)
+    new_scope = _needs_scope(result)
     if new_scope and (own := own_streams(result.profile_path)):
         named = ", ".join(f'"{stream.record.name}"' for stream in own)
+        # An approved scope is written after this note is shown.
+        written = (
+            ""
+            if result.scope_pending or result.checkpoint_problem
+            else f" If this run writes files, do not import them then, and first {_undo_new_scope(result)}."
+        )
         notes.append(
             f"This CSV has no confirmed source scope, and its profile has source streams ({named}). With a new scope, "
             "no decision or checkpoint of a stream counts for it, also no rejection. If it belongs to a stream, "
-            f"restore its identity file {result.manifest_path} instead."
+            f"the identity file of the confirmed CSV must be at {result.manifest_path} instead.{written}"
         )
     nominal = result.nominal
     expected: list[Path | None] = []
@@ -860,7 +867,8 @@ def _load_checkpoint(
         # Decisions count again at their own place, but must not replace others there.
         if state_kind(path) == "decisions" and not os.path.lexists(decisions):
             problem = (
-                f"The file {path} {other}. If there is still no file {decisions}, rename it to that, {_THEN_AGAIN}"
+                f"The file {path} {other}, and {approval} would replace it. If there is still no file {decisions}, "
+                f"rename it to that, {_THEN_AGAIN}"
             )
     return prior, problem
 
@@ -884,7 +892,14 @@ def _unusable_checkpoint(
     if problem.endswith(_THEN_AGAIN):
         return _checkpoint_confirmation(f"{problem}.", names_file=True)
     name, approval = _CHECKPOINT_WORDS[kind]
-    identity = "" if result.manifest_path is None else f" {_right_identity(result)}"
+    if _needs_scope(result):
+        return _checkpoint_confirmation(
+            f"{problem}. Until this is settled, `generate` writes no {name} CSV. This CSV gets a new source scope, and "
+            f"no earlier checkpoint fits that. If this is the first export, use {approval}; `generate` explains the "
+            "other cases at the end.",
+            names_file=True,
+        )
+    identity = "" if result.manifest_path is None else f" {_right_identity(result, kind)}"
     clear = _FREE_FIRST if unusable else ""
     return _checkpoint_confirmation(
         f"{problem}. Until this is settled, `generate` writes no {name} CSV. If an earlier export wrote a {name} "
@@ -950,13 +965,29 @@ def _has_scope(manifest: CsvIdentityManifest | None) -> bool:
     return manifest is not None and manifest.is_scoped
 
 
-def _right_identity(result: PrincipalPartExportResult) -> str:
+def _needs_scope(result: PrincipalPartExportResult) -> bool:
+    """Whether this run found a CSV without a confirmed scope; an approved run then writes a new one."""
+    return result.manifest_path is not None and not _has_scope(result.loaded_manifest)
+
+
+def _undo_new_scope(result: PrincipalPartExportResult, *others: Path | None) -> str:
+    """The step that makes room for the files of an earlier export after a run that wrote a new scope."""
+    files = [str(path) for path in (result.manifest_path, result.checkpoint_path, *others) if path is not None]
+    return f"rename {', '.join(files[:-1])} and {files[-1]} to names that no file has yet"
+
+
+def _right_identity(result: PrincipalPartExportResult, kind: CheckpointKind) -> str:
     """What a checkpoint of an earlier export also needs; another identity file can belong to another export."""
     path = result.manifest_path
     if _manifest_option(result):
         return f"If {path} is not the identity file of that export, name the right one with --manifest."
-    if result.loaded_manifest is None:
-        return f"The identity file of that export must be at {path} too."
+    nominal = None if result.nominal is None else result.nominal.checkpoint_path
+    other = nominal if kind == "checkpoint" else result.checkpoint_path
+    if result.stream is None and other is not None and other.exists():
+        return (
+            f"If the identity file {path} is not the one of that export, rename it to {FREE_NAME}, "
+            f"and {other} too unless it comes from that export. Then put the files of that export there."
+        )
     return (
         f"If the identity file {path} is not the one of that export, rename it to {FREE_NAME}, then put the right one "
         "there."
@@ -964,24 +995,38 @@ def _right_identity(result: PrincipalPartExportResult) -> str:
 
 
 def checkpoint_advice(result: PrincipalPartExportResult, kind: CheckpointKind) -> str:
-    """Name the checkpoint that an export waits for, what is wrong with it, and the ways on, the safe one first."""
+    """Name the checkpoint that an export waits for, what is wrong with it, and the ways on, the safe one first.
+
+    The advice for the nominal CSV is for after the run, which has then written the verb CSV and its state.
+    """
     _, approval = _CHECKPOINT_WORDS[kind]
     if kind == "checkpoint":
         path, problem = result.checkpoint_path, result.checkpoint_problem
     else:
         assert result.nominal is not None
         path, problem = result.nominal.checkpoint_path, result.nominal.checkpoint_problem
+    new_scope = _needs_scope(result)
+    if kind == "nominal-checkpoint" and result.nominal is not None and (refusal := result.nominal.refusal) is not None:
+        if not new_scope:
+            return refusal
+        problem = refusal.rstrip(".")
     if problem.endswith(_THEN_AGAIN):
         # The other ways name the place that the file now gets, so they must wait for the next run.
-        if result.manifest_path is None or _has_scope(result.loaded_manifest):
+        if not new_scope:
             return f"{problem}."
+        restore = f"restore {result.manifest_path} and leave out --approve-scope."
+        if kind == "checkpoint":
+            return f"{problem}. The decisions count only with the identity file of that export, so first {restore}"
         return (
-            f"{problem}. The decisions count only with the identity file of that export, so first restore "
-            f"{result.manifest_path} and leave out --approve-scope."
+            f"{problem}. The decisions count only with the identity file of that export, but this run wrote files for "
+            f"a new source scope. So first {_undo_new_scope(result)}, then {restore} Do not import the verb CSV of "
+            "this run."
         )
     unusable = _is_unusable(path, problem)
-    clear = _FREE_FIRST if unusable else ""
     cards = "verb cards" if kind == "checkpoint" else "noun and adjective cards"
+    if new_scope:
+        return _new_scope_advice(result, kind, path, problem, cards, unusable=unusable)
+    clear = _FREE_FIRST if unusable else ""
     kept = _own_decisions(result)
     before = f"You exported {cards} under this name before: {clear}restore {path} from a backup"
     if result.stream is not None:
@@ -997,9 +1042,9 @@ def checkpoint_advice(result: PrincipalPartExportResult, kind: CheckpointKind) -
         steps, after = decision_steps(result.source_path)
         copy = f"{clear}copy its checkpoint {adjacent_file(Path('EARLIER'), kind)} to {path}"
         ways = [
-            f"{before}. {kept} {_right_identity(result)}",
+            f"{before}. {kept} {_right_identity(result, kind)}",
             f"This CSV continues an export EARLIER under another name: {', then '.join((*steps, copy))}. {after} "
-            f"{_right_identity(result)}",
+            f"{_right_identity(result, kind)}",
             _other_place(result, "checkpoint", f"--{kind}"),
         ]
     else:
@@ -1010,17 +1055,114 @@ def checkpoint_advice(result: PrincipalPartExportResult, kind: CheckpointKind) -
     if unusable:
         # An older or newer file is not damaged, and a copy of it would not fit either.
         ways.insert(1, f"Another version of this tool wrote {path}: keep the file and use that version.")
+    # The IDs do not come from the checkpoint, so an approval costs no learning progress.
+    same = (
+        "so a repeat import updates the notes you already have"
+        if result.manifest_path is None
+        else f"so with the identity file of your last export at {result.manifest_path}, a repeat import updates the "
+        "notes you already have"
+    )
+    no_decisions = "" if result.decisions_path.exists() else f" Without {result.decisions_path}, no rejection counts."
     ways.append(
-        f"You never exported {cards} from this deck, or you want to start again: add {approval}. All these cards then "
-        "get new scheduling, no learning progress moves to them, and the checkpoint is written anew."
+        f"You never exported {cards} from this deck, or you did but have neither a backup nor an earlier file: add "
+        f"{approval}. It writes a new checkpoint and changes no ID, {same}. But `generate` can then no longer notice "
+        "cards that went missing since that export, and an import can leave those empty."
+        f"{no_decisions}"
     )
     if result.stream is None and result.manifest_path is None and result.profile.nominal is not None:
         ways.append(damaged_other(kind))
     if kind == "checkpoint":
-        # The problem already names the file that is missing.
-        ways[:0] = [note for note in result.stream_notes if not note.startswith(_NO_CHECKPOINT)]
+        ways[:0] = _notes_on_streams(result)
     return one_way_per_line(
         f"{problem}. From its checkpoint, `generate` knows which {cards} you already exported. Find your case:", *ways
+    )
+
+
+def _notes_on_streams(result: PrincipalPartExportResult) -> list[str]:
+    """The notes that an error repeats; its problem already names the file that is missing."""
+    return [note for note in result.stream_notes if not note.startswith(_NO_CHECKPOINT)]
+
+
+def _new_scope_advice(
+    result: PrincipalPartExportResult,
+    kind: CheckpointKind,
+    path: Path | None,
+    problem: str,
+    cards: str,
+    *,
+    unusable: bool,
+) -> str:
+    """The ways on if --approve-scope was given, but a checkpoint stops this CSV.
+
+    For the verb checkpoint nothing was written. For the nominal one, the new identity file and the new verb
+    checkpoint are already there, and an earlier export needs its own files at both places.
+    """
+    _, approval = _CHECKPOINT_WORDS[kind]
+    # The rows of a CSV without an ID column get their IDs from the identity file, and not twice.
+    by_row = result.profile.source_identity.strategy == "manifest"
+    again = f"repeat the command without --approve-scope{' and --approve-allocation' if by_row else ''}"
+    dropped = (
+        f" Your decisions in {result.decisions_path} then do not count, also no rejection."
+        if result.decisions_path.exists()
+        else ""
+    )
+    ids = f"The new scope gives the {cards} new IDs, so they continue no earlier export.{dropped}"
+    first = "This is the first export, or you want to start again with new cards:"
+    if kind == "checkpoint":
+        return one_way_per_line(
+            f"{problem}. This CSV has no confirmed source scope: {_scope_problem(result)}. --approve-scope starts a "
+            f"new one, which fits no earlier checkpoint. Once the right identity file is there, {again}. Find your "
+            "case:",
+            *_notes_on_streams(result),
+            *_ways_to_identity(result),
+            f"{first} add {approval}.{f' It replaces {path}.' if unusable else ''} {ids}",
+        )
+    assert result.nominal is not None
+    alone = _in_no_stream(result)
+    steps_first = []
+    refused = result.nominal.refusal is not None
+    usual = adjacent_file(result.source_path, kind)
+    by_option = refused or path != usual
+    if alone and (unusable or by_option) and os.path.lexists(usual):
+        # The command for a new stream reads this file, also if an option names another one, and stops at it.
+        steps_first.append(f"rename {usual} to {FREE_NAME}")
+    if alone:
+        arguments = ("--input", result.source_path, "--profile", result.profile_path, *_manifest_option(result))
+        steps_first.append(f"run {streams_command('confirm', *arguments, '--new', 'NAME', '--adopt-state')}")
+    if alone and by_option:
+        steps_first.append(f"leave out --{kind}")
+    elif refused:
+        steps_first.append(f"leave out --{kind} or name a new file with it")
+    replaced = ""
+    if refused and not alone and os.path.lexists(usual):
+        replaced = f" Without --{kind}, this replaces {usual}."
+    elif unusable and not refused and not alone:
+        replaced = f" It replaces {path}."
+    steps_first.append(f"add {approval}{' and leave out --approve-allocation' if by_row else ''}")
+    identity, verbs = result.manifest_path, result.checkpoint_path
+    undo = everything = _undo_new_scope(result)
+    restored = f"{identity}, {verbs} and {path} from a backup."
+    if unusable:
+        # It fits no new scope, but it can be the right one for the earlier export.
+        restored = (
+            f"{identity} and {verbs} from a backup. {path} can stay if that export wrote it and it is not damaged."
+        )
+        everything = _undo_new_scope(result, path)
+    steps, after = decision_steps(result.source_path)
+    ways = [
+        f"You exported this CSV under this name before{alone}: {undo}, then restore {restored} Then {again}. "
+        f"{_own_decisions(result)}",
+        f"This CSV continues an export EARLIER under another name{alone}: {', then '.join((everything, *steps))}, "
+        f"then copy EARLIER.latinitas.json to {identity}, {adjacent_file(Path('EARLIER'), 'checkpoint')} to {verbs} "
+        f"and, if there is one, {adjacent_file(Path('EARLIER'), kind)} to {path}. Then {again}. {after}",
+        f"{first} {', then '.join(steps_first)}.{replaced} {ids}",
+    ]
+    if alone:
+        ways.insert(0, f"{_way_into_stream(result, f'{undo}, then ')} Then {again}.")
+    return one_way_per_line(
+        f"{problem}. This run gave the CSV a new source scope and wrote {identity} and {verbs}, so its cards have new "
+        "IDs. If you exported this CSV before, do not import the verb CSV of this run. Find your case:",
+        *ways,
     )
 
 
@@ -1036,15 +1178,13 @@ def _own_decisions(result: PrincipalPartExportResult) -> str:
     """What a lost file means for the decisions of the same export."""
     path = result.decisions_path
     if path.exists():
-        if result.scope_pending or result.source_scope is None and result.manifest_path is not None:
-            return f"Your decisions in {path} then count again."
+        if _needs_scope(result):
+            return f"Your decisions in {path} are then checked again."
         if result.claim_review_diagnostics:
-            # The claims commands read an identity file only at the default place.
-            known = result.manifest_path is None or (
-                _has_scope(result.loaded_manifest) and not _manifest_option(result)
+            return (
+                f'Not every decision in {path} counts now; the lines after "Principal-part preview" at the start of '
+                "the output say why."
             )
-            listed = "; `claims archive-stale` lists those that do not" if known else ""
-            return f"Not every decision in {path} counts now{listed}."
         return f"Your decisions in {path} still count."
     return f"If you had recorded decisions, restore {path} too."
 
@@ -1102,7 +1242,7 @@ def _load_identity_state(path: Path) -> CsvIdentityManifest | None:
             f"The identity file {path} cannot be read: {error}. If a newer version of this tool wrote it, use that "
             "version. Otherwise restore it from a backup; `generate` also accepts a good copy with --manifest. If "
             "you move the damaged file away and approve a new scope with --approve-scope instead, "
-            "every card gets a new ID and new scheduling, and earlier decisions no longer count."
+            "every card gets a new ID, so an import adds new notes, and earlier decisions no longer count."
         ) from error
 
 
@@ -1115,12 +1255,33 @@ def _record_columns(records: tuple[CanonicalSourceRecord, ...], source: Path, st
     return tuple(records[0].fields)
 
 
+def _in_no_stream(result: PrincipalPartExportResult) -> str:
+    """The condition on the ways for a CSV outside of any stream; empty if the profile has no stream."""
+    streams = result.profile_path is not None and bool(own_streams(result.profile_path))
+    return " and it is in no source stream" if streams else ""
+
+
+def _way_into_stream(result: PrincipalPartExportResult, before: str = "") -> str:
+    path = result.manifest_path
+    return (
+        f"This CSV or an earlier export of it is in a source stream: {before}restore {path} from a backup, or copy the "
+        f"identity file EARLIER.latinitas.json of the confirmed CSV EARLIER to {path}. Copy and record no decisions; "
+        "those of the stream are then checked again."
+    )
+
+
+def _scope_problem(result: PrincipalPartExportResult) -> str:
+    problem = "does not exist"
+    if result.loaded_manifest is not None:
+        problem = f"comes from an old version and has none. Before you put another file there, rename it to {FREE_NAME}"
+    return f"the identity file {result.manifest_path} {problem}"
+
+
 def _ways_to_identity(result: PrincipalPartExportResult, *, by_option: bool = True) -> tuple[str, ...]:
     """The ways on for a CSV without its identity file that was exported before; it may belong to a stream."""
     path = result.manifest_path
     steps, after = decision_steps(result.source_path)
-    streams = result.profile_path is not None and bool(own_streams(result.profile_path))
-    alone = " and it is in no source stream" if streams else ""
+    alone = _in_no_stream(result)
     copy = f"copy its identity file EARLIER.latinitas.json to {path}"
     ways = [
         f"You exported this CSV under this name before{alone}: restore {path} from a backup. {_own_decisions(result)}",
@@ -1128,20 +1289,13 @@ def _ways_to_identity(result: PrincipalPartExportResult, *, by_option: bool = Tr
     ]
     if by_option:
         ways.append(_other_place(result, "identity file", "--manifest"))
-    if streams:
-        ways.insert(
-            0,
-            f"This CSV or an earlier export of it is in a source stream: restore {path}, but copy and record no "
-            "decisions. Those of the stream then count again.",
-        )
+    if alone:
+        ways.insert(0, _way_into_stream(result))
     return tuple(ways)
 
 
 def scope_advice(result: PrincipalPartExportResult, command: Literal["generate", "preview", "claims"]) -> str:
     """Name the identity file without a confirmed scope, and the ways on for this command, the safe one first."""
-    problem = "does not exist"
-    if result.loaded_manifest is not None:
-        problem = f"comes from an old version and has none. Before you put another file there, rename it to {FREE_NAME}"
     ways = _ways_to_identity(result, by_option=command != "claims")
     if command == "claims":
         ways += (
@@ -1150,7 +1304,7 @@ def scope_advice(result: PrincipalPartExportResult, command: Literal["generate",
         )
     approve = "add --approve-scope" if command == "generate" else "run generate with --approve-scope"
     return one_way_per_line(
-        f"This CSV has no confirmed source scope: the identity file {result.manifest_path} {problem}. Find your case:",
+        f"This CSV has no confirmed source scope: {_scope_problem(result)}. Find your case:",
         *ways,
         f"This is the first export: {approve}. It gives the cards new IDs, so it continues no earlier export.",
     )

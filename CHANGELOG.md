@@ -165,6 +165,9 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - `preview` names the checkpoint that an export waits for, also with `--json`, `--report-csv` and `--report-table`, where
   the message goes to the error output. Only the text preview does not name a missing verb checkpoint of a CSV.
 - Errors about a missing or unusable checkpoint or identity file have a line for each situation, the most common first.
+  They say what an approval really costs: a fresh import keeps the IDs, but `generate` can no longer notice missing cards.
+- If `generate --approve-scope` withholds the nominal CSV, the message says which new files to rename before you restore
+  those of an earlier export.
 - For an export under a new name, `generate` now shows the way that also keeps your decisions. Its earlier advice took over
   only the checkpoint, so rejected cards came back without a message. For a copied CSV it says which file to copy.
 - Messages about a damaged decision file name the file and the next step, also for one that cannot be opened.

@@ -1305,7 +1305,10 @@ def test_a_checkpoint_error_names_the_file_and_ways_on_that_work(
     lines = told.splitlines()
     (restore,) = (line for line in lines if f"restore {expected} from a backup" in line)
     (approve,) = (line for line in lines if f"add {fresh[kind]}" in line)
-    assert lines[0].endswith("Find your case:") and lines[1] == restore and "new scheduling" in approve
+    assert lines[0].endswith("Find your case:") and lines[1] == restore
+    # The IDs do not come from the checkpoint, so an approval costs no learning progress.
+    assert "changes no ID" in approve and "neither a backup nor an earlier file" in approve
+    assert "scheduling" not in told and "learning progress" not in told
     assert all(line.startswith("- ") for line in lines[1:]) and lines.index(approve) > 2
     # A file that is in the way is renamed before another one takes its place.
     placed = [line for line in lines if f"restore {expected} " in line or f"to {expected}. " in line]
@@ -1373,7 +1376,7 @@ def test_errors_about_the_identity_file_or_a_missing_folder_name_the_file(tmp_pa
         assert str(gone) in shown and f"another file with {option}" in shown
     identity.write_text("{")
     shown = generate(source, exit_code=2)
-    assert f"{identity} cannot be read: manifest is not valid JSON" in shown
+    assert f"{identity} cannot be read: manifest is not valid JSON" in shown and "scheduling" not in shown
     assert 0 < shown.index("restore it from a backup") < shown.index("--manifest") < shown.index("--approve-scope")
     assert files(tmp_path) == before | {identity.name: b"{"}
 
@@ -1561,16 +1564,16 @@ def test_decisions_that_no_longer_match_are_not_said_to_count(tmp_path: Path) ->
     generate(source, "--approve-scope", "--approve-fresh-nominal-import")
     record(source, saved, {"dedī": "withheld"})
     Path(f"{source}.latinitas.json").unlink()
-    assert "then count again" in generate(source, exit_code=2)
+    assert "are then checked again" in generate(source, exit_code=2)
     approvals = ("--approve-fresh-import", "--approve-fresh-nominal-import")
     adjacent(source, "checkpoint").unlink()
     generate(source, "--approve-scope", *approvals)
     adjacent(source, "checkpoint").unlink()
     shown = generate(source, exit_code=2)
     assert f"Not every decision in {adjacent(source, 'claims')} counts now" in shown and "still count" not in shown
-    assert "`claims archive-stale` lists those" in shown
-    cli("claims", "archive-stale", source, "--profile", saved)
-    # Without a confirmed scope that command lists nothing, and misplaced decisions need the identity file first.
+    # The output names each one, also one that `claims archive-stale` does not list because a setting hides its note.
+    assert "say why" in shown and shown.index("Stale or unmatched decision ignored") < shown.index("say why")
+    # Misplaced decisions need the identity file first.
     identity = Path(f"{source}.latinitas.json")
     old = json.loads(identity.read_text()) | {"schema_version": 1}
     del old["source_scope"]
@@ -1578,7 +1581,7 @@ def test_decisions_that_no_longer_match_are_not_said_to_count(tmp_path: Path) ->
     adjacent(source, "nominal-checkpoint").unlink(missing_ok=True)
     adjacent(source, "checkpoint").write_text("{")
     shown = generate(source, "--approve-scope", exit_code=2)
-    assert "Not every decision" in shown and "archive-stale` lists those" not in shown
+    assert "are then checked again" in shown and "Not every decision" not in shown
     identity.unlink()
     adjacent(source, "claims").replace(adjacent(source, "checkpoint"))
     shown = generate(source, "--approve-scope", exit_code=2)
@@ -1593,9 +1596,10 @@ def test_decisions_at_a_checkpoint_place_go_back_to_their_free_place(tmp_path: P
     shown = generate(source, exit_code=2).rpartition("Error: ")[2]
     # No other line may name the same place, because following both would replace the decisions.
     assert f"If there is still no file {decisions}, rename it to that" in shown and shown.count(str(decisions)) == 1
+    assert "--approve-fresh-import would replace it" in shown
     listed = cli("preview", "--input", source, "--profile", saved)
     line = listed.partition("checkpoint_confirmation: ")[2].partition("\n")[0]
-    assert "rename it to that" in line and "--approve" not in line and "restore" not in line
+    assert "rename it to that" in line and "import would replace it" in line and "restore" not in line
     decisions.symlink_to(tmp_path / "gone.json")
     assert "rename it to a name that no file has yet" in generate(source, exit_code=2)
     decisions.unlink()
@@ -1616,7 +1620,7 @@ def test_a_restored_file_replaces_none_and_a_path_forges_no_line(tmp_path: Path)
     adjacent(source, "checkpoint").write_text(json.dumps(newer))
     for shown in (generate(source, exit_code=2), cli("preview", "--input", source, "--profile", saved)):
         assert "rename the file there to a name that no file has yet, then restore" in shown
-        assert shown.count("If the identity file") == shown.count("is not the one of that export, rename it to")
+        assert shown.count("If the identity file") == shown.count("is not the one of that export, rename it ")
     identity = Path(f"{source}.latinitas.json")
     old = json.loads(identity.read_text()) | {"schema_version": 1}
     del old["source_scope"]
@@ -1664,7 +1668,7 @@ def test_following_the_advice_for_a_copied_csv_keeps_its_rejection(tmp_path: Pat
         copies = re.findall(r"copy \D*?EARLIER(\S+) to (\S+?)[,.]? ", other)
         assert len(copies) == (2 if kind == "identity" else 1) and "also no rejection" in other
         assert "record them here again" in other or kind == "identity"
-        assert "is not the one of that export, rename it to a name" in other or kind == "identity"
+        assert "is not the one of that export, rename it " in other or kind == "identity"
         for suffix, target in copies:
             assert target == f"{later}{suffix}" and not Path(target).exists()
             shutil.copy(f"{source}{suffix}", target)
@@ -1847,13 +1851,205 @@ def test_a_copied_csv_keeps_its_rejection_if_streams_exist(tmp_path: Path) -> No
     later, identity = source.with_name("later.csv"), Path(f"{source}.latinitas.json")
     shutil.copy(source, later)
     shown = generate(later, exit_code=2)
-    assert "but copy and record no decisions. Those of the stream then count again" in shown
+    assert "Copy and record no decisions; those of the stream are then checked again" in shown
     shown = generate(later, "--manifest", identity, exit_code=2)
     assert "in no stream and uses the same identity file" in shown and "first command with that NAME" not in shown
     command = shlex.split(shown.rpartition("`streams ")[2].partition("`")[0])
     cli("streams", *({"EARLIER": str(source), "NAME": "Schule"}.get(part, part) for part in command), *SAID)
     generate(later, "--manifest", identity)
     assert (tmp_path / "out.csv").read_bytes() == kept
+
+
+@pytest.mark.parametrize("approved", [False, True])
+def test_a_copied_csv_of_a_stream_takes_the_identity_file_as_advised(approved: bool, tmp_path: Path) -> None:
+    source, saved, kept = exported_nouns(tmp_path)
+    confirm(source, "--new", "Schule", "--adopt-state")
+    later = source.with_name("later.csv")
+    shutil.copy(source, later)
+    shown = generate(later, *(("--approve-scope",) if approved else ()), exit_code=0 if approved else 2)
+    told = shown.rpartition("Nominal output: " if approved else "Error: ")[2]
+    way = told.splitlines()[1]
+    assert "in a source stream" in way and ("rename" in way) == approved
+    if approved:
+        set_aside(way, later)
+    (target,) = re.findall(r"copy the identity file EARLIER\.latinitas\.json .*? to (\S+)\. ", way)
+    assert not Path(target).exists()
+    shutil.copy(f"{source}.latinitas.json", target)
+    generate(later)
+    assert exports(tmp_path) == kept and label(later, saved, "dedī")["review_status"] == "withheld"
+
+
+ROWS = [part for row in range(3) for part in ("--approve-allocation", str(row))]
+
+
+def exported_nouns(folder: Path, *, by_row: bool = False) -> tuple[Path, Path, tuple[bytes, ...]]:
+    """A CSV deck with a noun and a rejection, its profile, and both files of its last export."""
+    entries = [
+        ("amāre, amō, amāvī, amātum", "Verb"),
+        ("dare, dō, dedī, datum", "Verb"),
+        ("īnsula, īnsulae f.", "Subst"),
+    ]
+    source, saved = write_deck(
+        folder, entries, nominal_profile(source_identity={"strategy": "manifest"}) if by_row else None
+    )
+    generate(source, "--approve-scope", "--approve-fresh-nominal-import", *(ROWS if by_row else ()))
+    record(source, saved, {"dedī": "withheld"})
+    generate(source)
+    return source, saved, exports(folder)
+
+
+def exports(folder: Path) -> tuple[bytes, ...]:
+    return tuple((folder / name).read_bytes() for name in ("out.csv", "out.nominal.csv"))
+
+
+def set_aside(way: str, source: Path, *others: Path) -> None:
+    """Rename the files that this line of an advice says are in the way."""
+    named = way.partition(": rename ")[2].partition(" to names that no file has yet")[0]
+    paths = [Path(f"{source}.latinitas.json"), adjacent(source, "checkpoint"), *others]
+    assert re.split(", | and ", named) == [str(path) for path in paths]
+    for path in paths:
+        path.rename(path.with_name(f"aside-{path.name}"))
+
+
+@pytest.mark.parametrize("by_row", [False, True])
+@pytest.mark.parametrize("nominal", ["missing", "kept", "option"])
+@pytest.mark.parametrize("renamed", [False, True])
+def test_the_advice_after_a_new_scope_makes_room_for_the_earlier_files(
+    renamed: bool, nominal: str, by_row: bool, tmp_path: Path
+) -> None:
+    source, saved, kept = exported_nouns(tmp_path, by_row=by_row)
+    earlier = {path.name: path.read_bytes() for path in tmp_path.glob("source.csv.*") if path.suffix != ".lock"}
+    current = source.with_name("later.csv") if renamed else source
+    state = [f"{current}{suffix}" for suffix in (".latinitas.json", SUFFIX["checkpoint"], SUFFIX["nominal-checkpoint"])]
+    if renamed:
+        shutil.copy(source, current)
+    else:
+        for path in state:
+            Path(path).unlink()
+    option: tuple[object, ...] = ()
+    present: tuple[Path, ...] = ()
+    if nominal != "missing":
+        present = (tmp_path / "own.json" if nominal == "option" else Path(state[2]),)
+        present[0].write_bytes(earlier[f"source.csv{SUFFIX['nominal-checkpoint']}"])
+        option = ("--nominal-checkpoint", present[0]) if nominal == "option" else ()
+    told = generate(current, "--approve-scope", *option, *(ROWS if by_row else ())).rpartition("Nominal output: ")[2]
+    assert "This run gave the CSV a new source scope and wrote" in told and "do not import the verb CSV" in told
+    (way,) = (line for line in told.splitlines() if ("under another name" if renamed else "under this name") in line)
+    set_aside(way, current, *(present if renamed else ()))
+    assert f"without --approve-scope{' and --approve-allocation' if by_row else ''}." in way
+    steps = way.partition("no file has yet")[2].partition("Then repeat")[0].partition(" can stay ")[0]
+    if renamed:
+        copies = re.findall(r"EARLIER(\S+) to (\S+?)[,.]? ", steps)
+        assert len(copies) == 4
+    else:
+        restored = steps.partition(" from a backup")[0]
+        copies = [(path.removeprefix(str(current)), path) for path in state if path in restored]
+        assert len(copies) == (3 if nominal == "missing" else 2)
+    for suffix, target in copies:
+        assert not Path(target).exists()
+        Path(target).write_bytes(earlier[f"source.csv{suffix}"])
+    generate(current, *option)
+    assert exports(tmp_path) == kept and label(current, saved, "dedī")["review_status"] == "withheld"
+
+
+@pytest.mark.parametrize("by_row", [False, True])
+@pytest.mark.parametrize("nominal", ["missing", "kept", "option", "both"])
+@pytest.mark.parametrize("streams", [False, True])
+def test_the_advice_after_a_new_scope_also_fits_a_first_export(
+    streams: bool, nominal: str, by_row: bool, tmp_path: Path
+) -> None:
+    source, saved, _ = exported_nouns(tmp_path, by_row=by_row)
+    if streams:
+        confirm(source, "--new", "Schule", "--adopt-state")
+    other = source.with_name("other.csv")
+    shutil.copy(source, other)
+    usual, own = adjacent(other, "nominal-checkpoint"), tmp_path / "own.json"
+    named = nominal in ("option", "both")
+    for present in ((usual,) if nominal in ("kept", "both") else ()) + ((own,) if named else ()):
+        shutil.copy(adjacent(source, "nominal-checkpoint"), present)
+    option = ("--nominal-checkpoint", own) if named else ()
+    shown = generate(other, "--approve-scope", *option, *(ROWS if by_row else ()))
+    assert named or "no earlier checkpoint fits that. If this is the first export, use" in shown
+    assert ("If this run writes files, do not import them then, and first rename" in shown) == streams
+    (way,) = (line for line in shown.splitlines() if "This is the first export, or" in line)
+    assert "new IDs" in way and ("leave out --approve-allocation" in way) == by_row and ("`streams " in way) == streams
+    assert (f"It replaces {usual}" in way) == (nominal == "kept" and not streams)
+    assert (f"Without --nominal-checkpoint, this replaces {usual}" in way) == (nominal == "both" and not streams)
+    assert ("leave out --nominal-checkpoint" in way) == named
+    assert ("or name a new file with it" in way) == (named and not streams)
+    set_first = f": rename {usual} to a name that no file has yet, then run" in way
+    assert set_first == (usual.exists() and streams)
+    if streams:
+        if set_first:
+            usual.rename(tmp_path / "aside.json")
+        command = shlex.split(way.partition("`streams ")[2].partition("`")[0])
+        cli("streams", *("Andere" if part == "NAME" else part for part in command), *SAID)
+    assert "withheld, no file" not in generate(other, "--approve-fresh-nominal-import")
+    assert label(other, saved, "dedī")["review_status"] == "open"
+
+
+def test_the_identity_file_of_a_new_scope_goes_with_its_checkpoint(tmp_path: Path) -> None:
+    source, _, _ = exported_nouns(tmp_path)
+    adjacent(source, "nominal-checkpoint").unlink()
+    told = generate(source).rpartition("Nominal output: ")[2]
+    assert f"and {adjacent(source, 'checkpoint')} too unless it comes from that export" in told
+
+
+def test_decisions_at_the_nominal_place_wait_for_the_earlier_identity_file(tmp_path: Path) -> None:
+    source, _, kept = exported_nouns(tmp_path)
+    later = source.with_name("later.csv")
+    shutil.copy(source, later)
+    shutil.copy(adjacent(source, "claims"), adjacent(later, "nominal-checkpoint"))
+    told = generate(later, "--approve-scope").rpartition("Nominal output: ")[2]
+    assert "--approve-fresh-nominal-import would replace it" in told and "Do not import the verb CSV" in told
+    assert f"So first rename {later}.latinitas.json and {adjacent(later, 'checkpoint')} to names" in told
+    assert f"then restore {later}.latinitas.json" in told
+    adjacent(later, "nominal-checkpoint").rename(adjacent(later, "claims"))
+    for suffix in (".latinitas.json", SUFFIX["checkpoint"], SUFFIX["nominal-checkpoint"]):
+        shutil.copy(f"{source}{suffix}", f"{later}{suffix}")
+    generate(later)
+    assert exports(tmp_path) == kept
+
+
+@pytest.mark.parametrize("package_source", [False, True])
+def test_a_fresh_import_approval_changes_no_exported_byte(package_source: bool, tmp_path: Path) -> None:
+    if package_source:
+        source = deck(tmp_path, "a.apkg", (AMARE, DARE))
+        generate(source, "--approve-fresh-import")
+    else:
+        source, _ = write_deck(tmp_path, [("dare, dō, dedī, datum", "Verb")])
+        generate(source, "--approve-scope", "--approve-fresh-nominal-import")
+    kept = (tmp_path / "out.csv").read_bytes()
+    adjacent(source, "checkpoint").unlink()
+    shown = generate(source, exit_code=2)
+    assert "changes no ID" in shown and "no longer notice cards that went missing" in shown
+    assert "an import can leave those empty" in shown
+    assert f"Without {adjacent(source, 'claims')}, no rejection counts" in shown
+    generate(source, "--approve-fresh-import")
+    assert (tmp_path / "out.csv").read_bytes() == kept
+
+
+def test_an_approved_scope_without_the_identity_file_leaves_a_good_checkpoint_in_place(tmp_path: Path) -> None:
+    source, _, kept = exported_nouns(tmp_path)
+    other = source.with_name("other.csv")
+    shutil.copy(source, other)
+    generate(other, "--approve-scope", "--approve-fresh-nominal-import")
+    confirm(other, "--new", "Andere", "--adopt-state")
+    identity = Path(f"{source}.latinitas.json")
+    backup = identity.read_bytes()
+    identity.unlink()
+    before = files(tmp_path)
+    option = ("--nominal-checkpoint", tmp_path / "new.json")
+    told = generate(source, "--approve-scope", *option, exit_code=2).rpartition("Error: ")[2]
+    assert 'its profile has source streams ("Andere")' in told.splitlines()[1] and "rename" not in told
+    assert f"it is in no source stream: restore {identity} from a backup" in told
+    assert "- There is no usable checkpoint" not in told and "If this run writes files" not in told
+    assert f"It replaces {adjacent(source, 'checkpoint')}" in told and "do not count, also no rejection" in told
+    assert files(tmp_path) == before
+    identity.write_bytes(backup)
+    confirm(source, "--new", "Schule", "--adopt-state")
+    generate(source)
+    assert exports(tmp_path) == kept
 
 
 def test_a_message_about_a_state_file_is_shown_for_every_field_name(tmp_path: Path) -> None:

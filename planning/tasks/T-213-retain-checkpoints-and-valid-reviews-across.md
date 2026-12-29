@@ -287,3 +287,40 @@ of the earlier export, and one message named the same place twice. The fixes of 
 sentences in rare states, were tested but not reviewed again. The simplifier did not run.
 
 Left open: the points of the fourth follow-up. In Python, the text of such an error separates its lines with NUL.
+
+### Sixth follow-up: what an approval costs, and advice after a new scope
+
+The check of the fifth follow-up found a false sentence about learning progress in every checkpoint error, and advice
+that replaced an identity file the same run had just written.
+
+- The last line of a checkpoint error says that an approval changes no ID, so a repeat import updates the notes, and
+  that `generate` can no longer notice cards that went missing. It also fits a learner without a backup. Only a new
+  scope is said to give new IDs.
+- If `generate --approve-scope` writes the verb CSV and withholds the nominal one, the message names the identity file
+  and the verb checkpoint that the run wrote. They are renamed before the files of an earlier export take their places.
+- If a verb checkpoint stops `generate --approve-scope`, the error asks for the missing identity file and leaves the
+  checkpoint, which may be the right one, where it is.
+- A copy of a CSV in a stream takes the identity file of the confirmed CSV. The output itself, not
+  `claims archive-stale`, names the decisions that do not count. Misplaced decisions carry the warning about the
+  approval again.
+- Exit codes, stored formats and exported files are unchanged.
+
+Checks on the final `src/` and `tests/`, unchanged during the runs: `ruff check`, `ruff format --check`, `mypy`, and 57 of 151
+test files (2402 passed, 1 failed): all that mention these messages, the approvals or the changed modules, the end-to-end
+tests with the golden replays, and the three scans of the source tree. The failure was
+`test_http_timeout_is_bounded_and_unknown` in `providers_test.py`, whose request has a limit of one second; the whole file
+passed on the idle machine afterwards (144 tests). The two changed test files also passed with the terminal settings of
+GitHub Actions on Python 3.13 and 3.14 (254 tests each). There are 35 new test cases in 7 tests; none was removed. The
+full suite is left to CI.
+
+One independent reviewer checked the change at tier medium in five rounds, the last one on the final wording. It found
+nothing blocking. The medium findings, all fixed: printed steps that failed for a CSV without an ID column, a missing
+message with `--nominal-checkpoint`, and dead ends in a profile with streams. The simplifier did not run.
+
+Left open, besides the points of the fourth follow-up:
+
+- `generate --help` still says "New scheduling" for `--approve-fresh-import`. The text is older and fixed by a golden.
+- The line "Stale rejections" of the preview says that `claims archive-stale` lists them, which is false for a note that
+  a setting hides. It dates from T-210.
+- `source_stream_unconfirmed` offers `--continue` also for a CSV with another scope, where that command is refused.
+- The error about a missing identity file does not name the case of a learner without a backup.
