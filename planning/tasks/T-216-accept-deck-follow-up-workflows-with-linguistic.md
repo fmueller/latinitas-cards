@@ -9,6 +9,8 @@ dependencies:
     - T-297-prepare-native-anki-acceptance-kit
     - T-309-manage-notes-with-html-characters-in-ids
     - T-310-correct-late-refusals-and-misleading-advice
+    - T-311-let-review-keys-work-on-the-meaning-control
+    - T-312-suggest-meaning-field-and-correct-import-help
 updated_at: "2026-12-22T00:40:00Z"
 ---
 
