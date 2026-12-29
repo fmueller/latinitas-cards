@@ -29,6 +29,7 @@ def generated(
     sense: str = "love",
     meaning: str = "old",
     noun: bool = False,
+    source_id: str = "entry",
 ) -> GeneratedNote:
     parts = (
         (PrincipalPartValue("noun_nominative", "amor", "amor"),)
@@ -40,7 +41,7 @@ def generated(
     )
     parsed = ParsedPrincipalParts("amo", "amo", parts)
     return GeneratedNote.create(
-        source_identity="entry",
+        source_identity=source_id,
         source_scope="scope",
         object_key=sense,
         provenance=GeneratedNoteProvenance("csv", "row 1", source_scope="scope"),
@@ -63,7 +64,10 @@ def fixture(note: GeneratedNote, sibling: GeneratedNote | None = None) -> tuple[
         "destination": "collection",
         "profile": "profile",
         "schema": schema_contract("model"),
-        "managed_set": {"scope": "scope", "members": [[n.latinitas_id, "scope", "entry", n.object_key] for n in notes]},
+        "managed_set": {
+            "scope": "scope",
+            "members": [[n.latinitas_id, "scope", n.provenance.source_identity, n.object_key] for n in notes],
+        },
         "selection": "all",
         "exclusions": [],
         "expected_count": len(notes),
@@ -74,7 +78,7 @@ def fixture(note: GeneratedNote, sibling: GeneratedNote | None = None) -> tuple[
         "notes": [
             {
                 "identity": n.latinitas_id,
-                "source": ["scope", "entry", n.object_key],
+                "source": ["scope", n.provenance.source_identity, n.object_key],
                 "note_type_id": "model",
                 "guid": f"guid-{n.object_key}",
                 "local_id": f"note-{n.object_key}",
@@ -301,6 +305,17 @@ def test_two_senses_equal_lemma_never_merge_and_mutable_content_keeps_ids() -> N
     assert first.latinitas_id != second.latinitas_id
     with pytest.raises(ReconciliationRequired, match="identity"):
         plan_card_lifecycle(snapshot, state, first.latinitas_id, second)
+
+
+def test_a_generated_note_is_compared_with_its_stored_source() -> None:
+    old = generated(source_id="a&<b>")
+    data = fixture(old)[0].payload
+    data["notes"][0]["fields"]["Source ID"] = "a&amp;&lt;b&gt;"
+    snapshot = capture(data)
+    owners: dict[str, Any] = {key: [] for key in ("source_tags", "configured_tags", "keep_tags", "keep_fields")}
+    state = adopt(snapshot, {old.latinitas_id: owners}, "adopt")
+    result = plan_card_lifecycle(snapshot, state, old.latinitas_id, generated(source_id="a&<b>", meaning="new"))
+    assert result["target"]["fields"] == {**data["notes"][0]["fields"], "Meaning": "new"}
 
 
 def test_noun_no_verb_additions_and_reenable_without_retirement_approval() -> None:

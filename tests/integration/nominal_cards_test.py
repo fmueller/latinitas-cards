@@ -735,6 +735,10 @@ def test_setup_warns_before_a_nominal_rejection_stops_counting(tmp_path: Path) -
 
 def test_reviewed_analysis_appears_on_nominal_backs_and_artifacts_are_inspected(tmp_path: Path) -> None:
     source, saved = write_deck(tmp_path, [AMARE, NOUNS[0]])
+    # The export escapes these source IDs, which is no drift.
+    source.write_text(
+        source.read_text(encoding="utf-8").replace("n0,", "a&<0>,").replace("n1,", "n&amp;1,"), encoding="utf-8"
+    )
     generate(source, saved, "--approve-scope", "--approve-fresh-nominal-import")
     listed = json.loads(cli("claims", "list", source, "--profile", saved, "--json"))["claims"]
     (claim,) = [c for c in listed if c["form"] == "īnsulae" and c["kind"] == "segmentation"]
@@ -747,7 +751,10 @@ def test_reviewed_analysis_appears_on_nominal_backs_and_artifacts_are_inspected(
     wrong = ("claims", "record", source, "--profile", saved, "--fingerprint", label["fingerprint"], *decision)
     cli(*wrong, "--value", "nominative_singular", exit_code=1)
     generate(source, saved)
-    answer = notes(source.with_name("verbs.nominal.csv"))["īnsula"]["NominalCompletionGenSgAnswer"]
+    assert notes(source.with_name("verbs.csv"))["amāre"]["Source ID"] == "a&amp;&lt;0&gt;"
+    nominal = notes(source.with_name("verbs.nominal.csv"))["īnsula"]
+    assert nominal["Source ID"] == "n&amp;amp;1"
+    answer = nominal["NominalCompletionGenSgAnswer"]
     assert "īnsul" in generated_html_to_text(answer) and "morphology-ending" in answer
     for name in ("verbs.csv", "verbs.nominal.csv"):
         inspected = json.loads(

@@ -9,7 +9,7 @@ script holds them as handwritten tables and never derives them from the program'
 Every input is synthetic. Do not use a personal profile or a private collection. The kit therefore
 cannot show how many cards a real collection yields; record that limit.
 
-The dry run found three problems of commit `0837411`. One makes D3 fail, and two change what you prepare or see.
+The dry run found two problems that affect these steps. One makes D3 fail, the other changes what you see in J6 and J7.
 Read [Known problems](#known-problems) before you start.
 
 ## Set up
@@ -41,8 +41,12 @@ export QTWEBENGINE_DISABLE_SANDBOX=1   # only for this disposable setup, never f
 export ANKI_SINGLE_INSTANCE_KEY=kit    # otherwise a second Anki only wakes up the first one
 export KIT="$HOME/native-v051"         # must not exist yet
 kit() { python scripts/native-v051-kit.py "$@"; }
-kit prepare "$KIT" --candidate CANDIDATE
+kit prepare "$KIT" --candidate CANDIDATE --special-guid
 ```
+
+With `--special-guid` the note `dūcere` has the GUID `kit&<>"`. Anki's own GUIDs can contain `&`, `<` and `>`. The
+export escapes these characters, and every managed update of the verbs includes this note. A candidate without the
+fix of T-309 refuses these updates; only for such a candidate, leave the option out.
 
 `pytest` is needed because one fixture comes from the candidate's own tests. `prepare` takes about two
 minutes. It stops if `src/` differs from the candidate, if this Python uses another copy of the package, or
@@ -264,7 +268,6 @@ expect the steps to pass without the exception named here.
 
 | Problem | Effect on this kit |
 | --- | --- |
-| `managed capture` refuses a note whose Anki GUID contains `&`, `<`, `>` or `"`. The import stores the GUID escaped, and the capture compares it with the raw one. About a quarter of the GUIDs that Anki generates contain one of them | `prepare` gives its notes GUIDs without these characters. **Once the fix is in the candidate, prepare with `--special-guid`.** Then `dūcere` has the GUID `kit&<>"`, and each managed step tests it. Without the fix, that option stops every verb update |
 | While the *Bedeutung* control has the focus, also after a click, Anki ignores `3` and the other review keys. Escape, Tab or a click elsewhere brings them back. The cause is `contenteditable` on the control: without it `3` works, but Enter grades the card instead of opening the control | D3 fails at its second and third point. FR-9 says that ordinary review keys still work, so record a failure |
 | Anki's note editor rewrites hidden markup in Principal Parts and Dictionary Form as soon as it opens the note: `&quot;` becomes `"`, `hidden` becomes `hidden=""`. The text stays the same | In J6 and J7 the update writes the field back, as one more operation. If a learner opens the note after its first managed update, the next plan reports this field as `unresolved conflict`. So open Browse only in J5, A4 and P5, and otherwise in a copy |
 
@@ -290,7 +293,8 @@ checks judged all kept collections and all 1,500 shown cards again, with the sam
 Not done or not possible:
 
 - typing the note type texts by hand and importing by hand: `layout` and `drive` did both;
-- managed steps after `prepare --special-guid`, because `0837411` refuses them; only `prepare` ran;
+- managed steps with `--special-guid` in Anki Desktop, because `0837411` refuses the verb updates with it. With the
+  fix of T-309 the managed steps passed with Anki's Python API in place of the import and note type dialogs;
 - the real nine cards, which do not exist before T-298;
 - a video of D3, and N4 in the dark theme.
 

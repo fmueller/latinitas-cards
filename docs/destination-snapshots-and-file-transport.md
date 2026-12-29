@@ -327,8 +327,10 @@ has `identity`, complete `fields` containing only authoritative managed fields,
 optional `contributions` keyed by source/configured/lifecycle tag origins, optional
 `decisions` using the reconciliation API above, `status` (default `approved` means
 generation/knowledge status only), and `retire` (default false). Omission never retires
-an object. Membership must include its immutable object key. Generated fields can be
-obtained from `GeneratedNote.to_anki_fields()` excluding Tags and Personal Notes.
+an object. Membership must include its immutable object key. Take generated fields from the
+exported CSV row, without Tags. The export escapes HTML characters in the source scope and
+ID, so `a&b` is `a&amp;b` there and in Anki. Membership keeps the unescaped ID.
+If Anki's editor has rewritten quotes in these two fields, copy them from the snapshot.
 
 Plans expose create/update/unchanged/conflict/retire classifications, reasons,
 baseline/destination/proposal/resolved field differences, full tags, card effects,

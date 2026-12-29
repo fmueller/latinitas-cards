@@ -20,6 +20,7 @@ from withheld_analysis_test import APPROVE, decide, review_data, save
 from latinitas_cards.cards import render_cards
 from latinitas_cards.cli import app
 from latinitas_cards.destination_state import _digest, adopt, load_state, save_state, schema_contract
+from latinitas_cards.identity import derive_latinitas_id
 from latinitas_cards.managed_application import missing_target_deck
 from latinitas_cards.managed_layouts import layout_version
 from latinitas_cards.managed_plans import approve_plan, compose_plan
@@ -585,6 +586,46 @@ def test_note_types_without_a_lemma_or_forms_pass_every_step(tmp_path: Path, ver
     observed = handoff.observe(plan, handoff.imported(approval))
     name = f"  note {handoff.identity}: {added.template_name}\n"
     assert all(name in step.stderr for step in (handoff.planned, emitted, observed))
+
+
+@pytest.mark.parametrize("version", ["3", NOMINAL_LAYOUT])
+def test_a_source_id_with_html_characters_can_gain_a_card(tmp_path: Path, version: str) -> None:
+    layout = layout_version(version)
+    data = fixture(generated())[0].payload
+    note = data["notes"][0]
+    key = note["source"][2]
+    scope, source_id = 's&"<1>"', "a&amp;b"
+    identity = derive_latinitas_id(source_id, key, source_scope=scope)
+    data["schema"] = schema_contract("model", version)
+    data["managed_set"] = {"scope": scope, "members": [[identity, scope, source_id, key]]}
+    first, added = layout.slots[0], layout.slots[1]
+    fields = dict.fromkeys(layout.managed_fields, "") | {"LatinitasID": identity, "Note Schema": version}
+    fields |= {"Source Scope": "s&amp;&quot;&lt;1&gt;&quot;", "Source ID": "a&amp;amp;b"}
+    fields |= {first.enabled_field: "1", first.prompt_field: "q", first.answer_field: "a"}
+    note.update(identity=identity, source=[scope, source_id, key], fields=fields)
+    note["cards"]["rows"] = [card(first, "old")]
+    proposed = {**fields, added.enabled_field: "1", added.prompt_field: "new q", added.answer_field: "new a"}
+    handoff = Handoff(tmp_path, data, proposed)
+    handoff.profile = {**PROFILE, "nominal": {"generated_note_type": "Latinitas"}}
+    plan = handoff.plan()
+    assert [(op["kind"], op["supported"]) for op in plan["notes"][0]["operations"]] == [("add", True)]
+    approval = json.loads(handoff.approve(plan, operations(plan)[0]["id"]).stdout)
+    handoff.emit(plan, approval)
+    assert ",a&amp;amp;b," in (tmp_path / "updates.csv").read_text()
+    observed = json.loads(handoff.observe(plan, handoff.imported(approval)).stdout)
+    assert observed["observed"] == approval["selected_operations"] and not observed["unresolved"]
+
+    # This is the raw ID, but as a stored value it belongs to the source a&b.
+    handoff.data = handoff.imported(approval)
+    handoff.proposed = {**proposed, "Source ID": "a&amp;b"}
+    (refused,) = handoff.plan()["notes"]
+    assert refused["blocked"] == ["proposal identity/object requires confirmation"] and not refused["operations"]
+
+    # An approval from before this fix has this result for a note whose quotes Anki's editor rewrote.
+    handoff.proposed = proposed
+    handoff.data["notes"][0]["fields"]["Source Scope"] = 's&amp;"&lt;1&gt;"'
+    (refused,) = handoff.plan()["notes"]
+    assert refused["blocked"] == ["proposal identity/object requires confirmation"] and not refused["operations"]
 
 
 def decks(*names: str, filtered: str = "") -> dict[str, Any]:

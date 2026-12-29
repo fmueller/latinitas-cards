@@ -138,6 +138,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ### Fixed
 
+- **Managed updates work if a source ID contains `&`, `<`, `>` or quotes.** One such note used to stop them for its
+  whole note type. `claims inspect --artifact` no longer reports such an ID in a new export as changed.
 - **Source decks exported in Anki's newer file format work without "Support older Anki versions"**, for example in
   `setup`, `preview`, `generate` and `split`. The same deck gives the same notes, cards and CSV files in both formats,
   and your decisions keep counting.

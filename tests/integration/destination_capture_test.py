@@ -14,6 +14,7 @@ from typer.testing import CliRunner
 
 from latinitas_cards.cli import app
 from latinitas_cards.destination_state import load_state, schema_contract
+from latinitas_cards.identity import derive_latinitas_id
 from latinitas_cards.reference_templates import (
     REFERENCE_BACK_VARIANTS,
     REFERENCE_CARD_CSS,
@@ -372,14 +373,65 @@ def test_adoption_rejects_unreviewed_ownership(
     assert not state.exists()
 
 
-def test_capture_rejects_mismatched_stored_source(backup: tuple[Path, Path, str]) -> None:
-    with sqlite3.connect(backup[0]) as db:
+# The raw scope and ID of the member, the fields that Anki stores, and whether they are the same source.
+@pytest.mark.parametrize(
+    ("member", "stored", "same"),
+    [
+        (("scope", "entry"), ("scope", "different-source"), False),
+        (("s&<1>", "a&b\"c'<d>"), ("s&amp;&lt;1&gt;", "a&amp;b&quot;c&#x27;&lt;d&gt;"), True),
+        # Anki's editor stores quotes plainly once it has shown the note.
+        (('s"1', "a&b\"c'"), ('s"1', "a&amp;b\"c'"), True),
+        (("scope", "a&quot;b"), ("scope", "a&quot;b"), False),
+        (("", "a&amp;b"), ("", "a&amp;amp;b"), True),
+        # Unescaping both sides would take these for the same source.
+        (("scope", "a&amp;b"), ("scope", "a&amp;b"), False),
+        (("s&amp;1", "entry"), ("s&amp;1", "entry"), False),
+        (("scope", "a&b"), ("scope", "a&b"), False),
+        (("scope", "a\tb"), ("scope", "a\\x09b"), True),
+    ],
+)
+def test_capture_compares_the_source_as_the_export_stores_it(
+    backup: tuple[Path, Path, str], member: tuple[str, str], stored: tuple[str, str], same: bool
+) -> None:
+    path, request, _ = backup
+    scope, source_id = member
+    selection = json.loads(request.read_text())
+    key = selection["managed_set"]["members"][0][3]
+    identity = derive_latinitas_id(source_id, key, source_scope=scope or None)
+    selection["managed_set"] = {"scope": scope, "members": [[identity, scope, source_id, key]]}
+    request.write_text(json.dumps(selection))
+    with sqlite3.connect(path) as db:
+        row = db.execute("SELECT flds FROM notes").fetchone()[0].split("\x1f")
+        fields = dict(zip(REFERENCE_NOTE_TYPE_FIELDS, row, strict=True))
+        fields.update({"LatinitasID": identity, "Source Scope": stored[0], "Source ID": stored[1]})
+        db.execute("UPDATE notes SET flds=?", ("\x1f".join(fields.values()),))
+    result = capture(backup, "--closed-backup", "--interval-confirmed")
+    if same:
+        assert result.exit_code == 0, result.output
+        (note,) = json.loads(result.stdout)["notes"]
+        assert note["source"] == [scope, source_id, key]
+        assert (note["fields"]["Source Scope"], note["fields"]["Source ID"]) == stored
+    else:
+        assert result.exit_code == 1
+        assert "stored source provenance differs" in result.output
+
+
+@pytest.mark.parametrize(("source_id", "stored", "same"), [("a&b", "a&amp;b", True), ("a\tb", "a\\x09b", False)])
+def test_capture_without_an_object_key_refuses_an_ambiguous_source(
+    backup: tuple[Path, Path, str], source_id: str, stored: str, same: bool
+) -> None:
+    """A tab and the text \\x09 are stored alike, and only an object key ties the raw ID to the LatinitasID."""
+    path, request, identity = backup
+    selection = json.loads(request.read_text())
+    selection["managed_set"]["members"] = [[identity, "scope", source_id]]
+    request.write_text(json.dumps(selection))
+    with sqlite3.connect(path) as db:
         fields = db.execute("SELECT flds FROM notes").fetchone()[0].split("\x1f")
-        fields[4] = "different-source"
+        fields[REFERENCE_NOTE_TYPE_FIELDS.index("Source ID")] = stored
         db.execute("UPDATE notes SET flds=?", ("\x1f".join(fields),))
     result = capture(backup, "--closed-backup", "--interval-confirmed")
-    assert result.exit_code == 1
-    assert "source" in result.output
+    assert result.exit_code == (0 if same else 1), result.output
+    assert same or "stored source provenance differs" in result.output
 
 
 def test_first_journal_write_failure_does_not_publish_partial_state(

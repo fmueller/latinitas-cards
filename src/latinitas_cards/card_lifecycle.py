@@ -22,6 +22,7 @@ from .destination_state import (
 )
 from .managed_layouts import layout_fields
 from .notes import GeneratedNote
+from .preview_export import export_field_value, is_stored_source
 
 
 def plan_card_lifecycle(
@@ -75,13 +76,22 @@ def plan_card_lifecycle(
             if proposal.latinitas_id != identity or source != destination["source"]:
                 raise ReconciliationRequired("proposal identity/object requires confirmation")
             cards = proposal.cards
-            fields = {name: value for name, value in proposal.to_anki_fields() if name in layout.managed_fields}
+            fields = {
+                name: export_field_value(name, value)
+                for name, value in proposal.to_anki_fields()
+                if name in layout.managed_fields
+            }
         else:
             fields = dict(proposal)
             if layout_fields(fields) != layout or fields["LatinitasID"] != identity:
                 raise ReconciliationRequired("proposal requires complete frozen template bindings")
-            if "Source ID" in fields and [fields["Source Scope"], fields["Source ID"]] != destination["source"][:2]:
-                raise ReconciliationRequired("proposal identity/object requires confirmation")
+            if "Source ID" in fields:
+                stored = [destination["fields"][name] for name in ("Source Scope", "Source ID")]
+                # Exactly the stored text, so that plans and approvals of earlier versions keep their result.
+                if [fields["Source Scope"], fields["Source ID"]] != stored or not is_stored_source(
+                    stored, destination["source"][:2]
+                ):
+                    raise ReconciliationRequired("proposal identity/object requires confirmation")
             cards = tuple(
                 RenderedCard(
                     s,

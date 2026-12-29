@@ -514,6 +514,12 @@ def test_no_translation_string_grading_in_source() -> None:
         # Authored-import emptiness/conflicts and offline destination reconciliation.
         ("authored_identity.py", "reconcile_authored_import", "value == ''"),
         ("authored_identity.py", "reconcile_authored_import", "previous[0] != value"),
+        # Refuse a raw source ID or scope with control characters, never grade an answer.
+        (
+            "destination_capture.py",
+            "capture_backup",
+            "encode_unsafe_controls(value, preserve_line_breaks=False) != value",
+        ),
         ("destination_reconciliation.py", "reconcile_values", "value != d"),
         ("managed_plans.py", "compose_plan", "d == value"),
         ("managed_plans.py", "compose_plan", "d == value"),

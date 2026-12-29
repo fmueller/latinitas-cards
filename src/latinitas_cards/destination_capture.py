@@ -27,6 +27,8 @@ from .destination_state import (
     schema_contract,
 )
 from .managed_layouts import known_layouts, layout_version
+from .preview_export import is_stored_source
+from .profile_setup import encode_unsafe_controls
 
 # Schema-18 storage columns, checked even for empty tables. Do not call missing
 # schedule/history/config columns a complete collection capture.
@@ -212,7 +214,16 @@ def capture_backup(
         identity = fields["LatinitasID"]
         if not identity or identity not in members:
             raise ReconciliationRequired("missing or unknown portable identity; whole dedicated managed set required")
-        if "Source ID" in fields and [fields["Source Scope"], fields["Source ID"]] != members[identity][:2]:
+        source, object_key = members[identity][:2], members[identity][2:]
+        # The export writes a control character as text, so a tab and the literal `\x09` are stored alike. With an
+        # object key, the membership check has tied the LatinitasID to the raw source. Without one, refuse the
+        # control character.
+        ambiguous = not object_key and any(
+            encode_unsafe_controls(value, preserve_line_breaks=False) != value for value in source
+        )
+        if "Source ID" in fields and (
+            ambiguous or not is_stored_source([fields["Source Scope"], fields["Source ID"]], source)
+        ):
             raise ReconciliationRequired("stored source provenance differs from immutable membership")
         if identity in seen:
             raise ReconciliationRequired("duplicate portable identity")

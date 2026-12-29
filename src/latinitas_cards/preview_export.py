@@ -1362,7 +1362,7 @@ def nominal_csv_bytes(result: PrincipalPartExportResult) -> bytes:
         result.profile.target_deck,
         NOMINAL_COLUMNS,
         (
-            tuple(_export_field_value(name, fields[name]) for name in NOMINAL_COLUMNS)
+            tuple(export_field_value(name, fields[name]) for name in NOMINAL_COLUMNS)
             for fields in (dict(note.to_anki_fields()) for note in result.exportable_nominal_notes)
         ),
     )
@@ -1835,12 +1835,28 @@ def _note_values(note: GeneratedNote) -> tuple[str, ...]:
     fields = dict(note.to_anki_fields())
     if tuple(fields) != GENERATED_NOTE_FIELD_NAMES:
         raise PrincipalPartExportError("Generated note fields do not match the authoritative note schema order.")
-    return tuple(_export_field_value(name, fields[name]) for name in CSV_EXPORT_FIELD_NAMES)
+    return tuple(export_field_value(name, fields[name]) for name in CSV_EXPORT_FIELD_NAMES)
 
 
-def _export_field_value(name: str, value: str) -> str:
+def export_field_value(name: str, value: str) -> str:
+    """The text of a raw field value in the verb and nominal CSV files. Anki stores it in Unicode form NFC."""
     encoded = encode_unsafe_controls(value, preserve_line_breaks=name not in _HTML_ESCAPED_METADATA_FIELDS)
     return html.escape(encoded, quote=True) if name in _HTML_ESCAPED_METADATA_FIELDS else encoded
+
+
+def is_stored_source(stored: Sequence[str], source: Sequence[str]) -> bool:
+    """Whether a stored Source Scope and Source ID are the ones of this raw scope and ID.
+
+    Anki's editor stores the quotes of a note that it has shown without their escape, so both spellings count.
+    Do not unescape more: the raw IDs `a&amp;b` and `a&b` would then look the same.
+    """
+    names = ("Source Scope", "Source ID")
+    exported = [export_field_value(name, value) for name, value in zip(names, source, strict=True)]
+    return [_plain_quotes(value) for value in stored] == [_plain_quotes(value) for value in exported]
+
+
+def _plain_quotes(value: str) -> str:
+    return value.replace("&quot;", '"').replace("&#x27;", "'")
 
 
 _HTML_ESCAPED_METADATA_FIELDS = frozenset(
@@ -1951,6 +1967,8 @@ __all__ = [
     "default_nominal_output",
     "committed_scope",
     "deterministic_csv_bytes",
+    "export_field_value",
+    "is_stored_source",
     "nominal_csv_bytes",
     "prepare_principal_part_export",
     "decision_files",

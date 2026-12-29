@@ -19,7 +19,12 @@ from .form_parsing import PARSING_SLOT, _escape, generate_parsing, parsing_expor
 from .html_text import generated_html_to_text
 from .managed_layouts import known_layouts
 from .nominal_cards import NOMINAL_COLUMNS, NOMINAL_REGISTRY
-from .preview_export import PrincipalPartExportResult, prepare_principal_part_export, scope_advice
+from .preview_export import (
+    PrincipalPartExportResult,
+    export_field_value,
+    prepare_principal_part_export,
+    scope_advice,
+)
 from .profile import DeckProfile, load_profile
 from .review_adapters import ReviewState, parsing_review, principal_review
 from .review_packages import read_review_package
@@ -118,7 +123,11 @@ def workspace(source: Path, profile: Path | None) -> ReviewWorkspace:
         state = replace(state, diagnostics=(Diagnostic("source_scope_unconfirmed", unread), *state.diagnostics))
     result = prepare_principal_part_export(source, effective, profile_path=profile, require_checkpoint=False)
     generation = result.generation
-    fields = tuple(dict(note.to_anki_fields()) for note in generation.all_notes)
+    # As an export stores them, because an artifact is compared with them.
+    fields = tuple(
+        {name: export_field_value(name, value) for name, value in note.to_anki_fields()}
+        for note in generation.all_notes
+    )
     slots = TEMPLATE_REGISTRY if effective.nominal is None else (*TEMPLATE_REGISTRY, *NOMINAL_REGISTRY)
     comparisons = (*generation.principal_part_comparisons, *generation.nominal_comparisons)
     cards = tuple(

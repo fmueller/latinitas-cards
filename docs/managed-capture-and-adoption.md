@@ -69,7 +69,9 @@ the backup is from that destination. The native note-type ID must be a string.
 }
 ```
 
-Use real generated identities, not these placeholders. Membership uses the existing
+Use real generated identities, not these placeholders. Write the source scope and ID
+unescaped, for example `a&b`. The exported CSV contains them HTML-escaped, as `a&amp;b`;
+in the selection that text would name another source. Membership uses the existing
 snapshot contract; keyed members must match `derive_latinitas_id`. Capture scans the
 entire dedicated note type: unknown/missing/duplicate IDs, identities under a different
 model, missing columns/tables, incompatible schema and ambiguous card bindings fail
