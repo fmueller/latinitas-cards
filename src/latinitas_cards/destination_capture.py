@@ -9,6 +9,7 @@ import json
 import os
 import sqlite3
 import tempfile
+import unicodedata
 from contextlib import closing
 from datetime import UTC, datetime
 from importlib import import_module
@@ -25,9 +26,10 @@ from .destination_state import (
     bound_card_rows,
     read_snapshot,
     schema_contract,
+    validate_managed_controls,
 )
 from .managed_layouts import known_layouts, layout_version
-from .preview_export import is_stored_source
+from .preview_export import export_field_value, is_stored_source
 from .profile_setup import encode_unsafe_controls
 
 # Schema-18 storage columns, checked even for empty tables. Do not call missing
@@ -139,6 +141,27 @@ def _read_tables(path: Path) -> dict[str, list[dict[str, Any]]]:
     return rows
 
 
+def _source_difference(stored: list[str], source: list[str], *, ambiguous: bool) -> str:
+    """Why the source fields of a note are not those of its member in the selection, and the way on."""
+    if ambiguous:
+        return (
+            "the source in the selection has a control character, which only a member with an object key can identify. "
+            "Add the object key to this member"
+        )
+    if is_stored_source(stored, [unicodedata.normalize("NFC", value) for value in source]):
+        return (
+            "the source in the selection has decomposed letters, which Anki stores in composed form. Its "
+            "note type cannot be managed while it contains the note"
+        )
+    names = ("Source Scope", "Source ID")
+    exported = [export_field_value(name, value) for name, value in zip(names, source, strict=True)]
+    return (
+        f"Anki has the Source Scope {stored[0]!r} and the Source ID {stored[1]!r}, but the export of the member in the "
+        f"selection has {exported[0]!r} and {exported[1]!r}. Correct the selection, or the fields if they were edited "
+        "in Anki"
+    )
+
+
 def _file_signature(stat: os.stat_result) -> tuple[int, ...]:
     return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
 
@@ -204,16 +227,19 @@ def capture_backup(
         if str(row["mid"]) != note_type_id:
             # Be conservative even if a foreign model reordered/renamed the ID
             # field: finding this exact portable token never proves absence.
-            if any(value in members for value in row["flds"].split("\x1f")):
-                raise ReconciliationRequired("selected identity belongs to a different note type")
+            if found := next((value for value in row["flds"].split("\x1f") if value in members), None):
+                raise ReconciliationRequired(f"selected identity belongs to a different note type: {found}")
             continue
         values = row["flds"].split("\x1f")
         if len(values) != len(layout.fields):
-            raise ReconciliationRequired("incomplete native field values")
+            raise ReconciliationRequired(f"incomplete native field values in the note with Anki ID {row['id']}")
         fields = dict(zip(layout.fields, values, strict=True))
         identity = fields["LatinitasID"]
         if not identity or identity not in members:
-            raise ReconciliationRequired("missing or unknown portable identity; whole dedicated managed set required")
+            raise ReconciliationRequired(
+                "missing or unknown portable identity; whole dedicated managed set required. The note with Anki ID "
+                f"{row['id']} has the LatinitasID {identity!r}, which the selection does not list"
+            )
         source, object_key = members[identity][:2], members[identity][2:]
         # The export writes a control character as text, so a tab and the literal `\x09` are stored alike. With an
         # object key, the membership check has tied the LatinitasID to the raw source. Without one, refuse the
@@ -221,22 +247,25 @@ def capture_backup(
         ambiguous = not object_key and any(
             encode_unsafe_controls(value, preserve_line_breaks=False) != value for value in source
         )
-        if "Source ID" in fields and (
-            ambiguous or not is_stored_source([fields["Source Scope"], fields["Source ID"]], source)
-        ):
-            raise ReconciliationRequired("stored source provenance differs from immutable membership")
+        if "Source ID" in fields:
+            stored = [fields["Source Scope"], fields["Source ID"]]
+            if ambiguous or not is_stored_source(stored, source):
+                raise ReconciliationRequired(
+                    f"stored source provenance differs from immutable membership in the note {identity}: "
+                    + _source_difference(stored, source, ambiguous=ambiguous)
+                )
         if identity in seen:
-            raise ReconciliationRequired("duplicate portable identity")
+            raise ReconciliationRequired(f"duplicate portable identity {identity}")
         seen.add(identity)
         if not row["guid"] or not row["id"]:
-            raise ReconciliationRequired("missing native note identity")
+            raise ReconciliationRequired(f"missing native note identity in the note {identity}")
         cards = []
         for card in rows["cards"]:
             if card["nid"] != row["id"]:
                 continue
             ordinal = card["ord"]
             if type(ordinal) is not int or not 0 <= ordinal < len(layout.slots):
-                raise ReconciliationRequired("unknown card template ordinal")
+                raise ReconciliationRequired(f"unknown card template ordinal {ordinal!r} in the note {identity}")
             slot = layout.slots[ordinal]
             cards.append(
                 {
@@ -264,7 +293,11 @@ def capture_backup(
                 "rows": [{**log, "id": str(log["id"])} for log in rows["revlog"] if log["cid"] in ids],
             },
         }
-        bound_card_rows(note)
+        try:
+            validate_managed_controls(note["fields"])
+            bound_card_rows(note)
+        except ReconciliationRequired as error:
+            raise ReconciliationRequired(f"{error}, in the note {identity}") from error
         notes.append(note)
     # Preserve full table bytes/settings locally, not Personal Notes as owned values.
     tables = {

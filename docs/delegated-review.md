@@ -222,6 +222,10 @@ values that start with `COPY` with the output of `review-request`.
 }]
 ```
 
+**Do not name a submission file as the output of another command.** The commands recognize such a file by its content
+and refuse to replace it, but they read only its first 256 KB. If the keys that identify it come later, for example
+after a very long text, it is not protected.
+
 Refused submissions are stored as well, so an objection in them is not lost. Only a file
 with an error of form stores nothing (`submission_invalid`). If a card cannot be written, for
 example because the disk is full, its `state` is `not_stored`, the others are stored, and the

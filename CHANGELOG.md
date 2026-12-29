@@ -9,7 +9,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - `delegation create` lets you ask agents to review pipeline cards within a named scope.
   `pipeline review-request` prints the exact input for a reviewer and `pipeline
   record-delegated` stores the answers. Accepted cards can be exported and are marked as
-  `agent-delegated`, never as human or automatic. See `docs/delegated-review.md`.
+  `agent-delegated`, never as human or automatic. A scope with an unknown recipe name is refused.
+  See `docs/delegated-review.md`.
 - **Agents can also review authored cards.** `authored review-request` and `authored record-delegated`
   work like the pipeline commands. With `--delegated`, `authored preview` shows the review state of each
   card and `authored export` writes only accepted ones. Both list what needs manual work in Anki. See
@@ -172,6 +173,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
   those of an earlier export.
 - For an export under a new name, `generate` now shows the way that also keeps your decisions. Its earlier advice took over
   only the checkpoint, so rejected cards came back without a message. For a copied CSV it says which file to copy.
+- The steps in these messages work when you follow them as printed, also with `--approve-scope` or a file named by an
+  option. Printed `streams` commands can be pasted and contain `--manifest` if the run needed it.
 - Messages about a damaged decision file name the file and the next step, also for one that cannot be opened.
 - **No command replaces recorded decisions or another state file because you named it as an output.** `split`,
   `annotate`, `cloze`, `generate`, `preview --report-csv`, `authored export`, `phrases`, `corpus normalize` and
@@ -188,6 +191,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
   `trailing_poet_hint`. Only that note is skipped, and it makes no cards until you correct its text.
 - `pipeline resume` reuses the matching reconciled export and its manual handoffs
   instead of writing duplicate cards or failing on the existing CSV.
+- When `managed capture` refuses a note, it names the note and the cause. If a field changed in Anki, `managed plan`
+  names the field and tells you to run `managed reconcile`.
 - `managed capture` keeps your own CSS and card backs, such as left alignment or a
   collapsible meaning, and observation fails if an import replaced them. Changed
   fields, template names, ordinals or fronts are still rejected.

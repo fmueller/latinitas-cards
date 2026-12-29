@@ -16,9 +16,9 @@ import re
 import shlex
 import shutil
 import tempfile
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -59,6 +59,7 @@ _Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 # Between the lines of a message that has one for each situation. No path can hold it, so none can forge a line.
 LINE_BREAK = "\0"
 FREE_NAME = "a name that no file has yet"
+FREE_NAMES = "names that no file has yet"
 
 
 class StreamError(ValueError):
@@ -168,7 +169,18 @@ def adjacent_file(source: Path, kind: StateKind) -> Path:
 
 def streams_command(*arguments: object) -> str:
     """A command for a message, quoted so that it can be pasted."""
-    return f"`streams {shlex.join(map(str, arguments))}`"
+    return f"`latinitas-cards streams {shlex.join(map(str, arguments))}`"
+
+
+def and_list(items: Sequence[str]) -> str:
+    *before, last = items
+    return f"{', '.join(before)} and {last}" if before else last
+
+
+def manifest_option(source: Path | str, manifest: Path | None) -> tuple[str, ...]:
+    """The option that a command for this source needs if its identity file is not at the default place."""
+    default = manifest is None or manifest == Path(f"{source}.latinitas.json")
+    return () if default else ("--manifest", str(manifest))
 
 
 def decision_steps(
@@ -596,6 +608,8 @@ def recover(directory: Path) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
 class Stream:
     directory: Path
     record: StreamRecord
+    # The identity file that the run was given with ``--manifest``; the commands in its messages need it too.
+    manifest: Path | None = field(default=None, compare=False)
 
     @classmethod
     def load(cls, directory: Path) -> Stream:
@@ -610,9 +624,12 @@ class Stream:
     def confirm_command(self, source: Path | str, *options: str) -> str:
         """The command that adds or changes something for a file of this stream."""
         profile = profile_of(self.directory.parent)
-        return streams_command(
-            "confirm", "--input", source, "--profile", profile, "--continue", self.record.name, *options
-        )
+        named = ("--continue", self.record.name, *manifest_option(source, self.manifest))
+        return streams_command("confirm", "--input", source, "--profile", profile, *named, *options)
+
+    @property
+    def label(self) -> str:
+        return f'The stream "{self.record.name}" in {self.directory}'
 
     def choice(self, kind: StateKind, sha256: str) -> Disposition | None:
         """What the learner chose last for a file with this content."""
@@ -627,7 +644,7 @@ class Stream:
     def write(self, files: Mapping[Path, bytes | None], record: StreamRecord | None = None) -> None:
         """Write files together and record which kinds the stream holds now; the caller holds the lock."""
         if Stream.load(self.directory) != self:
-            raise changed_meanwhile()
+            raise changed_meanwhile(self.label)
         record = record or self.record
         written = {kind for kind in KINDS if files.get(self.file(kind)) is not None}
         holds = tuple(kind for kind in KINDS if kind in written or kind in record.holds)
@@ -643,8 +660,8 @@ class Stream:
             self.write({self.file("claims"): payload})
 
 
-def changed_meanwhile() -> StreamError:
-    return StreamError("stream_changed", "The stream changed meanwhile, so nothing was written; run the command again")
+def changed_meanwhile(what: str) -> StreamError:
+    return StreamError("stream_changed", f"{what} changed meanwhile, so nothing was written; run the command again")
 
 
 @contextmanager
@@ -664,7 +681,7 @@ def held_stream(find: Callable[[], Stream | None]) -> Iterator[Stream | None]:
     with stream.locked():
         current = find()
         if current is None or current.directory != stream.directory:
-            raise changed_meanwhile()
+            raise changed_meanwhile(stream.label)
         yield current
 
 
@@ -892,7 +909,11 @@ def source_key(source: Path, scope: str | None) -> SourceKey | None:
 
 
 def find_stream(
-    profile_path: Path, profile: DeckProfile, source: Path, scope: Callable[[], str | None]
+    profile_path: Path,
+    profile: DeckProfile,
+    source: Path,
+    scope: Callable[[], str | None],
+    manifest: Path | None = None,
 ) -> Stream | None:
     """The stream of this input, or None if the files next to the input count; steps 1 to 5 of the contract."""
     own = own_streams(profile_path)
@@ -912,26 +933,82 @@ def find_stream(
             "only there then no longer count.",
         )
     if matches:
-        return matches[0]
+        return replace(matches[0], manifest=manifest)
     check_orphans(profile_path, source, key, config, has_stream=bool(same))
     if own:
-        named = ", ".join(f'"{stream.record.name}"' for stream in own)
-        command = streams_command("confirm", "--input", source, "--profile", profile_path, "--continue", "NAME")
-        earlier = ("confirm", "--input", "EARLIER", "--profile", profile_path, "--new", "NAME", "--adopt-state")
-        # A CSV then belongs to the new stream through its scope.
-        package = key.scope == GLOBAL_SOURCE_SCOPE
-        then = ", then run the first command with that NAME" if package else ""
-        same_scope = "" if package else " and uses the same identity file"
-        raise StreamError(
-            "source_stream_unconfirmed",
-            f"{source} is not confirmed for any stream of this profile ({named}). If it is a later export of one of "
-            f"them, run {command}. If it continues an export EARLIER that is in no stream{same_scope}, first "
-            f"confirm that one, with its files still next to it: {streams_command(*earlier)}{then}. This also keeps "
-            "its decisions. Use --new NAME for this file only if it is another collection, or after the note type or "
-            "the source identity of the profile changed; decisions of other exports then do not count for it, also no "
-            "rejection.",
-        )
+        raise _unconfirmed(profile_path, source, key, own, same, manifest)
     return None
+
+
+def _unconfirmed(
+    profile_path: Path,
+    source: Path,
+    key: SourceKey,
+    own: Collection[Stream],
+    same: Collection[Stream],
+    manifest: Path | None,
+) -> StreamError:
+    """The refusal of an input in no stream, with only the ways that ``streams confirm`` accepts for it.
+
+    ``same`` are the streams that have the identity settings of the profile.
+    """
+
+    def names(streams: Collection[Stream]) -> str:
+        return ", ".join(f'"{stream.record.name}"' for stream in streams)
+
+    def confirm(file: Path | str, *options: str) -> str:
+        identity = manifest_option(file, manifest)
+        return streams_command("confirm", "--input", file, "--profile", profile_path, *identity, *options)
+
+    problem = f"{source} is not confirmed for any stream of this profile ({names(own)})"
+    others = "Decisions of other exports then do not count for it, also no rejection."
+    fitting = [stream for stream in same if stream.record.source_scope == key.scope]
+    changed = [stream for stream in own if stream.record.source_scope == key.scope]
+    if changed and not fitting:
+        ways = (
+            f". The note type or the source identity of the profile changed since the start of {names(changed)}. Undo "
+            f"that change to go on there. To keep the change, start a new stream: {confirm(source, '--new', 'NAME')}. "
+            f"{others} If the command stops at a file next to the input, follow its message."
+        )
+    elif key.scope == GLOBAL_SOURCE_SCOPE:
+        later = confirm(source, "--continue", "NAME")
+        ways = "."
+        if fitting:
+            either = " or ".join(f'"{stream.record.name}"' for stream in fitting)
+            ways = f". If it is a later export of {either}, run {later}."
+        ways += (
+            " If it continues an export EARLIER that is in no stream, first confirm that one, with its files still "
+            f"next to it: {confirm('EARLIER', '--new', 'NAME', '--adopt-state')}, then run "
+            f"{'the first command' if fitting else later} with that NAME. This also keeps its decisions. Use --new "
+            f"NAME for this file only if it is another collection. {others}"
+        )
+    else:
+        # A CSV belongs to a stream by its scope alone, so no stream can take one with another scope.
+        identity = manifest or Path(f"{source}.latinitas.json")
+        # A checkpoint of this scope would be in the way of the one that the stream holds.
+        checkpoints = [adjacent_file(source, kind) for kind in KINDS if kind != "claims"]
+        aside = [str(path) for path in checkpoints if os.path.lexists(path)]
+        if manifest_option(source, manifest):
+            # Another deck can use this file, so it stays where it is.
+            right_one = "name the identity file of the confirmed CSV with --manifest"
+        else:
+            aside.insert(0, str(identity))
+            right_one = f"copy the identity file of the confirmed CSV to {identity}"
+        renamed = f"rename {and_list(aside)} to {FREE_NAME if len(aside) == 1 else FREE_NAMES}, then " if aside else ""
+        ways = (
+            f", and its identity file {identity} belongs to none of them. If it is a later export of one of them, "
+            f"{renamed}{right_one}. "
+        )
+        if not sidecar_path(source).exists():
+            ways += (
+                "If it continues an export EARLIER that is in no stream and uses the same identity file, confirm that "
+                f"one, with its files still next to it: {confirm('EARLIER', '--new', 'NAME', '--adopt-state')}. This "
+                "also keeps its decisions. "
+            )
+        ways += (
+            f"Otherwise start a stream with this file: {confirm(source, '--new', 'NAME', '--adopt-state')}. {others}"
+        )
+    return StreamError("source_stream_unconfirmed", f"{problem}{ways}")
 
 
 # Which files count -----------------------------------------------------------------------------------

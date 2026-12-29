@@ -415,6 +415,26 @@ confirmation.
 a field as an ordinary change instead of a conflict. To keep your text, add the field to `keep_fields`,
 or do not approve that change.
 
+### When Anki changed the text of a field
+
+Anki's editor rewrites the markup of a note as soon as it shows the note. If the text then differs from
+the journal and from the export, `managed plan` reports an `unresolved conflict` and names the note and the field.
+[Reconcile](#after-studying-or-editing) as above, then plan again.
+
+**Copy the source fields from the snapshot.** The editor also rewrites quotes in `Source Scope` and `Source ID`, for
+example `&quot;` to `"`. The proposal from the CSV then blocks this note. Copy both fields from the note in the
+snapshot into the proposal, and do so for every later plan, because the export always writes them in its own way.
+
+**Avoid decomposed letters.** Anki stores text in composed form (Unicode NFC): one character for `ā`, not `a` and a
+separate macron. `managed capture` refuses the whole note type while a source ID or scope has decomposed letters, and
+`managed observe` never confirms a field that has them. Convert the source deck to composed form before the first
+export. If you convert an ID later, the note gets a new `LatinitasID`, so an import adds a new note without the
+learning progress of the old one.
+
+**Avoid non-breaking spaces in source IDs.** An import keeps them, but the editor can turn them into `&nbsp;`.
+`managed capture` then refuses the note and shows both texts. A normal CSV import of the unchanged export writes the
+text back; capture again before you open the note in the editor.
+
 ## Executable sanitized walkthrough
 
 From the checkout, run the README recipe:

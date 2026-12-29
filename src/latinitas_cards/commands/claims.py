@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import sys
 from collections import Counter
@@ -159,7 +160,7 @@ def _held(source: Path, profile: Path) -> Iterator[Stream | None]:
 
 def _writer(stream: Stream | None, result: PrincipalPartExportResult) -> HeldWriter:
     if result.stream != stream:
-        raise changed_meanwhile()
+        raise changed_meanwhile(f"The stream of {result.source_path}")
     return partial(atomic_replace, result.decisions_path) if stream is None else stream.write_decisions
 
 
@@ -351,13 +352,16 @@ def export_review(
     """Write the open claims of a deck as a CSV review sheet with empty decision cells."""
     try:
         reject_protected(out, deck_files(source, profile))
+        exists = "The output already exists and may hold decisions; choose a new path"
+        if os.path.lexists(out):
+            raise ValueError(exists)
         result = _deck(source, profile)
         state, notes = principal_review(result), sheet_notes(result)
         data, rows = sheet_bytes(state.claims, notes, decided=decided)
         try:
             commit_csv_artifacts(((out, data),), create_only=True)
         except FileExistsError as error:
-            raise ValueError("The output already exists and may hold decisions; choose a new path") from error
+            raise ValueError(exists) from error
         suggestions = (
             _suggestions(state, notes, _listed_rejections(result, state))
             if result.generation.notes or state.unavailable

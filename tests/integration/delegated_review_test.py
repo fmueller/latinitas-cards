@@ -637,6 +637,12 @@ def test_mandate_commands_need_a_statement_and_an_intact_store(tmp_path: Path) -
     assert unconfirmed.exit_code == 2 and "--confirm-statement" in click.unstyle(unconfirmed.output)
     refused("choose exactly one", "delegation", "create", *named, "--confirm-statement")
     refused("timestamp", "delegation", "create", *named, "--delegation", str(store), "--expires-at", "tomorrow")
+    unknown = tmp_path / "unknown.json"
+    for name in ("noun_declination", "authored/vocab"):
+        write(unknown, [scope_entry("noun_declension", name)])
+        wrong = (*named[:-1], str(unknown), "--delegation", str(store), "--confirm-statement")
+        shown = refused(f"no pipeline card has the recipe '{name}'", "delegation", "create", *wrong)
+        assert "noun_declension, adjective_declension" in shown and "curated/1" not in shown
     assert not store.exists()
     made = delegation("create", *named, "--delegation", str(store), "--confirm-statement")
     mandate, path = made["mandate"]["mandate_id"], Path(made["path"])
@@ -644,6 +650,8 @@ def test_mandate_commands_need_a_statement_and_an_intact_store(tmp_path: Path) -
     refused("no reviews to reuse", "delegation", "reauthorize", "--mandate", mandate, *authored)
     revoke = ("--revoked-by", "Someone", "--reason", "Done", "--delegation", str(store))
     refused("mandate_missing", "delegation", "revoke", digest("other"), *revoke)
+    again = ("--reference", "again", "--confirm-statement", "--delegation", str(store))
+    refused("noun_declension, adjective", "delegation", "extend", mandate, *again, "--scope", str(unknown))
     # A damaged mandate can still be ended, but nothing else is written beside it.
     intact = path.read_bytes()
     path.write_bytes(b"{")

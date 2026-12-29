@@ -693,6 +693,7 @@ def test_a_stale_rejection_names_the_note_that_another_version_reads_differently
     claim_review._nominal_reading.cache_clear()
     output = generate(source, saved)
     assert "Stale rejections: 3;" in output and "If a newer version reads the entry differently" in output
+    assert "lists them, except those about notes that only the source-tag filter, the word classes or" in output
     named = [line.partition("): ")[2] for line in output.splitlines() if line.startswith("Stale or unmatched")]
     other = "This version labels that note differently, so check its open claims"
     assert named == [

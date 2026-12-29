@@ -72,6 +72,10 @@ other decisions, but you cannot record a decision for a fingerprint that is no l
 A stale entry counts again when the earlier setting or note returns, for example after you
 remove a tag filter.
 
+**Without a source stream, nothing reports a lost decision file.** The commands then treat every claim as open, and
+the cards that you rejected come back with the next export. Back up `<source>.claims.json`, or use a source stream,
+which stops with `review_state_lost` if its decision file is gone.
+
 **You can insert, remove and sort the rows of a CSV deck.** Each new decision records its note, role and kind,
 and it keeps counting while the note keeps its ID and its text. Without an ID column, the identity file
 `<source>.latinitas.json` recognizes an unchanged row. A decision never moves to another note: if the ID or the

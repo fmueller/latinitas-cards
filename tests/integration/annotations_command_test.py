@@ -390,6 +390,15 @@ def test_invalid_corpus_layered_diagnostics(tmp_path: Path) -> None:
     assert not output.exists()
 
 
+@pytest.mark.parametrize("suffix", [".jsonl", ".manifest.json", ".jsonl.lock"])
+def test_a_protected_output_is_refused_before_the_corpus_is_read(tmp_path: Path, suffix: str) -> None:
+    corpus = tmp_path / "corpus.jsonl"
+    corpus.write_bytes((FIXTURES / "corpus/invalid/hash.jsonl").read_bytes())
+    result = segment(tmp_path / f"corpus{suffix}", "--timestamp", STAMP, corpus=corpus)
+    assert result.exit_code == 3 and [diagnostic.code for diagnostic in result.diagnostics] == ["alias"]
+    assert [path.name for path in tmp_path.iterdir()] == ["corpus.jsonl"]
+
+
 def test_corpus_gate_preserves_earlier_findings(tmp_path: Path) -> None:
     corpus = tmp_path / "bad.jsonl"
     corpus.write_text((FIXTURES / "corpus/invalid/hash.jsonl").read_text() + "{broken\n")

@@ -289,6 +289,26 @@ def _unchecked(plan: Mapping[str, Any]) -> list[str]:
     ]
 
 
+def conflict_summary(plan: Mapping[str, Any]) -> list[str]:
+    """Name the fields that differ from both the journal and the proposal, and the way on."""
+    fields = [
+        f"  {_label(note['destination_fields'])}: {op['field']}"
+        for note in plan["notes"]
+        for op in note["operations"]
+        if op["kind"] == "field" and op["reason"] == "unresolved conflict"
+    ]
+    if not fields:
+        return []
+    return [
+        "Unresolved conflict: these fields changed in Anki since the journal last recorded them. Anki's editor also "
+        "rewrites markup when it only shows a note.",
+        *fields,
+        "Run managed reconcile with this capture and plan again with the updated journal. The plan then offers to "
+        "replace the text in Anki if it can update that field. To keep a text of your own, add its field to "
+        "keep_fields in the ownership.",
+    ]
+
+
 def plan_summary(plan: Mapping[str, Any]) -> list[str]:
     """Name each offered or refused card of a plan and the command that approves the offered ones."""
     cards: list[str] = []

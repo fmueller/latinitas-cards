@@ -7,7 +7,7 @@ from typing import Annotated, Any
 
 import typer
 
-from ..card_additions import approval_summary, emission_summary, observation_summary, plan_summary
+from ..card_additions import approval_summary, conflict_summary, emission_summary, observation_summary, plan_summary
 from ..destination_capture import capture_backup, save_adoption
 from ..destination_state import (
     BoundDestination,
@@ -123,7 +123,7 @@ def review_plan(request: InputPath) -> None:
         if (missing := missing_target_deck(snapshot, result["effective_profile"])) is not None:
             notice = encode_unsafe_controls(missing, preserve_line_breaks=False)
             typer.echo(f"Before you approve anything: {notice}.", err=True)
-        _summarize(plan_summary(result))
+        _summarize([*conflict_summary(result), *plan_summary(result)])
     except (OSError, ValueError, KeyError, TypeError) as exc:
         _error(exc)
 

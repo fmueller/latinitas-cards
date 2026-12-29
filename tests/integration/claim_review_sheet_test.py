@@ -398,6 +398,15 @@ def test_a_sheet_that_is_reported_as_failed_is_not_there(tmp_path: Path) -> None
     assert not list(folder.iterdir())
 
 
+def test_an_existing_sheet_is_refused_before_the_deck_is_read(tmp_path: Path) -> None:
+    source, saved = stale_deck(tmp_path)
+    source.write_bytes(b"not a deck")
+    sheet = tmp_path / "sheet.csv"
+    sheet.write_bytes(b"mine")
+    shown = cli("claims", "export-review", source, "--profile", saved, "--out", sheet, exit_code=1)
+    assert "The output already exists and may hold decisions" in shown and sheet.read_bytes() == b"mine"
+
+
 def test_every_entry_is_listed_before_a_write(tmp_path: Path) -> None:
     source, saved = stale_deck(tmp_path)
     base = ["claims", "archive-stale", str(source), "--profile", str(saved)]

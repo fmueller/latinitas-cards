@@ -114,7 +114,7 @@ step.
 
 | Code | Next step |
 | --- | --- |
-| `source_stream_unconfirmed` | Run `streams confirm` for this file |
+| `source_stream_unconfirmed` | Run the `streams confirm` command that fits your case; the message shows only those that can work for this file |
 | `source_stream_conflict` | The file, scope or name already belongs to a stream, or the profile changed. The message says whether to use `--continue`, another name or `--new` |
 | `stream_profile_missing` | A `*.streams` directory next to the profile or the export, or in a `.latinitas` folder next to the export, has no profile. Rename or move it to match the profile, or restore the old name or place of the profile. If the profile already has a directory, move the `stream-…` directories into it; if they are links, create new links there. If several directories are named, one can be an old copy: keep the current one |
 | `stream_incomplete` | A write was interrupted: run `streams recover`, then repeat the command |

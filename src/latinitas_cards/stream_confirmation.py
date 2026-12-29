@@ -44,6 +44,7 @@ from .source_streams import (
     flush_directory,
     identity_config_sha256,
     load_stream,
+    manifest_option,
     new_streams_directory,
     orphaned_directories,
     own_stream_directories,
@@ -54,6 +55,7 @@ from .source_streams import (
     source_key,
     stage,
     stored_problem,
+    streams_command,
 )
 from .sources import read_source_records
 
@@ -235,6 +237,8 @@ def make_plan(request: Request) -> Plan:
         )
     config = identity_config_sha256(profile)
     target = _target(request, own, key, config)
+    if target is not None:
+        target = replace(target, manifest=request.manifest_path)
     similar: tuple[Path, ...] = ()
     if target is None or not key.belongs_to(target.record):
         same = any(stream.record.identity_config_sha256 == config for stream in own)
@@ -290,11 +294,15 @@ def make_plan(request: Request) -> Plan:
         earlier = [e for e in migrated if (e.kind, e.sha256) == (entry.kind, entry.sha256)]
         if not earlier or earlier[-1].disposition != entry.disposition:
             migrated.append(entry)
+    undecided: list[StateKind] = []
     for kind in request.checkpoints:
         beside = adjacent_file(request.source, kind)
         content = read_adjacent(kind, beside)
         if content is not None and not any((e.kind, e.sha256) == (kind, content_sha256(content)) for e in migrated):
             notices.append(f"{beside} also exists; the next export stops until you choose about it too.")
+            undecided.append(kind)
+    if any(kind in copied for kind in request.checkpoints) and "claims" not in (*adjacent, *stored):
+        notices.append(_no_decisions(request, undecided))
     files |= _left_out(target, choices, copied, stored, notices)
     _check_kept(target, copied | choices.without)
 
@@ -316,6 +324,24 @@ def make_plan(request: Request) -> Plan:
     holds = tuple(k for k in KINDS if k in copied or (k in record.holds and k not in choices.without))
     record = record.model_copy(update={"sources": sources, "migrated_from": tuple(migrated), "holds": holds})
     return Plan(directory, target, record, files, effects, tuple(notices), similar)
+
+
+def _no_decisions(request: Request, undecided: Collection[StateKind]) -> str:
+    """A named checkpoint brings no decisions along, because only the place next to the input is read for them."""
+    place = adjacent_file(request.source, "claims")
+    command = streams_command(
+        "confirm", "--input", request.source, "--profile", request.profile_path, "--continue", request.name,
+        *manifest_option(request.source, request.manifest_path), "--adopt-state", "claims",
+    )  # fmt: skip
+    return (
+        f"No decisions are taken over, also no rejection, because there is no file {place}. If the export of the named "
+        f"checkpoint had decisions, copy its decision file there after this command, then run {command}."
+        + "".join(
+            f" Add a choice about {adjacent_file(request.source, kind)} to it, such as "
+            f"`--ignore-adjacent-state {kind}` to leave that file unused."
+            for kind in undecided
+        )
+    )
 
 
 def _kept(directory: Path, kind: StateKind, old: bytes | None) -> dict[Path, bytes]:
@@ -367,7 +393,7 @@ def apply_plan(request: Request, plan: Plan) -> None:
     root.mkdir(exist_ok=True)
     with file_lock(root / STREAMS_LOCK), nullcontext() if plan.stream is None else plan.stream.locked():
         if make_plan(request) != plan:
-            raise changed_meanwhile()
+            raise changed_meanwhile(f"{request.source}, a state file or a stream of {request.profile_path}")
         if plan.stream is not None:
             plan.stream.write(plan.files, plan.record)
             return

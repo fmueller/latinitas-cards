@@ -289,8 +289,11 @@ def test_capture_and_adopt_actual_rows(backup: tuple[Path, Path, str], tmp_path:
         ("UPDATE notes SET flds='visible amo'", "field"),
         ("UPDATE notes SET guid=''", "identity"),
         ("INSERT INTO notes(id,guid,mid,flds,tags) SELECT 21,guid,mid,flds,tags FROM notes", "duplicate"),
-        ("UPDATE cards SET ord=999", "template"),
-        ("INSERT INTO cards(id,nid,did,ord,queue,due) SELECT 31,nid,did,ord,queue,due FROM cards", "ambiguous"),
+        ("UPDATE cards SET ord=999", "template ordinal 999 in the note latinitas-v2-"),
+        (
+            "INSERT INTO cards(id,nid,did,ord,queue,due) SELECT 31,nid,did,ord,queue,due FROM cards",
+            "ambiguous card set binding, in the note latinitas-v2-",
+        ),
         ("UPDATE cards SET nid=999", "orphan"),
         ("UPDATE cards SET odid=1", "filtered"),
         (
@@ -413,7 +416,8 @@ def test_capture_compares_the_source_as_the_export_stores_it(
         assert (note["fields"]["Source Scope"], note["fields"]["Source ID"]) == stored
     else:
         assert result.exit_code == 1
-        assert "stored source provenance differs" in result.output
+        assert "stored source provenance differs" in result.output and identity in result.output
+        assert all(repr(value) in result.output for value in stored)
 
 
 @pytest.mark.parametrize(("source_id", "stored", "same"), [("a&b", "a&amp;b", True), ("a\tb", "a\\x09b", False)])
@@ -431,7 +435,24 @@ def test_capture_without_an_object_key_refuses_an_ambiguous_source(
         db.execute("UPDATE notes SET flds=?", ("\x1f".join(fields),))
     result = capture(backup, "--closed-backup", "--interval-confirmed")
     assert result.exit_code == (0 if same else 1), result.output
-    assert same or "stored source provenance differs" in result.output
+    assert same or (identity in result.output and "Add the object key" in result.output)
+
+
+def test_capture_names_decomposed_letters_as_the_cause(backup: tuple[Path, Path, str]) -> None:
+    """Both spellings look alike, so the message says why they differ."""
+    path, request, _ = backup
+    selection = json.loads(request.read_text())
+    key, source_id = selection["managed_set"]["members"][0][3], "a\u0304"
+    identity = derive_latinitas_id(source_id, key, source_scope="scope")
+    selection["managed_set"]["members"] = [[identity, "scope", source_id, key]]
+    request.write_text(json.dumps(selection))
+    with sqlite3.connect(path) as db:
+        fields = db.execute("SELECT flds FROM notes").fetchone()[0].split("\x1f")
+        for name, value in (("LatinitasID", identity), ("Source ID", "\u0101")):
+            fields[REFERENCE_NOTE_TYPE_FIELDS.index(name)] = value
+        db.execute("UPDATE notes SET flds=?", ("\x1f".join(fields),))
+    result = capture(backup, "--closed-backup", "--interval-confirmed")
+    assert result.exit_code == 1 and identity in result.output and "decomposed letters" in result.output
 
 
 def test_first_journal_write_failure_does_not_publish_partial_state(

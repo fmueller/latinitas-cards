@@ -234,7 +234,9 @@ def _fields(value: object, identity: str) -> dict[str, str]:
     if any(not isinstance(value, str) for value in fields.values()):
         raise ReconciliationRequired("incomplete managed fields or user-owned field")
     if fields["LatinitasID"] != identity or ("Note Schema" in fields and fields["Note Schema"] != layout.version):
-        raise ReconciliationRequired("inconsistent portable identity/schema. " + INCOMPATIBLE_LAYOUT_CHOICES)
+        raise ReconciliationRequired(
+            f"inconsistent portable identity/schema in the note {identity}. {INCOMPATIBLE_LAYOUT_CHOICES}"
+        )
     validate_managed_controls(fields)
     return {name: fields[name] for name in layout.managed_fields}
 

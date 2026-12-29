@@ -489,6 +489,50 @@ def test_cli_review_and_explicit_approval(tmp_path: Path) -> None:
     assert json.loads(result.output)["selected_operations"] == [operation]
 
 
+def test_reconcile_resolves_a_conflict_with_markup_that_the_editor_rewrote(tmp_path: Path) -> None:
+    snapshot, state = fixture(generated())
+    data = snapshot.payload
+    identity = data["notes"][0]["identity"]
+    data["notes"][0]["fields"]["Meaning"] = "rewritten in Anki"
+    observed = capture(data)
+    paths = {name: tmp_path / f"{name}.json" for name in ("request", "reconciliation", "baseline")}
+    paths["baseline"].write_text(json.dumps(state))
+    runner = CliRunner()
+
+    def plan() -> Any:
+        request_ = {
+            "binding": state["binding"],
+            "snapshot": observed.payload,
+            "baseline": json.loads(paths["baseline"].read_text()),
+            "proposals": [request(snapshot)],
+            "effective_profile": {},
+        }
+        paths["request"].write_text(json.dumps(request_))
+        result = runner.invoke(app, ["managed", "plan", str(paths["request"])])
+        assert result.exit_code == 0, result.output
+        return result
+
+    first = plan()
+    assert "Unresolved conflict" in first.stderr and ": Meaning\n" in first.stderr
+    assert ": Lemma\n" not in first.stderr and "Run managed reconcile with this capture" in first.stderr
+    assert "managed reconcile" not in first.stdout
+    anchor = state["anchors"][identity]
+    names = ("source_tags", "configured_tags", "keep_tags", "keep_fields")
+    ownership = {identity: {name: anchor.get(name, []) for name in names}}
+    reconciliation = {
+        "binding": state["binding"],
+        "snapshot": observed.payload,
+        "ownership": ownership,
+        "review": "reviewed each tag",
+    }
+    paths["reconciliation"].write_text(json.dumps(reconciliation))
+    arguments = ["managed", "reconcile", str(paths["reconciliation"]), "--state", str(paths["baseline"])]
+    assert runner.invoke(app, arguments).exit_code == 0
+    second = plan()
+    (meaning,) = (op for op in json.loads(second.stdout)["notes"][0]["operations"] if op.get("field") == "Meaning")
+    assert meaning["supported"] and "Unresolved conflict" not in second.stderr
+
+
 def test_cli_unicode_review_is_escaped_without_changing_canonical_data(tmp_path: Path) -> None:
     field_controls = "\u2028\u2029\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
     controls = "".join(chr(code) for code in range(0x80, 0xA0)) + field_controls

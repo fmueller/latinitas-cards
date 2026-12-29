@@ -12,6 +12,7 @@ from ..annotation_apply import apply_plan
 from ..annotation_plans import approve_plan, create_plan
 from ..annotation_sidecar import Annotation, Retraction, annotation_id, append_records, resolve_created
 from ..annotation_state import inspect_annotations
+from ..atomic_io import reject_aliases
 from ..cli_contract import Code, Diagnostic, run_contract
 from ..corpus_claims import join_corpus_decisions
 from ..corpus_io import CorpusFinding, read_corpus
@@ -88,6 +89,21 @@ def import_translations_command(
     )
 
 
+def _corpus_files(corpus: Path) -> list[Path]:
+    """What a sidecar must not replace: the corpus, its manifest and decisions, and their locks."""
+    manifest = corpus.with_suffix(".manifest.json")
+    return [
+        corpus,
+        Path(f"{corpus}.claims.json"),
+        manifest,
+        Path(f"{manifest}.lock"),
+        Path(f"{manifest.resolve()}.lock"),
+        Path(f"{corpus}.lock"),
+        Path(f"{corpus.resolve()}.lock"),
+        Path(f"{corpus}.claims.json.lock"),
+    ]
+
+
 @app.command()
 def segment(
     corpus: Annotated[Path, typer.Argument(help="Normalized corpus JSONL.")],
@@ -103,6 +119,8 @@ def segment(
         # A corpus without a file name, such as ".", is a folder; reading it reports that.
         target = output or (corpus.with_suffix(".annotations.jsonl") if corpus.name else corpus)
         reject_state(target)
+        if output is not None and corpus.name:
+            reject_aliases(output, _corpus_files(corpus))
         passages: list[CorpusPassage] = []
 
         def records() -> Iterable[Any]:
@@ -182,20 +200,7 @@ def segment(
                 raw["created"] = resolve_created(timestamp, os.environ)
                 yield Annotation.model_validate(raw)
 
-        counts["appended"] = append_records(
-            target,
-            additions,
-            [
-                corpus,
-                Path(f"{corpus}.claims.json"),
-                corpus.with_suffix(".manifest.json"),
-                Path(f"{corpus.with_suffix('.manifest.json')}.lock"),
-                Path(f"{corpus.with_suffix('.manifest.json').resolve()}.lock"),
-                Path(f"{corpus}.lock"),
-                Path(f"{corpus.resolve()}.lock"),
-                Path(f"{corpus}.claims.json.lock"),
-            ],
-        )
+        counts["appended"] = append_records(target, additions, _corpus_files(corpus))
         return dict(counts), diagnostics
 
     run_contract("annotations segment", json_output, body)

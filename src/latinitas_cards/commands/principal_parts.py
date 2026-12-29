@@ -335,7 +335,7 @@ def run_principal_part_export(
             meaning_back=meaning_back,
         )
         if result.stream != stream:
-            raise changed_meanwhile()
+            raise changed_meanwhile(f"The stream of {source_path}")
         render_principal_part_preview(
             result,
             limit=limit,
@@ -377,7 +377,8 @@ def render_principal_part_preview(
             "If you changed a setting or the note, restoring it makes them count again. If a newer version reads the "
             "entry differently, check the open claims and reject them again; `claims export-review` writes them to a "
             "sheet. An entry that is skipped now has no claims and no cards. Stale entries block no new decisions; "
-            "`claims archive-stale` lists them."
+            "`claims archive-stale` lists them, except those about notes that only the source-tag filter, the word "
+            "classes or disabled nominal cards leave out."
         )
     if result.rejected_before_separation:
         typer.echo(

@@ -1,12 +1,12 @@
 ---
 id: T-310-correct-late-refusals-and-misleading-advice
 title: Correct late refusals and misleading advice
-status: todo
+status: completed
 priority: high
 spec_ref: specs/v0.5.1.md#stable-checkpoint-location
 dependencies:
     - T-309-manage-notes-with-html-characters-in-ids
-updated_at: "2026-12-29T15:06:11Z"
+updated_at: "2026-12-29T17:54:55Z"
 ---
 
 # T-310-correct-late-refusals-and-misleading-advice Correct late refusals and misleading advice
@@ -83,3 +83,71 @@ full suite to CI, as the loop does.
 - Not in this task, because the maintainer decides: the review keys on the Meaning control, the
   help text of `--approve-fresh-import`, and the meaning field that a new `setup` proposes.
 - `delegated_rules.py` stays unchanged.
+
+### Result
+
+Each point was run on `add9edb` first, except three that were read in the code and its tests: a package after changed
+identity settings, and the messages of `managed capture` and `managed plan`.
+
+| Point | On the base | Now |
+| --- | --- | --- |
+| Verb checkpoint as `--nominal-checkpoint` | "X and X are one file", or "belongs to another source" | named as the verb checkpoint; the advice drops the option |
+| Nominal file of an earlier export, `--approve-scope` | a step renamed the file that a later step copied | nothing moves a file that an option names; with a stream the option is left out |
+| `--approve-scope --checkpoint FILE`, streams | command without the option | command contains it; the note names the new nominal checkpoint |
+| Misplaced decisions, `--approve-scope` | steps in the wrong order, no verb checkpoint | working order, both checkpoints named |
+| "changes no ID" | without a condition | only if the source identity setting is unchanged |
+| Printed commands | `streams …`, partly without `--manifest` | can be pasted |
+| `source_stream_unconfirmed` | always offered `--continue` | only for a stream that can take the file |
+| "The stream changed meanwhile" | no name | names the stream or file |
+| Identity file missing, or another file in its place | no way without a backup; "cannot be read" | says both; misplaced decisions go to their own place |
+| `--checkpoint` with a missing reserved name | already correct, not reproduced | unchanged |
+| `streams confirm --checkpoint` without decisions | silent | a notice with the command to add them |
+| "Stale rejections" | promised that all are listed | names the three exceptions |
+| Protected output of `segment` and `export-review` | refused after the work | refused before it; the late checks stay |
+| `managed capture`, `managed plan` | no note; no way out | note and cause; fields and `managed reconcile`, on stderr only |
+| Unknown recipe in a new scope | stored | refused with the valid names; stored mandates keep their effect |
+
+Two more steps lost decisions on the base too, and are corrected: a repeat of the export before the decision file was
+restored, and an approval that replaced a file at the usual nominal place without a word.
+
+`curated/1` is the material of curated cards, not a recipe. A mandate may still name it, as the maintainer asked, but
+the refusal does not list it.
+
+### Evidence
+
+A script ran the steps of each printed way in the printed order on disposable decks: no stream, an own stream and
+streams of other collections; package and CSV; IDs from a column and from the identity file; with and without nominal
+cards. The ways back to an earlier export gave the same CSV bytes, and no file of another deck changed. Without a
+checkpoint, `--approve-fresh-import` keeps every row and ID, and the note that the checkpoint held back returns, as
+the message says. Plans, journals, exit codes and `--json` structures equal the base.
+
+The guide's statement on non-breaking spaces: Chromium writes them as `&nbsp;`, and a second import with Anki 26.9.3's
+library restores the text. Anki's own editor was not run.
+
+### Left out
+
+- After `generate --checkpoint FILE`, `source_stream_unconfirmed` prints its command without that option. The next
+  message then has a command that works, and nothing is lost. The base does the same.
+- If Anki's editor rewrote quotes in a Source ID, `managed plan` blocks the note without a line on stderr. The guide
+  has the step.
+
+### Review
+
+Risk tier high. A coordinator and two independent specialists found two blocking problems, both fixed: with
+`--manifest`, a step moved the identity file of another deck, and decisions at the place of the identity file were
+lost. The specialists' findings are fixed too, except the two points above. The coordinator confirmed the fixes.
+Comment hygiene was skipped, because `uncomment` 3.7.0 is not installed.
+
+### Tests
+
+The maintainer's loop replaces the full suite with focused checks. All ran on the committed `src/` and `tests/`:
+
+- `uv run ruff check` and `uv run mypy` passed.
+- 87 test files: the eight changed ones, those of the edited modules and their direct users, the golden replays,
+  `interaction_test.py`, `corpus_output_test.py`, `cli_test.py`, and those that read the changed documents. 3,567
+  passed and 8 were skipped.
+- The eight changed test files also passed with GitHub's terminal settings (763 passed, 2 skipped).
+
+The planning commits `ee6ca06` and `67a08ce` came in after these runs and change no code or test. Ruff, mypy and the
+tests that read the specs were run again after them. The full suite is left to CI.
+- 2026-12-29T17:54:55Z: verification pass

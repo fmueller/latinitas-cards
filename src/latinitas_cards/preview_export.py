@@ -21,6 +21,7 @@ import unicodedata
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
+from itertools import combinations
 from pathlib import Path
 from typing import Literal
 
@@ -56,11 +57,13 @@ from .profile import DeckProfile
 from .profile_setup import encode_unsafe_controls
 from .source_streams import (
     FREE_NAME,
+    FREE_NAMES,
     CheckpointKind,
     OutputRefused,
     Stream,
     StreamError,
     adjacent_file,
+    and_list,
     changed_meanwhile,
     checkpoint_file,
     damaged_other,
@@ -70,6 +73,7 @@ from .source_streams import (
     in_one_line,
     leads_to_streams,
     link_chain,
+    manifest_option,
     may_hold_streams,
     one_way_per_line,
     orphaned_directories,
@@ -306,7 +310,8 @@ def stream_of(
     source: Path, profile: DeckProfile, profile_path: Path, manifest_path: str | Path | None = None
 ) -> Stream | None:
     """The confirmed source stream of this input, or None if its state lies next to it."""
-    return find_stream(profile_path, profile, source, lambda: committed_scope(source, manifest_path))
+    manifest = None if manifest_path is None else Path(manifest_path)
+    return find_stream(profile_path, profile, source, lambda: committed_scope(source, manifest), manifest)
 
 
 def committed_scope(source: Path, manifest_path: str | Path | None = None) -> str | None:
@@ -326,10 +331,12 @@ def _with_stream_notes(result: PrincipalPartExportResult, state: _StateFiles) ->
     if new_scope and (own := own_streams(result.profile_path)):
         named = ", ".join(f'"{stream.record.name}"' for stream in own)
         # An approved scope is written after this note is shown.
+        new_nominal = None if result.nominal is None or result.nominal.withheld else result.nominal.checkpoint_path
+        undo = _undo_new_scope(result, new_nominal)
         written = (
             ""
             if result.scope_pending or result.checkpoint_problem
-            else f" If this run writes files, do not import them then, and first {_undo_new_scope(result)}."
+            else f" If this run writes files, do not import them then, and first {undo}."
         )
         notes.append(
             f"This CSV has no confirmed source scope, and its profile has source streams ({named}). With a new scope, "
@@ -359,9 +366,7 @@ def _with_stream_notes(result: PrincipalPartExportResult, state: _StateFiles) ->
 
 def _manifest_option(result: PrincipalPartExportResult) -> tuple[str, ...]:
     """The option that a command for this source needs if its identity file is not at the default place."""
-    identity = result.manifest_path
-    uses_default = identity is None or identity == Path(f"{result.source_path}.latinitas.json")
-    return () if uses_default else ("--manifest", str(identity))
+    return manifest_option(result.source_path, result.manifest_path)
 
 
 def _other_checkpoint_notes(result: PrincipalPartExportResult, stream: Stream, state: _StateFiles) -> list[str]:
@@ -369,15 +374,12 @@ def _other_checkpoint_notes(result: PrincipalPartExportResult, stream: Stream, s
     options: dict[CheckpointKind, Path | None] = {"checkpoint": state.checkpoint}
     if result.nominal is not None and result.nominal.refusal is None:
         options["nominal-checkpoint"] = state.nominal_checkpoint
-    manifest = _manifest_option(result)
     notes = []
     for kind, option in options.items():
         own = stream.file(kind)
         if option is None or option.resolve() == own.resolve():
             continue
-        command = stream.confirm_command(
-            result.source_path, *manifest, f"--{kind}", str(option), "--replace-state", kind
-        )
+        command = stream.confirm_command(result.source_path, f"--{kind}", str(option), "--replace-state", kind)
         if not os.path.lexists(own):
             missed = f"The stream has no file {own}, so a later run without the option lacks a checkpoint."
             replaced = ""
@@ -720,7 +722,7 @@ def _find_checkpoint(
                 return option, StreamError(error.code, other, option)
             return error.path or found, error
     elif option is not None and os.path.lexists(option):
-        message = (
+        message = _other_state(source, option, kind, stream) or (
             f"The file {option} already exists, but this CSV gets its source scope only now, so the file belongs to "
             f"another source. Name a new file, or leave out --{kind}."
         )
@@ -867,8 +869,8 @@ def _load_checkpoint(
         # Decisions count again at their own place, but must not replace others there.
         if state_kind(path) == "decisions" and not os.path.lexists(decisions):
             problem = (
-                f"The file {path} {other}, and {approval} would replace it. If there is still no file {decisions}, "
-                f"rename it to that, {_THEN_AGAIN}"
+                f"The file {path} {other}, and {approval} would replace it{_IF_FREE}{decisions}, rename it to that, "
+                f"{_THEN_AGAIN}"
             )
     return prior, problem
 
@@ -890,6 +892,8 @@ def _unusable_checkpoint(
 ) -> CardEligibilityReview:
     """The line of the review list; ``checkpoint_advice`` has the ways on in full."""
     if problem.endswith(_THEN_AGAIN):
+        if _needs_scope(result):
+            problem = f"{problem.partition(_IF_FREE)[0]}. The end of the output says what to do"
         return _checkpoint_confirmation(f"{problem}.", names_file=True)
     name, approval = _CHECKPOINT_WORDS[kind]
     if _needs_scope(result):
@@ -948,6 +952,7 @@ def _refused_nominal_export(path: Path, scope_binding: str, refusal: str) -> Nom
 
 
 _FREE_FIRST = f"rename the file there to {FREE_NAME}, then "
+_IF_FREE = ". If there is still no file "
 _THEN_AGAIN = "the place for decisions. Then repeat the command"
 _NO_CHECKPOINT = "There is no usable checkpoint at"
 _CHECKPOINT_WORDS: dict[CheckpointKind, tuple[str, str]] = {
@@ -973,7 +978,14 @@ def _needs_scope(result: PrincipalPartExportResult) -> bool:
 def _undo_new_scope(result: PrincipalPartExportResult, *others: Path | None) -> str:
     """The step that makes room for the files of an earlier export after a run that wrote a new scope."""
     files = [str(path) for path in (result.manifest_path, result.checkpoint_path, *others) if path is not None]
-    return f"rename {', '.join(files[:-1])} and {files[-1]} to names that no file has yet"
+    return f"rename {and_list(files)} to {FREE_NAMES}"
+
+
+def _again(result: PrincipalPartExportResult, *options: str) -> str:
+    """The run after an earlier identity file is back, without the approvals of a new scope and these options."""
+    # The rows of a CSV without an ID column get their IDs from the identity file, and not twice.
+    by_row = ("--approve-allocation",) if result.profile.source_identity.strategy == "manifest" else ()
+    return f"repeat the command without {and_list(('--approve-scope', *by_row, *options))}"
 
 
 def _right_identity(result: PrincipalPartExportResult, kind: CheckpointKind) -> str:
@@ -1014,14 +1026,7 @@ def checkpoint_advice(result: PrincipalPartExportResult, kind: CheckpointKind) -
         # The other ways name the place that the file now gets, so they must wait for the next run.
         if not new_scope:
             return f"{problem}."
-        restore = f"restore {result.manifest_path} and leave out --approve-scope."
-        if kind == "checkpoint":
-            return f"{problem}. The decisions count only with the identity file of that export, so first {restore}"
-        return (
-            f"{problem}. The decisions count only with the identity file of that export, but this run wrote files for "
-            f"a new source scope. So first {_undo_new_scope(result)}, then {restore} Do not import the verb CSV of "
-            "this run."
-        )
+        return _misplaced_decisions(result, kind, path, problem.partition(_IF_FREE)[0])
     unusable = _is_unusable(path, problem)
     cards = "verb cards" if kind == "checkpoint" else "noun and adjective cards"
     if new_scope:
@@ -1030,7 +1035,7 @@ def checkpoint_advice(result: PrincipalPartExportResult, kind: CheckpointKind) -
     kept = _own_decisions(result)
     before = f"You exported {cards} under this name before: {clear}restore {path} from a backup"
     if result.stream is not None:
-        command = result.stream.confirm_command("FILE", *_manifest_option(result), "--replace-state", kind)
+        command = result.stream.confirm_command("FILE", "--replace-state", kind)
         _, after = decision_steps(result.source_path, result.stream, input_is_earlier=True)
         ways = [
             f"You have a backup of this file: {clear}restore it at {path}. {kept}",
@@ -1065,7 +1070,8 @@ def checkpoint_advice(result: PrincipalPartExportResult, kind: CheckpointKind) -
     no_decisions = "" if result.decisions_path.exists() else f" Without {result.decisions_path}, no rejection counts."
     ways.append(
         f"You never exported {cards} from this deck, or you did but have neither a backup nor an earlier file: add "
-        f"{approval}. It writes a new checkpoint and changes no ID, {same}. But `generate` can then no longer notice "
+        f"{approval}. It writes a new checkpoint and changes no ID if the source identity setting of the profile is "
+        f"still that of your last export, {same}. But `generate` can then no longer notice "
         "cards that went missing since that export, and an import can leave those empty."
         f"{no_decisions}"
     )
@@ -1075,6 +1081,25 @@ def checkpoint_advice(result: PrincipalPartExportResult, kind: CheckpointKind) -
         ways[:0] = _notes_on_streams(result)
     return one_way_per_line(
         f"{problem}. From its checkpoint, `generate` knows which {cards} you already exported. Find your case:", *ways
+    )
+
+
+def _misplaced_decisions(result: PrincipalPartExportResult, kind: CheckpointKind, path: Path | None, what: str) -> str:
+    """The way back for decisions at the place of a checkpoint if --approve-scope was given; ``what`` names them."""
+    identity, verbs, decisions = result.manifest_path, result.checkpoint_path, result.decisions_path
+    rename = f"rename {path} to {decisions} if there is still no file of that name"
+    fits = "The decisions count only with the identity file of the export that they belong to"
+    if kind == "checkpoint":
+        nominal = None if result.nominal is None else result.nominal.checkpoint_path
+        nouns = "" if nominal is None or os.path.lexists(nominal) else f" and, if there was one, {nominal}"
+        return (
+            f"{what}. {fits}. So {rename}, restore {identity} and the verb checkpoint {verbs}{nouns} from a backup, "
+            f"then {_again(result)}."
+        )
+    return (
+        f"{what}. {fits}, but this run wrote files for a new source scope. So first {_undo_new_scope(result)}, and "
+        f"{rename}. Then restore {identity}, the verb checkpoint {verbs} and the nominal checkpoint {path} from a "
+        f"backup, and {_again(result)}. Do not import the verb CSV of this run."
     )
 
 
@@ -1098,9 +1123,7 @@ def _new_scope_advice(
     checkpoint are already there, and an earlier export needs its own files at both places.
     """
     _, approval = _CHECKPOINT_WORDS[kind]
-    # The rows of a CSV without an ID column get their IDs from the identity file, and not twice.
     by_row = result.profile.source_identity.strategy == "manifest"
-    again = f"repeat the command without --approve-scope{' and --approve-allocation' if by_row else ''}"
     dropped = (
         f" Your decisions in {result.decisions_path} then do not count, also no rejection."
         if result.decisions_path.exists()
@@ -1111,54 +1134,80 @@ def _new_scope_advice(
     if kind == "checkpoint":
         return one_way_per_line(
             f"{problem}. This CSV has no confirmed source scope: {_scope_problem(result)}. --approve-scope starts a "
-            f"new one, which fits no earlier checkpoint. Once the right identity file is there, {again}. Find your "
-            "case:",
+            f"new one, which fits no earlier checkpoint. Once the right identity file is there, {_again(result)}. "
+            "Find your case:",
             *_notes_on_streams(result),
             *_ways_to_identity(result),
             f"{first} add {approval}.{f' It replaces {path}.' if unusable else ''} {ids}",
         )
-    assert result.nominal is not None
+    assert result.nominal is not None and path is not None
     alone = _in_no_stream(result)
-    steps_first = []
     refused = result.nominal.refusal is not None
     usual = adjacent_file(result.source_path, kind)
-    by_option = refused or path != usual
-    if alone and (unusable or by_option) and os.path.lexists(usual):
-        # The command for a new stream reads this file, also if an option names another one, and stops at it.
-        steps_first.append(f"rename {usual} to {FREE_NAME}")
-    if alone:
-        arguments = ("--input", result.source_path, "--profile", result.profile_path, *_manifest_option(result))
-        steps_first.append(f"run {streams_command('confirm', *arguments, '--new', 'NAME', '--adopt-state')}")
-    if alone and by_option:
-        steps_first.append(f"leave out --{kind}")
-    elif refused:
-        steps_first.append(f"leave out --{kind} or name a new file with it")
+    options = {
+        "--checkpoint": result.checkpoint_path != adjacent_file(result.source_path, "checkpoint"),
+        f"--{kind}": refused or path != usual,
+    }
+    named = [option for option, given in options.items() if given]
+    steps_first = []
     replaced = ""
-    if refused and not alone and os.path.lexists(usual):
-        replaced = f" Without --{kind}, this replaces {usual}."
-    elif unusable and not refused and not alone:
+    if alone:
+        # The command for a new stream reads these files, also if an option names another one, and stops at them.
+        read = {adjacent_file(result.source_path, "checkpoint"): options["--checkpoint"]}
+        read[usual] = unusable or options[f"--{kind}"]
+        if in_the_way := [str(file) for file, stops in read.items() if stops and os.path.lexists(file)]:
+            free = FREE_NAME if len(in_the_way) == 1 else FREE_NAMES
+            steps_first.append(f"rename {and_list(in_the_way)} to {free}")
+        arguments = ("--input", result.source_path, "--profile", result.profile_path, *_manifest_option(result))
+        verbs_there = ("--checkpoint", result.checkpoint_path) if options["--checkpoint"] else ()
+        steps_first.append(
+            f"run {streams_command('confirm', *arguments, '--new', 'NAME', *verbs_there, '--adopt-state')}"
+        )
+        if named:
+            steps_first.append(f"leave out {and_list(named)}")
+    elif refused:
+        if os.path.lexists(usual):
+            # The approval would replace this file, which can hold decisions.
+            steps_first.append(f"rename {usual} to {FREE_NAME}")
+        steps_first.append(f"leave out --{kind} or name a new file with it")
+    elif unusable:
         replaced = f" It replaces {path}."
     steps_first.append(f"add {approval}{' and leave out --approve-allocation' if by_row else ''}")
     identity, verbs = result.manifest_path, result.checkpoint_path
-    undo = everything = _undo_new_scope(result)
-    restored = f"{identity}, {verbs} and {path} from a backup."
-    if unusable:
+    undo = _undo_new_scope(result)
+    # ``back`` is for the checkpoint of an export under this name, ``place`` for a copy of the one of EARLIER.
+    back = place = path
+    can_stay = in_the_place = unusable
+    without_same: tuple[str, ...] = ()
+    without_earlier: tuple[str, ...] = ()
+    if refused:
+        # The file that an option names can be the right one for an export under this name, unless it is of another
+        # kind. It can also belong to another export, so nothing moves it, and EARLIER brings a copy of its own.
+        place, without_earlier = usual, (f"--{kind}",)
+        if _other_state(result.source_path, path, kind, None) is not None:
+            back, without_same = usual, (f"--{kind}",)
+        can_stay, in_the_place = os.path.lexists(back), os.path.lexists(usual)
+    if can_stay:
         # It fits no new scope, but it can be the right one for the earlier export.
         restored = (
-            f"{identity} and {verbs} from a backup. {path} can stay if that export wrote it and it is not damaged."
+            f"{identity} and {verbs} from a backup. {back} can stay if that export wrote it and it is not damaged."
         )
-        everything = _undo_new_scope(result, path)
+    else:
+        restored = f"{identity}, {verbs} and {back} from a backup."
+    everything = _undo_new_scope(result, place) if in_the_place else undo
     steps, after = decision_steps(result.source_path)
     ways = [
-        f"You exported this CSV under this name before{alone}: {undo}, then restore {restored} Then {again}. "
-        f"{_own_decisions(result)}",
+        f"You exported this CSV under this name before{alone}: {undo}, then restore {restored} "
+        f"{_own_decisions(result)} Then {_again(result, *without_same)}.",
         f"This CSV continues an export EARLIER under another name{alone}: {', then '.join((everything, *steps))}, "
         f"then copy EARLIER.latinitas.json to {identity}, {adjacent_file(Path('EARLIER'), 'checkpoint')} to {verbs} "
-        f"and, if there is one, {adjacent_file(Path('EARLIER'), kind)} to {path}. Then {again}. {after}",
+        f"and, if there is one, {adjacent_file(Path('EARLIER'), kind)} to {place}. Then "
+        f"{_again(result, *without_earlier)}. {after}",
         f"{first} {', then '.join(steps_first)}.{replaced} {ids}",
     ]
     if alone:
-        ways.insert(0, f"{_way_into_stream(result, f'{undo}, then ')} Then {again}.")
+        # A stream has its own checkpoints and refuses other files.
+        ways.insert(0, f"{_way_into_stream(result, f'{undo}, then ')} Then {_again(result, *named)}.")
     return one_way_per_line(
         f"{problem}. This run gave the CSV a new source scope and wrote {identity} and {verbs}, so its cards have new "
         "IDs. If you exported this CSV before, do not import the verb CSV of this run. Find your case:",
@@ -1238,6 +1287,17 @@ def _load_identity_state(path: Path) -> CsvIdentityManifest | None:
     try:
         return CsvIdentityManifest.load(path)
     except (OSError, ValueError) as error:
+        # A file that cannot be opened is reported as such below.
+        with suppress(OutputRefused):
+            if (other := other_state(path, "identity")) is not None:
+                # Decisions count again at their own place, but must not replace others there.
+                own = sidecar_path(Path(str(path).removesuffix(".latinitas.json")))
+                misplaced = state_kind(path) == "decisions" and own != sidecar_path(path) and not os.path.lexists(own)
+                name = f"{own}, the place for decisions" if misplaced else FREE_NAME
+                raise NotedExportError(
+                    f"The file {path} {other}. Rename it to {name}, then restore the identity file from a backup. "
+                    "If you have none, repeat the command after renaming: it then says how to go on."
+                ) from error
         raise NotedExportError(
             f"The identity file {path} cannot be read: {error}. If a newer version of this tool wrote it, use that "
             "version. Otherwise restore it from a backup; `generate` also accepts a good copy with --manifest. If "
@@ -1253,6 +1313,13 @@ def _record_columns(records: tuple[CanonicalSourceRecord, ...], source: Path, st
             "Check that file."
         )
     return tuple(records[0].fields)
+
+
+_FIRST_EXPORT = "This is the first export, or you have neither a backup nor an earlier export"
+_NEW_IDS = (
+    "It gives the cards new IDs. If you exported them before, an import then adds new notes next to the old ones, and "
+    "your earlier decisions no longer count, also no rejection."
+)
 
 
 def _in_no_stream(result: PrincipalPartExportResult) -> str:
@@ -1306,7 +1373,7 @@ def scope_advice(result: PrincipalPartExportResult, command: Literal["generate",
     return one_way_per_line(
         f"This CSV has no confirmed source scope: {_scope_problem(result)}. Find your case:",
         *ways,
-        f"This is the first export: {approve}. It gives the cards new IDs, so it continues no earlier export.",
+        f"{_FIRST_EXPORT}: {approve}. {_NEW_IDS}",
     )
 
 
@@ -1321,8 +1388,8 @@ def deterministic_csv_bytes(result: PrincipalPartExportResult) -> bytes:
                 f"The identity file {result.manifest_path} does not exist, so every row of this CSV needs your "
                 "approval. Find your case:",
                 *_ways_to_identity(result),
-                "This is the first export: use --approve-scope together with --approve-allocation ROW for each row; "
-                "rows count from 0.",
+                f"{_FIRST_EXPORT}: use --approve-scope together with --approve-allocation ROW for each row; rows count "
+                f"from 0. {_NEW_IDS}",
             )
         )
     if result.manifest_reviews:
@@ -1547,7 +1614,7 @@ def write_principal_part_csv(
         result.profile_path is None
         or stream_of(result.source_path, result.profile, result.profile_path, result.manifest_path) != result.stream
     ):
-        raise changed_meanwhile()
+        raise changed_meanwhile(f"The stream of {result.source_path}")
     result.stream.write({artifact.destination: artifact.payload for artifact in artifacts})
     return written_nominal
 
@@ -1725,15 +1792,26 @@ def _reject_input_aliases(
     nominal = state.nominal_checkpoint or adjacent_file(source, "nominal-checkpoint")
     # Only an option can name the decision file, which then would be replaced by a checkpoint.
     decisions = sidecar_path(source) if state.checkpoint or state.nominal_checkpoint else None
-    paths = (source, profile, manifest, checkpoint, nominal, decisions)
-    existing = [path for path in paths if path is not None]
-    for index, first in enumerate(existing):
-        for second in existing[index + 1 :]:
-            if _same_path(first, second):
-                raise NotedExportError(
-                    f"The input, profile, and state paths must be distinct, but {first} and {second} are one file. "
-                    "Name another file for one of them."
-                )
+    files: tuple[tuple[Path | None, str, str | None], ...] = (
+        (source, "the source of the deck", None),
+        (profile, "the profile of the deck", None),
+        (manifest, "the identity file of the deck", None),
+        (checkpoint, "the verb checkpoint of the deck", "--checkpoint" if state.checkpoint else None),
+        (nominal, "the nominal checkpoint of the deck", "--nominal-checkpoint" if state.nominal_checkpoint else None),
+        (decisions, "the place for the recorded decisions of the deck", None),
+    )
+    for (first, what, option), (second, other, other_option) in combinations(files, 2):
+        if first is None or second is None or not _same_path(first, second):
+            continue
+        distinct = "The input, profile, and state paths must be distinct, but"
+        if option and other_option:
+            raise NotedExportError(f"{distinct} {option} and {other_option} both name {second}. Name two files.")
+        if named := option or other_option:
+            path, is_what = (first, other) if option else (second, what)
+            raise NotedExportError(
+                f"{distinct} {path} is {is_what}. Name another file with {named}, or leave out the option."
+            )
+        raise NotedExportError(f"{distinct} {first} and {second} are one file. Name another file for one of them.")
 
 
 def _same_path(first: Path, second: Path) -> bool:

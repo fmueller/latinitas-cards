@@ -21,6 +21,7 @@ from pathlib import Path
 from . import delegated_rules
 from .acceptance import load_acceptance
 from .acceptance_records import Acceptance, Record, canonical, decode_json, digest
+from .authored_notes import AUTHORED_NOTE_TYPES
 from .delegated_export import DecisionOrigin
 from .delegated_rules import Authority, Card, Stored, card_code, record_code
 from .delegation_records import (
@@ -41,10 +42,17 @@ from .delegation_records import (
 )
 from .export_receipts import AnyExportReceipt
 from .pipeline_batches import _atomic
+from .pipeline_profile import RECIPES
 from .state_files import DEFAULT_DIRECTORY
 
 POLICIES = Path(__file__).parent / "delegated_policies"
 UNREADABLE = (OSError, ValueError, TypeError, RecursionError)
+_RECIPES: dict[str, tuple[str, ...]] = {
+    "pipeline": tuple(RECIPES),
+    "authored": tuple(f"authored/{kind}" for kind in AUTHORED_NOTE_TYPES),
+}
+# The material of curated cards, not a recipe. A mandate may name it; those cards need a person all the same.
+_CURATED = "curated/1"
 
 
 class PackagedReference(Record):
@@ -177,6 +185,7 @@ def load_store(directory: Path) -> DelegationStore:
 
 
 def read_scope(data: bytes) -> tuple[ScopeEntry, ...]:
+    """The scope of a new mandate. Stored mandates are not read here, so an unknown recipe in them stays readable."""
     try:
         raw = decode_json(data)
     except RecursionError:
@@ -189,6 +198,12 @@ def read_scope(data: bytes) -> tuple[ScopeEntry, ...]:
             raise ValueError(f"inventory {entry.inventory.kind} does not fit input_kind {entry.input_kind}")
         if isinstance(entry.inventory, AuthoredFile) and Path(entry.inventory.path).is_absolute():
             raise ValueError("path must be relative to the delegation directory, such as ../../notes.jsonl")
+        valid = _RECIPES[entry.input_kind]
+        if unknown := [recipe for recipe in entry.recipes if recipe not in (*valid, _CURATED)]:
+            raise ValueError(
+                f"no {entry.input_kind} card has the recipe {', '.join(map(repr, unknown))}; choose from "
+                f"{', '.join(valid)}"
+            )
     return entries
 
 

@@ -347,6 +347,26 @@ def test_other_versions_languages_and_unknown_cards_are_refused(course: Course) 
         refused("material_invalid", *asked)
 
 
+def test_a_stored_mandate_with_an_unknown_recipe_keeps_its_effect(
+    course: Course, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entry = scope("../../notes.jsonl", "authored/vocab", "vocab")
+    path = course.folder / "scope.json"
+    path.write_text(json.dumps([entry]))
+    named = ("--project", "P", "--commissioned-by", "C", "--reference", "R", "--confirm-statement")
+    made = ("delegation", "create", *named, "--scope", str(path), "--delegation", str(course.store))
+    refused("choose from authored/vocab, authored/form, authored/qa", *made)
+    # Before this check, the tool stored such a mandate.
+    monkeypatch.setitem(delegation_store._RECIPES, "authored", ("authored/vocab", "vocab"))
+    mandate = create(course.store, entry)
+    monkeypatch.undo()
+    assert course.record(mandate, course.item()) == [ACCEPTED]
+    extended = runner.invoke(
+        app, ["delegation", "extend", mandate, *named[4:], "--no-expiry", "--delegation", str(course.store), "--json"]
+    )
+    assert extended.exit_code == 0 and '"vocab"' in extended.output
+
+
 def test_recipes_and_curated_cards_outside_a_mandate(course: Course) -> None:
     vocab_only = create(course.store, scope("../../notes.jsonl", "authored/vocab", "curated/1"))
     form = course.item("form")
