@@ -70,11 +70,24 @@ stream, the error about a missing or unusable verb checkpoint named no file. T-2
 evidence invalid after a change to package code, so the whole set ran again on the new candidate. The seven checks
 that had failed now pass. No other verdict changed.
 
+An independent check then found acceptance clauses that this note called passed without a recorded scenario on the new
+candidate. Each sentence of FR-1 to FR-11 was compared with the records, and 146 checks were added. They found no
+defect. The code has not changed since `a1456d3`.
+
 ### How it was checked
 
 - Real commands of the checked-out candidate, v0.4.0 and v0.5.0 from PyPI, and synthetic decks as CSV and as `.apkg`
   and `.colpkg` in both formats, exported with `anki` 26.9.3. Expected results come from the spec and the contract.
-- 452 checks, all passed. FR-11 and some pipeline inputs use the synthetic captures and fixtures of `tests/`.
+- 598 checks; the last run of each passes. Some failed at first because of mistakes in the check scripts. In the first
+  452, six did: five looked for a message on stderr that is printed on stdout, and one used wrong arguments. Their
+  expected values stayed the same. Of those added later, 24 did. Eighteen were script mistakes. Two had a wrong
+  expected value: a card that was already exported is not written again, and an approval for another collection is
+  refused as stale, not with the text of `managed plan`. Four assumed that newer packages cannot be read without
+  `anki`; one check that they are read replaces them.
+- One early check of preview against CSV was replaced, because it looked for card fronts, which `preview` does not
+  print. The new one compares every field that `preview` prints, and the number of cards per note.
+- FR-11, managed updates and pipeline inputs use the synthetic captures and fixtures of `tests/`.
+- Cards were rendered in Chromium with the reviewer stylesheets of Anki 26.9.3, not in Anki.
 - `uv run ruff check` and `uv run mypy` passed. Evidence for pytest is the green build of the candidate,
   <https://github.com/fmueller/latinitas-cards/actions/runs/52459755163>, as the maintainer's loop asked; the suite
   was not run again here.
@@ -84,30 +97,38 @@ that had failed now pass. No other verdict changed.
 | Clause | Scenario | Result |
 | --- | --- | --- |
 | Mixed journey | One run over 44 notes: setup, 10 accepts and 2 rejects, preview, generate, renamed and changed export. 30 productive and 14 skipped notes; PPP, supine, missing and future-participle controls hold; only the changed `dīcere` loses its decision; sources unchanged | Pass |
-| FR-1, T-305 | 54 noun and 35 adjective entries; labels and genders in three languages; missing or conflicting word class; separate nominal checkpoint | Pass offline |
-| FR-2 suggestions | 12 verbs; table cut, removed and edited; a suggestion is not an acceptance | Pass |
+| FR-1, T-305 | 54 noun and 35 adjective entries; labels and genders in three languages; missing or conflicting word class; separate nominal checkpoint; nominal and verb coverage counted apart | Pass offline |
+| FR-2 suggestions | 11 verbs, two with a suggestion and nine without; table cut, removed and edited; a suggestion is not an acceptance | Pass |
 | FR-2 calibration, T-293 | The records of T-291 and T-293 say "not evaluable" and disabled | Disabled state confirmed; calibrated cards not evaluable |
-| FR-2 withheld analysis | Placeholders, neutral and hidden; German and English | Pass |
-| FR-3 | Sheet format, nine refusal codes, no partial import, repeated import, archive | Pass |
+| FR-2 withheld analysis | Placeholders, neutral and hidden, rendered on verb and nominal cards with accepted and withheld roles; German and English, light and dark; managed update to both new modes | Pass in Chromium, managed update with synthetic captures |
+| FR-3 | Sheet format, nine refusal codes, no partial import, repeated import, archive, fixed text for an empty reason | Pass |
 | FR-4 cases | All eight rows make cards from CSV and four package formats; pipes shown; sources unchanged | Pass |
-| FR-4 controls | 37 refused entries with code and fragment; exclusions; deponent and semi-deponent labels in three languages | Pass |
-| FR-4 reports | JSON and CSV rows equal; the table shows every lemma; totals agree with the rows | Pass |
+| FR-4 controls | 27 accepted entries, also both inline forms, with forms, separated text and cards; 37 refused entries with code and fragment; exclusions; deponent and semi-deponent labels in three languages | Pass |
+| FR-4 reports | JSON and CSV rows equal; the table shows every lemma; totals agree with the rows; the short preview says what it leaves out | Pass |
 | FR-4 private counts | 115/100 and 65/24/2/6/2/1, and the 215 notes | Not evaluable: the snapshot is not available |
 | FR-5 | Rename, foreign collection, conflicts, lost and damaged state, moved profile, kills during a write | Pass |
 | FR-5 errors | Every error about a missing, damaged or foreign checkpoint names the file. The printed steps were followed literally for restored, copied and renamed CSV files and packages: same IDs, and recorded rejections still count | Pass |
-| FR-6 | Markdown, JSON and docs agree; six CSS cases | Pass offline |
+| FR-6 | Markdown, JSON and docs agree; six CSS cases; `preview` and `inspect` of a CSV report the comparison as unavailable, with the reason and the next step | Pass offline |
 | FR-7, FR-8 | Saved terminology equals the override; suffix warning before writing | Pass |
-| FR-9 | Four Meaning combinations on verb and nominal cards; preview equals CSV; rendered light and dark, with the keyboard | Pass in Chromium |
-| FR-10 pipeline | Objection, blind review, two against one, extension, expiry, revocation, reauthorization | Pass |
-| FR-10 authored | Correction and recheck, revocation, curated refusal | Pass |
+| FR-9 presentation | Four Meaning combinations on verb and nominal cards; preview equals CSV. Rendered in German and English, light and dark: fronts with Meaning shown and hidden, backs inline and as disclosure. A hidden Meaning is neither in the markup nor in the accessibility tree. Enter and Space toggle the disclosure and do not reach the page; `3` does | Pass in Chromium |
+| FR-9 updates | Hiding Meaning through `managed` with synthetic captures: seven incompatible destinations refused at planning and at emission, six stale approvals refused before writing, each with the next step; switch to the disclosure backs and back | Pass offline; the update in Anki belongs to T-216 |
+| FR-10 pipeline | Objection, blind review, two against one, extension, expiry, revocation, reauthorization; another source inventory; missing and damaged mandate; unknown origin; changed criteria; human refusal | Pass |
+| FR-10 authored | Correction and recheck, revocation | Pass |
+| FR-10 curated refusal | An authored batch with a synthetic `curated/1` item: refused with `human_approval_required`, although the mandate names it; the ordinary card of the batch is accepted. The same item in a pipeline batch is withheld as `projection_changed`, because a pipeline run has no such card | Pass |
+| Contract D3 | Each of seven deck settings turned on: human and automatic decisions on the profile's pipeline cards end, delegated ones stay; turned off, they count again. A changed note mapping ends delegated ones too. Automatic decisions used a synthetic policy | Pass |
 | FR-11 | Two PPP cards added; 17 wrong results not confirmed; 11 unsafe additions and 7 stale inputs refused | Pass offline |
 | Upgrade | Five v0.5.0 decisions and the checkpoint survive each new setting and all together; pipeline bindings unchanged | Pass |
 | T-299 to T-304, T-306, T-307 | Each case compared with v0.5.0 | Pass |
 | T-308 | 128 pairs of a command and a state file refused, files unchanged; the same commands write a fresh file | Pass |
 
-All seven named output changes occur as described. No eighth one was found: in 1,860 random decks the exit codes equal
-those of v0.5.0, and every differing note falls under change 1 or 6. Authored, split, form-parsing, phrase and
-pipeline samples were equal too.
+All seven named output changes occur as described. No eighth one was found, but change 1 has an effect that the spec
+does not mention. If v0.5.0 accepted a lone `-` and the other context forms are rejected, the completion card of the
+remaining form disappears too, because it has no context form left. For `esse, sum, fuī, -` with `esse` and `fuī`
+rejected, v0.5.0 exports the completion card of `sum` and the candidate does not; the recognition card stays. The
+maintainer has been asked whether change 1 should say so.
+
+In 1,860 random decks the exit codes equal those of v0.5.0, and every differing note falls under change 1 or 6.
+Authored, split, form-parsing, phrase and pipeline samples were equal too.
 
 The text `preview` names no file for a missing verb checkpoint of a CSV. This does not break FR-5: it is a notice of
 a read-only command that exits 0, the v0.4.0 goldens fix it, and `generate` and the report forms name the file.
@@ -137,5 +158,7 @@ Doubtful, but not blocking:
 ### Not evaluable here
 
 - The private v0.4.0 counts and cards accepted through calibration, as in the table.
-- Native import, note and card IDs, scheduling and display in Anki. T-216 owns them.
+- Automatic acceptance on the final code. T-298 decides it.
+- Native import, note and card IDs, scheduling and display in Anki. T-216 owns them, also the update of Meaning and
+  layout for FR-9 and the added cards for FR-11.
 - 2026-12-29T07:25:47Z: verification pass
