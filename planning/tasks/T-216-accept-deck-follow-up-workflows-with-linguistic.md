@@ -7,6 +7,7 @@ spec_ref: specs/v0.5.1.md#delivery-and-acceptance-plan
 dependencies:
     - T-296-accept-offline-workflows-and-linguistic-evidence
     - T-297-prepare-native-anki-acceptance-kit
+    - T-309-manage-notes-with-html-characters-in-ids
 updated_at: "2026-12-22T00:40:00Z"
 ---
 

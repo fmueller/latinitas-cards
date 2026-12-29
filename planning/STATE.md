@@ -1,13 +1,13 @@
 ---
 schema_version: 1
-updated_at: "2026-12-29T11:23:03Z"
+updated_at: "2026-12-29T11:30:21Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
 current_task_title: ""
 status_summary: idle
 blockers: []
-next_action: Select the next eligible task
+next_action: 'Start task T-309-manage-notes-with-html-characters-in-ids: Manage notes whose source ID contains HTML characters'
 last_verification_result: pass for T-297-prepare-native-anki-acceptance-kit at 2026-12-29T11:23:03Z
 relevant_artifacts: []
 continuation_notes:
@@ -38,7 +38,7 @@ continuation_notes:
 
 ## Next Action
 
-- Select the next eligible task
+- Start task T-309-manage-notes-with-html-characters-in-ids: Manage notes whose source ID contains HTML characters
 
 ## Relevant Artifacts
 
@@ -50,7 +50,7 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 6
+- todo: 7
 - in_progress: 0
 - completed: 301
 - blocked: 0
