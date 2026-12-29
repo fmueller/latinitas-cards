@@ -77,7 +77,10 @@ Anki Desktop 26.09.3 on X11, disposable copies of `show-2` (German) and `show-5`
   languages: 0 of 64 graded on `a7d61bb`; 64 of 64 stored exactly one review with that grade on the final text.
 - Undo (`u`, Ctrl+Z), edit, bury and suspend card and note, flag, mark, card info, options, due date, auto advance,
   keypad 3, statistics, browse and decks worked with one press. On `a7d61bb` only the ones with Ctrl did.
-- Two of 95 presses of `@`, one after the other, did nothing and stored no review. The cause was not found.
+- Two of 95 presses of `@`, one after the other, did nothing and stored no review. The independent
+  check reproduced such a loss: if `2` arrives before the page has handled Shift, Anki does not match the key to its
+  shortcut. With no gap between Shift and `2`, `@`, `!` and `*` worked in 1 of 240 presses, and as separate key events
+  `@` worked in 350 of 350. On a French layout, `1` to `4` can be lost the same way. No wrong review was stored.
 - After a key such as Shift alone the control has no focus, so Enter or Space grades the card. This follows from the
   decision, and the guide says so.
 - Holding Enter toggled twice in one run. The base does it too: the window system sent an extra release and press.

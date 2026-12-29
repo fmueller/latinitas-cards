@@ -904,8 +904,9 @@ reschedule cards. That was tried in Anki only with synthetic cards, so try it on
 Enter and Space open and close the focused control. Any other key except Tab releases the focus
 and does its normal work, so `1` to `4` grade the card with one press. **After such a key, also
 Shift alone, the control no longer has the focus**, and Enter or Space grades the card as usual.
-Shortcuts typed with Shift, such as `@` to suspend, may rarely have to be pressed again. This was
-tried in Anki Desktop 26.09.3 on Linux, not in other versions or on phones.
+Keys typed with Shift may rarely have to be pressed again, such as `@` to suspend, or `1` to `4` on
+a French keyboard. The first press then does nothing and stores no review. This was tried in Anki
+Desktop 26.09.3 on Linux, not in other versions or on phones.
 
 If `1` to `4` do nothing while the control has the focus, you have the backs of an earlier
 development version. `inspect` then reports that the backs differ, `managed capture` prints
