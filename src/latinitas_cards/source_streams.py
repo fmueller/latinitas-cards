@@ -56,6 +56,11 @@ _Text = Annotated[str, Field(min_length=1)]
 _Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
+# Between the lines of a message that has one for each situation. No path can hold it, so none can forge a line.
+LINE_BREAK = "\0"
+FREE_NAME = "a name that no file has yet"
+
+
 class StreamError(ValueError):
     """A refusal that names the file it is about and the next step."""
 
@@ -166,39 +171,72 @@ def streams_command(*arguments: object) -> str:
     return f"`streams {shlex.join(map(str, arguments))}`"
 
 
-def decisions_stay(source: Path, stream: Stream | None = None, *, input_is_earlier: bool = False) -> str:
-    """Say before an advice to take over files of another export that its decisions do not come along.
+def decision_steps(
+    source: Path, stream: Stream | None = None, *, input_is_earlier: bool = False
+) -> tuple[tuple[str, ...], str]:
+    """How the decisions of an earlier export come along: the steps before its other files are taken over, and what
+    to say after them.
 
-    ``input_is_earlier`` says that the command of the advice has that export, FILE, as its input.
+    ``input_is_earlier`` says that the command after the steps has that export, FILE, as its input.
     """
     own = sidecar_path(source)
     counting = own if stream is None else stream.file("claims")
     if counting.exists():
-        then = f"Only those in {counting} do. Record the others here again before you export."
-    elif input_is_earlier:
-        then = "If FILE has a decision file next to it, add `--adopt-state claims` to that command to take them over."
-    else:
-        then = f"To take them over, first copy the decision file of that export to {own}"
-        if own.exists():
-            then += " (it exists; if it is another one, keep it under a new name)"
-        # The command asks only about a file that the stream does not know yet, and passes over any other in silence.
-        then += "." if stream is None else ", and add `--adopt-state claims` to the next command."
-    return f"Decisions recorded next to another export do not count for this one, also no rejection. {then}"
+        return (), (
+            f"If {counting} does not hold the decisions of the earlier export, those do not count here, also no "
+            "rejection: record them here again before you export."
+        )
+    lost = "your earlier decisions do not count here, also no rejection."
+    if input_is_earlier:
+        return (
+            (),
+            f"If FILE has a decision file next to it, add `--adopt-state claims` to that command. Without it, {lost}",
+        )
+    # Following an advice must never replace a file.
+    exists = f" (first rename the file there to {FREE_NAME} if it is another one)" if own.exists() else ""
+    # The command asks only about a file that the stream does not know yet, and passes over any other in silence.
+    option = "" if stream is None else ", then add `--adopt-state claims` to the next command"
+    return (
+        f"copy the decision file EARLIER.claims.json to {own}{exists}{option}",
+    ), f"Without that decision file, {lost}"
 
 
-def take_over_package(source: Path, profile: Path | str, kind: StateKind, checkpoint: Path | str) -> str:
-    """The ways to continue an earlier export of a package in a new stream; only the first one keeps its decisions."""
+def one_way_per_line(problem: str, *ways: str) -> str:
+    """A message with a line for each situation."""
+    return LINE_BREAK.join((problem, *ways))
+
+
+def in_one_line(message: str) -> str:
+    """The same message for a list or a JSON string, which cannot show lines."""
+    return message.replace(LINE_BREAK, " - ")
+
+
+def take_over_package(
+    source: Path, profile: Path | str, kind: StateKind, checkpoint: Path | str, *, before: tuple[str, ...] = ()
+) -> tuple[str, str]:
+    """The ways to continue an earlier export of a package in a new stream; ``before`` are steps for both."""
 
     def confirm(file: Path | str, *options: object) -> str:
-        return streams_command("confirm", "--input", file, "--profile", profile, *options)
+        return "run " + streams_command("confirm", "--input", file, "--profile", profile, *options)
 
+    earlier = (confirm("EARLIER", "--new", "NAME", "--adopt-state"), confirm(source, "--continue", "NAME"))
+    steps, after = decision_steps(source)
+    copy = confirm(source, "--new", "NAME", f"--{kind}", checkpoint, "--adopt-state")
     return (
-        "If this is a later export under a new name, confirm the earlier export EARLIER first, with its files still "
-        f"next to it: {confirm('EARLIER', '--new', 'NAME', '--adopt-state')}. Then confirm this one: "
-        f"{confirm(source, '--continue', 'NAME')}. This also keeps the decisions. There is another way, only for the "
-        f"case that you have no more than a copy of the checkpoint{'' if checkpoint != 'FILE' else ', FILE'}. "
-        f"{decisions_stay(source)} Then run "
-        f"{confirm(source, '--new', 'NAME', f'--{kind}', checkpoint, '--adopt-state')}."
+        "This is a later export under a new name, and the earlier file EARLIER is still there, with its other files "
+        f"next to it: {', then '.join((*before, *earlier))}. NAME is a name that you choose. This also keeps your "
+        "decisions.",
+        f"You only have a copy of the checkpoint of an earlier export EARLIER, {checkpoint}: "
+        f"{', then '.join((*before, *steps, copy))}. {after}",
+    )
+
+
+def damaged_other(kind: CheckpointKind) -> str:
+    """The way on if a command of ``take_over_package`` stops at the checkpoint of the other cards."""
+    other = "noun and adjective" if kind == "checkpoint" else "verb"
+    return (
+        f"A command stops because the checkpoint for the {other} cards is damaged: restore that file from a backup, or "
+        f"rename it to {FREE_NAME}, then repeat the command."
     )
 
 
@@ -954,15 +992,17 @@ def checkpoint_file(
     option: Path | None,
     stream: Stream | None,
     scope: str,
+    profile: Path | None,
 ) -> Path:
     """The checkpoint that counts, which may not exist yet; steps 5 to 13 of the contract."""
     if stream is None:
         if option is None:
             return adjacent_file(source, kind)
         if scope == GLOBAL_SOURCE_SCOPE:
-            advice = take_over_package(source, "PROFILE", kind, option)
+            problem = f"--{kind} needs a source stream for a package. Find your case:"
+            ways = take_over_package(source, profile or "PROFILE", kind, option)
             raise StreamError(
-                "source_stream_unconfirmed", f"--{kind} needs a source stream for a package. {advice}", option
+                "source_stream_unconfirmed", one_way_per_line(problem, *ways, damaged_other(kind)), option
             )
         if os.path.lexists(option):
             _check_scope(kind, option, scope)
@@ -976,8 +1016,8 @@ def checkpoint_file(
             hint = f"Leave out --{kind} to use the stream's own file {stream.file(kind)}."
             raise StreamError(error.code, f"{error.message} {hint}", option) from error
         return option
-    if (problem := stored_problem(stream, kind)) is not None:
-        raise problem
+    if (stored := stored_problem(stream, kind)) is not None:
+        raise stored
     return stream.file(kind)
 
 
@@ -1060,8 +1100,10 @@ def _check_stream_name(kind: StateKind, source: Path, option: Path, stream: Stre
         listed = stream.choice(kind, file_sha256(option) or "")
         if found is None and listed in (None, "ignored") and containing_stream(option) is None:
             command = stream.confirm_command(source, f"--{kind}", str(option), "--replace-state", kind)
+            steps, after = decision_steps(source, stream)
             leave_out += (
-                f" You can also take over this file instead. {decisions_stay(source, stream)} Then run {command}."
+                " You can also take over this file of an earlier export EARLIER instead: "
+                f"{', then '.join((*steps, f'run {command}'))}. {after}"
             )
     raise StreamError("checkpoint_stream_mismatch", f"The file {option} {problem}. {leave_out}", option)
 
@@ -1093,6 +1135,8 @@ def stream_files(profile_path: Path) -> Collection[Path]:
 
 __all__ = [
     "KINDS",
+    "FREE_NAME",
+    "LINE_BREAK",
     "ConfirmedSource",
     "MigratedFile",
     "Pending",
@@ -1102,7 +1146,10 @@ __all__ = [
     "StreamError",
     "StreamRecord",
     "adjacent_file",
-    "decisions_stay",
+    "damaged_other",
+    "decision_steps",
+    "in_one_line",
+    "one_way_per_line",
     "read_adjacent",
     "take_over_package",
     "check_orphans",

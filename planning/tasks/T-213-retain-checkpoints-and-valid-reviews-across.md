@@ -255,3 +255,35 @@ Left open:
   asks for.
 - `generate` into a folder whose name is not UTF-8 writes its files and then exits 2 at the `Output:` line.
 - "The stream changed meanwhile" names no file.
+
+### Fifth follow-up: advice that replaces no file
+
+The check of the fourth follow-up found that "Move it to its own place" could make a user replace a valid decision
+file, and that the long checkpoint error misled.
+
+- A file of another kind at the place of a checkpoint is to be renamed to a name that no file has yet. Only decisions
+  whose own place is free are to go there. That message then names no other step, because another one could copy a
+  file to the same place.
+- Errors about a checkpoint or an identity file have a line for each situation, the most common first. The advice
+  renames a file that is in the way before another one takes its place. For a CSV it copies the files of the earlier
+  export and leaves the originals unchanged.
+- The message says whether the decisions next to the CSV count. A path cannot add a line to a message.
+- `claims record`, `import-review`, `export-review` and `archive-stale` report `source_scope_unconfirmed` too, and
+  only an existing decision file "looks stale". `archive-stale` gives a next step for an unreadable identity file.
+- `preview` and `streams confirm` say what a decision file given as `--manifest` is. `--checkpoint` for a package
+  prints the real profile path. The report forms of `preview` name an unusable checkpoint on the error output.
+- Exit codes, stored formats and exported files are unchanged. The text `preview` prints for a missing verb
+  checkpoint of a CSV is unchanged, because the v0.4.0 goldens fix it.
+
+Checks on the final `src/` and `tests/`, unchanged during the runs: `ruff check`, `ruff format --check`, `mypy`, and the
+same 80 of 151 test files as before (3045 passed, 6 skipped), which include every file that calls a changed command.
+The five changed test files also passed with the terminal settings of GitHub Actions on Python 3.13 and 3.14 (544 tests
+each). There are 8 new test cases; none was removed. Two test files parsed `preview --json` together with the error
+output and now read only the standard output. The full suite is left to CI.
+
+One independent reviewer checked the change at tier medium in three rounds. The medium findings, all fixed: a route
+for misplaced decisions was missing, "still count" was false in some states, following the CSV advice changed files
+of the earlier export, and one message named the same place twice. The fixes of the last round, for two false
+sentences in rare states, were tested but not reviewed again. The simplifier did not run.
+
+Left open: the points of the fourth follow-up. In Python, the text of such an error separates its lines with NUL.

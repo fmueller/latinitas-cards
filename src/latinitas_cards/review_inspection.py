@@ -23,6 +23,7 @@ from .preview_export import PrincipalPartExportResult, prepare_principal_part_ex
 from .profile import DeckProfile, load_profile
 from .review_adapters import ReviewState, parsing_review, principal_review
 from .review_packages import read_review_package
+from .source_streams import in_one_line
 
 
 @dataclass(frozen=True)
@@ -111,10 +112,9 @@ def workspace(source: Path, profile: Path | None) -> ReviewWorkspace:
     )
     state = principal_review(baseline)
     if baseline.scope_pending:
-        unread = (
-            "No claims can be listed, and stored decisions look stale, because the notes have no IDs. "
-            + scope_advice(baseline, "claims")
-        )
+        stale = ", and stored decisions look stale," if baseline.decisions_path.exists() else ""
+        advice = in_one_line(scope_advice(baseline, "claims"))
+        unread = f"No claims can be listed{stale} because the notes have no IDs. {advice}"
         state = replace(state, diagnostics=(Diagnostic("source_scope_unconfirmed", unread), *state.diagnostics))
     result = prepare_principal_part_export(source, effective, profile_path=profile, require_checkpoint=False)
     generation = result.generation

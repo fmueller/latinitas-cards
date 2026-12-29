@@ -22,10 +22,11 @@ uv run latinitas-cards claims record source.csv --profile profile.json \
   --reviewer 'Latin reviewer' --reason 'Individually checked this role'
 ```
 
-The scope of a CSV is in the identity file `source.csv.latinitas.json`. If that file is lost, `list` and `inspect`
-show no claims and report `source_scope_unconfirmed` under `diagnostics`, and the other commands stop. Restore the
-file, or copy it there after every export if you keep it elsewhere. A new approval with `generate --approve-scope`
-gives every card a new ID, and your earlier decisions no longer count.
+The scope of a CSV is in the identity file `source.csv.latinitas.json`. If that file is lost, `list` and
+`inspect` show no claims and report `source_scope_unconfirmed` under `diagnostics`, and the other commands
+stop with the same code. Restore the file, or copy it there after every export if you keep it elsewhere. A new
+approval with `generate --approve-scope` gives every card a new ID, and your earlier decisions no longer
+count.
 
 For contextual parsing, omit `--profile`: the JSON source contains its profile.
 The same commands accept `withheld`. Text is the default; `--json` emits JSON

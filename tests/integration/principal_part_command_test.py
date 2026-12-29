@@ -549,8 +549,7 @@ def test_generate_requires_fresh_import_approval_for_a_damaged_checkpoint(tmp_pa
     assert gated.exit_code != 0
     guidance = " ".join(click.unstyle(gated.output).split())
     assert "--approve-fresh-import" in guidance
-    assert "new scheduling, not a scheduling migration" in guidance
-    assert "replaces retained card-evidence state" in guidance
+    assert "new scheduling, no learning progress moves to them, and the checkpoint is written anew" in guidance
     assert gated.exception is not None
     assert fresh.exit_code == 0
     assert "Notes: 1" in fresh.stdout

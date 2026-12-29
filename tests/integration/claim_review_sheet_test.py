@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 from decision_survival_test import claim
-from skip_report_test import GUID, NOMINAL, package
+from skip_report_test import GUID, NOMINAL, package, preview
 from typer.testing import CliRunner
 from verb_parsing_test import cards, cli, label, profile, record, write_deck
 
@@ -288,7 +288,7 @@ def test_lemma_cells_are_plain_text(tmp_path: Path) -> None:
     shown = {row["location"]: row["lemma"] for row in sheet}
     plain = ["dare\n(veraltet)", "dare & dōnāre", "dare (d'or)", "dare (&amp;)", "īnsul'a"]
     assert shown == {f"note {i}": lemma for i, lemma in enumerate(plain, start=2)}
-    report = json.loads(cli("preview", "--input", source, "--profile", saved, "--json"))["notes"]
+    report = json.loads(preview(source, saved, "--json"))["notes"]
     assert [note["lemma"] for note in report][:4] == plain[:4]
     typed = [row | {"decision": "accept", "reviewer": "R"} if row["kind"] == "label" else row for row in sheet]
     assert fill(source, saved, typed)["recorded"] == sum(row["kind"] == "label" for row in sheet)

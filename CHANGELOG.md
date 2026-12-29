@@ -162,8 +162,9 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - If the identity file of a CSV is missing, `preview` and the `claims` commands name it and tell you to restore it first.
   The `claims` commands used to send you to `--approve-scope`, which gives every card a new ID. `claims list` and
   `claims inspect` showed an empty deck without a reason, and `claims inspect --check` could pass; now it fails.
-- `preview` names the checkpoint that an export waits for, except a missing verb checkpoint of a CSV; `generate` names
-  that one too.
+- `preview` names the checkpoint that an export waits for, also with `--json`, `--report-csv` and `--report-table`, where
+  the message goes to the error output. Only the text preview does not name a missing verb checkpoint of a CSV.
+- Errors about a missing or unusable checkpoint or identity file have a line for each situation, the most common first.
 - For an export under a new name, `generate` now shows the way that also keeps your decisions. Its earlier advice took over
   only the checkpoint, so rejected cards came back without a message. For a copied CSV it says which file to copy.
 - Messages about a damaged decision file name the file and the next step, also for one that cannot be opened.

@@ -932,7 +932,7 @@ def test_scope_bootstrap_error_names_the_cli_flag(tmp_path: Path) -> None:
     open_rows = prepare_principal_part_export(source, _manifest_profile(), manifest_path=state, approve_new_scope=True)
     with pytest.raises(
         PrincipalPartExportError,
-        match=f"{re.escape(str(state))} does not exist.*also no rejection.*--approve-allocation",
+        match=f"(?s){re.escape(str(state))} does not exist.*also no rejection.*--approve-allocation",
     ):
         deterministic_csv_bytes(open_rows)
     with pytest.raises(PrincipalPartExportError, match=f"unknown source.*{re.escape(str(state))}, which does not"):

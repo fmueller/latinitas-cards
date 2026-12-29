@@ -36,7 +36,7 @@ from ..reference_templates import REFERENCE_STYLE_VERSION, manual_back_step
 from ..skip_report import REPORT_NOT_WRITTEN, build_skip_report, write_report_csv
 from ..source_streams import StreamError, changed_meanwhile, held_stream
 from ..terminology import terminology_report
-from .claims import _plain
+from .claims import _plain, _plain_lines
 from .reference_setup import show_reference_comparison
 
 _MAX_DIAGNOSTIC_ROWS = 50
@@ -253,8 +253,13 @@ def _emit_skip_report(
         typer.echo(report.to_table() if as_table else report.summary())
     for stream_note in result.stream_notes:
         typer.echo("Source stream: " + _plain(stream_note), err=True)
-    if result.nominal is not None and result.nominal.refusal is not None:
-        typer.echo("Nominal output: an export would withhold it. " + _plain(result.nominal.refusal), err=True)
+    if result.checkpoint_problem:
+        typer.echo(
+            "`generate` would write nothing. " + _plain_lines(result.checkpoint_problem.rstrip(".") + "."), err=True
+        )
+    nominal = result.nominal
+    if nominal is not None and (why := nominal.refusal or nominal.checkpoint_problem):
+        typer.echo("Nominal output: an export would withhold it. " + _plain_lines(why.rstrip(".") + "."), err=True)
     if csv_path is not None:
         typer.echo(f"Skip report: {safe_source_value(str(csv_path), 'report path', limit=4096)}", err=as_json)
 
@@ -300,6 +305,7 @@ def run_principal_part_export(
     with held_stream(lambda: stream_of(source_path, saved, profile_path, manifest_path)) as stream:
         reject_checkpoint_options(
             source_path,
+            profile_path,
             manifest_path,
             stream,
             checkpoint_path,
@@ -348,10 +354,10 @@ def run_principal_part_export(
     if nominal_path is not None:
         typer.echo(f"Nominal output: {safe_source_value(str(nominal_path), 'output path')}")
     elif result.nominal is not None and result.nominal.refusal is not None:
-        typer.echo("Nominal output: withheld, no file was written or changed. " + _plain(result.nominal.refusal))
+        typer.echo("Nominal output: withheld, no file was written or changed. " + _plain_lines(result.nominal.refusal))
     elif result.nominal is not None:
         advice = checkpoint_advice(result, "nominal-checkpoint")
-        typer.echo("Nominal output: withheld, no file was written or changed. " + _plain(advice))
+        typer.echo("Nominal output: withheld, no file was written or changed. " + _plain_lines(advice))
 
 
 def render_principal_part_preview(
@@ -442,7 +448,7 @@ def render_principal_part_preview(
     typer.echo(f"Withheld roles without claim assessments: {missing}/{present} non-absent comparison roles")
     typer.echo("No calibration or linguistic accuracy is measured by these counts.")
     if result.scope_pending:
-        typer.echo("Source scope confirmation required: " + _plain(scope_advice(result, "preview")))
+        typer.echo("Source scope confirmation required: " + _plain_lines(scope_advice(result, "preview")))
 
     field_context = _preview_field_context(result)
     examples: tuple[GeneratedNote | NominalNote, ...] = (
@@ -631,8 +637,9 @@ def _effective_profile(
 
 def _error_text(error: Exception) -> str:
     # A refusal of a source stream names the expected file and the next step, which must not be cut off.
-    names_file = isinstance(error, (StreamError, NotedExportError, DecisionFileError))
-    return safe_source_value(str(error), "error", limit=4096 if names_file else 160)
+    if isinstance(error, (StreamError, NotedExportError, DecisionFileError)):
+        return _plain_lines(str(error))
+    return safe_source_value(str(error), "error")
 
 
 def _presentation_source(profile: DeckProfile, setting: str, override: str | None) -> str:

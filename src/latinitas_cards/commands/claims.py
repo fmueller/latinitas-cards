@@ -26,6 +26,7 @@ from ..phrase_review import phrase_workspace
 from ..preview_export import (
     PrincipalPartExportResult,
     commit_csv_artifacts,
+    committed_scope,
     deck_files,
     prepare_principal_part_export,
     reject_protected,
@@ -37,7 +38,7 @@ from ..profile_setup import safe_source_value
 from ..review_adapters import ReviewState, principal_review, readings, refuse_contested, with_hidden_entries
 from ..review_inspection import inspect_artifact, inspect_workspace, workspace
 from ..review_sheet import SheetNote, import_sheet, sheet_bytes, sheet_fingerprints, sheet_notes
-from ..source_streams import Stream, StreamError, changed_meanwhile, held_stream
+from ..source_streams import LINE_BREAK, Stream, StreamError, changed_meanwhile, held_stream, in_one_line
 
 app = typer.Typer(help="List, individually attest and inspect claims; not destination/export approval.")
 JsonOption = Annotated[bool, typer.Option("--json", help="Machine-readable output and item diagnostics.")]
@@ -61,12 +62,26 @@ def _plain(text: str, field_name: str = "stream", limit: int = 4096) -> str:
     return safe_source_value(text, field_name, limit=limit).encode(encoding, "backslashreplace").decode(encoding)
 
 
+def _plain_lines(text: str) -> str:
+    """``_plain`` for a message that has a line for each situation."""
+    return "\n- ".join(map(_plain, text.split(LINE_BREAK)))
+
+
+class _ScopeUnconfirmed(ValueError):
+    """The notes of a CSV have no IDs, so a command has no claims to work on."""
+
+    code = "source_scope_unconfirmed"
+
+    def __init__(self, result: PrincipalPartExportResult) -> None:
+        super().__init__(scope_advice(result, "claims"))
+
+
 def _error(error: Exception, machine: bool, *, exit_code: int = 1) -> None:
     if isinstance(error, StreamError) and not machine:
-        typer.echo(f"Error: {_plain(str(error))}")
+        typer.echo(f"Error: {_plain_lines(str(error))}")
         raise typer.Exit(exit_code)
     code = getattr(error, "code", "invalid")
-    _emit({"diagnostics": [{"code": code, "item": None, "message": str(error)}]}, machine)
+    _emit({"diagnostics": [{"code": code, "item": None, "message": in_one_line(str(error))}]}, machine)
     raise typer.Exit(exit_code)
 
 
@@ -154,7 +169,7 @@ def _deck(source: Path, profile: Path) -> PrincipalPartExportResult:
         source, load_profile(profile), profile_path=profile, read_review_sidecar=False, require_checkpoint=False
     )
     if result.scope_pending:
-        raise ValueError(scope_advice(result, "claims"))
+        raise _ScopeUnconfirmed(result)
     return result
 
 
@@ -297,7 +312,7 @@ def record(
                 if work.principal is None:
                     raise ValueError("the deck cannot be read")
                 if work.principal.scope_pending:
-                    raise ValueError(scope_advice(work.principal, "claims"))
+                    raise _ScopeUnconfirmed(work.principal)
                 diagnostics = refuse_contested(work.state, items) or record_batch(
                     work.principal.decisions_path,
                     work.state.bases,
@@ -411,6 +426,8 @@ def archive_stale(
     try:
         if every_stale and entry:
             raise ValueError("Use either --all or --entry")
+        # An identity file that cannot be read is reported with a next step, as by the other commands.
+        committed_scope(source)
         inputs = input_digests((source, profile, Path(f"{source}.latinitas.json")))
         if not every_stale and not entry:
             result = _deck(source, profile)

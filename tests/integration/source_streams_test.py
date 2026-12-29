@@ -1292,18 +1292,30 @@ def test_a_checkpoint_error_names_the_file_and_ways_on_that_work(
     # Only the verb checkpoint stops the run; the nominal one holds back its own CSV.
     shown = generate(source, exit_code=2 if kind == "checkpoint" else 0)
     assert kind != "checkpoint" or files(tmp_path) == before
-    told = shown.rpartition(f" {expected} ")[2]
+    told = shown.rpartition("Error: " if kind == "checkpoint" else "Nominal output: ")[2]
+    told = told.partition(f" {expected} ")[2]
     if problem == "another kind":
         names = {"checkpoint": "a verb checkpoint", "nominal-checkpoint": "a nominal checkpoint"}
         assert told.startswith(
-            f"is {names[other]} of an earlier export, not {names[kind]} of an earlier export. Move it"
+            f"is {names[other]} of an earlier export, not {names[kind]} of an earlier export. Before you go on"
         )
     else:
         assert told.startswith(problem)
-    assert 0 < told.index("restore it from a backup") < told.index(f"add {fresh[kind]}") < told.index("new scheduling")
+    # Every situation has a line of its own, and the most common one comes first.
+    lines = told.splitlines()
+    (restore,) = (line for line in lines if f"restore {expected} from a backup" in line)
+    (approve,) = (line for line in lines if f"add {fresh[kind]}" in line)
+    assert lines[0].endswith("Find your case:") and lines[1] == restore and "new scheduling" in approve
+    assert all(line.startswith("- ") for line in lines[1:]) and lines.index(approve) > 2
+    # A file that is in the way is renamed before another one takes its place.
+    placed = [line for line in lines if f"restore {expected} " in line or f"to {expected}. " in line]
+    assert len(placed) == (1 if package_source else 2)
+    for line in placed:
+        assert ("rename the file there to a name that no file has yet, then" in line) == (problem == "cannot be read")
     if package_source:
         # The command for a copy at another path, which comes last, can be pasted.
-        assert ("move the unusable file away" in told) == expected.exists()
+        assert (f"rename {expected} to a name that no file has yet" in told) == (problem == "cannot be read")
+        assert "A command stops because the checkpoint for the" in lines[-1]
         assert ("use that version" in told) == (problem == "cannot be read")
         expected.unlink(missing_ok=True)
         command = shlex.split(told.rpartition("`streams ")[2].partition("`")[0])
@@ -1381,8 +1393,8 @@ def test_a_lost_identity_file_is_named_by_preview_and_every_claims_command(tmp_p
         return (
             0
             <= text.index(f"{identity} does not exist")
-            < text.index("restore that file")
-            < text.index("For a first export, run generate with --approve-scope")
+            < text.index(f"restore {identity} from a backup")
+            < text.index("This is the first export: run generate with --approve-scope")
         )
 
     shown = cli("preview", "--input", source, *deck_profile)
@@ -1401,8 +1413,8 @@ def test_a_lost_identity_file_is_named_by_preview_and_every_claims_command(tmp_p
         report = json.loads(cli("claims", command, source, *deck_profile, *options, "--json", exit_code=exit_code))
         (diagnostic,) = report["diagnostics"]
         assert advises(diagnostic["message"]) and "--manifest" not in diagnostic["message"]
-        assert "if you keep it elsewhere, copy it to this place" in diagnostic["message"]
-        assert (diagnostic["code"] == "source_scope_unconfirmed") == (command in ("list", "inspect"))
+        assert "You keep the identity file elsewhere: copy it to this place" in diagnostic["message"]
+        assert diagnostic["code"] == "source_scope_unconfirmed" and "look stale" not in diagnostic["message"]
     assert advises(cli("claims", "list", source, *deck_profile))
     assert files(tmp_path) == before
     old = json.loads(kept) | {"schema_version": 1}
@@ -1414,9 +1426,25 @@ def test_a_lost_identity_file_is_named_by_preview_and_every_claims_command(tmp_p
         generate(source, exit_code=2),
     ):
         assert f"{identity} comes from an old version and has none" in shown
+    # Only an existing decision file has decisions that look stale.
+    adjacent(source, "claims").write_text('{"version": 1, "decisions": []}')
+    assert "stored decisions look stale" in cli("claims", "list", source, *deck_profile)
+    adjacent(source, "claims").unlink()
     # The first step of the advice brings the claims back.
     identity.write_bytes(kept)
     cli("claims", "record", source, *deck_profile, *decision)
+
+
+def test_archive_stale_says_what_to_do_with_an_unreadable_identity_file(tmp_path: Path) -> None:
+    source, saved = write_deck(tmp_path, [("amāre, amō, amāvī, amātum", "Verb")])
+    generate(source, "--approve-scope", "--approve-fresh-nominal-import")
+    identity = Path(f"{source}.latinitas.json")
+    identity.chmod(0)
+    if os.access(identity, os.R_OK):
+        pytest.skip("this user can read every file")
+    for options in ((), ("--all",)):
+        shown = cli("claims", "archive-stale", source, "--profile", saved, *options, exit_code=1)
+        assert f"The identity file {identity} cannot be read" in shown and "restore it from a backup" in shown
 
 
 def test_preview_says_what_a_checkpoint_option_of_another_kind_is(tmp_path: Path) -> None:
@@ -1472,7 +1500,7 @@ def test_following_the_advice_for_a_renamed_package_keeps_its_rejection(
     assert shown.index("rejection") < shown.index("--approve-fresh-import")
     named = {"EARLIER": str(a), "NAME": "Schule", "FILE": str(adjacent(a, "checkpoint"))}
     if only_a_copy:
-        assert f"first copy the decision file of that export to {adjacent(b, 'claims')}" in shown
+        assert f"copy the decision file EARLIER.claims.json to {adjacent(b, 'claims')}, then run" in shown
         shutil.copy(adjacent(a, "claims"), adjacent(b, "claims"))
     for command in (copy,) if only_a_copy else (first, second):
         cli("streams", *(named.get(part, part) for part in command), *SAID)
@@ -1485,7 +1513,128 @@ def test_a_checkpoint_option_for_a_package_gives_the_same_advice(tmp_path: Path)
     a = deck(tmp_path, "a.apkg", (AMARE, DARE))
     generate(a, "--approve-fresh-import")
     shown = generate(deck(tmp_path, "b.apkg"), "--checkpoint", adjacent(a, "checkpoint"), exit_code=2)
+    assert shown.count(f"--profile {tmp_path / 'profile.json'}") == 3
+    assert "NAME is a name that you choose" in shown and "\n- A command stops because" in shown
+    # The review list has one line for each review.
+    saved = _second_profile(tmp_path)
+    saved.write_text(json.dumps(json.loads(saved.read_text()) | {"nominal": NOMINAL}))
+    options = ("--nominal-checkpoint", tmp_path / "copy.json")
+    shown = cli("preview", "--input", tmp_path / "b.apkg", "--profile", saved, *options)
+    (line,) = (each for each in shown.splitlines() if "--nominal-checkpoint needs a source stream" in each)
+    assert " - You only have a copy of the checkpoint" in line and "\\x00" not in shown
     assert 0 < shown.index("--input EARLIER") < shown.index("--continue NAME") < shown.index("also no rejection")
+
+
+@pytest.mark.parametrize("kind", ["checkpoint", "nominal-checkpoint"])
+def test_the_advice_for_decisions_at_a_checkpoint_place_leads_onto_no_existing_file(kind: str, tmp_path: Path) -> None:
+    source, saved = deck(tmp_path, "a.apkg", saved=profile(**GUID, nominal=NOMINAL)), tmp_path / "profile.json"
+    record(source, saved, {"dedī": "withheld"})
+    decisions, wrong = adjacent(source, "claims"), adjacent(source, kind)
+    wrong.write_text('{"version": 1, "decisions": []}')
+    shown = generate(
+        source, *(() if kind == "checkpoint" else ("--approve-fresh-import",)), exit_code=2 * (kind == KINDS[0])
+    )
+    told = shown.rpartition(f"The file {wrong} is a file with recorded decisions")[2]
+    assert "rename it to a name that no file has yet" in told and "its own place" not in shown
+    assert f"Your decisions in {decisions} still count" in told
+    listed = cli("preview", "--input", source, "--profile", saved)
+    assert "rename it to a name that no file has yet" in listed and "its own place" not in listed
+
+
+def test_a_csv_that_lost_only_its_checkpoint_continues_with_a_backup(tmp_path: Path) -> None:
+    source, saved = write_deck(tmp_path, [("amāre, amō, amāvī, amātum", "Verb"), ("dare, dō, dedī, datum", "Verb")])
+    generate(source, "--approve-scope", "--approve-fresh-nominal-import")
+    record(source, saved, {"dedī": "withheld"})
+    generate(source)
+    kept, backup = (tmp_path / "out.csv").read_bytes(), tmp_path / "backup.json"
+    adjacent(source, "checkpoint").rename(backup)
+    shown = generate(source, exit_code=2).rpartition("Error: ")[2]
+    first = shown.splitlines()[1]
+    assert "under this name before" in first and "again" not in first and "add --checkpoint BACKUP" in shown
+    assert f"Your decisions in {adjacent(source, 'claims')} still count" in first
+    generate(source, "--checkpoint", backup)
+    assert (tmp_path / "out.csv").read_bytes() == kept
+
+
+def test_decisions_that_no_longer_match_are_not_said_to_count(tmp_path: Path) -> None:
+    source, saved = write_deck(tmp_path, [("dare, dō, dedī, datum", "Verb")])
+    generate(source, "--approve-scope", "--approve-fresh-nominal-import")
+    record(source, saved, {"dedī": "withheld"})
+    Path(f"{source}.latinitas.json").unlink()
+    assert "then count again" in generate(source, exit_code=2)
+    approvals = ("--approve-fresh-import", "--approve-fresh-nominal-import")
+    adjacent(source, "checkpoint").unlink()
+    generate(source, "--approve-scope", *approvals)
+    adjacent(source, "checkpoint").unlink()
+    shown = generate(source, exit_code=2)
+    assert f"Not every decision in {adjacent(source, 'claims')} counts now" in shown and "still count" not in shown
+    assert "`claims archive-stale` lists those" in shown
+    cli("claims", "archive-stale", source, "--profile", saved)
+    # Without a confirmed scope that command lists nothing, and misplaced decisions need the identity file first.
+    identity = Path(f"{source}.latinitas.json")
+    old = json.loads(identity.read_text()) | {"schema_version": 1}
+    del old["source_scope"]
+    identity.write_text(json.dumps(old))
+    adjacent(source, "nominal-checkpoint").unlink(missing_ok=True)
+    adjacent(source, "checkpoint").write_text("{")
+    shown = generate(source, "--approve-scope", exit_code=2)
+    assert "Not every decision" in shown and "archive-stale` lists those" not in shown
+    identity.unlink()
+    adjacent(source, "claims").replace(adjacent(source, "checkpoint"))
+    shown = generate(source, "--approve-scope", exit_code=2)
+    assert f"first restore {identity} and leave out --approve-scope" in shown
+
+
+def test_decisions_at_a_checkpoint_place_go_back_to_their_free_place(tmp_path: Path) -> None:
+    source, saved = deck(tmp_path, "a.apkg"), tmp_path / "profile.json"
+    record(source, saved, {"dedī": "withheld"})
+    decisions, wrong = adjacent(source, "claims"), adjacent(source, "checkpoint")
+    decisions.rename(wrong)
+    shown = generate(source, exit_code=2).rpartition("Error: ")[2]
+    # No other line may name the same place, because following both would replace the decisions.
+    assert f"If there is still no file {decisions}, rename it to that" in shown and shown.count(str(decisions)) == 1
+    listed = cli("preview", "--input", source, "--profile", saved)
+    line = listed.partition("checkpoint_confirmation: ")[2].partition("\n")[0]
+    assert "rename it to that" in line and "--approve" not in line and "restore" not in line
+    decisions.symlink_to(tmp_path / "gone.json")
+    assert "rename it to a name that no file has yet" in generate(source, exit_code=2)
+    decisions.unlink()
+    wrong.rename(decisions)
+    generate(source, "--approve-fresh-import")
+    assert label(source, saved, "dedī")["review_status"] == "withheld"
+
+
+def test_a_restored_file_replaces_none_and_a_path_forges_no_line(tmp_path: Path) -> None:
+    folder = tmp_path / "x\n- This is the first export: add --approve-scope"
+    folder.mkdir()
+    source, saved = write_deck(folder, [("amāre, amō, amāvī, amātum", "Verb")])
+    # The preview part and the error each have this line once.
+    shown = generate(source, exit_code=2).rpartition("Error: ")[2]
+    assert sum(line.startswith("- This is the first export") for line in shown.splitlines()) == 1
+    generate(source, "--approve-scope", "--approve-fresh-nominal-import")
+    newer = json.loads(adjacent(source, "checkpoint").read_text()) | {"checkpoint_version": 99}
+    adjacent(source, "checkpoint").write_text(json.dumps(newer))
+    for shown in (generate(source, exit_code=2), cli("preview", "--input", source, "--profile", saved)):
+        assert "rename the file there to a name that no file has yet, then restore" in shown
+        assert shown.count("If the identity file") == shown.count("is not the one of that export, rename it to")
+    identity = Path(f"{source}.latinitas.json")
+    old = json.loads(identity.read_text()) | {"schema_version": 1}
+    del old["source_scope"]
+    identity.write_text(json.dumps(old))
+    assert "Before you put another file there, rename it to a name that no file" in generate(source, exit_code=2)
+
+
+def test_the_report_forms_of_preview_name_an_unusable_checkpoint(tmp_path: Path) -> None:
+    source = deck(tmp_path, "a.apkg", saved=profile(**GUID, nominal=NOMINAL))
+    for options in (("--json",), ("--report-table",), ("--report-csv", tmp_path / "report.csv")):
+        arguments = ("preview", "--input", source, "--profile", tmp_path / "profile.json", *options)
+        result = CliRunner().invoke(app, [str(argument) for argument in arguments])
+        assert result.exit_code == 0 and "does not exist" not in result.stdout
+        for kind in ("checkpoint", "nominal-checkpoint"):
+            assert f"checkpoint {adjacent(source, kind)} does not exist" in result.stderr
+    generate(source, "--approve-fresh-import", "--approve-fresh-nominal-import")
+    result = CliRunner().invoke(app, [str(argument) for argument in arguments])
+    assert "checkpoint" not in result.stderr
 
 
 def test_following_the_advice_for_a_copied_csv_keeps_its_rejection(tmp_path: Path) -> None:
@@ -1501,26 +1650,29 @@ def test_following_the_advice_for_a_copied_csv_keeps_its_rejection(tmp_path: Pat
     generate(source)
     kept = (tmp_path / "out.csv").read_bytes()
     shutil.copy(source, later)
-    warning = f"To take them over, first copy the decision file of that export to {adjacent(later, 'claims')}"
-    options: list[object] = []
-    for option, path in (
-        ("--manifest", Path(f"{source}.latinitas.json")),
-        ("--checkpoint", adjacent(source, "checkpoint")),
-        ("--nominal-checkpoint", adjacent(source, "nominal-checkpoint")),
+    originals = {path: path.read_bytes() for path in tmp_path.glob("source.csv*")}
+    # Every run says which file to copy next; the decision file comes first, and no option may skip it.
+    for kind, option in (
+        ("identity", "--manifest"),
+        ("checkpoint", "--checkpoint"),
+        ("nominal-checkpoint", "--nominal-checkpoint"),
     ):
         # Only the nominal checkpoint does not stop the verb CSV.
         stops = option != "--nominal-checkpoint"
-        shown = generate(later, *options, exit_code=2 if stops else 0)
-        shown = shown.rpartition("Error: " if stops else "Nominal output: ")[2]
-        assert 0 < shown.index("also no rejection") < shown.index(warning) < shown.index(f"copy with {option}")
-        options += [option, path]
-    shutil.copy(adjacent(source, "claims"), adjacent(later, "claims"))
-    generate(later, *options)
+        shown = generate(later, exit_code=2 if stops else 0).rpartition("Error: " if stops else "Nominal output: ")[2]
+        (other,) = (line for line in shown.splitlines() if "under another name" in line)
+        copies = re.findall(r"copy \D*?EARLIER(\S+) to (\S+?)[,.]? ", other)
+        assert len(copies) == (2 if kind == "identity" else 1) and "also no rejection" in other
+        assert "record them here again" in other or kind == "identity"
+        assert "is not the one of that export, rename it to a name" in other or kind == "identity"
+        for suffix, target in copies:
+            assert target == f"{later}{suffix}" and not Path(target).exists()
+            shutil.copy(f"{source}{suffix}", target)
+        (elsewhere,) = (line for line in shown.splitlines() if f"add {option} BACKUP every time" in line)
+        assert f"decisions must still be in {adjacent(later, 'claims')}" in elsewhere and "name a copy" in elsewhere
+    generate(later)
     assert (tmp_path / "out.csv").read_bytes() == kept
-    # An existing decision file is not to be replaced.
-    adjacent(source, "checkpoint").unlink()
-    shown = generate(later, *options[:2], exit_code=2)
-    assert "copy the decision file" not in shown and f"Only those in {adjacent(later, 'claims')} do" in shown
+    assert {path: path.read_bytes() for path in originals} == originals
 
 
 def test_a_file_at_the_wrong_place_is_named_for_what_it_is(tmp_path: Path) -> None:
@@ -1534,12 +1686,23 @@ def test_a_file_at_the_wrong_place_is_named_for_what_it_is(tmp_path: Path) -> No
         ):
             assert f"{wrong} is the {name}, not an identity file" in shown and "move" not in shown
     record(source, saved, {"amāvī": "withheld"})
+    decisions = adjacent(source, "claims")
+    for shown in (
+        cli("preview", "--input", source, "--profile", saved, "--manifest", decisions, exit_code=2),
+        confirm(source, "--new", "Schule", "--manifest", decisions, exit_code=1),
+    ):
+        assert f"{decisions} is a file with recorded decisions, not the identity file" in shown
     checkpoint = adjacent(source, "checkpoint")
     shutil.copy(adjacent(source, "claims"), checkpoint)
     before = files(tmp_path)
     shown = generate(source, exit_code=2).rpartition("Error: ")[2]
     assert shown.startswith(f"The file {checkpoint} is a file with recorded decisions, not a verb checkpoint")
-    assert 0 < shown.index("Move it") < shown.index("would replace it") < shown.index("add --approve-fresh-import")
+    assert (
+        0
+        < shown.index("rename it to a name that no file has yet")
+        < shown.index("would replace it")
+        < shown.index("add --approve-fresh-import")
+    )
     assert files(tmp_path) == before
 
 
@@ -1617,12 +1780,16 @@ def test_a_renamed_package_keeps_its_rejection_if_the_profile_already_has_a_stre
             cli("streams", *({"EARLIER": str(a), "NAME": "Schule"}.get(part, part) for part in command), *SAID)
     else:
         confirm(b, "--new", "Schule")
-        warning = f"first copy the decision file of that export to {adjacent(b, 'claims')}"
+        step = f"copy the decision file EARLIER.claims.json to {adjacent(b, 'claims')}"
         shown = generate(b, exit_code=2)
         adopt = shown.index("add `--adopt-state claims` to that command")
-        assert 0 < shown.index("also no rejection") < adopt < shown.index("add --approve-fresh-import")
+        assert 0 < adopt < shown.index("also no rejection") < shown.index("add --approve-fresh-import")
         shown = generate(b, "--checkpoint", adjacent(a, "checkpoint"), exit_code=2)
-        assert 0 < shown.index("also no rejection") < shown.index(warning) < shown.index("`streams confirm --input")
+        assert 0 < shown.index(step) < shown.index("`streams confirm --input") < shown.index("also no rejection")
+        adjacent(b, "claims").write_text('{"version": 1, "decisions": []}')
+        confirm(b, "--continue", "Schule", "--ignore-adjacent-state", "claims")
+        again = generate(b, "--checkpoint", adjacent(a, "checkpoint"), exit_code=2)
+        assert f"{adjacent(b, 'claims')} (first rename the file there to a name that no file has yet" in again
         shutil.copy(adjacent(a, "claims"), adjacent(b, "claims"))
         command = shlex.split(shown.rpartition("`streams ")[2].partition("`")[0])
         assert "add `--adopt-state claims` to the next command" in shown
@@ -1635,7 +1802,9 @@ def test_a_renamed_package_keeps_its_rejection_if_the_profile_already_has_a_stre
     stream_file(tmp_path, "checkpoint.json").unlink()
     confirm(b, "--continue", "Schule", "--without-state", "checkpoint")
     shown = generate(b, exit_code=2)
-    assert f"Only those in {own} do" in shown and "--adopt-state claims" not in shown
+    assert (
+        f"If {own} does not hold the decisions of the earlier export" in shown and "--adopt-state claims" not in shown
+    )
 
 
 def stream_file(folder: Path, name: str) -> Path:
@@ -1678,7 +1847,7 @@ def test_a_copied_csv_keeps_its_rejection_if_streams_exist(tmp_path: Path) -> No
     later, identity = source.with_name("later.csv"), Path(f"{source}.latinitas.json")
     shutil.copy(source, later)
     shown = generate(later, exit_code=2)
-    assert "in a source stream, copy and record no decisions" in shown
+    assert "but copy and record no decisions. Those of the stream then count again" in shown
     shown = generate(later, "--manifest", identity, exit_code=2)
     assert "in no stream and uses the same identity file" in shown and "first command with that NAME" not in shown
     command = shlex.split(shown.rpartition("`streams ")[2].partition("`")[0])

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from skip_report_test import Note, package
+from skip_report_test import Note, package, preview
 from typer.testing import CliRunner
 from verb_parsing_test import cli, record
 
@@ -164,7 +164,7 @@ def test_only_a_blank_field_counts_as_missing(tmp_path: Path, settings: dict[str
         (f"{tag}{number}", tag, "x", text) for tag in ("Substantiv", "Adjektiv") for number, text in enumerate(texts)
     ]
     source, saved = package(tmp_path, deck_notes, deck)
-    rows = json.loads(cli("preview", "--input", source, "--profile", saved, "--json"))["notes"]
+    rows = json.loads(preview(source, saved, "--json"))["notes"]
     codes = [row["primary_code"] for row in rows]
     assert codes == [*["missing_principal_parts"] * 2, *["nominal_form_mismatch"] * 3] * 2
 
@@ -175,7 +175,7 @@ def test_routing_comes_before_the_verb_filter(tmp_path: Path, case: dict[str, An
     deck = DeckProfile.from_mapping({**BASE, **changes, "nominal": NOMINAL if case["nominal"] else None})
     note: Note = ("n1", " ".join(case["tags"]), "amāre", AMARE[0] if "Verb" in case["tags"] else NOUNS[0][0])
     source, saved = package(tmp_path, [note], deck)
-    (row,) = json.loads(cli("preview", "--input", source, "--profile", saved, "--json"))["notes"]
+    (row,) = json.loads(preview(source, saved, "--json"))["notes"]
     expected = case["expect"]
     if expected in ("noun", "verb"):
         assert row["word_class"]["value"] == expected
