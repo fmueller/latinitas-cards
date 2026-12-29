@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Literal
 
 from .checkpoint import CHECKPOINT_SUFFIX, NOMINAL_CHECKPOINT, NOMINAL_CHECKPOINT_SUFFIX
-from .source_streams import OutputRefused, folders_on_the_way, link_chain, reject_streams
+from .source_streams import FREE_NAME, OutputRefused, folders_on_the_way, link_chain, reject_streams
 
 type StateKind = Literal[
     "decisions", "identity", "checkpoint", "nominal-checkpoint", "managed", "mandate", "revocation", "review",
@@ -25,6 +25,7 @@ type StateKind = Literal[
 
 DEFAULT_DIRECTORY = (".latinitas", "delegation")
 REVIEW_SUFFIX = ".latinitas-review"
+DECISIONS_PLACE = "the place for decisions"
 _MANDATE_FOLDERS = ("mandates", "revocations")
 
 _DESCRIPTIONS: dict[StateKind, str] = {
@@ -309,6 +310,19 @@ def other_state(path: Path, kind: StateKind) -> str | None:
     """What a file is, if it is another kind of state than ``kind``."""
     found = _existing_kind(path)
     return None if found in (None, kind) else f"is {_DESCRIPTIONS[found]}, not {_DESCRIPTIONS[kind]}"
+
+
+def misplaced_state(path: Path, kind: StateKind, decisions: Path | None) -> tuple[str, str] | None:
+    """What a file is that no run may replace at the place of ``kind``, and the name that it should get.
+
+    ``decisions`` is where decisions of this source count, if that is known. They must not replace others there. A
+    checkpoint at the place of the other one is no such file, because an approval may replace a wrong checkpoint.
+    """
+    found = _existing_kind(path)
+    if found in (None, kind) or {found, kind} == {"checkpoint", "nominal-checkpoint"}:
+        return None
+    back = found == "decisions" and decisions is not None and not os.path.lexists(decisions)
+    return f"The file {path} {other_state(path, kind)}", f"{decisions}, {DECISIONS_PLACE}" if back else FREE_NAME
 
 
 def reject_other_state(path: Path, kind: StateKind) -> None:

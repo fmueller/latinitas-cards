@@ -85,7 +85,15 @@ from .source_streams import (
     way_back,
 )
 from .sources import CanonicalSourceRecord, read_source_records
-from .state_files import other_state, reject_other_state, reject_state, same_place, state_kind
+from .state_files import (
+    DECISIONS_PLACE,
+    misplaced_state,
+    other_state,
+    reject_other_state,
+    reject_state,
+    same_place,
+    state_kind,
+)
 
 NOT_OVERWRITTEN = "The output path must not overwrite the input, profile, or state"
 
@@ -261,7 +269,11 @@ def prepare_principal_part_export(
     """
 
     source = Path(source_path)
-    stream = None if profile_path is None else stream_of(source, profile, Path(profile_path), manifest_path)
+    stream = (
+        None
+        if profile_path is None
+        else stream_of(source, profile, Path(profile_path), manifest_path, checkpoint_path, nominal_checkpoint_path)
+    )
     decisions = decision_file(source, stream)
     legacy_types = tuple(legacy_note_types)
     state_files = _StateFiles(
@@ -307,18 +319,33 @@ def prepare_principal_part_export(
 
 
 def stream_of(
-    source: Path, profile: DeckProfile, profile_path: Path, manifest_path: str | Path | None = None
+    source: Path,
+    profile: DeckProfile,
+    profile_path: Path,
+    manifest_path: str | Path | None = None,
+    checkpoint_path: str | Path | None = None,
+    nominal_checkpoint_path: str | Path | None = None,
 ) -> Stream | None:
     """The confirmed source stream of this input, or None if its state lies next to it."""
     manifest = None if manifest_path is None else Path(manifest_path)
-    return find_stream(profile_path, profile, source, lambda: committed_scope(source, manifest), manifest)
+    options: dict[CheckpointKind, str | Path | None] = {
+        "checkpoint": checkpoint_path,
+        "nominal-checkpoint": nominal_checkpoint_path,
+    }
+    named = {kind: Path(path) for kind, path in options.items() if path is not None}
+    return find_stream(profile_path, profile, source, lambda: committed_scope(source, manifest), manifest, named)
 
 
-def committed_scope(source: Path, manifest_path: str | Path | None = None) -> str | None:
-    """The scope that ties state to this source; None for a CSV without a confirmed one."""
+def committed_scope(
+    source: Path, manifest_path: str | Path | None = None, *, rows_approved: bool = False
+) -> str | None:
+    """The scope that ties state to this source; None for a CSV without a confirmed one.
+
+    ``rows_approved`` says that the run gives rows new IDs, which a restored identity file already has.
+    """
     if source.suffix.lower() != ".csv":
         return GLOBAL_SOURCE_SCOPE
-    saved = _load_identity_state(Path(manifest_path or f"{source}.latinitas.json"))
+    saved = _load_identity_state(Path(manifest_path or f"{source}.latinitas.json"), rows_approved=rows_approved)
     return saved.source_scope if saved is not None and saved.is_scoped else None
 
 
@@ -774,6 +801,8 @@ def _apply_prior_export_evidence(
             earlier_scope,
             result.profile_path,
         )
+        if approve_fresh_nominal_import and nominal_refusal is None:
+            _keep_other_state(result, "nominal-checkpoint", nominal_file, state)
         result = replace(
             result,
             nominal=_nominal_export_state(
@@ -790,6 +819,8 @@ def _apply_prior_export_evidence(
     )
     if refusal is not None and state.required:
         raise refusal
+    if approve_fresh_import and refusal is None:
+        _keep_other_state(result, "checkpoint", verb_file, state)
     prior: PriorExportCheckpoint | None = None
     if refusal is not None:
         problem: str | None = f"The verb checkpoint {verb_file} cannot be used: {refusal}"
@@ -862,17 +893,41 @@ def _load_checkpoint(
         if incompatibility is None:
             return prior, None
         problem = f"{checkpoint} does not fit this export: {incompatibility}"
-    if (other := other_state(path, kind)) is not None:
+    if (found := misplaced_state(path, kind, decisions)) is not None:
+        what, new_name = found
+        if new_name == FREE_NAME:
+            problem = f"{what}. Before you go on, rename it to {new_name}"
+        else:
+            problem = f"{what}{_IF_FREE}{decisions}, rename it to that, {_THEN_AGAIN}"
+    elif (other := other_state(path, kind)) is not None:
         problem = (
             f"The file {path} {other}. Before you go on, rename it to {FREE_NAME}, because {approval} would replace it"
         )
-        # Decisions count again at their own place, but must not replace others there.
-        if state_kind(path) == "decisions" and not os.path.lexists(decisions):
-            problem = (
-                f"The file {path} {other}, and {approval} would replace it{_IF_FREE}{decisions}, rename it to that, "
-                f"{_THEN_AGAIN}"
-            )
     return prior, problem
+
+
+def _keep_other_state(result: PrincipalPartExportResult, kind: CheckpointKind, path: Path, state: _StateFiles) -> None:
+    """Refuse an approved run before its first write if it would replace a file that is no checkpoint."""
+    try:
+        found = misplaced_state(path, kind, result.decisions_path)
+    except OutputRefused as error:
+        raise NotedExportError(
+            f"The file {path} cannot be opened, so it may hold decisions. Make it readable or rename it to "
+            f"{FREE_NAME}, then repeat the command."
+        ) from error
+    if found is None:
+        return
+    what, new_name = found
+    if new_name != FREE_NAME and _needs_scope(result):
+        verbs = state.checkpoint or adjacent_file(result.source_path, "checkpoint")
+        raise NotedExportError(_misplaced_decisions(replace(result, checkpoint_path=verbs), path, what, written=False))
+    identity = result.manifest_path
+    if state_kind(path) == "identity" and identity is not None and not os.path.lexists(identity):
+        raise NotedExportError(
+            f"{what}. If it is the one of this CSV, rename it to {identity}, then {_again(result)}. Otherwise rename "
+            f"it to {FREE_NAME}, then repeat the command."
+        )
+    raise NotedExportError(f"{what}. Rename it to {new_name}, then repeat the command.")
 
 
 def _checkpoint_confirmation(message: str, *, names_file: bool = False) -> CardEligibilityReview:
@@ -953,7 +1008,7 @@ def _refused_nominal_export(path: Path, scope_binding: str, refusal: str) -> Nom
 
 _FREE_FIRST = f"rename the file there to {FREE_NAME}, then "
 _IF_FREE = ". If there is still no file "
-_THEN_AGAIN = "the place for decisions. Then repeat the command"
+_THEN_AGAIN = f"{DECISIONS_PLACE}. Then repeat the command"
 _NO_CHECKPOINT = "There is no usable checkpoint at"
 _CHECKPOINT_WORDS: dict[CheckpointKind, tuple[str, str]] = {
     "checkpoint": ("verb", "--approve-fresh-import"),
@@ -1026,7 +1081,8 @@ def checkpoint_advice(result: PrincipalPartExportResult, kind: CheckpointKind) -
         # The other ways name the place that the file now gets, so they must wait for the next run.
         if not new_scope:
             return f"{problem}."
-        return _misplaced_decisions(result, kind, path, problem.partition(_IF_FREE)[0])
+        what = problem.partition(_IF_FREE)[0]
+        return _misplaced_decisions(result, path, what, written=kind == "nominal-checkpoint")
     unusable = _is_unusable(path, problem)
     cards = "verb cards" if kind == "checkpoint" else "noun and adjective cards"
     if new_scope:
@@ -1037,6 +1093,13 @@ def checkpoint_advice(result: PrincipalPartExportResult, kind: CheckpointKind) -
     if result.stream is not None:
         command = result.stream.confirm_command("FILE", "--replace-state", kind)
         _, after = decision_steps(result.source_path, result.stream, input_is_earlier=True)
+        if (
+            kind == "checkpoint"
+            and result.profile.nominal is not None
+            and not result.stream.file("nominal-checkpoint").exists()
+        ):
+            nouns = "If FILE also has a nominal checkpoint, add `--adopt-state nominal-checkpoint` to that command. "
+            after = f"{nouns}{after}"
         ways = [
             f"You have a backup of this file: {clear}restore it at {path}. {kept}",
             f"An earlier export FILE still has its checkpoint next to it: run {command}. {after} If the command stops "
@@ -1084,18 +1147,25 @@ def checkpoint_advice(result: PrincipalPartExportResult, kind: CheckpointKind) -
     )
 
 
-def _misplaced_decisions(result: PrincipalPartExportResult, kind: CheckpointKind, path: Path | None, what: str) -> str:
-    """The way back for decisions at the place of a checkpoint if --approve-scope was given; ``what`` names them."""
+def _misplaced_decisions(result: PrincipalPartExportResult, path: Path | None, what: str, *, written: bool) -> str:
+    """The way back for decisions at the place of a checkpoint if --approve-scope was given; ``what`` names them.
+
+    ``written`` says that the run already wrote the verb CSV and its state.
+    """
     identity, verbs, decisions = result.manifest_path, result.checkpoint_path, result.decisions_path
     rename = f"rename {path} to {decisions} if there is still no file of that name"
     fits = "The decisions count only with the identity file of the export that they belong to"
-    if kind == "checkpoint":
-        nominal = None if result.nominal is None else result.nominal.checkpoint_path
-        nouns = "" if nominal is None or os.path.lexists(nominal) else f" and, if there was one, {nominal}"
-        return (
-            f"{what}. {fits}. So {rename}, restore {identity} and the verb checkpoint {verbs}{nouns} from a backup, "
-            f"then {_again(result)}."
-        )
+    if not written:
+        # The place of the decisions is free after the renaming; a file at the other place can be the right one.
+        if path == verbs:
+            nominal = None if result.nominal is None else result.nominal.checkpoint_path
+            verbs_missing, nominal_missing = True, nominal is not None and not os.path.lexists(nominal)
+        else:
+            nominal = path
+            verbs_missing, nominal_missing = verbs is None or not verbs.exists(), True
+        verb = f" and the verb checkpoint {verbs}" if verbs_missing else ""
+        nouns = f" and, if there was one, {nominal}" if nominal_missing else ""
+        return f"{what}. {fits}. So {rename}, restore {identity}{verb}{nouns} from a backup, then {_again(result)}."
     return (
         f"{what}. {fits}, but this run wrote files for a new source scope. So first {_undo_new_scope(result)}, and "
         f"{rename}. Then restore {identity}, the verb checkpoint {verbs} and the nominal checkpoint {path} from a "
@@ -1281,7 +1351,7 @@ def _scope_pending_result(
     )
 
 
-def _load_identity_state(path: Path) -> CsvIdentityManifest | None:
+def _load_identity_state(path: Path, *, rows_approved: bool = False) -> CsvIdentityManifest | None:
     if not path.exists():
         return None
     try:
@@ -1289,14 +1359,14 @@ def _load_identity_state(path: Path) -> CsvIdentityManifest | None:
     except (OSError, ValueError) as error:
         # A file that cannot be opened is reported as such below.
         with suppress(OutputRefused):
-            if (other := other_state(path, "identity")) is not None:
-                # Decisions count again at their own place, but must not replace others there.
-                own = sidecar_path(Path(str(path).removesuffix(".latinitas.json")))
-                misplaced = state_kind(path) == "decisions" and own != sidecar_path(path) and not os.path.lexists(own)
-                name = f"{own}, the place for decisions" if misplaced else FREE_NAME
+            source = Path(str(path).removesuffix(".latinitas.json"))
+            decisions = None if source == path else sidecar_path(source)
+            if (found := misplaced_state(path, "identity", decisions)) is not None:
+                what, name = found
+                again = " and repeat the command without --approve-allocation" if rows_approved else ""
                 raise NotedExportError(
-                    f"The file {path} {other}. Rename it to {name}, then restore the identity file from a backup. "
-                    "If you have none, repeat the command after renaming: it then says how to go on."
+                    f"{what}. Rename it to {name}, then restore the identity file from a backup{again}. If you "
+                    "have none, repeat the command after renaming: it then says how to go on."
                 ) from error
         raise NotedExportError(
             f"The identity file {path} cannot be read: {error}. If a newer version of this tool wrote it, use that "
@@ -1930,10 +2000,10 @@ def is_stored_source(stored: Sequence[str], source: Sequence[str]) -> bool:
     """
     names = ("Source Scope", "Source ID")
     exported = [export_field_value(name, value) for name, value in zip(names, source, strict=True)]
-    return [_plain_quotes(value) for value in stored] == [_plain_quotes(value) for value in exported]
+    return [plain_quotes(value) for value in stored] == [plain_quotes(value) for value in exported]
 
 
-def _plain_quotes(value: str) -> str:
+def plain_quotes(value: str) -> str:
     return value.replace("&quot;", '"').replace("&#x27;", "'")
 
 

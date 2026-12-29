@@ -533,6 +533,43 @@ def test_reconcile_resolves_a_conflict_with_markup_that_the_editor_rewrote(tmp_p
     assert meaning["supported"] and "Unresolved conflict" not in second.stderr
 
 
+def test_plan_names_a_note_whose_source_fields_the_editor_rewrote(tmp_path: Path) -> None:
+    snapshot, state = fixture(generated(source_id='a"b'))
+    stored = snapshot.payload["notes"][0]["fields"]
+    assert stored["Source ID"] == 'a"b'
+    path = tmp_path / "request.json"
+
+    def plan(**fields: str) -> tuple[Any, str]:
+        proposal = request(snapshot)
+        proposal["fields"].update(fields)
+        payload = {
+            "binding": state["binding"],
+            "snapshot": snapshot.payload,
+            "baseline": state,
+            "proposals": [proposal],
+            "effective_profile": {},
+        }
+        path.write_text(json.dumps(payload))
+        result = CliRunner().invoke(app, ["managed", "plan", str(path)])
+        assert result.exit_code == 0, result.output
+        return json.loads(result.stdout)["notes"][0], result.stderr
+
+    # The export always writes the quote in this way.
+    note, told = plan(**{"Source ID": "a&quot;b"})
+    assert note["blocked"] == ["proposal identity/object requires confirmation"]
+    assert "rewrote quotes in the source fields: amo. Copy Source Scope and Source ID from the snapshot" in told
+    note, told = plan(**{name: stored[name] for name in ("Source Scope", "Source ID")})
+    assert not note["blocked"] and "source fields" not in told
+    # Another source is not a matter of quotes.
+    note, told = plan(**{"Source ID": "c"})
+    assert note["blocked"] and "source fields" not in told
+    data = snapshot.payload
+    data["notes"][0]["fields"]["Source ID"] = "c"
+    snapshot = capture(data)
+    note, told = plan()
+    assert note["blocked"] and "source fields" not in told
+
+
 def test_cli_unicode_review_is_escaped_without_changing_canonical_data(tmp_path: Path) -> None:
     field_controls = "\u2028\u2029\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
     controls = "".join(chr(code) for code in range(0x80, 0xA0)) + field_controls

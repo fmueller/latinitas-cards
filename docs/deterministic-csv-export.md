@@ -127,8 +127,9 @@ wrote it. **These cases are not protected:**
 - a file in UTF-16, or one that begins with more than 256 KB of blank space
 - a submission of an agent review or a review record under a name of its own, if more than 256 KB come
   before the keys that identify it
-- a checkpoint at its usual place beside the deck that holds something else, if you approve a fresh
-  import with `--approve-fresh-import` or `--approve-fresh-nominal-import`
+- a damaged or unfitting checkpoint at its usual place beside the deck, also one for the other kind of
+  cards, if you approve a fresh import with `--approve-fresh-import` or `--approve-fresh-nominal-import`.
+  Decisions and all other state in that place stop the run instead.
 - a hard link to a file that has no such content, such as a lock or `pending.json` of a stream
 - a mandate folder that you link to under another name, if you name its real path. `pipeline export`
   and `authored export` recognize it if they use that directory.

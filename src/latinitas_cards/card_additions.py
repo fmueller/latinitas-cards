@@ -17,11 +17,14 @@ from .cards import GUARD_VALUE, CardSlot
 from .destination_state import RETIRED_TAG, only_later_work_differs, open_plan_advice, slot_binding, slot_fields
 from .html_text import generated_html_to_text
 from .managed_layouts import layout_fields
+from .preview_export import plain_quotes
 from .profile_setup import encode_unsafe_controls
 from .terminology import card_text
 
 GUIDE = "docs/managed-capture-and-adoption.md#adding-cards-for-disabled-slots"
 _SHOWN = 500
+_SOURCE_FIELDS = ("Source Scope", "Source ID")
+_OTHER_SOURCE = "proposal identity/object requires confirmation"
 _REVIEW_CLASS = "principal-part-review"
 # The generator writes a control character of the source as \xNN, which is no JSON escape.
 _JSON_ESCAPE = re.compile(r"\\(?:x([0-9a-f]{2})|.)", re.DOTALL)
@@ -286,6 +289,25 @@ def _unchecked(plan: Mapping[str, Any]) -> list[str]:
         "Before you approve anything: if no emitted plan is open and you have studied or edited since the last",
         "recorded capture, run managed reconcile with this one. For any other reason, correct the request.",
         f"Then plan again ({GUIDE}).",
+    ]
+
+
+def source_field_summary(plan: Mapping[str, Any]) -> list[str]:
+    """Name the notes that the plan blocks only because Anki's editor writes their source fields in another way."""
+    notes = []
+    for note in plan["notes"]:
+        stored, proposed = note["destination_fields"], note["proposed_fields"]
+        if _OTHER_SOURCE not in note["blocked"] or not {*_SOURCE_FIELDS} <= {*stored} & {*proposed}:
+            continue
+        rewritten = any(stored[name] != proposed[name] for name in _SOURCE_FIELDS)
+        if rewritten and all(plain_quotes(stored[name]) == plain_quotes(proposed[name]) for name in _SOURCE_FIELDS):
+            notes.append(_label(stored))
+    if not notes:
+        return []
+    return [
+        f"Blocked, because Anki's editor rewrote quotes in the source fields: {', '.join(notes)}. Copy Source Scope "
+        "and Source ID from the snapshot into the proposal, then plan again; do so for every later plan "
+        "(docs/managed-capture-and-adoption.md)."
     ]
 
 

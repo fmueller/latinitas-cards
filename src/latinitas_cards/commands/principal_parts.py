@@ -20,6 +20,7 @@ from ..preview_export import (
     NotedExportError,
     PrincipalPartExportResult,
     checkpoint_advice,
+    committed_scope,
     default_nominal_output,
     prepare_principal_part_export,
     reject_checkpoint_options,
@@ -189,6 +190,7 @@ def run_principal_part_preview(
     full_report = json_report or table_report or csv_report is not None
     if csv_report is not None:
         reject_run_outputs(REPORT_NOT_WRITTEN, source_path, profile_path, csv_report)
+    committed_scope(source_path, manifest_path, rows_approved=bool(approved_allocations))
     result = _prepare(
         source_path=source_path,
         profile_path=profile_path,
@@ -302,7 +304,9 @@ def run_principal_part_export(
     reject_input_as_manifest(manifest_path, source_path, profile_path)
     if manifest_path is not None:
         reject_other_manifest(manifest_path)
-    with held_stream(lambda: stream_of(source_path, saved, profile_path, manifest_path)) as stream:
+    committed_scope(source_path, manifest_path, rows_approved=bool(approved_allocations))
+    named = (checkpoint_path, nominal_checkpoint_path)
+    with held_stream(lambda: stream_of(source_path, saved, profile_path, manifest_path, *named)) as stream:
         reject_checkpoint_options(
             source_path,
             profile_path,

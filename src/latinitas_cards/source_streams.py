@@ -914,8 +914,12 @@ def find_stream(
     source: Path,
     scope: Callable[[], str | None],
     manifest: Path | None = None,
+    checkpoints: Mapping[CheckpointKind, Path] | None = None,
 ) -> Stream | None:
-    """The stream of this input, or None if the files next to the input count; steps 1 to 5 of the contract."""
+    """The stream of this input, or None if the files next to the input count; steps 1 to 5 of the contract.
+
+    ``checkpoints`` are the files that the run names with options; only the advice of a refusal needs them.
+    """
     own = own_streams(profile_path)
     if not own and not orphaned_directories(profile_path, source):
         return None
@@ -936,7 +940,9 @@ def find_stream(
         return replace(matches[0], manifest=manifest)
     check_orphans(profile_path, source, key, config, has_stream=bool(same))
     if own:
-        raise _unconfirmed(profile_path, source, key, own, same, manifest)
+        kinds = [kind for kind in KINDS if kind != "nominal-checkpoint" or profile.nominal is not None]
+        given = {kind: path for kind, path in (checkpoints or {}).items() if kind in kinds}
+        raise _unconfirmed(profile_path, source, key, own, same, manifest, kinds, given)
     return None
 
 
@@ -947,11 +953,15 @@ def _unconfirmed(
     own: Collection[Stream],
     same: Collection[Stream],
     manifest: Path | None,
+    kinds: Collection[StateKind],
+    named: Mapping[CheckpointKind, Path],
 ) -> StreamError:
     """The refusal of an input in no stream, with only the ways that ``streams confirm`` accepts for it.
 
-    ``same`` are the streams that have the identity settings of the profile.
+    ``same`` are the streams that have the identity settings of the profile, ``kinds`` the state files that this
+    profile uses, and ``named`` the checkpoints that count instead of those next to the input.
     """
+    from .state_files import misplaced_state, other_state
 
     def names(streams: Collection[Stream]) -> str:
         return ", ".join(f'"{stream.record.name}"' for stream in streams)
@@ -961,14 +971,53 @@ def _unconfirmed(
         return streams_command("confirm", "--input", file, "--profile", profile_path, *identity, *options)
 
     problem = f"{source} is not confirmed for any stream of this profile ({names(own)})"
+    places: dict[CheckpointKind, Path] = {kind: adjacent_file(source, kind) for kind in KINDS if kind != "claims"}
+    for checkpoint, place in places.items():
+        # A file that cannot be opened is reported by the command that reads it.
+        with suppress(OutputRefused):
+            if (found := misplaced_state(place, checkpoint, sidecar_path(source))) is not None:
+                what, name = found
+                again = f"{what}. Rename it to {name}, then repeat the command: it then says how to go on."
+                return StreamError("source_stream_unconfirmed", f"{problem}. {again}")
+    taken: dict[CheckpointKind, Path] = {}
+    missing = ""
+    for checkpoint, path in named.items():
+        if not path.is_file():
+            missing += f" There is no file {path}, so no command here takes it over."
+            continue
+        unfit = None
+        try:
+            if (other := other_state(path, checkpoint)) is not None:
+                unfit = f"{path} {other}."
+            else:
+                writer = check_checkpoint(checkpoint, _read(path, "checkpoint_corrupt"), key.scope, path).source_stream
+                owner = containing_stream(path) or containing_stream(path.resolve())
+                if any(stream.record.stream_id == writer or stream.directory.resolve() == owner for stream in own):
+                    # It fits a later export of that stream, but no new stream.
+                    continue
+                if writer is not None or owner is not None:
+                    unfit = f"The file {path} belongs to another stream."
+        except OutputRefused:
+            unfit = f"The file {path} cannot be opened."
+        except StreamError as error:
+            unfit = error.message
+        if unfit is not None:
+            again = f"{unfit} Name another file with --{checkpoint}, or leave out the option."
+            return StreamError("source_stream_unconfirmed", f"{problem}. {again}")
+        taken[checkpoint] = path
+    options = [part for kind, path in taken.items() for part in (f"--{kind}", str(path))]
+    start = confirm(source, "--new", "NAME", *options, "--adopt-state")
     others = "Decisions of other exports then do not count for it, also no rejection."
     fitting = [stream for stream in same if stream.record.source_scope == key.scope]
     changed = [stream for stream in own if stream.record.source_scope == key.scope]
     if changed and not fitting:
+        # Files next to the input still need a choice of their own.
+        chosen = [part for kind in taken for part in ("--adopt-state", kind)]
         ways = (
             f". The note type or the source identity of the profile changed since the start of {names(changed)}. Undo "
-            f"that change to go on there. To keep the change, start a new stream: {confirm(source, '--new', 'NAME')}. "
-            f"{others} If the command stops at a file next to the input, follow its message."
+            "that change to go on there. To keep the change, start a new stream: "
+            f"{confirm(source, '--new', 'NAME', *options, *chosen)}. {others} If the command stops at a file next "
+            "to the input, follow its message."
         )
     elif key.scope == GLOBAL_SOURCE_SCOPE:
         later = confirm(source, "--continue", "NAME")
@@ -976,18 +1025,22 @@ def _unconfirmed(
         if fitting:
             either = " or ".join(f'"{stream.record.name}"' for stream in fitting)
             ways = f". If it is a later export of {either}, run {later}."
+        separate = (
+            f"Only if it is another collection, run {start} instead."
+            if options
+            else "Use --new NAME for this file only if it is another collection."
+        )
         ways += (
             " If it continues an export EARLIER that is in no stream, first confirm that one, with its files still "
             f"next to it: {confirm('EARLIER', '--new', 'NAME', '--adopt-state')}, then run "
-            f"{'the first command' if fitting else later} with that NAME. This also keeps its decisions. Use --new "
-            f"NAME for this file only if it is another collection. {others}"
+            f"{'the first command' if fitting else later} with that NAME. This also keeps its decisions. "
+            f"{separate} {others}"
         )
     else:
         # A CSV belongs to a stream by its scope alone, so no stream can take one with another scope.
         identity = manifest or Path(f"{source}.latinitas.json")
         # A checkpoint of this scope would be in the way of the one that the stream holds.
-        checkpoints = [adjacent_file(source, kind) for kind in KINDS if kind != "claims"]
-        aside = [str(path) for path in checkpoints if os.path.lexists(path)]
+        aside = [str(place) for place in places.values() if os.path.lexists(place)]
         if manifest_option(source, manifest):
             # Another deck can use this file, so it stays where it is.
             right_one = "name the identity file of the confirmed CSV with --manifest"
@@ -999,16 +1052,23 @@ def _unconfirmed(
             f", and its identity file {identity} belongs to none of them. If it is a later export of one of them, "
             f"{renamed}{right_one}. "
         )
-        if not sidecar_path(source).exists():
+        copies = [
+            f"{adjacent_file(Path('EARLIER'), kind)} to {adjacent_file(source, kind)}"
+            for kind in kinds
+            if kind not in taken and not os.path.lexists(adjacent_file(source, kind))
+        ]
+        if copies:
+            # Copies also serve if only the state files of EARLIER are left, and one command then takes them all.
             ways += (
-                "If it continues an export EARLIER that is in no stream and uses the same identity file, confirm that "
-                f"one, with its files still next to it: {confirm('EARLIER', '--new', 'NAME', '--adopt-state')}. This "
-                "also keeps its decisions. "
+                "If it continues an export EARLIER that is in no stream and uses the same identity file, copy "
+                f"{and_list(copies)}, as far as they exist. Then, or if it is another collection,"
             )
-        ways += (
-            f"Otherwise start a stream with this file: {confirm(source, '--new', 'NAME', '--adopt-state')}. {others}"
-        )
-    return StreamError("source_stream_unconfirmed", f"{problem}{ways}")
+        else:
+            ways += "Otherwise"
+        ways += f" start a stream with this file: {start}. {others}"
+        if copies and sidecar_path(source).exists():
+            ways += f" {decision_steps(source)[1]}"
+    return StreamError("source_stream_unconfirmed", f"{problem}{ways}{missing}")
 
 
 # Which files count -----------------------------------------------------------------------------------

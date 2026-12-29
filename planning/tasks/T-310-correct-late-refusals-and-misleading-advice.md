@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.1.md#stable-checkpoint-location
 dependencies:
     - T-309-manage-notes-with-html-characters-in-ids
-updated_at: "2026-12-29T17:54:55Z"
+updated_at: "2026-12-29T20:16:28Z"
 ---
 
 # T-310-correct-late-refusals-and-misleading-advice Correct late refusals and misleading advice
@@ -119,28 +119,53 @@ A script ran the steps of each printed way in the printed order on disposable de
 streams of other collections; package and CSV; IDs from a column and from the identity file; with and without nominal
 cards. The ways back to an earlier export gave the same CSV bytes, and no file of another deck changed. Without a
 checkpoint, `--approve-fresh-import` keeps every row and ID, and the note that the checkpoint held back returns, as
-the message says. Plans, journals, exit codes and `--json` structures equal the base.
+the message says. Plans, journals, exit codes and `--json` structures equal the base, except
+for the refusal of unknown recipe names and those in the follow-up below.
 
 The guide's statement on non-breaking spaces: Chromium writes them as `&nbsp;`, and a second import with Anki 26.9.3's
 library restores the text. Anki's own editor was not run.
 
 ### Left out
 
-- After `generate --checkpoint FILE`, `source_stream_unconfirmed` prints its command without that option. The next
-  message then has a command that works, and nothing is lost. The base does the same.
-- If Anki's editor rewrote quotes in a Source ID, `managed plan` blocks the note without a line on stderr. The guide
-  has the step.
+- `generate --manifest FILE --approve-scope` writes a new scope into an identity file without one, also if FILE
+  belongs to another deck. With an ID column, such a file holds only the column names, so the run cannot tell it from
+  the deck's own file. Recommendation: refuse if FILE is the default identity file of another existing CSV, and tell
+  the learner to copy it to the default place. This stops a migration that works today, so the maintainer decides.
+- For a deck that is already in a stream, `checkpoint_conflict` offers its three options without saying that the file
+  beside the deck holds decisions. No file is lost, but `--ignore-adjacent-state` leaves them unused. `c3b8848` does
+  the same.
+- An approval still replaces a verb checkpoint at the nominal place and the reverse. Its help promises that for an
+  incompatible checkpoint.
+
+### Follow-up
+
+The independent check of `c3b8848` found more texts and steps to correct. Each was reproduced on that commit first.
+
+| Point | On `c3b8848` | Now |
+| --- | --- | --- |
+| A fresh-import approval with decisions, managed state, a mandate or an identity file at a checkpoint's place | replaced it, exit 0 | exit 2 before any write, with the name that the file should get; also for a file that cannot be opened |
+| `source_stream_unconfirmed` after `--checkpoint FILE` or `--nominal-checkpoint FILE` | command without the option, which adopted the file next to the deck | command contains the option, or the text says why the named file does not fit |
+| A renamed CSV, if only another collection has a stream | steps ended without the earlier checkpoints | says which files to copy first; works also if the CSV itself was moved |
+| Decisions at a checkpoint's place, `source_stream_unconfirmed` | "rename" without saying what the file is | names the decisions and their place, and nothing else |
+| Decisions at the identity file's place, approved rows | the repeated command exited 2 | says to leave out `--approve-allocation` |
+| A stream without a verb checkpoint | the command stopped at the nominal checkpoint of FILE | names the option for it |
+| Quotes that Anki's editor rewrote in a Source ID | `managed plan` silent on stderr | names the note and the fields to copy |
 
 ### Review
 
 Risk tier high. A coordinator and two independent specialists found two blocking problems, both fixed: with
 `--manifest`, a step moved the identity file of another deck, and decisions at the place of the identity file were
-lost. The specialists' findings are fixed too, except the two points above. The coordinator confirmed the fixes.
+lost. The coordinator confirmed the fixes.
+
+The follow-up, also tier high, had the same coverage. The review found one blocking problem: after a changed identity
+setting, the printed command failed if a checkpoint was named. It is fixed, as are the other findings, except
+`checkpoint_conflict` above and a wording for rows that a backup does not know, which the next run names. The
+coordinator found no blocking problem in the fixes and one wrong cause in a message, which is corrected as it proposed.
 Comment hygiene was skipped, because `uncomment` 3.7.0 is not installed.
 
 ### Tests
 
-The maintainer's loop replaces the full suite with focused checks. All ran on the committed `src/` and `tests/`:
+The maintainer's loop replaces the full suite with focused checks. For `c3b8848`, all ran on its `src/` and `tests/`:
 
 - `uv run ruff check` and `uv run mypy` passed.
 - 87 test files: the eight changed ones, those of the edited modules and their direct users, the golden replays,
@@ -149,5 +174,10 @@ The maintainer's loop replaces the full suite with focused checks. All ran on th
 - The eight changed test files also passed with GitHub's terminal settings (763 passed, 2 skipped).
 
 The planning commits `ee6ca06` and `67a08ce` came in after these runs and change no code or test. Ruff, mypy and the
-tests that read the specs were run again after them. The full suite is left to CI.
+tests that read the specs were run again after them.
+
+For the follow-up, all ran on its final `src/` and `tests/`: Ruff and mypy passed; the same 87 test files gave 3,585
+passed and 8 skipped; the two changed test files also passed with GitHub's terminal settings (282 passed). The
+full suite is left to CI.
 - 2026-12-29T17:54:55Z: verification pass
+- 2026-12-29T20:16:28Z: verification pass

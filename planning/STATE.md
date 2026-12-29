@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-updated_at: "2026-12-29T17:54:55Z"
+updated_at: "2026-12-29T20:16:28Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
@@ -8,7 +8,7 @@ current_task_title: ""
 status_summary: idle
 blockers: []
 next_action: Select the next eligible task
-last_verification_result: pass for T-310-correct-late-refusals-and-misleading-advice at 2026-12-29T17:54:55Z
+last_verification_result: pass for T-310-correct-late-refusals-and-misleading-advice at 2026-12-29T20:16:28Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -34,7 +34,7 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-310-correct-late-refusals-and-misleading-advice at 2026-12-29T17:54:55Z
+- pass for T-310-correct-late-refusals-and-misleading-advice at 2026-12-29T20:16:28Z
 
 ## Next Action
 
