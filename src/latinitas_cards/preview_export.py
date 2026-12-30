@@ -400,8 +400,7 @@ def _with_stream_notes(result: PrincipalPartExportResult, state: _StateFiles) ->
     notes += (f"{_NO_CHECKPOINT} {path}." for path in expected if path is not None)
     if (stream := state.stream) is not None:
         beside = sidecar_path(result.source_path)
-        known = stream.choice("claims", file_sha256(beside) or "", beside.name) is not None
-        if not known and not stream.has_decisions():
+        if not stream.gave_up(file_sha256(beside) or "", beside.name) and not stream.has_decisions():
             used: dict[CheckpointKind, Path | None] = {"checkpoint": result.checkpoint_path}
             if nominal is not None:
                 used["nominal-checkpoint"] = nominal.checkpoint_path

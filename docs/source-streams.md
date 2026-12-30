@@ -93,9 +93,10 @@ until you run `streams confirm` again and choose.
 
 **Decisions that you once left out stay out**, also next to a later export. If the stream has no
 decisions and such a file has rejections, `streams confirm` says that they do not count. `preview` and
-`generate` say it too, and still export, if you gave up these decisions only for exports with other
-file names. The message shows how to bring the decisions back and, after an export without them, the
-checkpoints too. To keep them out for this file as well, use `--ignore-adjacent-state claims`.
+`generate` say it too, and still export, unless you left these decisions out for an export with this
+file name and have not taken them over since. The message shows how to bring the decisions back and,
+after an export without them, the checkpoints too. To keep them out for this file as well, use
+`--ignore-adjacent-state claims`.
 
 A CSV with the same file name in another folder counts as the same file, so `generate` says nothing.
 Run `streams confirm` for it to see what counts.
@@ -128,7 +129,7 @@ step.
 | `stream_profile_missing` | A `*.streams` directory next to the profile or the export, or in a `.latinitas` folder next to the export, has no profile. Rename or move it to match the profile, or restore the old name or place of the profile. If the profile already has a directory, move the `stream-…` directories into it; if they are links, create new links there. If several directories are named, one can be an old copy: keep the current one |
 | `stream_incomplete` | A write was interrupted: run `streams recover`, then repeat the command |
 | `stream_recovery_conflict` | A file changed after the interruption: move the named file away, then recover again. If a folder is missing, closed or read-only, see [below](#if-the-project-was-moved-or-copied) |
-| `stream_corrupt` | Restore `stream.json` from a backup |
+| `stream_corrupt` | Restore `stream.json` from a backup. If the message names a link to a missing folder, bring that folder back |
 | `stream_state_differs` | The stream already has another file: use `--replace-state` or `--ignore-adjacent-state` |
 | `checkpoint_conflict`, `review_state_conflict` | Choose what happens to the file next to the export |
 | `checkpoint_scope_mismatch`, `checkpoint_stream_mismatch` | The file of `--checkpoint` belongs to another source or stream, or already exists although the CSV has no scope yet |
@@ -151,6 +152,13 @@ count.** A damaged file is kept in the stream directory under its hash.
 If a file in the stream directory is a link and its target is gone, restore the target, or use
 `--replace-state` or `--without-state`. They replace or remove the link and write nothing to its old
 target.
+
+**If the `*.streams` directory or a `stream-…` directory in it is a link and its target is missing**,
+for example because a disk is not connected, `preview`, `generate`, `claims` and `streams` commands
+with this profile stop with `stream_corrupt` and write nothing. Bring the folder back, or let the link
+lead to its new place. Beside a dead `stream-…` link, `streams recover` still works for another
+stream. After you rename or move the profile, such a link in place of its old `*.streams` directory is
+not noticed.
 
 ## After an interruption
 

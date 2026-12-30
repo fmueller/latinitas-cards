@@ -19,6 +19,7 @@ import tempfile
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
+from itertools import takewhile
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -35,7 +36,7 @@ from .checkpoint import (
     CheckpointError,
     PriorExportCheckpoint,
 )
-from .claim_sidecar import decisions_lock, load_sidecar, parse_sidecar, sidecar_path
+from .claim_sidecar import Sidecar, StoredDecision, decisions_lock, load_sidecar, parse_sidecar, sidecar_path
 from .cli_contract import Code, ContractError
 from .profile import DeckProfile
 
@@ -685,11 +686,17 @@ class Stream:
     def label(self) -> str:
         return f'The stream "{self.record.name}" in {self.directory}'
 
-    def choice(self, kind: StateKind, sha256: str, name: str | None = None) -> Disposition | None:
-        """What the learner chose last for a file with this content, or for one that also has this name."""
-        found = (e for e in reversed(self.record.migrated_from) if (e.kind, e.sha256) == (kind, sha256))
-        entries = (e for e in found if name in (None, e.name))
-        return next((entry.disposition for entry in entries), None)
+    def choices(self, kind: StateKind, sha256: str) -> tuple[MigratedFile, ...]:
+        """What the learner chose for a file with this content, the newest choice first."""
+        return tuple(e for e in reversed(self.record.migrated_from) if (e.kind, e.sha256) == (kind, sha256))
+
+    def choice(self, kind: StateKind, sha256: str) -> Disposition | None:
+        return next((entry.disposition for entry in self.choices(kind, sha256)), None)
+
+    def gave_up(self, sha256: str, name: str) -> bool:
+        """Whether the learner left out decisions for an input with this name, and has not taken them over since."""
+        ignored = takewhile(lambda entry: entry.disposition == "ignored", self.choices("claims", sha256))
+        return any(entry.name == name for entry in ignored)
 
     @contextmanager
     def locked(self) -> Iterator[None]:
@@ -743,9 +750,31 @@ def held_stream(find: Callable[[], Stream | None]) -> Iterator[Stream | None]:
         yield current
 
 
+def _dead_link(path: Path) -> str:
+    """What is wrong with a link that leads to no folder, for example because a disk is not mounted."""
+    if not os.path.islink(path) or os.path.isdir(path):
+        return ""
+    return f"{path} is a link to {path.resolve()}, but no folder can be opened there."
+
+
+def check_reachable(directory: Path) -> None:
+    """Refuse a link that streams of the profile may lie behind."""
+    if problem := _dead_link(directory):
+        raise StreamError(
+            "stream_corrupt",
+            f"{problem} Bring that folder back or, if it has moved, let the link lead to its new place. Then repeat "
+            "the command. To go on without it, move the link out of the folder and start a new stream. Decisions "
+            "stored only there, also rejections, then no longer count.",
+            directory,
+        )
+
+
 def streams_directories(profile_path: Path) -> tuple[Path, ...]:
     """The existing directory of the profile file; a linked profile also has that of the file it leads to."""
-    return tuple(d for p in link_chain(profile_path) if (d := Path(f"{p}{_SUFFIX}")).is_dir())
+    directories = [Path(f"{path}{_SUFFIX}") for path in link_chain(profile_path)]
+    for directory in directories:
+        check_reachable(directory)
+    return tuple(directory for directory in directories if directory.is_dir())
 
 
 def new_streams_directory(profile_path: Path) -> Path:
@@ -755,7 +784,8 @@ def new_streams_directory(profile_path: Path) -> Path:
 
 def stream_directories(directory: Path) -> tuple[Path, ...]:
     """The streams in a ``*.streams`` directory, readable or not; hidden ones are unfinished."""
-    return tuple(sorted(p for p in directory.iterdir() if p.is_dir() and not p.name.startswith(".")))
+    visible = (p for p in directory.iterdir() if not p.name.startswith("."))
+    return tuple(sorted(p for p in visible if (p.name.startswith(ID_PREFIX) and _dead_link(p)) or p.is_dir()))
 
 
 def own_stream_directories(profile_path: Path) -> tuple[Path, ...]:
@@ -788,6 +818,7 @@ def pending_name(directory: Path) -> str:
 
 
 def load_stream(directory: Path) -> Stream:
+    check_reachable(directory)
     if os.path.lexists(directory / PENDING_FILE):
         raise _incomplete(directory, pending_name(directory))
     try:
@@ -896,11 +927,12 @@ def check_orphans(
             try:
                 record = Stream.load(directory).record
             except (OSError, ValueError):
+                link = f" {problem}" if (problem := _dead_link(directory)) else ""
                 raise StreamError(
                     "stream_profile_missing",
                     f"The profile of {orphan} no longer exists, and {directory / STREAM_FILE} cannot be read, so it "
-                    "may contain this input. Restore that file, or move the directory out of the folder. Decisions "
-                    "stored only there, also rejections, then no longer count.",
+                    f"may contain this input.{link} Restore that file, or move the directory out of the folder. "
+                    "Decisions stored only there, also rejections, then no longer count.",
                     orphan,
                 ) from None
             if key.belongs_to(record):
@@ -1339,30 +1371,33 @@ def uncounted_decisions(stream: Stream, source: Path, used: Mapping[CheckpointKi
     ``used`` are the checkpoints that an export reads and writes; one without the decisions records rejected cards.
     """
     place = adjacent_file(source, "claims")
+    archived: list[StoredDecision] = []
+    with suppress(ValueError):
+        if not isinstance(kept := load_sidecar(stream.file("claims")), Sidecar):
+            # The learner chose that these never count again.
+            archived = [each.entry for each in kept.archived]
     try:
-        rejected = sum(entry.decision.status == "withheld" for entry in load_sidecar(place).decisions)
+        rejections = [entry for entry in load_sidecar(place).decisions if entry.decision.status == "withheld"]
     except ValueError:
         return None
+    rejected = sum(entry not in archived for entry in rejections)
     if not rejected:
         return None
-    options = [kind for kind, path in used.items() if path != stream.file(kind)]
+    own = [stream.file(kind) for kind in used]
     # An empty file in the stream differs from this one, and adopting never replaces a file.
     option = "--replace-state" if stream.file("claims").exists() else "--adopt-state"
-    leave_out = (
-        f"Then leave out {and_list([f'--{kind}' for kind in options])}."
-        if options
-        else "If you exported with --checkpoint or --nominal-checkpoint, then leave out that option."
-    )
-    files = and_list([str(path) for path in used.values()])
+    named = ", or the file that you named with an option," if [*used.values()] == own else ""
     return (
         f"The decisions in {place} do not count, because the stream has none: {rejected} rejection(s). To bring them "
         f"back, run {stream.confirm_command(source, option, 'claims')}. Do not import a CSV file that "
-        "`generate` writes without them. If it wrote one, its checkpoints can list cards that you rejected, so after "
-        f"that command also bring back those of your last export with these decisions: put {files} back from a backup. "
-        "Or, if that export was FILE and still has them next to it, run "
-        f"{stream.confirm_command('FILE', '--replace-state', *used)}. If you have neither, rename these checkpoints to "
-        f"{FREE_NAMES}; the next run then says how to go on. {leave_out} If these decisions should not count for this "
-        "file, choose --ignore-adjacent-state claims instead."
+        "`generate` writes without them. If it wrote one, its checkpoints can list cards that you rejected, so then "
+        "also bring back those of your last export with these decisions. Either put "
+        f"{and_list([str(path) for path in used.values()])}{named} back from a backup. Or, if that export was FILE and "
+        f"still has them next to it, run {stream.confirm_command('FILE', '--replace-state', *used)}; leave out a kind "
+        "that FILE does not have, and rename that file of the stream as below. Or rename "
+        f"{and_list([path.name for path in own])} in {stream.directory}, as far as they exist, to {FREE_NAMES}; the "
+        "next run says how to go on. After the last two ways, export without --checkpoint and --nominal-checkpoint. If "
+        "these decisions should not count for this file, choose --ignore-adjacent-state claims instead."
     )
 
 
@@ -1402,6 +1437,7 @@ __all__ = [
     "read_adjacent",
     "take_over_package",
     "check_orphans",
+    "check_reachable",
     "checkpoint_file",
     "decision_file",
     "find_stream",

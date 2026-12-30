@@ -2989,7 +2989,7 @@ def test_a_later_input_says_that_its_decisions_do_not_count(
     if way == "FILE":
         follow(checkpoints, FILE=source)
     else:
-        assert f"put {own[0]} and {own[1]} back from a backup" in shown
+        assert f"put {own[0]} and {own[1]}, or the file that you named with an option, back from a backup" in shown
         for path, content in zip(own, evidence, strict=True):
             path.write_bytes(content)
     assert exported_again(later) == kept
@@ -3032,10 +3032,9 @@ def test_checkpoints_without_a_backup_are_given_up_as_advised(tmp_path: Path) ->
     # A checkpoint that an option names gets the export, not that of the stream.
     named, own = tmp_path / "named.json", stream_file(tmp_path, "checkpoint.json")
     named.write_text(json.dumps(json.loads(own.read_text()) | {"source_stream": own.parent.name}))
-    assert "Then leave out --checkpoint." in generate(later, "--checkpoint", named)
+    generate(later, "--checkpoint", named)
     shown = generate(later)
-    assert "If you have neither, rename these checkpoints to names that no file has yet" in shown
-    assert "If you exported with --checkpoint or --nominal-checkpoint, then leave out that option" in shown
+    assert f"rename checkpoint.json and nominal-checkpoint.json in {own.parent}, as far as they exist" in shown
     follow(commands(shown)[0])
     for kind in KINDS[:2]:
         stream_file(tmp_path, f"{kind}.json").rename(tmp_path / f"{kind}.old")
@@ -3044,6 +3043,148 @@ def test_checkpoints_without_a_backup_are_given_up_as_advised(tmp_path: Path) ->
         follow(way, FILE=later)
         generate(later, approval)
     assert exported_again(later) == kept
+
+
+def test_a_backup_at_the_path_of_an_option_counts_only_with_that_option(tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    without_decisions_in_the_stream(source, "ignored")
+    later = later_input(source)
+    confirm(later, "--continue", "Schule")
+    named, own = tmp_path / "named.json", stream_file(tmp_path, "checkpoint.json")
+    named.write_text(json.dumps(json.loads(own.read_text()) | {"source_stream": own.parent.name}))
+    nominal = stream_file(tmp_path, "nominal-checkpoint.json")
+    backup = {path: path.read_bytes() for path in (named, nominal)}
+    # The stream's own checkpoint learns of the rejected card too.
+    generate(later)
+    shown = generate(later, "--checkpoint", named)
+    # The other ways change the files of the stream, so only they need an export without the option.
+    assert f"put {named} and {nominal} back from a backup" in shown and f"in {own.parent}, as far as" in shown
+    assert "After the last two ways, export without --checkpoint and --nominal-checkpoint." in shown
+    follow(commands(shown)[0])
+    for path, content in backup.items():
+        path.write_bytes(content)
+    assert exported_again(later, "--checkpoint", named) == kept
+
+
+def test_a_checkpoint_that_the_last_good_export_lacks_is_renamed_as_advised(tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    without_decisions_in_the_stream(source, "ignored")
+    later = later_input(source)
+    confirm(later, "--continue", "Schule")
+    adjacent(source, "nominal-checkpoint").unlink()
+    shown = generate(later)
+    decisions, checkpoints = commands(shown)
+    follow(decisions)
+    assert "leave out a kind that FILE does not have, and rename that file of the stream as below" in shown
+    follow([part for part in checkpoints if part != "nominal-checkpoint"], FILE=source)
+    stream_file(tmp_path, "nominal-checkpoint.json").rename(tmp_path / "nominal.old")
+    way = next(c for c in commands(generate(later)) if c[-2:] == ["--without-state", "nominal-checkpoint"])
+    follow(way, FILE=later)
+    generate(later, BOTH[1])
+    assert exported_again(later) == kept
+
+
+def test_an_adopted_input_is_told_after_another_one_gave_the_decisions_up(tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "ids")
+    confirm(source, "--new", "Schule", "--adopt-state")
+    later = later_input(source)
+    beside = adjacent(later, "claims").rename(tmp_path / "beside.json")
+    said = "do not count, because the stream has none: 1 rejection(s)"
+
+    def give_up() -> None:
+        stream_file(tmp_path, "claims.json").unlink()
+        confirm(later, "--continue", "Schule", "--without-state", "claims")
+
+    assert said not in generate(source)
+    give_up()
+    shown = generate(source)
+    assert said in shown and exports(tmp_path) != kept
+    confirm(source, "--continue", "Schule", "--ignore-adjacent-state", "claims")
+    assert said not in generate(source)
+    # These decisions counted again after the learner had left them out, so this is another loss.
+    beside.rename(adjacent(later, "claims"))
+    confirm(later, "--continue", "Schule", "--adopt-state", "claims")
+    adjacent(later, "claims").unlink()
+    give_up()
+    assert said in generate(source)
+    # Giving them up with this input ends the message too.
+    follow(commands(shown)[0])
+    stream_file(tmp_path, "claims.json").unlink()
+    confirm(source, "--continue", "Schule", "--without-state", "claims")
+    assert said not in generate(source)
+
+
+def test_only_an_archived_rejection_is_passed_over_in_silence(tmp_path: Path) -> None:
+    source, saved = deck(tmp_path, "a.apkg", (AMARE, DARE)), tmp_path / "profile.json"
+    other = deck(tmp_path, "b.apkg", (AMARE, MONERE))
+    record(other, saved, {"monuī": "withheld"})
+    record(source, saved, {"dedī": "withheld"})
+    generate(source, "--approve-fresh-import")
+    confirm(source, "--new", "Schule", "--adopt-state")
+    deck(tmp_path, "a.apkg", (AMARE, (*DARE[:3], "dare, dō, dēdī, datum")))
+    confirm(source, "--continue", "Schule")
+    listed = json.loads(cli("claims", "archive-stale", source, "--profile", saved, "--json"))
+    (entry,) = [e["entry_sha256"] for value in listed.values() if isinstance(value, list) for e in value]
+    cli("claims", "archive-stale", source, "--profile", saved, "--entry", entry)
+    kept = json.loads(stream_file(tmp_path, "claims.json").read_text())
+    assert (kept["decisions"], len(kept["archived"])) == ([], 1)
+    assert "do not count, because" not in generate(source)
+    # The archive says nothing about any other rejection.
+    confirm(other, "--continue", "Schule", "--ignore-adjacent-state", "claims")
+    assert "because the stream has none: 1 rejection(s)" in confirm(other, "--continue", "Schule")
+
+
+@pytest.mark.parametrize("linked", ["folder", "stream"])
+def test_a_link_to_missing_streams_stops_every_command(linked: str, tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    confirm(source, "--new", "Schule", "--adopt-state")
+    adjacent(source, "claims").unlink()
+    saved, streams = tmp_path / "profile.json", tmp_path / "profile.json.streams"
+    link = streams if linked == "folder" else stream_directory(tmp_path)
+    if linked == "stream":
+        live = deck(tmp_path, "live.apkg", (MONERE,), profile(**GUID, nominal=NOMINAL))
+        confirm(live, "--new", "Zwei")
+    # Such a link never was a stream.
+    (streams / "notes").symlink_to("gone")
+    (tmp_path / "disk").mkdir()
+    target = link.rename(tmp_path / "disk" / link.name)
+    link.symlink_to(target)
+    assert exported_again(source) == kept
+    unplugged = (tmp_path / "disk").rename(tmp_path / "unplugged")
+    before = files(tmp_path)
+    given = ("--input", source, "--profile", saved)
+    for arguments, code in (
+        (("generate", *given, "--output", tmp_path / "out.csv", *BOTH), 2),
+        (("preview", *given), 2),
+        (("claims", "list", source, "--profile", saved), 1),
+        (("streams", "list", "--profile", saved), 1),
+        (("streams", "recover", "--profile", saved, "--name", "Schule"), 1),
+        (("streams", "recover", "--profile", saved, "--name", target.name), 1),
+        (("streams", "confirm", *given, *SAID, "--continue", "Schule"), 1),
+        (("streams", "confirm", *given, *SAID, "--new", "Neu", "--adopt-state", "--separate-collection"), 1),
+    ):
+        shown = cli(*arguments, exit_code=code)
+        assert "stream_corrupt" in shown and f"{link} is a link to {target}" in shown
+        assert files(tmp_path) == before and not target.parent.exists()
+    if linked == "stream":
+        cli("streams", "recover", "--profile", saved, "--name", "Zwei")
+    # The same link of another profile does not concern this one.
+    other = tmp_path / "other.json"
+    shutil.copy(saved, other)
+    assert json.loads(cli("streams", "list", "--profile", other, "--json"))["streams"] == []
+    unplugged.rename(target.parent)
+    assert exported_again(source) == kept
+
+
+def test_a_link_to_a_missing_stream_of_a_missing_profile_stops_its_input(tmp_path: Path) -> None:
+    source = deck(tmp_path, "a.apkg", (AMARE,))
+    confirm(source, "--new", "Schule")
+    link = stream_directory(tmp_path)
+    link.rename(tmp_path / "moved")
+    link.symlink_to(tmp_path / "gone")
+    (tmp_path / "profile.json").rename(tmp_path / "renamed.json")
+    shown = generate(source, saved="renamed.json", exit_code=2)
+    assert "stream_profile_missing" in shown and f"{link} is a link to {tmp_path / 'gone'}" in shown
 
 
 def test_only_a_later_input_with_rejections_is_told_about_them_at_each_export(tmp_path: Path) -> None:

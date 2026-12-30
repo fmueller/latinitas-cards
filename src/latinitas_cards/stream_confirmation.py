@@ -40,6 +40,7 @@ from .source_streams import (
     check_checkpoint,
     check_decisions,
     check_orphans,
+    check_reachable,
     containing_stream,
     content_sha256,
     file_lock,
@@ -341,7 +342,8 @@ def make_plan(request: Request) -> Plan:
         )
         earlier = [e for e in migrated if (e.kind, e.sha256) == (entry.kind, entry.sha256)]
         # An export says that these decisions do not count, unless the learner gave them up for this input too.
-        unnamed = kind == "claims" and not has_decisions and all(e.name != entry.name for e in earlier)
+        given_up = target is not None and target.gave_up(entry.sha256, entry.name)
+        unnamed = kind == "claims" and not has_decisions and not given_up
         if effect == "unchanged":
             if kind == "claims" and target is not None and not has_decisions:
                 notices += _passed_over(target, request, nominal=profile.nominal is not None)
@@ -598,6 +600,9 @@ def recover_stream(profile_path: Path, name: str) -> tuple[Path, tuple[Path, ...
     """Undo the interrupted write of the stream with this name; returns its directory and what ``recover`` does."""
     known = [(pending_name(directory), directory) for directory in own_stream_directories(profile_path)]
     found = [directory for known_name, directory in known if name in (known_name, directory.name)]
+    for directory in found or [directory for _, directory in known]:
+        # The name of a stream behind such a link is unknown.
+        check_reachable(directory)
     if len(found) != 1:
         raise _unknown(name, known)
     (directory,) = found
