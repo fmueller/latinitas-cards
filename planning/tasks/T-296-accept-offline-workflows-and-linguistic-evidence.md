@@ -103,10 +103,10 @@ evidence invalid under the spec. The whole set ran again on the candidate above,
 | FR-4 private counts | 115/100 and 65/24/2/6/2/1, and the 215 notes | Not evaluable: the snapshot is not available |
 | FR-5 | Rename, foreign collection, conflicts, lost and damaged state, moved profile, kills during a write | Pass |
 | FR-5 errors | Every error about a missing, damaged or foreign checkpoint names the file. The printed steps were followed literally for restored, copied and renamed CSV files and packages: same IDs, and recorded rejections still count | Pass |
-| FR-5 advice and refusals, T-310 | The printed steps for a wrong or misplaced checkpoint, `--approve-scope`, a missing identity file and an unconfirmed stream were followed literally for CSV files. The ways back to an earlier export return its IDs and the rejection. An approval stops before any write if decisions, managed state, a mandate or an identity file lie at a checkpoint's place. Unknown recipes are refused in new scopes; a stored mandate with one still counts | Pass |
+| FR-5 advice and refusals, T-310 | The printed steps for a wrong or misplaced checkpoint, `--approve-scope`, a missing identity file and an unconfirmed stream were followed literally for CSV files. The ways back to an earlier export return its IDs and the rejection. The approval for a checkpoint stops before any write if decisions, managed state, a mandate or an identity file lie at its place. Unknown recipes are refused in new scopes; a stored mandate with one still counts | Pass |
 | FR-6 | Markdown, JSON and docs agree; six CSS cases; `preview` and `inspect` of a CSV report the comparison as unavailable, with the reason and the next step | Pass offline |
 | FR-7, FR-8 | Saved terminology equals the override; suffix warning before writing | Pass |
-| Setup, help and identity file, T-312 | Terminal sessions for a CSV and a package: Enter keeps the recognized meaning field and gives the same profile as `--non-interactive`, `-` saves none. The identity file of another CSV is refused by six kinds of path with no file changed, and the printed copy step works. Eight other cases write the same files as `a1456d3` | Pass |
+| Setup, help and identity file, T-312 | Terminal sessions for a CSV and a package: Enter keeps the recognized meaning field and gives the same profile as `--non-interactive`, `-` saves none. The identity file of another CSV is refused by six kinds of path with no file changed, and the printed copy step works. Eight other cases write the same files as `a1456d3`. A hard link is not refused, but only the link is replaced and the other CSV's file stays as it was | Pass |
 | FR-9 presentation | Four Meaning combinations on verb and nominal cards; preview equals CSV. Rendered in German and English, light and dark: fronts with Meaning shown and hidden, backs inline and as disclosure. A hidden Meaning is neither in the markup nor in the accessibility tree. Enter and Space toggle the disclosure and do not reach the page | Pass in Chromium |
 | FR-9 review keys, T-311 | Verb and nominal cards, two languages, light and dark: `1` to `4` reach the page with one press, with the focus by Tab or click and the control open or closed. Other keys, also Shift or Ctrl alone, release the focus. A held key toggles once; Tab and Shift+Tab pass the control; text, paste and drop are refused. Fronts, inline backs, CSS and the text of the acceptance panel are unchanged. Earlier development backs are reported as different or `custom`; after the change by hand they are recognized | Pass in Chromium and with Anki's library |
 | FR-9 updates | Hiding Meaning through `managed` with synthetic captures: seven incompatible destinations refused at planning and at emission, six stale approvals refused before writing, each with the next step; switch to the disclosure backs and back | Pass offline; the update in Anki belongs to T-216 |
@@ -124,11 +124,28 @@ All seven named output changes occur as described, and no eighth one was found. 
 which the previous run reported, is now part of change 1 in the spec.
 
 In 1,860 random decks the exit codes equal those of v0.5.0, and each of the 746 differing notes falls under change 1
-(492) or change 6 (254). Apart from generated IDs and hashes, the CSV files equal those of `a1456d3`. Authored, split,
-form-parsing, phrase and pipeline samples were equal too.
+(492) or change 6 (254). Authored, split, form-parsing, phrase and pipeline samples were equal too. The independent check
+compared 360 further decks: exit codes and CSV bytes equal those of `a1456d3`, and against v0.5.0 a comparison of every
+field found only changes 1 and 6.
 
 The text `preview` names no file for a missing verb checkpoint of a CSV. This does not break FR-5: it is a notice of
 a read-only command that exits 0, the v0.4.0 goldens fix it, and `generate` and the report forms name the file.
+
+### Independent check
+
+A second agent checked this run on 2026-12-30 with its own scripts. It accepted the program and found no defect.
+
+- The 21 first-time failures came from the check scripts. For some, the cause is inferred from the failed rows, because
+  the first versions of the scripts are gone. Two more new checks than named above changed their expected value:
+  `S36-csv-nominal-plan` and `S39-recipe-extend`. Neither value was taken from the output under test.
+- It ran points that had no asserted check here: the native kit with `--special-guid` through Anki's Python API, stored
+  managed files of v0.5.0, `claims inspect` with old and new disclosure backs, "changed meanwhile" through a real command,
+  and the way for an earlier export that is in no stream. All passed.
+- It broke the program on purpose in ten ways, and the checks noticed eight. They missed a removed early refusal in
+  `annotations segment`, which it saw working in the real program, and a wrong sentence about `managed reconcile`: S36
+  runs the right step but does not compare the whole sentence.
+- Some steps counted as "followed literally" are written into the scripts instead of read from the message. The main
+  ones were followed again as printed.
 
 ### Latin
 
