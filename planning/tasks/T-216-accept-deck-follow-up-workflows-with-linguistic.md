@@ -11,6 +11,7 @@ dependencies:
     - T-310-correct-late-refusals-and-misleading-advice
     - T-311-let-review-keys-work-on-the-meaning-control
     - T-312-suggest-meaning-field-and-correct-import-help
+    - T-313-keep-rejected-cards-out-when-nominal-state-is
 updated_at: "2026-12-22T00:40:00Z"
 ---
 

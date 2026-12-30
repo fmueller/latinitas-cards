@@ -1,13 +1,13 @@
 ---
 schema_version: 1
-updated_at: "2026-12-30T02:53:18Z"
+updated_at: "2026-12-30T05:27:00Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
 current_task_title: ""
 status_summary: idle
 blockers: []
-next_action: 'Start task T-216-accept-deck-follow-up-workflows-with-linguistic: Accept deck follow-up workflows with linguistic and native evidence'
+next_action: 'Start task T-313-keep-rejected-cards-out-when-nominal-state-is: Keep rejected cards out when nominal state is missing'
 last_verification_result: pass for T-296-accept-offline-workflows-and-linguistic-evidence at 2026-12-30T02:53:18Z
 relevant_artifacts: []
 continuation_notes:
@@ -38,7 +38,7 @@ continuation_notes:
 
 ## Next Action
 
-- Start task T-216-accept-deck-follow-up-workflows-with-linguistic: Accept deck follow-up workflows with linguistic and native evidence
+- Start task T-313-keep-rejected-cards-out-when-nominal-state-is: Keep rejected cards out when nominal state is missing
 
 ## Relevant Artifacts
 
@@ -50,7 +50,7 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 6
+- todo: 7
 - in_progress: 0
 - completed: 305
 - blocked: 0
