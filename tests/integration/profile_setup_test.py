@@ -1,6 +1,7 @@
 import csv
 import json
 import unicodedata
+from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
@@ -167,7 +168,7 @@ def test_setup_interactive_flow_shows_examples_uncertainty_and_requires_confirma
     source = tmp_path / "source.csv"
     profile_path = tmp_path / "interactive.json"
     _write_csv(source)
-    prompts = "\n" * 13 + "y\n"
+    prompts = "\n" * 15 + "y\n"
 
     result = CliRunner().invoke(
         cast(click.Command, _typer_get_command(app)),
@@ -181,7 +182,76 @@ def test_setup_interactive_flow_shows_examples_uncertainty_and_requires_confirma
     assert "Source identity: source_id_field (field: Stable ID)" in result.output
     assert "Generated-content language tag: de" in result.output
     assert profile_path.exists()
-    assert DeckProfile.from_json(profile_path.read_text(encoding="utf-8")).fields.meaning_field is None
+    assert DeckProfile.from_json(profile_path.read_text(encoding="utf-8")).fields.meaning_field == "German gloss"
+
+
+@pytest.mark.parametrize("meaning", ["Deutsch\x07", "-"])
+def test_a_new_interactive_setup_suggests_the_fields_that_it_recognized(
+    meaning: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("latinitas_cards.interaction._is_interactive", lambda: True)
+    source, profile_path, quiet = (tmp_path / name for name in ("source.csv", "asked.json", "quiet.json"))
+    source.write_text(f'ID,Latein\x07,Formen\x07,{meaning}\n1,ferre,"ferre,ferō,tulī,lātum",tragen\n', encoding="utf-8")
+    arguments = ["--input", str(source), "--profile"]
+    assert _command(CliRunner(), [*arguments, str(quiet), "--non-interactive", "--confirm"]).exit_code == 0
+
+    def answer(answers: str) -> str:
+        profile_path.unlink(missing_ok=True)
+        command = cast(click.Command, _typer_get_command(app))
+        result = CliRunner().invoke(command, ["setup", *arguments, str(profile_path)], input=answers)
+        assert result.exit_code == 0, result.output
+        assert "\x07" not in result.output
+        return result.output
+
+    shown = answer("\n" * 15 + "y\n")
+    assert profile_path.read_bytes() == quiet.read_bytes()
+    assert load_profile(profile_path).fields.meaning_field == meaning
+    name = meaning.replace("\x07", "\\x07")
+    assert f"Optional German gloss/meaning field (- for none) [{name}]: " in shown
+    assert "Lexical-entry field [Latein\\x07]: " in shown and "Principal-parts field [Formen\\x07]: " in shown
+    # Without a meaning, setup asks nothing about it.
+    assert "Meaning on completion and" not in answer("\n" * 3 + "-\n" + "\n" * 9 + "y\n")
+    assert load_profile(profile_path).fields.meaning_field is None
+
+
+def test_a_new_interactive_setup_suggests_no_meaning_that_the_answered_note_type_lacks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("latinitas_cards.interaction._is_interactive", lambda: True)
+    other = replace(_record("Beta", "2", "ferre"), fields={"Entry": "ferre", "Forms": "ferre, ferō, tulī, lātum"})
+    inspection = SourceInspection(
+        records=(_record("Alpha", "1", "ferre"), other),
+        note_types=("Alpha", "Beta"),
+        fields_by_note_type={"Alpha": ("Entry", "Forms", "German gloss"), "Beta": ("Entry", "Forms")},
+    )
+    monkeypatch.setattr("latinitas_cards.setup_flow.inspect_source", lambda _: inspection)
+    source, profile_path = tmp_path / "multi.apkg", tmp_path / "profile.json"
+    source.touch()
+    result = CliRunner().invoke(
+        cast(click.Command, _typer_get_command(app)),
+        ["setup", "--input", str(source), "--profile", str(profile_path)],
+        input="Beta\n" + "\n" * 12 + "y\n",
+    )
+    assert result.exit_code == 0, result.output
+    assert "meaning field (blank for none): " in result.output
+    assert load_profile(profile_path).fields.meaning_field is None
+    # A saved field is still offered, and setup then says that it does not fit.
+    propose_profile_from_inspection(inspection, source).profile.save(profile_path)
+    kept = _reconfigure(source, profile_path, answers="Beta\n" + "\n" * 14 + "y\n")
+    assert kept.exit_code == 2 and "meaning field is missing from the source" in kept.output
+
+
+def test_a_mistyped_meaning_field_stops_a_new_interactive_setup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("latinitas_cards.interaction._is_interactive", lambda: True)
+    source, profile_path = tmp_path / "source.csv", tmp_path / "profile.json"
+    _write_csv(source)
+    arguments = ["setup", "--input", str(source), "--profile", str(profile_path), "--meaning-field", "Typo"]
+    command = cast(click.Command, _typer_get_command(app))
+    result = CliRunner().invoke(command, arguments, input="\n" * 15 + "y\n")
+    assert result.exit_code == 2 and "meaning field is missing from the source" in result.output
+    assert not profile_path.exists()
 
 
 def test_correcting_note_type_rebuilds_examples_and_counts_from_all_note_types() -> None:
@@ -653,7 +723,7 @@ def test_interactive_rejected_final_confirmation_writes_nothing(
     result = CliRunner().invoke(
         cast(click.Command, _typer_get_command(app)),
         ["setup", "--input", str(source), "--profile", str(profile_path)],
-        input="\n" * 13 + "n\n",
+        input="\n" * 15 + "n\n",
     )
 
     assert result.exit_code == 0

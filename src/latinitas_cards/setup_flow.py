@@ -290,7 +290,7 @@ def setup(
             proposal = apply_profile_overrides(proposal, explicit_overrides)
         if not json_output:
             _print_proposal(proposal, status="proposal")
-        saved_meaning = proposal.profile.fields.meaning_field if saved_profile is not None else None
+        suggested_meaning = proposal.profile.fields.meaning_field
         if proposal.field_choices_required and not non_interactive and not confirm:
             proposal = _prompt_for_field_choices(proposal)
             if not json_output:
@@ -298,7 +298,7 @@ def setup(
         if proposal.field_choices_required and confirm:
             raise ProfileSetupError(_field_choice_error(proposal))
         if not non_interactive and not confirm:
-            proposal = _prompt_for_corrections(proposal, saved_meaning=saved_meaning)
+            proposal = _prompt_for_corrections(proposal, suggested_meaning, is_new=saved_profile is None)
             if not json_output:
                 _print_proposal(proposal, status="corrected")
         issues = profile_source_issues(proposal.profile, inspection)
@@ -553,6 +553,17 @@ def _prompt_for_field_choices(proposal: ProfileSetupProposal) -> ProfileSetupPro
     return apply_profile_overrides(proposal, {"fields": fields})
 
 
+def _prompt_for_field(text: str, current: str, *, optional: bool = False) -> str:
+    if not interaction._is_interactive():
+        raise interaction.prompt_required("--confirm", "--non-interactive")
+    # The name comes from the source and can hold control characters.
+    shown = encode_unsafe_controls(current, preserve_line_breaks=False)
+    answer: str = typer.prompt(f"{text} [{shown}]", default="", show_default=False)
+    if optional and answer.strip() == "-":
+        return ""
+    return answer or current
+
+
 def _prompt_for_names(text: str, current: tuple[str, ...]) -> tuple[str, ...]:
     if not interaction._is_interactive():
         raise interaction.prompt_required("--confirm", "--non-interactive")
@@ -643,8 +654,8 @@ def _prompt_for_nominal(proposal: ProfileSetupProposal, profile: DeckProfile) ->
     if not typer.confirm("Make noun and adjective cards?", default=saved is not None):
         return None
     source = None if saved is None else saved.class_source
-    field = typer.prompt(
-        "Field that names the word class (- for source tags)", default=(source and source.field) or "-"
+    field: str | None = _prompt_for_field(
+        "Field that names the word class (- for source tags)", (source and source.field) or "-"
     ).strip()
     field = None if field == "-" else field
     proposed: dict[str, tuple[str, ...]] = {word_class: tuple(tags) for word_class, tags in detected.items()}
@@ -673,27 +684,39 @@ def _prompt_for_nominal(proposal: ProfileSetupProposal, profile: DeckProfile) ->
 
 
 def _prompt_for_corrections(
-    proposal: ProfileSetupProposal, *, saved_meaning: str | None = None
+    proposal: ProfileSetupProposal, suggested_meaning: str | None, *, is_new: bool
 ) -> ProfileSetupProposal:
     if not interaction._is_interactive():
         raise interaction.prompt_required("--confirm", "--non-interactive")
     current = proposal.profile
     note_type = typer.prompt("Source note type", default=current.note_type)
-    lexical_field = typer.prompt("Lexical-entry field", default=current.fields.lexical_entry_field)
-    principal_field = typer.prompt("Principal-parts field", default=current.fields.principal_parts_field)
-    if saved_meaning is not None and saved_meaning in (lexical_field, principal_field):
-        shown = safe_source_value(saved_meaning, saved_meaning)
+    lexical_field = _prompt_for_field("Lexical-entry field", current.fields.lexical_entry_field)
+    principal_field = _prompt_for_field("Principal-parts field", current.fields.principal_parts_field)
+    if suggested_meaning is not None and suggested_meaning in (lexical_field, principal_field):
+        shown = safe_source_value(suggested_meaning, suggested_meaning)
         typer.echo(f"The meaning field {shown} is now used for another field; choose another or none.", err=True)
-        saved_meaning = None
-    if saved_meaning is None:
+        suggested_meaning = None
+    if (
+        is_new
+        and note_type != current.note_type
+        and not any(
+            suggested_meaning in record.fields
+            for record in proposal.records_for_examples
+            if record.note_type in (None, note_type)
+        )
+    ):
+        # The note type just answered does not have this field.
+        suggested_meaning = None
+    if suggested_meaning is None:
         meaning_field = typer.prompt(
             "Optional German gloss/meaning field (blank for none)",
             default="",
             show_default=False,
         )
     else:
-        meaning_field = typer.prompt("Optional German gloss/meaning field (- for none)", default=saved_meaning)
-        meaning_field = "" if meaning_field.strip() == "-" else meaning_field
+        meaning_field = _prompt_for_field(
+            "Optional German gloss/meaning field (- for none)", suggested_meaning, optional=True
+        )
     roles = _prompt_for_names("Named principal-part roles, comma-separated", current.principal_parts.roles)
     separators_text = typer.prompt(
         "Principal-part separators as a JSON list",

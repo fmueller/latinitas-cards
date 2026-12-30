@@ -829,6 +829,21 @@ def test_setup_returns_from_a_class_field_to_tags_and_prints_no_control_characte
     assert {name: nominal[name] for name in own} == own
 
 
+def test_setup_shows_control_characters_of_the_word_class_field_as_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("latinitas_cards.interaction._is_interactive", lambda: True)
+    by_field = {**BY_FIELD, "class_source": {**BY_FIELD["class_source"], "field": "Wortart\x07"}}
+    source, saved = write_deck(tmp_path, [(AMARE[0], "Verb")], profile(by_field))
+    source.write_text(source.read_text(encoding="utf-8").replace("Wortart", "Wortart\x07"), encoding="utf-8")
+    before = saved.read_bytes()
+    arguments = ["setup", "--input", str(source), "--profile", str(saved), "--reconfigure"]
+    result = CliRunner().invoke(app, arguments, input="\n" * 22 + "y\n")
+    assert result.exit_code == 0, result.output
+    assert "names the word class (- for source tags) [Wortart\\x07]: " in result.output and "\x07" not in result.output
+    assert saved.read_bytes() == before
+
+
 def test_setup_asks_about_typical_tags_and_turns_nothing_on_by_itself(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

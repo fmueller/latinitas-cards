@@ -541,6 +541,8 @@ def test_no_translation_string_grading_in_source() -> None:
         ("profile.py", "DeckProfile", "value == PresentationSettings()"),
         # An unchanged answer to a setup question keeps the saved names; never learner text.
         ("setup_flow.py", "_prompt_for_names", "answer == shown"),
+        # A lone dash as the answer to a setup question means no field; never learner text.
+        ("setup_flow.py", "_prompt_for_field", "answer.strip() == '-'"),
     ]
     assert sorted(found) == sorted((f"latinitas_cards/{module}", owner, expr) for module, owner, expr in reviewed)
 
