@@ -61,8 +61,9 @@
 │    --approve-fresh-import                                     Explicitly confirm a fresh import when the             │
 │                                                               prior-export card-evidence checkpoint is missing,      │
 │                                                               corrupt, or incompatible; replaces retained            │
-│                                                               card-evidence state. New scheduling, not a scheduling  │
-│                                                               migration; without it the checkpoint stays review-only │
+│                                                               card-evidence state. It starts a new checkpoint from   │
+│                                                               this export and changes no ID or schedule; without it  │
+│                                                               the checkpoint stays review-only                       │
 │    --approve-fresh-nominal-import                             Explicitly confirm a first or fresh import of noun and │
 │                                                               adjective notes when their own checkpoint is missing,  │
 │                                                               corrupt, or incompatible; the verb CSV and its         │

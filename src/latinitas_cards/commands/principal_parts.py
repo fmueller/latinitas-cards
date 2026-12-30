@@ -758,7 +758,8 @@ def generate_impl(
             help=(
                 "Explicitly confirm a fresh import when the prior-export card-evidence checkpoint is "
                 "missing, corrupt, or incompatible; replaces retained card-evidence state. "
-                "New scheduling, not a scheduling migration; without it the checkpoint stays review-only"
+                "It starts a new checkpoint from this export and changes no ID or schedule; "
+                "without it the checkpoint stays review-only"
             ),
         ),
     ] = False,
