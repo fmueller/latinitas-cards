@@ -91,6 +91,15 @@ files, also ones you decided about earlier. Files are never merged. If a file ne
 export changes later, commands stop with `checkpoint_conflict` or `review_state_conflict`
 until you run `streams confirm` again and choose.
 
+**Decisions that you once left out stay out**, also next to a later export. If the stream has no
+decisions and such a file has rejections, `streams confirm` says that they do not count. `preview` and
+`generate` say it too, and still export, if you gave up these decisions only for exports with other
+file names. The message shows how to bring the decisions back and, after an export without them, the
+checkpoints too. To keep them out for this file as well, use `--ignore-adjacent-state claims`.
+
+A CSV with the same file name in another folder counts as the same file, so `generate` says nothing.
+Run `streams confirm` for it to see what counts.
+
 ## Another checkpoint path
 
 `preview` and `generate` accept `--checkpoint PATH` and, for nouns and adjectives,
@@ -138,6 +147,10 @@ latinitas-cards streams confirm --input Collection-A.apkg --profile profile.json
 To continue without it, use `--without-state checkpoint`; the next export then needs
 `--approve-fresh-import`. **After `--without-state claims`, earlier rejections no longer
 count.** A damaged file is kept in the stream directory under its hash.
+
+If a file in the stream directory is a link and its target is gone, restore the target, or use
+`--replace-state` or `--without-state`. They replace or remove the link and write nothing to its old
+target.
 
 ## After an interruption
 

@@ -60,6 +60,7 @@ from .source_streams import (
     stage,
     stored_problem,
     streams_command,
+    uncounted_decisions,
 )
 from .sources import read_source_records
 from .state_files import DECISIONS_PLACE, holds_decisions, other_state
@@ -327,10 +328,26 @@ def make_plan(request: Request) -> Plan:
         )
     migrated = list(() if target is None else target.record.migrated_from)
     copied: set[StateKind] = set()
+    has_decisions = target is not None and "claims" not in choices.without and target.has_decisions()
     for kind, effect in effects.items():
-        if effect == "unchanged":
-            continue
         path, payload = paths[kind], adjacent[kind]
+        entry = MigratedFile.model_validate(
+            {
+                "name": path.name,
+                "sha256": hashes[kind],
+                "kind": kind,
+                "disposition": "ignored" if effect == "unchanged" else effect,
+            }
+        )
+        earlier = [e for e in migrated if (e.kind, e.sha256) == (entry.kind, entry.sha256)]
+        # An export says that these decisions do not count, unless the learner gave them up for this input too.
+        unnamed = kind == "claims" and not has_decisions and all(e.name != entry.name for e in earlier)
+        if effect == "unchanged":
+            if kind == "claims" and target is not None and not has_decisions:
+                notices += _passed_over(target, request, nominal=profile.nominal is not None)
+            if kind in choices.without and unnamed:
+                migrated.append(entry)
+            continue
         # A learner who ignores decisions at the place of a checkpoint must hear what stops counting.
         said: StateKind = "claims" if effect == "ignored" and holds_decisions(path) else kind
         if effect != "ignored":
@@ -348,11 +365,7 @@ def make_plan(request: Request) -> Plan:
             old = adjacent["claims"]
         if text := _notice(said, effect, path, payload, old, had_file=had_file):
             notices.append(text)
-        entry = MigratedFile.model_validate(
-            {"name": path.name, "sha256": hashes[kind], "kind": kind, "disposition": effect}
-        )
-        earlier = [e for e in migrated if (e.kind, e.sha256) == (entry.kind, entry.sha256)]
-        if not earlier or earlier[-1].disposition != entry.disposition:
+        if not earlier or earlier[-1].disposition != entry.disposition or (effect == "ignored" and unnamed):
             migrated.append(entry)
     undecided: list[StateKind] = []
     for kind in request.checkpoints:
@@ -388,6 +401,17 @@ def make_plan(request: Request) -> Plan:
     holds = tuple(k for k in KINDS if k in copied or (k in record.holds and k not in choices.without))
     record = record.model_copy(update={"sources": sources, "migrated_from": tuple(migrated), "holds": holds})
     return Plan(directory, target, record, files, effects, tuple(notices), similar)
+
+
+def _passed_over(target: Stream, request: Request, *, nominal: bool) -> list[str]:
+    """What a command says that leaves decisions next to the input alone while the stream has none."""
+    kinds: tuple[CheckpointKind, ...] = ("checkpoint", "nominal-checkpoint") if nominal else ("checkpoint",)
+    text = uncounted_decisions(target, request.source, {kind: target.file(kind) for kind in kinds})
+    if text is None:
+        return []
+    # A lost file can have newer decisions than this one, so its own advice comes first.
+    lost = None if "claims" in request.choices.without else stored_problem(target, "claims")
+    return [text if lost is None else str(lost)]
 
 
 def _no_decisions(request: Request, undecided: Collection[StateKind]) -> str:
@@ -436,15 +460,15 @@ def _left_out(
             notices.append("Earlier decisions of the stream, also its rejections no longer count.")
         else:
             notices.append(f"The next export needs a fresh-import approval, because the stream has no {kind} file.")
-        if kind in stored:
-            files |= {target.file(kind): None, **_kept(target.directory, kind, stored[kind])}
+        if os.path.lexists(target.file(kind)):
+            files |= {target.file(kind): None, **_kept(target.directory, kind, stored.get(kind))}
     return files
 
 
 def _check_kept(target: Stream | None, handled: Collection[StateKind]) -> None:
     """Files that stay in the stream must be usable too; a lost one stops the next export instead."""
     for kind in KINDS:
-        if target is None or kind in handled or not os.path.lexists(target.file(kind)):
+        if target is None or kind in handled or target.lacks(kind):
             continue
         problem = stored_problem(target, kind)
         if problem is not None:

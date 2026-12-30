@@ -35,7 +35,7 @@ from .checkpoint import (
     CheckpointError,
     PriorExportCheckpoint,
 )
-from .claim_sidecar import decisions_lock, load_sidecar, sidecar_path
+from .claim_sidecar import decisions_lock, load_sidecar, parse_sidecar, sidecar_path
 from .cli_contract import Code, ContractError
 from .profile import DeckProfile
 
@@ -430,22 +430,30 @@ def write_files(directory: Path, stream_id: str, name: str, files: Mapping[Path,
     try:
         backups.mkdir()
         for index, (path, payload) in enumerate(files.items()):
-            # A link stays a link: the file it leads to is replaced, and its old content can come back.
-            target = path.resolve()
+            # A link stays a link: the file it leads to is replaced, and its old content can come back. If that is gone,
+            # a state file replaces the link, because its old folder can belong to something else now.
+            dead = path.parent == directory and not os.path.exists(path)
+            target = directory.resolve() / path.name if dead else path.resolve()
             old = target.read_bytes() if target.exists() else None
+            if payload is None and old is not None and old not in files.values():
+                # The file was missing when this write was planned, so nobody has chosen to give it up.
+                raise changed_meanwhile(str(path))
+            backup = backups / f"{index}.old"
+            if old is not None:
+                _replace(stage(backup, old, target.stat().st_mode & 0o777), backup)
+            elif dead and path.is_symlink():
+                os.symlink(os.readlink(path), backup)
             staged = None if payload is None else stage(target, payload)
-            backup = None if old is None else backups / f"{index}.old"
             entries.append(
                 PendingFile(
                     path=_recorded(target, directory),
                     old_sha256=None if old is None else content_sha256(old),
                     new_sha256=None if payload is None else content_sha256(payload),
-                    backup=None if backup is None else _recorded(backup.resolve(), directory),
+                    backup=str(backup.relative_to(directory)) if os.path.lexists(backup) else None,
                     staged=None if staged is None else _recorded(staged, directory),
                 )
             )
-            if backup is not None and old is not None:
-                _replace(stage(backup, old, target.stat().st_mode & 0o777), backup)
+        flush_directory(backups)
         flush_directory(directory)
         pending = Pending(stream_id=stream_id, name=name, files=tuple(entries))
         _replace(stage(directory / PENDING_FILE, pending.to_json().encode()), directory / PENDING_FILE)
@@ -548,7 +556,8 @@ def recover(directory: Path) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
             f"{directory / PENDING_FILE} cannot be read or does not describe a write into this stream, so nothing "
             "was changed. Restore it from a backup.",
         ) from error
-    restored: dict[Path, bytes | None] = {}
+    # The old content, the backup of a link, or None for a file that was new.
+    restored: dict[Path, bytes | Path | None] = {}
     modes: dict[Path, int] = {}
     not_found: list[Path] = []
     for entry in pending.files:
@@ -562,6 +571,10 @@ def recover(directory: Path) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
             continue
         if not os.access(target.parent, os.X_OK):
             raise _folder_restricted(target.parent, target)
+        # Only a link whose target was gone has a backup, but no old content. The target can be back by now.
+        link = directory / entry.backup if entry.backup is not None and entry.old_sha256 is None else None
+        if link is not None and target.is_symlink():
+            continue
         try:
             current = file_sha256(target)
         except OSError:
@@ -572,22 +585,31 @@ def recover(directory: Path) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
                 f"{target} was changed after the interrupted write, so nothing was changed. "
                 "Move that file away and repeat the command.",
             )
-        if current == entry.old_sha256:
+        if link is None and current == entry.old_sha256:
             continue
-        if entry.old_sha256 is None:
+        if link is None and entry.old_sha256 is None:
             restored[target] = None
             continue
         backup = directory / (entry.backup or "")
         try:
-            content = backup.read_bytes()
+            content = backup.read_bytes() if link is None else b""
         except OSError:
             content = b""
-        if entry.backup is None or content_sha256(content) != entry.old_sha256:
+        intact = content_sha256(content) == entry.old_sha256 if link is None else link.is_symlink()
+        if entry.backup is None or not intact:
+            again = "Restore one of the two files from a backup of your own and repeat the command."
+            if link is not None:
+                again = (
+                    f"{target} was a link to a missing file: move a file there away, create that link again, even "
+                    "if it leads nowhere, and repeat the command."
+                )
             raise StreamError(
                 "stream_recovery_conflict",
-                f"The backup {backup} of {target} is missing or damaged, so nothing was changed. "
-                "Restore one of the two files from a backup of your own and repeat the command.",
+                f"The backup {backup} of {target} is missing or damaged, so nothing was changed. {again}",
             )
+        if link is not None:
+            restored[target] = link
+            continue
         restored[target], modes[target] = content, backup.stat().st_mode & 0o777
     left = [directory / entry.staged for entry in pending.files if entry.staged is not None]
     # To flush a folder, it must be readable too. A folder that only has a staged file left is not flushed.
@@ -600,6 +622,8 @@ def recover(directory: Path) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
         for path, payload in restored.items():
             if payload is None:
                 _remove(path)
+            elif isinstance(payload, Path):
+                _replace(payload, path)
             else:
                 _replace(stage(path, payload, modes[path]), path)
         for path in left:
@@ -636,6 +660,21 @@ class Stream:
     def file(self, kind: StateKind) -> Path:
         return self.directory / f"{kind}.json"
 
+    def lacks(self, kind: StateKind) -> bool:
+        """Whether there is no such file; decisions behind a link are lost with the file that it leads to."""
+        try:
+            self.file(kind).stat(follow_symlinks=kind == "claims")
+        except OSError as error:
+            return isinstance(error, FileNotFoundError)
+        return False
+
+    def has_decisions(self) -> bool:
+        """Whether decisions of the stream count; a file that cannot be read is reported elsewhere."""
+        try:
+            return bool(load_sidecar(self.file("claims")).decisions)
+        except (OSError, ValueError):
+            return True
+
     def confirm_command(self, source: Path | str, *options: str) -> str:
         """The command that adds or changes something for a file of this stream."""
         profile = profile_of(self.directory.parent)
@@ -646,9 +685,10 @@ class Stream:
     def label(self) -> str:
         return f'The stream "{self.record.name}" in {self.directory}'
 
-    def choice(self, kind: StateKind, sha256: str) -> Disposition | None:
-        """What the learner chose last for a file with this content."""
-        entries = (e for e in reversed(self.record.migrated_from) if (e.kind, e.sha256) == (kind, sha256))
+    def choice(self, kind: StateKind, sha256: str, name: str | None = None) -> Disposition | None:
+        """What the learner chose last for a file with this content, or for one that also has this name."""
+        found = (e for e in reversed(self.record.migrated_from) if (e.kind, e.sha256) == (kind, sha256))
+        entries = (e for e in found if name in (None, e.name))
         return next((entry.disposition for entry in entries), None)
 
     @contextmanager
@@ -1183,12 +1223,15 @@ def checkpoint_file(
 def _damage(stream: Stream, kind: StateKind) -> StreamError | None:
     """Steps 10 and 12: the stream's file must be readable, fit, and not be lost."""
     path = stream.file(kind)
-    if not os.path.lexists(path):
+    if stream.lacks(kind):
         if kind not in stream.record.holds:
             return None
+        link, back = "", "Restore it from a backup."
+        if path.is_symlink():
+            link, back = f", a link to {path.resolve()}", "Put that file back, for example from a backup."
         return StreamError(
             "review_state_lost" if kind == "claims" else "checkpoint_lost",
-            f'The stream "{stream.record.name}" had a file at {path}, which is gone. Restore it from a backup.',
+            f'The stream "{stream.record.name}" had a file at {path}{link}, which is gone. {back}',
             path,
         )
     try:
@@ -1214,13 +1257,13 @@ def stored_problem(stream: Stream, kind: StateKind, source: Path | None = None) 
         return None
     first, claims = "", stream.file("claims")
     places = (stream.file("nominal-checkpoint"), source and adjacent_file(source, "nominal-checkpoint"))
-    if not os.path.lexists(claims) and (place := next((p for p in places if p and holds_decisions(p)), None)):
+    if stream.lacks("claims") and (place := next((p for p in places if p and holds_decisions(p)), None)):
         first = (
-            f"The file {place} {RECORDED_DECISIONS}. If they are those of this stream, copy it to {claims}, then "
-            "repeat the command. Otherwise: "
+            f"The file {place} {RECORDED_DECISIONS}. If they are those of this stream, {free_link(claims)}copy "
+            f"{place if claims.is_symlink() else 'it'} to {claims}, then repeat the command. Otherwise: "
         )
     # Another damaged file would stop a command that names only this one.
-    named = [k for k in KINDS if k == kind or (os.path.lexists(stream.file(k)) and _damage(stream, k) is not None)]
+    named = [k for k in KINDS if k == kind or (not stream.lacks(k) and _damage(stream, k) is not None)]
     combined = " The two options can be combined, each with its own files." if len(named) > 1 else ""
     return StreamError(
         problem.code,
@@ -1234,7 +1277,7 @@ def stored_problem(stream: Stream, kind: StateKind, source: Path | None = None) 
 
 def check_decisions(path: Path) -> None:
     try:
-        load_sidecar(path)
+        parse_sidecar(path.read_bytes())
     except (OSError, ValueError) as error:
         raise StreamError("review_state_corrupt", f"{path} cannot be read as a decision file.", path) from error
 
@@ -1290,6 +1333,39 @@ def decision_file(source: Path, stream: Stream | None) -> Path:
     return stream.file("claims")
 
 
+def uncounted_decisions(stream: Stream, source: Path, used: Mapping[CheckpointKind, Path]) -> str | None:
+    """What to say about decisions next to the input that the stream knows but does not have, if they reject a card.
+
+    ``used`` are the checkpoints that an export reads and writes; one without the decisions records rejected cards.
+    """
+    place = adjacent_file(source, "claims")
+    try:
+        rejected = sum(entry.decision.status == "withheld" for entry in load_sidecar(place).decisions)
+    except ValueError:
+        return None
+    if not rejected:
+        return None
+    options = [kind for kind, path in used.items() if path != stream.file(kind)]
+    # An empty file in the stream differs from this one, and adopting never replaces a file.
+    option = "--replace-state" if stream.file("claims").exists() else "--adopt-state"
+    leave_out = (
+        f"Then leave out {and_list([f'--{kind}' for kind in options])}."
+        if options
+        else "If you exported with --checkpoint or --nominal-checkpoint, then leave out that option."
+    )
+    files = and_list([str(path) for path in used.values()])
+    return (
+        f"The decisions in {place} do not count, because the stream has none: {rejected} rejection(s). To bring them "
+        f"back, run {stream.confirm_command(source, option, 'claims')}. Do not import a CSV file that "
+        "`generate` writes without them. If it wrote one, its checkpoints can list cards that you rejected, so after "
+        f"that command also bring back those of your last export with these decisions: put {files} back from a backup. "
+        "Or, if that export was FILE and still has them next to it, run "
+        f"{stream.confirm_command('FILE', '--replace-state', *used)}. If you have neither, rename these checkpoints to "
+        f"{FREE_NAMES}; the next run then says how to go on. {leave_out} If these decisions should not count for this "
+        "file, choose --ignore-adjacent-state claims instead."
+    )
+
+
 def stream_files(profile_path: Path) -> Collection[Path]:
     """Every file of every stream next to the profile, also those that do not exist yet or of other profiles."""
     files: dict[Path, None] = {}
@@ -1337,4 +1413,5 @@ __all__ = [
     "recover",
     "stream_files",
     "stored_problem",
+    "uncounted_decisions",
 ]

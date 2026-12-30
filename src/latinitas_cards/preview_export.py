@@ -87,6 +87,7 @@ from .source_streams import (
     stream_files,
     streams_command,
     take_over_package,
+    uncounted_decisions,
     way_back,
 )
 from .sources import CanonicalSourceRecord, read_source_records
@@ -397,8 +398,16 @@ def _with_stream_notes(result: PrincipalPartExportResult, state: _StateFiles) ->
             for orphan in orphaned_directories(result.profile_path, result.source_path)
         )
     notes += (f"{_NO_CHECKPOINT} {path}." for path in expected if path is not None)
-    if state.stream is not None:
-        notes += _other_checkpoint_notes(result, state.stream, state)
+    if (stream := state.stream) is not None:
+        beside = sidecar_path(result.source_path)
+        known = stream.choice("claims", file_sha256(beside) or "", beside.name) is not None
+        if not known and not stream.has_decisions():
+            used: dict[CheckpointKind, Path | None] = {"checkpoint": result.checkpoint_path}
+            if nominal is not None:
+                used["nominal-checkpoint"] = nominal.checkpoint_path
+            present = {kind: path for kind, path in used.items() if path is not None}
+            notes += filter(None, [uncounted_decisions(stream, result.source_path, present)])
+        notes += _other_checkpoint_notes(result, stream, state)
     return replace(result, stream_notes=tuple(notes))
 
 

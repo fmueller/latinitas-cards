@@ -97,8 +97,10 @@ def stream_directory(folder: Path) -> Path:
 
 
 def files(folder: Path) -> dict[str, bytes]:
-    """Every file that holds something; locks are always empty."""
+    """Every file that holds something, and every link that leads nowhere; locks are always empty."""
     found = {str(p.relative_to(folder)): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    dead = (p for p in folder.rglob("*") if p.is_symlink() and not p.exists())
+    found |= {str(p.relative_to(folder)): os.fsencode(p.readlink()) for p in dead}
     return {name: data for name, data in found.items() if not name.endswith(".lock")}
 
 
@@ -348,7 +350,7 @@ def test_the_approved_shapes_are_read_and_written_unchanged() -> None:
 
 # An interruption -------------------------------------------------------------------------------------
 
-_STEPS = ("replace", "unlink", "rename", "link", "fsync", "mkdir")
+_STEPS = ("replace", "unlink", "rename", "link", "symlink", "fsync", "mkdir")
 # A child needs about a second. It can deadlock, because other tests can leave threads in this process.
 _CHILD_LIMIT_SECONDS = 60.0
 
@@ -418,7 +420,7 @@ def _interrupt_everywhere(folder: Path, arguments: Sequence[object]) -> list[str
 
     def restore(source: Path = original) -> None:
         shutil.rmtree(trial, ignore_errors=True)
-        shutil.copytree(source, trial)
+        shutil.copytree(source, trial, symlinks=True)
 
     moved = [str(a).replace(str(folder / "work"), str(trial)) for a in arguments]
     recovery = ("streams", "recover", "--profile", trial / "profile.json", "--name", "Schule")
@@ -439,7 +441,7 @@ def _interrupt_everywhere(folder: Path, arguments: Sequence[object]) -> list[str
             assert "stream_incomplete" in cli(*listing, exit_code=1)
         if stopped:
             shutil.rmtree(folder / "half", ignore_errors=True)
-            shutil.copytree(trial, folder / "half")
+            shutil.copytree(trial, folder / "half", symlinks=True)
             cli(*recovery)
             assert _visible(trial) == old
         assert stopped or now == old or _without_times(now) == new
@@ -528,15 +530,61 @@ def test_a_killed_confirmation_is_all_old_all_new_or_recoverable(new: bool, tmp_
         assert set(_interrupt_everywhere(tmp_path, command)) == {"old", "recovered", "new"}
 
 
-def test_a_killed_removal_of_a_damaged_file_is_all_old_all_new_or_recoverable(tmp_path: Path) -> None:
+@pytest.mark.parametrize("damage", ["damaged", "dead link"])
+def test_a_killed_removal_of_an_unusable_file_is_all_old_all_new_or_recoverable(damage: str, tmp_path: Path) -> None:
     work = _work(tmp_path)
     source = deck(work, "b.apkg", (AMARE,))
     confirm(source, "--new", "Schule")
     record(source, work / "profile.json", {"amātum": "withheld"})
-    (stream_directory(work) / "claims.json").write_text("{")
+    own = stream_directory(work) / "claims.json"
+    if damage == "damaged":
+        own.write_text("{")
+    else:
+        own.unlink()
+        own.symlink_to("gone.json")
     arguments = ("--input", source, "--profile", work / "profile.json", *SAID)
     command = ("streams", "confirm", *arguments, "--continue", "Schule", "--without-state", "claims")
     assert set(_interrupt_everywhere(tmp_path, command)) == {"old", "recovered", "new"}
+
+
+def test_recovery_puts_a_link_back_and_leaves_a_target_that_returned(tmp_path: Path) -> None:
+    work, trial = _work(tmp_path), tmp_path / "trial"
+    confirm(deck(work, "b.apkg", (AMARE,)), "--new", "Schule")
+    stream = trial / stream_directory(work).relative_to(work)
+    own, target = stream / "claims.json", trial / "synced.json"
+    recovery = ("streams", "recover", "--profile", trial / "profile.json", "--name", "Schule")
+    step, returned = 0, False
+    while not own.exists() or own.is_symlink():
+        shutil.rmtree(trial, ignore_errors=True)
+        shutil.copytree(work, trial)
+        own.symlink_to("../../synced.json")
+        assert _killed_after(step, write_files, stream, stream.name, "Schule", {own: b"new"})
+        step += 1
+        if own.is_symlink() and (stream / "pending.json").exists():
+            target.write_text("returned")
+            cli(*recovery)
+            returned = own.is_symlink() and target.read_text() == "returned"
+            assert returned
+            target.unlink()
+    assert returned
+    (backup,) = (stream / "backup").iterdir()
+    moved = backup.rename(tmp_path / "moved")
+    half = shutil.copytree(stream, tmp_path / "half")
+    assert f"{own} was a link to a missing file" in cli(*recovery, exit_code=1) and own.read_bytes() == b"new"
+    own.rename(tmp_path / "aside")
+    own.symlink_to("../../synced.json")
+    cli(*recovery)
+    assert own.is_symlink() and not (stream / "pending.json").exists()
+    shutil.rmtree(stream)
+    half.rename(stream)
+    moved.rename(backup)
+    cli(*recovery)
+    assert own.is_symlink() and not target.exists()
+    # Nobody chose to give up a file that returns after the command was planned.
+    target.write_text("returned")
+    with pytest.raises(StreamError, match="stream_changed"):
+        write_files(stream, stream.name, "Schule", {own: None})
+    assert own.is_symlink() and target.read_text() == "returned"
 
 
 def test_recovery_changes_nothing_if_another_program_wrote_a_file_meanwhile(
@@ -2478,17 +2526,23 @@ def test_no_later_step_copies_over_decisions_that_are_back(tmp_path: Path) -> No
         assert shown.index("If you had recorded decisions, ") < shown.index("You only have a copy of the checkpoint")
 
 
-@pytest.mark.parametrize("beside", [False, True])
-def test_a_stream_finds_its_lost_decisions_at_the_nominal_place(beside: bool, tmp_path: Path) -> None:
+@pytest.mark.parametrize(("beside", "linked"), [(False, False), (True, False), (True, True)])
+def test_a_stream_finds_its_lost_decisions_at_the_nominal_place(beside: bool, linked: bool, tmp_path: Path) -> None:
     source, kept = without_the_rejected_card(tmp_path, "package")
     confirm(source, "--new", "Schule", "--adopt-state")
     claims, nominal = (stream_file(tmp_path, f"{kind}.json") for kind in ("claims", "nominal-checkpoint"))
     if beside:
         nominal = adjacent(source, "nominal-checkpoint")
     claims.replace(nominal)
+    step = f"copy it to {claims}, then repeat the command"
+    if linked:
+        claims.symlink_to("gone.json")
+        step = f"rename the link {claims} to a name that no file has yet, then copy {nominal} to {claims}, then repeat"
     shown = generate(source, exit_code=2)
-    assert "review_state_lost" in shown and f"copy it to {claims}, then repeat the command" in shown
-    assert shown.index(f"copy it to {claims}") < shown.index("--without-state")
+    assert "review_state_lost" in shown and step in shown
+    assert shown.index(step) < shown.index("--without-state")
+    if linked:
+        claims.rename(tmp_path / "aside")
     shutil.copy(nominal, claims)
     generate(source)
     assert exports(tmp_path) == kept
@@ -2853,6 +2907,184 @@ def test_an_earlier_export_brings_lost_decisions_into_a_stream(option: bool, tmp
     assert ("Then leave out --checkpoint." in way) == option
     follow(commands(way)[0], FILE=source)
     assert exported_again(later) == kept
+
+
+@pytest.mark.parametrize(
+    ("way", "folder_gone"),
+    [("restore", True), ("--replace-state", False), ("--without-state", False)],
+)
+def test_a_link_to_lost_decisions_is_a_lost_file(way: str, folder_gone: bool, tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    confirm(source, "--new", "Schule", "--adopt-state")
+    own, synced, saved = stream_file(tmp_path, "claims.json"), tmp_path / "synced", tmp_path / "profile.json"
+    synced.mkdir()
+    target = own.rename(synced / "claims.json")
+    own.symlink_to("../../synced/claims.json")
+    assert exported_again(source) == kept
+    gone = synced if folder_gone else target
+    moved = gone.rename(tmp_path / "moved")
+    before = files(tmp_path)
+    shown = generate(source, *BOTH, exit_code=2)
+    assert "review_state_lost" in shown and f"{own}, a link to {target}, which is gone" in shown
+    assert "review_state_lost" in cli("preview", "--input", source, "--profile", saved, exit_code=2)
+    assert "review_state_lost" in cli("claims", "list", source, "--profile", saved, exit_code=1)
+    listed = json.loads(cli("streams", "list", "--profile", saved, "--json"))
+    assert listed["streams"][0]["files"]["claims"] == "review_state_lost"
+    # A command about something else leaves the stop to the next export, and says that already.
+    assert "review_state_lost" in confirm(source, "--continue", "Schule")
+    assert files(tmp_path) == before
+    if way == "restore":
+        moved.rename(gone)
+    else:
+        follow(next(command for command in commands(shown) if way in command), FILE=source)
+        assert not own.is_symlink() and not target.exists()
+    assert (exported_again(source) == kept) == (way != "--without-state")
+
+
+def test_links_to_lost_files_of_a_stream_are_replaced_together(tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    confirm(source, "--new", "Schule", "--adopt-state")
+    for kind in KINDS:
+        own = stream_file(tmp_path, f"{kind}.json")
+        own.unlink()
+        own.symlink_to(tmp_path / "gone" / own.name)
+    # The first command names every damaged file, because one that stays would stop it.
+    follow(commands(generate(source, exit_code=2))[0], FILE=source)
+    assert exported_again(source) == kept
+
+
+@pytest.mark.parametrize(
+    ("way", "given_up", "source_kind"),
+    [
+        ("backup", "ignored", "package"),
+        ("FILE", "left out", "package"),
+        ("FILE", "ignored", "ids"),
+        ("backup", "left out", "rows"),
+    ],
+)
+def test_a_later_input_says_that_its_decisions_do_not_count(
+    way: str, given_up: str, source_kind: str, tmp_path: Path
+) -> None:
+    source, kept = without_the_rejected_card(tmp_path, source_kind)
+    without_decisions_in_the_stream(source, given_up)
+    later = later_input(source)
+    shown = confirm(later, "--continue", "Schule")
+    unused = f"The decisions in {adjacent(later, 'claims')} do not count, because the stream has none: 1 rejection(s)."
+    assert unused in shown
+    own = [stream_file(tmp_path, f"{kind}.json") for kind in KINDS[:2]]
+    evidence = [path.read_bytes() for path in own]
+    before = files(tmp_path)
+    assert unused in cli("preview", "--input", later, "--profile", tmp_path / "profile.json")
+    assert files(tmp_path) == before
+    assert exported_again(later) != kept
+    # The export has recorded the rejected card, so the decisions alone would withhold its whole note.
+    shown = generate(later)
+    assert unused in shown
+    decisions, checkpoints = commands(shown)
+    if source_kind == "ids":
+        # The input is confirmed already, so the command changes nothing and still says it.
+        shown = confirm(later, "--continue", "Schule")
+        assert commands(shown.partition("{")[0]) == [decisions, checkpoints]
+    follow(decisions)
+    if way == "FILE":
+        follow(checkpoints, FILE=source)
+    else:
+        assert f"put {own[0]} and {own[1]} back from a backup" in shown
+        for path, content in zip(own, evidence, strict=True):
+            path.write_bytes(content)
+    assert exported_again(later) == kept
+    assert "do not count, because" not in generate(later)
+
+
+def without_decisions_in_the_stream(source: Path, given_up: str) -> None:
+    if given_up == "ignored":
+        confirm(source, "--new", "Schule", "--adopt-state", "--ignore-adjacent-state", "claims")
+        return
+    confirm(source, "--new", "Schule", "--adopt-state")
+    stream_file(source.parent, "claims.json").unlink()
+    confirm(source, "--continue", "Schule", "--without-state", "claims")
+
+
+def later_input(source: Path, stem: str = "later") -> Path:
+    """The same notes under another name, with the same decisions next to them."""
+    later = source.with_stem(stem)
+    shutil.copy(source, later)
+    if source.suffix == ".csv":
+        shutil.copy(f"{source}.latinitas.json", f"{later}.latinitas.json")
+    shutil.copy(adjacent(source, "claims"), adjacent(later, "claims"))
+    return later
+
+
+def test_a_profile_without_nominal_cards_gets_only_the_verb_checkpoint_back(tmp_path: Path) -> None:
+    source = deck(tmp_path, "a.apkg", (AMARE, DARE))
+    record(source, tmp_path / "profile.json", {"dedī": "withheld"})
+    generate(source, "--approve-fresh-import")
+    without_decisions_in_the_stream(source, "ignored")
+    checkpoints = commands(confirm(source, "--continue", "Schule").partition("{")[0])[1]
+    assert checkpoints[checkpoints.index("--replace-state") :] == ["--replace-state", "checkpoint"]
+
+
+def test_checkpoints_without_a_backup_are_given_up_as_advised(tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    without_decisions_in_the_stream(source, "ignored")
+    later = later_input(source)
+    confirm(later, "--continue", "Schule")
+    # A checkpoint that an option names gets the export, not that of the stream.
+    named, own = tmp_path / "named.json", stream_file(tmp_path, "checkpoint.json")
+    named.write_text(json.dumps(json.loads(own.read_text()) | {"source_stream": own.parent.name}))
+    assert "Then leave out --checkpoint." in generate(later, "--checkpoint", named)
+    shown = generate(later)
+    assert "If you have neither, rename these checkpoints to names that no file has yet" in shown
+    assert "If you exported with --checkpoint or --nominal-checkpoint, then leave out that option" in shown
+    follow(commands(shown)[0])
+    for kind in KINDS[:2]:
+        stream_file(tmp_path, f"{kind}.json").rename(tmp_path / f"{kind}.old")
+    for kind, approval, code in zip(KINDS, BOTH, (2, 0), strict=False):
+        way = next(c for c in commands(generate(later, exit_code=code)) if c[-2:] == ["--without-state", kind])
+        follow(way, FILE=later)
+        generate(later, approval)
+    assert exported_again(later) == kept
+
+
+def test_only_a_later_input_with_rejections_is_told_about_them_at_each_export(tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "ids")
+    without_decisions_in_the_stream(source, "ignored")
+    said = "do not count, because the stream has none"
+    # The learner gave up the decisions of this input. Only the command that passes over them says so again.
+    assert said not in generate(source)
+    assert said in confirm(source, "--continue", "Schule", "--adopt-state")
+    later = later_input(source)
+    assert said in generate(later)
+    # A file without any decision is not the same as decisions, but only another option replaces it.
+    empty, record_file = (stream_directory(tmp_path) / f"{name}.json" for name in ("claims", "stream"))
+    before = record_file.read_bytes()
+    empty.write_text('{"version": 1, "decisions": []}')
+    follow(commands(generate(later))[0])
+    assert b"withheld" in empty.read_bytes()
+    empty.unlink()
+    record_file.write_bytes(before)
+    confirm(later, "--continue", "Schule", "--ignore-adjacent-state", "claims")
+    assert said not in generate(later)
+    assert [e["name"] for e in json.loads(record_file.read_text())["migrated_from"] if e["kind"] == "claims"] == [
+        adjacent(source, "claims").name,
+        adjacent(later, "claims").name,
+    ]
+    # Who gives up the decisions with this input is not told again at each export of it.
+    follow_up = later_input(later, "follow-up")
+    confirm(follow_up, "--continue", "Schule", "--adopt-state", "claims")
+    stream_file(tmp_path, "claims.json").unlink()
+    confirm(later_input(later, "last"), "--continue", "Schule", "--without-state", "claims")
+    assert said not in generate(tmp_path / "last.csv")
+    # A decision in the stream counts, and those next to the input are an older state.
+    record(later, tmp_path / "profile.json", {"amātum": "accepted"})
+    third = later_input(later, "third")
+    assert said not in generate(third) and said not in confirm(third, "--continue", "Schule")
+    # Without a rejection, nothing is lost.
+    adjacent(third, "claims").write_text('{"version": 1, "decisions": []}')
+    stream_file(tmp_path, "claims.json").unlink()
+    confirm(third, "--continue", "Schule", "--without-state", "claims", "--ignore-adjacent-state")
+    fourth = later_input(third, "fourth")
+    assert said not in generate(fourth) and said not in confirm(fourth, "--continue", "Schule")
 
 
 def test_a_verb_checkpoint_as_nominal_checkpoint_is_named_and_stays_in_place(tmp_path: Path) -> None:

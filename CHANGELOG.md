@@ -181,6 +181,9 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - **`generate` no longer exports rejected cards if your decision file lies at the place of the nominal checkpoint.** It
   stops before it writes and says where the file belongs, as does `streams confirm`. If both files are missing, a run
   without a nominal approval warns you and shows how to bring them back together with the verb checkpoint.
+- **Rejections of a source stream no longer stop counting without a message.** If its `claims.json` is a link whose
+  target is gone, commands stop with `review_state_lost`. If decisions that you once left out lie next to a later
+  export, `streams confirm`, `preview` and `generate` say that they do not count and how to bring them back.
 - **`generate --approve-scope` no longer replaces the older identity file beside another CSV**, such as
   `a.csv.latinitas.json` beside `a.csv`, if `--manifest` names it. It stops before it writes and says how to use a copy.
 - **A new interactive `setup` suggests the meaning field that it recognized.** Enter keeps it and `-` saves none. Enter

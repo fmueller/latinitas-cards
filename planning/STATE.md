@@ -1,14 +1,14 @@
 ---
 schema_version: 1
-updated_at: "2026-12-30T13:21:03Z"
+updated_at: "2026-12-30T15:22:36Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
 current_task_title: ""
 status_summary: idle
 blockers: []
-next_action: 'Start task T-314-say-when-decisions-of-a-stream-do-not-count: Say when decisions of a stream do not count'
-last_verification_result: pass for T-313-keep-rejected-cards-out-when-nominal-state-is at 2026-12-30T12:53:32Z
+next_action: Select the next eligible task
+last_verification_result: pass for T-314-say-when-decisions-of-a-stream-do-not-count at 2026-12-30T15:22:36Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -34,11 +34,11 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-313-keep-rejected-cards-out-when-nominal-state-is at 2026-12-30T12:53:32Z
+- pass for T-314-say-when-decisions-of-a-stream-do-not-count at 2026-12-30T15:22:36Z
 
 ## Next Action
 
-- Start task T-314-say-when-decisions-of-a-stream-do-not-count: Say when decisions of a stream do not count
+- Select the next eligible task
 
 ## Relevant Artifacts
 
@@ -50,8 +50,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 7
+- todo: 6
 - in_progress: 0
-- completed: 306
+- completed: 307
 - blocked: 0
 - cancelled: 0

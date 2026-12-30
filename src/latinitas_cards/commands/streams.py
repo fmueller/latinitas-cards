@@ -194,6 +194,10 @@ def confirm_command(
                 else:
                     raise interaction.prompt_required("--confirm")
             apply_plan(request, plan)
+        else:
+            # JSON escaping would break the commands in these texts.
+            for notice in plan.notices:
+                typer.echo(_plain(notice), err=True)
         _emit(
             {
                 "status": "confirmed" if plan.changes_anything else "unchanged",
