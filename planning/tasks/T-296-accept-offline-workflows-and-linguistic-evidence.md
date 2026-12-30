@@ -187,7 +187,8 @@ Doubtful, but not blocking:
 - `tue` as the vocative of `tuus` is built as in v0.5.0. No source was found that confirms it.
 
 No code that builds or explains Latin forms has changed since `a1456d3`, so these judgments were not repeated. The diff of
-`src/` touches only modules for export, streams, checkpoints, setup, managed updates, package reading and templates;
+`src/` touches only modules for export, streams, checkpoints, setup, managed updates, package reading, templates,
+delegated storage, claim inspection, and the `claims` and `annotations` commands;
 T-315 and T-316 changed `review_packages.py` and two lines of `pipeline_consumers.py`. The 7,440 CSV files of the random
 decks equal those of the run on `2a0b4b2`, with random scopes and hashes masked.
 
@@ -199,8 +200,17 @@ decks equal those of the run on `2a0b4b2`, with random scopes and hashes masked.
   owns them, also the update of Meaning and layout for FR-9 and the added cards for FR-11. The browser shows only that
   a key reaches the page.
 
+### Independent check of this run
+
+A second agent checked this run on 2026-12-30 with its own scripts and decks. It accepted the program and the evidence
+and found no defect. It put 11 faults into copies of the program. The scenarios noticed seven; CI tests notice two more.
+The other two only remove the guard of T-316 or store an assessment, which changes no output of these scenarios.
+
 ### Limits
 
+- S42 to S45 did not run `--manifest` or `--checkpoint`, lost decisions in a stream, archived rejections, form-parsing or
+  phrase cards, unusual unused note types, or files that change during an export. The independent check ran them, and
+  all passed.
 - Not every alternative that a message prints was followed. For an unconfirmed CSV, the way for an earlier export that is
   in no stream was only read. For packages in the newer format, S42 and S43 ran fewer variants, because both formats use
   the same code after reading.
