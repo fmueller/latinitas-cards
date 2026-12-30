@@ -12,6 +12,7 @@ dependencies:
     - T-311-let-review-keys-work-on-the-meaning-control
     - T-312-suggest-meaning-field-and-correct-import-help
     - T-313-keep-rejected-cards-out-when-nominal-state-is
+    - T-314-say-when-decisions-of-a-stream-do-not-count
 updated_at: "2026-12-22T00:40:00Z"
 ---
 
