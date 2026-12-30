@@ -39,7 +39,7 @@ class PackageTemplate(BaseModel):
 
 class PackageModel(BaseModel):
     name: str
-    type: Literal[0] = 0
+    type: Literal[0, 1] = 0  # 1 is a cloze type.
     flds: tuple[PackageField, ...]
     tmpls: tuple[PackageTemplate, ...]
     css: str | None = None
@@ -73,8 +73,12 @@ def read_review_package(path: Path) -> PackageInspection:
             raw_models = json.loads(row[0])
             if not isinstance(raw_models, dict):
                 raise ValueError("package model metadata must be an object")
-            models = {int(mid): PackageModel.model_validate(model) for mid, model in raw_models.items()}
             mids = {int(nid): int(mid) for nid, mid in con.execute("SELECT id,mid FROM notes")}
+            # Anki puts its own note types into every collection export, also if no note uses them.
+            used = set(mids.values())
+            models = {
+                int(mid): PackageModel.model_validate(model) for mid, model in raw_models.items() if int(mid) in used
+            }
             ordinals: dict[int, list[int]] = {}
             for nid, ordinal in con.execute("SELECT nid,ord FROM cards"):
                 note_id = whole_number(nid, path)
@@ -89,6 +93,11 @@ def read_review_package(path: Path) -> PackageInspection:
                 if model is None:
                     raise ValueError("package model unavailable")
                 note_types.add(model.name)
+                if model.type == 1:
+                    diagnostics.append(
+                        Diagnostic("unsupported", "Unsupported cloze note; notes of a cloze type cannot be inspected")
+                    )
+                    continue
                 names = tuple(f.name for f in model.flds)
                 slots: tuple[CardSlot, ...]
                 # One entry for each published set of backs.

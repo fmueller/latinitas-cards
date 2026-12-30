@@ -508,5 +508,6 @@ Unknown fields, modified templates, mixed recipe layouts, normalized/protobuf
 model metadata, arbitrary JavaScript, cloze and arbitrary conditional templates
 are unsupported and fail check mode. Packages in Anki's newer file format store their
 templates that way; export them with "Support older Anki versions" turned on. A package
-that cannot be read fails with exit 1, also without `--check`. This is not a general Anki template engine
-and does not generate packages or provision note types.
+that cannot be read fails with exit 1, also without `--check`. Only note types that notes use
+are checked, so the unused ones that Anki puts into every `.colpkg` do not matter. This is not a
+general Anki template engine and does not generate packages or provision note types.

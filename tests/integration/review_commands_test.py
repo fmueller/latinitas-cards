@@ -10,6 +10,11 @@ from typer.testing import CliRunner
 from latinitas_cards.cli import app
 
 runner = CliRunner()
+# Anki puts its own note types into every collection export, also if no note uses them.
+UNUSED_NOTE_TYPES: dict[str, Any] = {
+    "901": {"name": "Cloze", "type": 1, "flds": [{"name": "Text"}], "tmpls": []},
+    "902": {"name": "Unknown", "type": "x", "flds": [{"name": "Front"}]},
+}
 
 
 @pytest.mark.parametrize("terminology", ["latin", "user"])
@@ -547,7 +552,7 @@ def test_offline_package_contract(tmp_path: Path, layout: str) -> None:
             "CREATE TABLE notes(id INTEGER,mid INTEGER,flds TEXT,guid TEXT,tags TEXT); "
             "CREATE TABLE cards(nid INTEGER,ord INTEGER);"
         )
-        con.execute("INSERT INTO col VALUES(1,?)", (json.dumps({"1": model}),))
+        con.execute("INSERT INTO col VALUES(1,?)", (json.dumps({**UNUSED_NOTE_TYPES, "1": model}),))
         con.execute("INSERT INTO notes VALUES(1,1,?,'guid','')", ("\x1f".join(values),))
         con.execute("INSERT INTO cards VALUES(1,?)", (7 if layout == "wrong-slot" else 0,))
     package = tmp_path / "deck.colpkg"
@@ -780,15 +785,27 @@ def test_package_inspection_accepts_every_published_back(tmp_path: Path) -> None
     nouns = (noun, NOMINAL_FIELDS, NOMINAL_CARD_TEMPLATES)
     german, inline = REFERENCE_BACK_VARIANTS["disclosure-de-1"], REFERENCE_BACK_VARIANTS["inline-1"]
     nominal_german, nominal_inline = NOMINAL_BACK_VARIANTS["disclosure-de-1"], NOMINAL_BACK_VARIANTS["inline-1"]
-    cases: list[tuple[list[tuple[Any, tuple[str, ...]]], bool]] = [
-        *(([(verbs, backs)], True) for backs in REFERENCE_BACK_VARIANTS.values()),
-        *(([(nouns, backs)], True) for backs in NOMINAL_BACK_VARIANTS.values()),
-        ([(nouns, nominal_inline), (verbs, inline)], True),
-        ([(verbs, (*german[:9], inline[9]))], False),
-        ([(nouns, (*nominal_german[:18], nominal_inline[18]))], False),
+    changed = "Unsupported package templates; arbitrary JavaScript/cloze/conditions not evaluated"
+    cases: list[tuple[list[tuple[Any, tuple[str, ...]]], list[str]]] = [
+        *(([(verbs, backs)], []) for backs in REFERENCE_BACK_VARIANTS.values()),
+        *(([(nouns, backs)], []) for backs in NOMINAL_BACK_VARIANTS.values()),
+        ([(nouns, nominal_inline), (verbs, inline)], []),
+        ([(verbs, (*german[:9], inline[9]))], [changed]),
+        ([(nouns, (*nominal_german[:18], nominal_inline[18]))], [changed]),
     ]
-    database, package = tmp_path / "collection.anki2", tmp_path / "deck.apkg"
-    for index, (contents, accepted) in enumerate(cases):
+    database = tmp_path / "collection.anki2"
+
+    def inspect(name: str, models: dict[str, Any]) -> dict[str, Any]:
+        with sqlite3.connect(database) as db:
+            db.execute("UPDATE col SET models=?", (json.dumps(models),))
+        with zipfile.ZipFile(tmp_path / name, "w") as archive:
+            archive.write(database, "collection.anki2")
+        return invoke("inspect", str(tmp_path / name))
+
+    def unsupported(report: dict[str, Any]) -> list[str]:
+        return [d["message"] for d in report["diagnostics"] if d["code"] == "unsupported"]
+
+    for index, (contents, messages) in enumerate(cases):
         models = {
             str(number): {
                 "name": f"Latinitas {number}",
@@ -807,15 +824,20 @@ def test_package_inspection_accepts_every_published_back(tmp_path: Path) -> None
                 "CREATE TABLE notes(id INTEGER,mid INTEGER,flds TEXT,guid TEXT,tags TEXT); "
                 "CREATE TABLE cards(nid INTEGER,ord INTEGER);"
             )
-            db.execute("INSERT INTO col VALUES(1,?)", (json.dumps(models),))
+            db.execute("INSERT INTO col VALUES(1,'')")
             for number, ((note, names, _), _) in enumerate(contents, start=1):
                 values = dict(note.to_anki_fields())
                 fields = "\x1f".join(values.get(name, "") for name in names)
                 db.execute("INSERT INTO notes VALUES(?,?,?,?,'')", (number, number, fields, f"guid{number}"))
                 enabled = [(number, card.slot.ordinal) for card in note.cards if card.eligible]
                 db.executemany("INSERT INTO cards VALUES(?,?)", enabled)
-        with zipfile.ZipFile(package, "w") as archive:
-            archive.write(database, "collection.anki2")
-        result = runner.invoke(app, ["claims", "inspect", str(package), "--json"])
-        messages = [d["message"] for d in json.loads(result.stdout)["diagnostics"] if d["code"] == "unsupported"]
-        assert (messages == []) is accepted, (index, messages)
+        report = inspect("deck.apkg", models)
+        assert unsupported(report) == messages, index
+        assert inspect("all.colpkg", {**UNUSED_NOTE_TYPES, **models}) == report, index
+        if len(contents) == 2:
+            verb_cards = [card for card in report["cards"] if card["semantic_key"].startswith("principal_part")]
+            assert 0 < len(verb_cards) < len(report["cards"])
+            # Fields and templates are the published ones, so only the type tells that these are cloze notes.
+            report = inspect("deck.apkg", {**models, "1": {**models["1"], "type": 1}})
+            assert unsupported(report) == ["Unsupported cloze note; notes of a cloze type cannot be inspected"]
+            assert report["cards"] == verb_cards

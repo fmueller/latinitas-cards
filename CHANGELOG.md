@@ -213,6 +213,9 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - `managed capture` keeps your own CSS and card backs, such as left alignment or a
   collapsible meaning, and observation fails if an import replaced them. Changed
   fields, template names, ordinals or fronts are still rejected.
+- **`claims inspect` reads whole-collection exports (`.colpkg`)** made with "Support older Anki versions". It used to
+  find no card in them, because Anki adds its own cloze note types even if you never use them. If a package has cloze
+  notes, it now says so in plain words and still shows your other cards; `--check` still fails.
 - `managed capture` reads Anki 26.x collections with newer SQLite, empty custom-study
   decks and review logs of deleted cards, and binds notes from `.apkg`/`.colpkg`
   sources with an empty source scope.
