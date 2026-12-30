@@ -158,7 +158,8 @@ for example because a disk is not connected, `preview`, `generate`, `claims` and
 with this profile stop with `stream_corrupt` and write nothing. Bring the folder back, or let the link
 lead to its new place. Beside a dead `stream-…` link, `streams recover` still works for another
 stream. After you rename or move the profile, such a link in place of its old `*.streams` directory is
-not noticed.
+not noticed, and rejections stored only there do not count, also later if you start a new stream in the
+meantime. So connect the disk before you rename or move the profile.
 
 ## After an interruption
 
