@@ -863,7 +863,7 @@ def _apply_prior_export_evidence(
     verb_file, refusal = _find_checkpoint(
         "checkpoint", result.source_path, state.checkpoint, state.stream, earlier_scope, result.profile_path
     )
-    result = _with_misplaced_decisions(result, verb_file, state, nominal_refusal)
+    result = _with_misplaced_decisions(result, verb_file, state, nominal_refusal, refusal)
     if refusal is not None and state.required:
         misplaced = "" if result.nominal is None else result.nominal.misplaced_decisions
         if misplaced and RECORDED_DECISIONS not in refusal.message:
@@ -1000,7 +1000,11 @@ def misplaced_decisions(source: Path, stream: Stream | None, option: Path | None
 
 
 def _with_misplaced_decisions(
-    result: PrincipalPartExportResult, verbs: Path, state: _StateFiles, refusal: StreamError | None
+    result: PrincipalPartExportResult,
+    verbs: Path,
+    state: _StateFiles,
+    refusal: StreamError | None,
+    verb_refusal: StreamError | None,
 ) -> PrincipalPartExportResult:
     """Find decisions at a place of the nominal checkpoint while the run has none, and say how they come back.
 
@@ -1029,6 +1033,13 @@ def _with_misplaced_decisions(
                 # The command also stops at a checkpoint next to the input that needs a choice.
                 aside = ("--replace-state", kind)
             into = f", then run {stream.confirm_command(source, '--adopt-state', 'claims', *aside)}"
+            if verb_refusal is not None and verb_refusal.code == "checkpoint_conflict":
+                into += (
+                    f". This command also needs a choice about {adjacent_file(source, 'checkpoint')}: add "
+                    "`--replace-state checkpoint` to copy that file into the stream, or "
+                    "`--ignore-adjacent-state checkpoint` to leave it out. The right one is the verb checkpoint of "
+                    "your last export with these decisions"
+                )
         named = path if free else "it"
         if by_option:
             # It can belong to another deck, so it stays where it is.

@@ -38,6 +38,7 @@ from .source_streams import (
     adjacent_file,
     changed_meanwhile,
     check_checkpoint,
+    check_decisions,
     check_orphans,
     containing_stream,
     content_sha256,
@@ -200,10 +201,13 @@ def _misplaced_decisions(
     """
     place, own = adjacent_file(request.source, "claims"), None if target is None else target.file("claims")
     by_option = kind in request.checkpoints
-    counting = None
-    if effects.get("claims", "ignored") not in ("ignored", "unchanged"):
-        counting = place
-    elif target is not None and own is not None and own.exists():
+    counting, holder = None, "If it holds"
+    copies = effects.get("claims", "ignored") not in ("ignored", "unchanged")
+    if copies:
+        with suppress(StreamError):
+            check_decisions(place)
+            counting = place
+    if counting is None and target is not None and own is not None and own.exists():
         if (problem := stored_problem(target, "claims")) is not None:
             return problem
         counting = own
@@ -211,20 +215,25 @@ def _misplaced_decisions(
     if counting is not None:
         unused = leave_out if by_option else f"choose --ignore-adjacent-state {kind} to leave this file unused"
         way = f"The decisions in {counting} count, so {unused}, then repeat the command."
-    elif own is not None and place.exists():
+    elif own is not None and place.exists() and not copies:
         # The learner chose that the file at the usual place does not count.
         way = f"If they are those of this stream, {free_link(own)}copy {path} to {own}, then repeat the command."
     else:
         first, step = free_link(place), "copy" if by_option else "rename"
-        named = kind in request.choices.named
-        again = f", but choose about claims instead of {kind}" if named else ""
+        again = ""
         if place.exists():
             first = f"rename {place} to {FREE_NAME}, then "
-            again = " without --ignore-adjacent-state claims"
-            if named:
-                again = f", but choose --adopt-state for claims and nothing for {kind}"
+            if copies:
+                holder = f"{place} cannot be read as a decision file. If {path} holds"
+            else:
+                again = " without --ignore-adjacent-state claims"
+        if target is not None or kind in request.choices.named:
+            # An option for all files passes over decisions that the stream already knows.
+            again = ", but choose --adopt-state for claims"
+            if not (by_option and adjacent_file(request.source, kind).exists()):
+                again += f" and nothing for {kind}"
         way = (
-            f"If it holds those of this deck, {first}{step} {path} to {place}, {DECISIONS_PLACE}, then repeat the "
+            f"{holder} those of this deck, {first}{step} {path} to {place}, {DECISIONS_PLACE}, then repeat the "
             f"command{again}.{f' In any case {leave_out}.' if by_option else ''}"
         )
     return StreamError("checkpoint_corrupt", f"The file {path} {other_state(path, kind)}. {way}", path)

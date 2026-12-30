@@ -662,6 +662,9 @@ class Stream:
             raise changed_meanwhile(self.label)
         record = record or self.record
         written = {kind for kind in KINDS if files.get(self.file(kind)) is not None}
+        if (decisions := self.file("claims")) not in files and decisions.exists():
+            # A learner can have copied them here by hand, as some messages advise.
+            written.add("claims")
         holds = tuple(kind for kind in KINDS if kind in written or kind in record.holds)
         record = record.model_copy(update={"holds": holds})
         extra = {} if record == self.record else {self.directory / STREAM_FILE: record.to_json().encode()}

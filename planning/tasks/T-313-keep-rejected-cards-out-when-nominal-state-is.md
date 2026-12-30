@@ -6,7 +6,7 @@ priority: high
 spec_ref: specs/v0.5.1.md#stable-checkpoint-location
 dependencies:
     - T-312-suggest-meaning-field-and-correct-import-help
-updated_at: "2026-12-30T11:00:45Z"
+updated_at: "2026-12-30T12:53:32Z"
 ---
 
 # T-313-keep-rejected-cards-out-when-nominal-state-is Keep rejected cards out when nominal state is missing
@@ -100,12 +100,17 @@ findings are fixed: a refused verb checkpoint or `streams confirm` hid misplaced
 decisions over restored ones, and two new texts of `streams confirm` moved decisions that count. The coordinator alone
 checked the last two small changes. Comment hygiene was skipped, because `uncomment` 3.7.0 is not installed.
 
-Left out, all low; the first should come first:
+Left out. The first two can still bring a rejected card back without a warning, but only in rare cases:
 
-- A decision file that is copied into a stream by hand is not recorded in `holds`, so its later loss goes unnoticed. The
-  base does the same, but the new messages lead more learners there.
-- If the decision file in its own place is damaged and good decisions lie at the nominal place, `streams confirm` does
-  not name the good copy, or says that the damaged one counts. Each way to a wrong CSV says that a rejection is lost.
+- If an input is not confirmed for a stream yet and has decisions at its nominal place that the stream ignored or gave up
+  before, the printed steps end in a `streams confirm` without a choice about `claims`. It copies nothing and says only
+  `unchanged`. With `--adopt-state claims`, the decisions come back.
+- If the stream's `claims.json` is a link and its target disappears, it counts as an empty file. `review_state_lost` does
+  not appear, and `--without-state claims` is refused.
+- If the decision file of a stream is damaged and good decisions lie at its nominal place, `streams confirm` does not
+  name the good copy. Each way to a wrong CSV says that a rejection is lost.
+- If `--nominal-checkpoint` names decisions and both checkpoints next to the input need a choice, the message names only
+  the verb checkpoint. The next error names the other one, and nothing is written.
 - A stream that lost its decisions does not mention a file that only `--nominal-checkpoint` names.
 - With misplaced decisions, an unfitting `--checkpoint` and an unreadable deck together, the deck is reported first.
 - `--approve-fresh-nominal-import` without a decision file gives no warning, as before. The run cannot tell this from a
@@ -126,4 +131,30 @@ The maintainer's loop replaces the full suite with focused checks. All ran on th
 22 tests with 44 cases were added (about 32 seconds); 43 cases fail on the base code and one is a control. One test with
 two cases was merged into others. Left out: the pipeline, provider, corpus text and CLTK test files, which use none of
 the changed functions. The full suite is left to CI.
+
+### Follow-up after the independent check of `a5f5a03`
+
+- **Decisions copied into a stream by hand.** The next write into the stream, such as `generate`, adds `claims` to `holds`.
+  If the file is lost later, `generate` exits 2 with `review_state_lost` and changes no file. Before, it exported the
+  rejected card without a message. `preview` still writes nothing, and `--without-state claims` still works.
+- **A damaged decision file next to the input** is no longer said to count. `streams confirm` leads to the good copy. For an
+  existing stream it also says to choose `--adopt-state` for claims, because an option for all files passes over
+  decisions that the stream already knows.
+- **The printed `streams confirm`** now says if the verb checkpoint needs a choice too, and which file is the right one. It
+  calls neither option safe.
+
+A comparison with `a5f5a03` covers 7,980 runs of `preview`, `claims list`, `generate` and `streams confirm` on states of a
+stream and of the files next to the input. No exit code changed. 7,630 are equal, 178 differ only in `claims` in `holds`,
+and 172 only in the messages above.
+
+Risk tier high: a coordinator, a data-integrity reviewer and a fresh verifier. They found that the first version of the
+advice about a damaged file copied nothing in an existing stream, and three conditions without a test. Both are fixed.
+Only the author checked the last change, which leaves out `nothing for nominal-checkpoint` if a real nominal checkpoint
+still needs its choice. Comment hygiene was skipped again.
+
+Ruff and mypy passed on the final code. 24 test files passed (1,369 tests): those of the three edited modules and their
+direct users, the golden replays and the tests that scan the source tree. `source_streams_test.py` also passed with
+GitHub's terminal settings (304 tests). Four tests with seven cases were added (6 seconds); all fail on `a5f5a03`. The
+full suite is left to CI.
 - 2026-12-30T11:00:45Z: verification pass
+- 2026-12-30T12:53:32Z: verification pass
