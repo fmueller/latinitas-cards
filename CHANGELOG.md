@@ -178,6 +178,12 @@ Notable user-facing changes to Latinitas Cards are documented here.
   the run needed it.
 - **A fresh-import approval no longer replaces recorded decisions** that lie at the place of a checkpoint, nor managed
   state, a mandate or an identity file there. `generate` stops before it writes and says which file to rename.
+- **`generate --approve-scope` no longer replaces the older identity file beside another CSV**, such as
+  `a.csv.latinitas.json` beside `a.csv`, if `--manifest` names it. It stops before it writes and says how to use a copy.
+- **A new interactive `setup` suggests the meaning field that it recognized.** Enter keeps it and `-` saves none. Enter
+  used to save a profile without a meaning, so the cards had none. Control characters in field names are shown as text.
+- The help of `generate --approve-fresh-import` no longer says that all cards get new scheduling. The option starts a
+  new checkpoint and changes no ID.
 - Messages about a damaged decision file name the file and the next step, also for one that cannot be opened.
 - **No command replaces recorded decisions or another state file because you named it as an output.** `split`,
   `annotate`, `cloze`, `generate`, `preview --report-csv`, `authored export`, `phrases`, `corpus normalize` and

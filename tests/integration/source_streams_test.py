@@ -2028,6 +2028,77 @@ def test_an_identity_file_at_a_checkpoint_place_goes_back_before_a_new_scope(by_
     assert exports(tmp_path) == expected and label(source, saved, "dedī")["review_status"] == "withheld"
 
 
+def unscoped(identity: Path) -> None:
+    """Turn an identity file into the older format."""
+    state = json.loads(identity.read_text())
+    del state["source_scope"]
+    identity.write_text(json.dumps(state | {"schema_version": 1}))
+
+
+@pytest.mark.parametrize("by_row", [False, True])
+def test_a_new_scope_never_replaces_the_identity_file_of_another_csv(by_row: bool, tmp_path: Path) -> None:
+    source, _, _ = exported_nouns(tmp_path, by_row=by_row)
+    identity = Path(f"{source}.latinitas.json")
+    unscoped(identity)
+    later, link, folder = tmp_path / "later.csv", tmp_path / "ids.json", tmp_path / "folder"
+    later.write_text(source.read_text().replace("Teil", "Anderes"))
+    link.symlink_to(identity.name)
+    folder.mkdir()
+    entries = (entry["source_identity"] for entry in json.loads(identity.read_text())["entries"])
+    gone = [part for entry in entries for part in ("--approve-removal", entry)]
+    approvals = ("--approve-scope", *BOTH, *((*ROWS, *gone) if by_row else ()))
+    before = files(tmp_path)
+    copy = Path(f"{later}.latinitas.json")
+    for place in (copy, "a name that no file has yet"):
+        for named in (identity, link, folder / ".." / identity.name):
+            shown = generate(later, "--manifest", named, *approvals, exit_code=2)
+            assert f"{identity.name} belongs to another CSV, " in shown and f"{source.name}. " in shown
+            assert f"Copy it to {place}, then repeat the command and name the copy with --manifest" in shown
+            assert files(tmp_path) == before
+        shutil.copy(identity, copy)
+        before = files(tmp_path)
+    generate(later, "--manifest", copy, *approvals)
+    after = files(tmp_path)
+    assert {name for name in before if before[name] != after[name]} == {copy.name, "out.csv"}
+    # The file at the place of this CSV is its own, also through a link, and a lost CSV needs its file no more.
+    generate(source, "--manifest", link, "--approve-scope", *BOTH)
+    source.rename(tmp_path / "renamed.csv")
+    generate(tmp_path / "renamed.csv", "--manifest", identity, "--approve-scope", *BOTH)
+    assert json.loads(identity.read_text())["source_scope"]
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can open every folder")
+def test_a_csv_that_cannot_be_looked_up_still_keeps_its_identity_file(tmp_path: Path) -> None:
+    source, _, _ = exported_nouns(tmp_path)
+    identity, later, private = Path(f"{source}.latinitas.json"), tmp_path / "later.csv", tmp_path / "private"
+    unscoped(identity)
+    shutil.copy(source, later)
+    private.mkdir()
+    source.rename(private / "source.csv")
+    source.symlink_to("private/source.csv")
+    before = identity.read_bytes()
+    private.chmod(0)
+    try:
+        shown = generate(later, "--manifest", identity, "--approve-scope", exit_code=2)
+    finally:
+        private.chmod(0o700)
+    assert "belongs to another CSV" in shown and identity.read_bytes() == before
+
+
+def test_another_spelling_of_the_identity_file_counts_on_a_disk_that_ignores_case(tmp_path: Path) -> None:
+    source, _, _ = exported_nouns(tmp_path)
+    identity, later = Path(f"{source}.latinitas.json"), tmp_path / "later.csv"
+    unscoped(identity)
+    shutil.copy(source, later)
+    # Hard links give the other names of the one file that such a disk has.
+    os.link(source, tmp_path / "SOURCE.CSV")
+    for name in ("SOURCE.CSV.latinitas.json", "SOURCE.CSV.LATINITAS.JSON"):
+        os.link(identity, tmp_path / name)
+    before = files(tmp_path)
+    shown = generate(later, "--manifest", tmp_path / "SOURCE.CSV.LATINITAS.JSON", "--approve-scope", exit_code=2)
+    assert "belongs to another CSV" in shown and files(tmp_path) == before
+
+
 @pytest.mark.parametrize("kind", ["checkpoint", "nominal-checkpoint"])
 def test_approvals_with_a_new_scope_leave_misplaced_decisions_and_say_what_they_need(kind: str, tmp_path: Path) -> None:
     source, _, kept = exported_nouns(tmp_path)

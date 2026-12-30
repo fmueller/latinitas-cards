@@ -16,6 +16,7 @@ import glob
 import html
 import io
 import os
+import stat
 import tempfile
 import unicodedata
 from collections.abc import Iterable, Iterator, Mapping, Sequence
@@ -666,6 +667,7 @@ def _prepare_scoped_csv(
         if saved_state is None:
             base_state = CsvIdentityManifest.scoped(_record_columns(records, source, state_file), scope)
         else:
+            _keep_other_identity(source, state_file)
             base_state = saved_state.with_scope(scope)
     else:
         scope = saved_state.source_scope
@@ -728,6 +730,39 @@ def _prepare_scoped_csv(
         first_export=not scope_previously_committed,
         scope_binding=scope,
     )
+
+
+def _may_be_a_file(path: Path) -> bool:
+    """Whether a file is there; one that cannot be looked up counts too, because it may exist."""
+    try:
+        return stat.S_ISREG(path.stat().st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        return True
+
+
+def _keep_other_identity(source: Path, manifest: Path) -> None:
+    """Refuse a new scope in the identity file of another CSV that exists, also through a link to that file."""
+    suffix = ".latinitas.json"
+    for path in link_chain(manifest):
+        # The comparison of the files also covers another letter case of the ending.
+        owner = Path(str(path)[: -len(suffix)])
+        if (
+            owner.suffix.lower() != ".csv"
+            or not _may_be_a_file(owner)
+            or not _same_path(Path(f"{owner}{suffix}"), path)
+        ):
+            continue
+        if _same_path(owner, source):
+            return
+        own = Path(f"{source}{suffix}")
+        copy = FREE_NAME if os.path.lexists(own) else own
+        raise NotedExportError(
+            f"The identity file {path} belongs to another CSV, {owner}. It links the notes of that CSV to their cards "
+            f"in Anki, and --approve-scope would replace it. Copy it to {copy}, then repeat the command and name the "
+            "copy with --manifest."
+        )
 
 
 def _find_checkpoint(

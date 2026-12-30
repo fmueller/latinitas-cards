@@ -57,6 +57,18 @@ unscoped sidecar is never silently replaced: `--approve-scope` is also the
 explicit fresh-start or legacy-migration confirmation. `preview` rejects
 `--approve-scope` because a read-only preview cannot commit identity state.
 
+**`--approve-scope` does not replace an identity file without a scope that belongs to another
+CSV.** If `--manifest` names such a file at the default place of another CSV that exists, such as
+`a.csv.latinitas.json` beside `a.csv`, `generate` stops before it writes anything. A link to
+that file or another spelling of its path makes no difference. To start from its entries, copy
+the file as the message says, for example to `b.csv.latinitas.json`, and name the copy with
+`--manifest`. If you renamed the deck and the old CSV is gone, you can still name its file.
+
+`generate` recognizes the other CSV only by the name of the file, or by a link that you name and
+that leads to it. A file under a name of its own is not protected, also if the default place of
+another CSV is a link to it. A file that already has a scope is not protected either: approved
+rows and removals change it.
+
 ## Declared legacy note types
 
 Pre-release collections may still carry notes from the retired per-exercise
@@ -225,6 +237,11 @@ uv run latinitas-cards generate \
   --output generated-principal-parts.csv \
   --approve-fresh-import
 ```
+
+The approval starts a new checkpoint from this export and changes no ID. If the source identity
+setting and the generated note type of the profile are also unchanged, a repeat import with the same
+identity file, or the same package notes, updates the notes that you already have. But `generate` can then no longer notice
+cards that went missing since the last export, and an import can leave those empty.
 
 `preview` rejects `--approve-fresh-import` for the same reason it rejects
 `--approve-scope`: a read-only preview cannot commit or replace retained state.
