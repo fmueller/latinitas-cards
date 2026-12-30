@@ -178,6 +178,9 @@ Notable user-facing changes to Latinitas Cards are documented here.
   the run needed it.
 - **A fresh-import approval no longer replaces recorded decisions** that lie at the place of a checkpoint, nor managed
   state, a mandate or an identity file there. `generate` stops before it writes and says which file to rename.
+- **`generate` no longer exports rejected cards if your decision file lies at the place of the nominal checkpoint.** It
+  stops before it writes and says where the file belongs, as does `streams confirm`. If both files are missing, a run
+  without a nominal approval warns you and shows how to bring them back together with the verb checkpoint.
 - **`generate --approve-scope` no longer replaces the older identity file beside another CSV**, such as
   `a.csv.latinitas.json` beside `a.csv`, if `--manifest` names it. It stops before it writes and says how to use a copy.
 - **A new interactive `setup` suggests the meaning field that it recognized.** Enter keeps it and `-` saves none. Enter

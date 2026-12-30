@@ -22,6 +22,9 @@ from ..preview_export import (
     checkpoint_advice,
     committed_scope,
     default_nominal_output,
+    lacks_decisions,
+    lost_decisions_advice,
+    misplaced_decisions,
     prepare_principal_part_export,
     reject_checkpoint_options,
     reject_input_as_manifest,
@@ -226,6 +229,8 @@ def run_principal_part_preview(
         "For one row per note, use --json, --report-csv PATH or --report-table."
     )
     show_reference_comparison(source_path)
+    if lacks_decisions(result):
+        typer.echo("No decision file: " + _plain_lines(lost_decisions_advice(result, written=False)))
 
 
 def _notes_shown(result: PrincipalPartExportResult, limit: int) -> int:
@@ -260,8 +265,12 @@ def _emit_skip_report(
             "`generate` would write nothing. " + _plain_lines(result.checkpoint_problem.rstrip(".") + "."), err=True
         )
     nominal = result.nominal
-    if nominal is not None and (why := nominal.refusal or nominal.checkpoint_problem):
+    if nominal is not None and nominal.misplaced_decisions:
+        typer.echo("`generate` would write nothing. " + _plain_lines(nominal.misplaced_decisions), err=True)
+    elif nominal is not None and (why := nominal.refusal or nominal.checkpoint_problem):
         typer.echo("Nominal output: an export would withhold it. " + _plain_lines(why.rstrip(".") + "."), err=True)
+    if lacks_decisions(result):
+        typer.echo("No decision file: " + _plain_lines(lost_decisions_advice(result, written=False)), err=True)
     if csv_path is not None:
         typer.echo(f"Skip report: {safe_source_value(str(csv_path), 'report path', limit=4096)}", err=as_json)
 
@@ -315,6 +324,8 @@ def run_principal_part_export(
             checkpoint_path,
             nominal_checkpoint_path if saved.nominal is not None and approve_fresh_nominal_import else None,
             approve_new_scope=approve_new_scope,
+            decisions_first=saved.nominal is not None
+            and bool(misplaced_decisions(source_path, stream, nominal_checkpoint_path)),
         )
         result = _prepare(
             source_path=source_path,
@@ -515,6 +526,9 @@ def render_principal_part_preview(
     )
     if card_reviews:
         typer.echo("Card eligibility reviews:")
+        if lacks_decisions(result):
+            # The ways on in this list come first otherwise, and they leave out the decisions.
+            typer.echo("  If you had recorded decisions, first follow the end of the output.")
         for card_review in card_reviews[:_MAX_DIAGNOSTIC_ROWS]:
             note_id = "none" if card_review.latinitas_id is None else card_review.latinitas_id
             identity = "none" if card_review.source_identity is None else card_review.source_identity

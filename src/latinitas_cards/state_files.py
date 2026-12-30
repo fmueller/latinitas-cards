@@ -312,6 +312,14 @@ def other_state(path: Path, kind: StateKind) -> str | None:
     return None if found in (None, kind) else f"is {_DESCRIPTIONS[found]}, not {_DESCRIPTIONS[kind]}"
 
 
+def holds_decisions(path: Path) -> bool:
+    """Whether a file holds recorded decisions; one that cannot be opened does not count."""
+    try:
+        return state_kind(path) == "decisions"
+    except OSError:
+        return False
+
+
 def misplaced_state(path: Path, kind: StateKind, decisions: Path | None) -> tuple[str, str] | None:
     """What a file is that no run may replace at the place of ``kind``, and the name that it should get.
 

@@ -157,6 +157,13 @@ cannot be read, only the nominal CSV is held back** and the files of the verbs a
 so for the first nominal export: approve it with `--approve-fresh-nominal-import`. If you exported nominal
 cards before, restore the file instead, because without it the run cannot see which cards would be lost.
 
+**If the decision file `<input>.claims.json` is missing too, no rejection counts**, and the verb CSV can contain
+cards that you rejected. If you had recorded decisions, do not import that file. The verb checkpoint then lists these
+cards as exported, so bring back three files of your last good export: the decisions, the verb checkpoint and the
+nominal checkpoint. The message shows the steps, but not if you approve the nominal export, because that can also
+be your first one. If the decision file lies at the place of the nominal checkpoint, `generate` writes nothing and
+says where the file belongs.
+
 In a [source stream](source-streams.md) the evidence is `nominal-checkpoint.json` of that stream and survives a
 renamed export. `--nominal-checkpoint PATH` names another file.
 

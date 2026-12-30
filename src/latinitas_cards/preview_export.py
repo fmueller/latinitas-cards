@@ -59,6 +59,8 @@ from .profile_setup import encode_unsafe_controls
 from .source_streams import (
     FREE_NAME,
     FREE_NAMES,
+    LINE_BREAK,
+    RECORDED_DECISIONS,
     CheckpointKind,
     OutputRefused,
     Stream,
@@ -70,7 +72,9 @@ from .source_streams import (
     damaged_other,
     decision_file,
     decision_steps,
+    file_sha256,
     find_stream,
+    free_link,
     in_one_line,
     leads_to_streams,
     link_chain,
@@ -88,6 +92,7 @@ from .source_streams import (
 from .sources import CanonicalSourceRecord, read_source_records
 from .state_files import (
     DECISIONS_PLACE,
+    holds_decisions,
     misplaced_state,
     other_state,
     reject_other_state,
@@ -123,6 +128,8 @@ class NominalExportState:
     withheld: bool = False
     # Why no approval can change that: the source stream refuses the checkpoint.
     refusal: str | None = None
+    # Stops the whole run: the decisions lie at the place of the nominal checkpoint, so no rejection counts.
+    misplaced_decisions: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -285,7 +292,7 @@ def prepare_principal_part_export(
     )
 
     def prepare(assessments: Sequence[ClaimAssessment]) -> PrincipalPartExportResult:
-        return _prepare_result(
+        result = _prepare_result(
             source,
             profile,
             state=state_files,
@@ -301,6 +308,7 @@ def prepare_principal_part_export(
             claim_assessments=assessments,
             recipes=recipes,
         )
+        return _with_decisions_copied_once(result)
 
     if not read_review_sidecar or not decisions.exists():
         return _with_stream_notes(prepare(claim_assessments), state_files)
@@ -363,7 +371,9 @@ def _with_stream_notes(result: PrincipalPartExportResult, state: _StateFiles) ->
         undo = _undo_new_scope(result, new_nominal)
         written = (
             ""
-            if result.scope_pending or result.checkpoint_problem
+            if result.scope_pending
+            or result.checkpoint_problem
+            or (result.nominal is not None and result.nominal.misplaced_decisions)
             else f" If this run writes files, do not import them then, and first {undo}."
         )
         notes.append(
@@ -818,8 +828,8 @@ def _apply_prior_export_evidence(
     checkpoint: a scoped CSV source with a committed scope has exported before,
     and package sources keep no local record that could prove a first one.
     Compatible evidence withholds whole note rows that lost previously exported
-    card keys.  The nominal CSV has a checkpoint of its own, whose state never
-    blocks the verb CSV.
+    card keys.  The nominal CSV has a checkpoint of its own.  Its state blocks the
+    verb CSV only if the decisions lie at its place and so would not count.
 
     In a source stream the approval covers only a file that the stream never had; the stream refuses
     everything else itself.
@@ -827,6 +837,7 @@ def _apply_prior_export_evidence(
 
     # Without a scope from an earlier export, no checkpoint can belong to this source yet.
     earlier_scope = None if first_export else scope_binding
+    nominal_refusal: StreamError | None = None
     if result.profile.nominal is not None:
         nominal_file, nominal_refusal = _find_checkpoint(
             "nominal-checkpoint",
@@ -852,7 +863,12 @@ def _apply_prior_export_evidence(
     verb_file, refusal = _find_checkpoint(
         "checkpoint", result.source_path, state.checkpoint, state.stream, earlier_scope, result.profile_path
     )
+    result = _with_misplaced_decisions(result, verb_file, state, nominal_refusal)
     if refusal is not None and state.required:
+        misplaced = "" if result.nominal is None else result.nominal.misplaced_decisions
+        if misplaced and RECORDED_DECISIONS not in refusal.message:
+            # The ways on of the refusal would leave the decisions behind.
+            raise NotedExportError(misplaced)
         raise refusal
     if approve_fresh_import and refusal is None:
         _keep_other_state(result, "checkpoint", verb_file, state)
@@ -953,9 +969,13 @@ def _keep_other_state(result: PrincipalPartExportResult, kind: CheckpointKind, p
     if found is None:
         return
     what, new_name = found
+    broken_link = new_name == FREE_NAME and not result.decisions_path.exists()
+    if broken_link and kind == "nominal-checkpoint" and holds_decisions(path):
+        # The refusal of the export says how the decisions get to their place.
+        return
     if new_name != FREE_NAME and _needs_scope(result):
         verbs = state.checkpoint or adjacent_file(result.source_path, "checkpoint")
-        raise NotedExportError(_misplaced_decisions(replace(result, checkpoint_path=verbs), path, what, written=False))
+        raise NotedExportError(_misplaced_decisions(replace(result, checkpoint_path=verbs), path, what))
     identity = result.manifest_path
     if state_kind(path) == "identity" and identity is not None and not os.path.lexists(identity):
         raise NotedExportError(
@@ -963,6 +983,70 @@ def _keep_other_state(result: PrincipalPartExportResult, kind: CheckpointKind, p
             f"it to {FREE_NAME}, then repeat the command."
         )
     raise NotedExportError(f"{what}. Rename it to {new_name}, then repeat the command.")
+
+
+def misplaced_decisions(source: Path, stream: Stream | None, option: Path | None) -> list[Path]:
+    """The files with decisions at the places of the nominal checkpoint, if the run has no decision file."""
+    kind: CheckpointKind = "nominal-checkpoint"
+    beside = adjacent_file(source, kind)
+    if (sidecar_path(source) if stream is None else stream.file("claims")).exists():
+        return []
+    places = (beside, None if stream is None else stream.file(kind), option)
+    found = [path for path in places if path is not None and holds_decisions(path)]
+    if stream is not None and beside in found and stream.choice(kind, file_sha256(beside) or "") == "ignored":
+        # The learner chose that this file does not count.
+        found.remove(beside)
+    return found
+
+
+def _with_misplaced_decisions(
+    result: PrincipalPartExportResult, verbs: Path, state: _StateFiles, refusal: StreamError | None
+) -> PrincipalPartExportResult:
+    """Find decisions at a place of the nominal checkpoint while the run has none, and say how they come back.
+
+    The code of ``refusal`` starts the message about a named file, as in every other refusal of an option.
+    """
+    source, stream, nominal = result.source_path, result.stream, result.nominal
+    kind: CheckpointKind = "nominal-checkpoint"
+    decisions, beside = sidecar_path(source), adjacent_file(source, kind)
+    if nominal is None or not (found := misplaced_decisions(source, stream, state.nominal_checkpoint)):
+        return result
+    path = found[0]
+    by_option = path == state.nominal_checkpoint and path != beside
+    code = f"{refusal.code}: " if by_option and refusal is not None else ""
+    what = f"{code}The file {path} {other_state(path, kind)}"
+    if _needs_scope(result):
+        advice = _misplaced_decisions(replace(result, checkpoint_path=verbs), path, what)
+    else:
+        free, step, into = free_link(decisions), "rename", ""
+        if decisions.exists():
+            # The learner chose that the decisions next to the input do not count, so they stay where they are.
+            decisions, step = result.decisions_path, "copy"
+        elif stream is not None:
+            # The command stops at a file of the stream that is no checkpoint, unless it sets that aside.
+            step, aside = ("copy", ("--without-state", kind)) if path == stream.file(kind) else (step, ())
+            if aside and refusal is not None and refusal.code == "checkpoint_conflict":
+                # The command also stops at a checkpoint next to the input that needs a choice.
+                aside = ("--replace-state", kind)
+            into = f", then run {stream.confirm_command(source, '--adopt-state', 'claims', *aside)}"
+        named = path if free else "it"
+        if by_option:
+            # It can belong to another deck, so it stays where it is.
+            advice = (
+                f"{what}, and this deck has no decisions at {result.decisions_path}. If it holds those of this "
+                f"deck, {free}copy {named} to {decisions}{into}. In any case leave out --{kind} or name another file "
+                "with it, then repeat the command."
+            )
+        else:
+            without = f" without --{kind}" if path == state.nominal_checkpoint else ""
+            advice = (
+                f"{what}. If there is still no file {decisions}, {free}{step} {named} to that, "
+                f"{DECISIONS_PLACE}{into}. Then repeat the command{without}."
+            )
+    reviews = () if nominal.withheld else nominal.card_eligibility_reviews
+    review = _checkpoint_confirmation(f"{advice} Until then, `generate` writes nothing.", names_file=True)
+    nominal = replace(nominal, misplaced_decisions=advice, card_eligibility_reviews=(review, *reviews))
+    return replace(result, nominal=nominal)
 
 
 def _checkpoint_confirmation(message: str, *, names_file: bool = False) -> CardEligibilityReview:
@@ -1096,6 +1180,73 @@ def _right_identity(result: PrincipalPartExportResult, kind: CheckpointKind) -> 
     )
 
 
+def lacks_decisions(result: PrincipalPartExportResult) -> bool:
+    """Whether a run would withhold only the nominal CSV and write the verb CSV without a decision file."""
+    return (
+        result.nominal is not None
+        and result.nominal.withheld
+        and not result.nominal.misplaced_decisions
+        and (result.fresh_import_approved or not result.checkpoint_pending)
+        and not _needs_scope(result)
+        and not result.decisions_path.exists()
+    )
+
+
+def _with_decisions_copied_once(result: PrincipalPartExportResult) -> PrincipalPartExportResult:
+    """Leave the copy of the decisions out of a refusal: the first step brings them back, and it would replace them."""
+    nominal = result.nominal
+    if nominal is None or nominal.refusal is None or result.stream is not None or not lacks_decisions(result):
+        return result
+    steps, after = decision_steps(result.source_path)
+    refusal = nominal.refusal
+    for said in (*(f"{step}, then " for step in steps), f" {after}"):
+        refusal = refusal.replace(said, "")
+    refused = _refused_nominal_export(nominal.checkpoint_path, nominal.checkpoint_scope_binding, refusal)
+    return replace(result, nominal=refused)
+
+
+def lost_decisions_advice(result: PrincipalPartExportResult, *, written: bool) -> str:
+    """The first step if decisions got lost: after a run without them, the verb checkpoint lists the rejected cards.
+
+    ``written`` says that this run has written it. A deck that never had decisions keeps its verb checkpoint.
+    """
+    decisions, verbs, stream = result.decisions_path, result.checkpoint_path, result.stream
+    aside, free = f"rename {verbs} to {FREE_NAME}", free_link(decisions)
+    back = f"the verb checkpoint {verbs} of your last export with these decisions"
+    copy = f"{adjacent_file(Path('EARLIER'), 'checkpoint')} to {verbs}"
+    if verbs != adjacent_file(result.source_path, "checkpoint"):
+        # The run has then changed the checkpoint of the earlier export itself.
+        copy += ", but not if that export used the same verb checkpoint: then only a backup has the right one"
+    if written:
+        said = (
+            f"If you had recorded decisions, do not import the verb CSV of this run: without {decisions}, none of them "
+            f"counted, and {verbs} can now list cards that you rejected. In that case, first {free}{aside}, then put "
+            f"{decisions} and {back} back from a backup."
+        )
+        copies = f"copy EARLIER.claims.json to {decisions} and {copy}"
+    else:
+        said = (
+            f"If you had recorded decisions, {free}put {decisions} back from a backup before you run `generate`, "
+            "because without it none of them counts. If `generate` has already run without it, do not import that verb "
+            f"CSV, {aside}, then put {back} back too."
+        )
+        copies = f"copy EARLIER.claims.json to {decisions} and, only if `generate` has already run, {copy}"
+    if stream is None:
+        return (
+            f"{said} If that last export was EARLIER, under another name, and you have no backup, {copies}. "
+            "Only then see to the nominal checkpoint. The verb checkpoint of EARLIER does not know cards that you "
+            "exported after EARLIER, so `generate` cannot notice if they are lost."
+        )
+    kinds = ("checkpoint", "nominal-checkpoint") if written else ("nominal-checkpoint",)
+    command = stream.confirm_command("FILE", "--replace-state", *kinds, "--adopt-state", "claims")
+    again = "" if written else " Add `--replace-state checkpoint` if `generate` has already run without the decisions."
+    leave_out = "" if verbs == stream.file("checkpoint") else " Then leave out --checkpoint."
+    return (
+        f"{said} Only then see to the nominal checkpoint. Or, if that last export was FILE, under another name, and "
+        f"still has these files and its nominal checkpoint next to it, only run {command}.{again}{leave_out}"
+    )
+
+
 def checkpoint_advice(result: PrincipalPartExportResult, kind: CheckpointKind) -> str:
     """Name the checkpoint that an export waits for, what is wrong with it, and the ways on, the safe one first.
 
@@ -1108,53 +1259,60 @@ def checkpoint_advice(result: PrincipalPartExportResult, kind: CheckpointKind) -
         assert result.nominal is not None
         path, problem = result.nominal.checkpoint_path, result.nominal.checkpoint_problem
     new_scope = _needs_scope(result)
+    lost = kind == "nominal-checkpoint" and lacks_decisions(result)
     if kind == "nominal-checkpoint" and result.nominal is not None and (refusal := result.nominal.refusal) is not None:
         if not new_scope:
-            return refusal
+            if not lost:
+                return refusal
+            first_step = lost_decisions_advice(result, written=True)
+            reason, *others = refusal.split(LINE_BREAK)
+            if not others:
+                return one_way_per_line("Go through these lines in this order:", first_step, refusal)
+            return one_way_per_line(reason, first_step, *others)
         problem = refusal.rstrip(".")
     if problem.endswith(_THEN_AGAIN):
         # The other ways name the place that the file now gets, so they must wait for the next run.
         if not new_scope:
             return f"{problem}."
-        what = problem.partition(_IF_FREE)[0]
-        return _misplaced_decisions(result, path, what, written=kind == "nominal-checkpoint")
+        return _misplaced_decisions(result, path, problem.partition(_IF_FREE)[0])
     unusable = _is_unusable(path, problem)
     cards = "verb cards" if kind == "checkpoint" else "noun and adjective cards"
     if new_scope:
         return _new_scope_advice(result, kind, path, problem, cards, unusable=unusable)
     clear = _FREE_FIRST if unusable else ""
-    kept = _own_decisions(result)
+    kept = "" if lost else f" {_own_decisions(result)}"
     before = f"You exported {cards} under this name before: {clear}restore {path} from a backup"
     if result.stream is not None:
         command = result.stream.confirm_command("FILE", "--replace-state", kind)
-        _, after = decision_steps(result.source_path, result.stream, input_is_earlier=True)
+        after = "" if lost else f" {decision_steps(result.source_path, result.stream, input_is_earlier=True)[1]}"
         if (
             kind == "checkpoint"
             and result.profile.nominal is not None
             and not result.stream.file("nominal-checkpoint").exists()
         ):
-            nouns = "If FILE also has a nominal checkpoint, add `--adopt-state nominal-checkpoint` to that command. "
+            nouns = " If FILE also has a nominal checkpoint, add `--adopt-state nominal-checkpoint` to that command."
             after = f"{nouns}{after}"
         ways = [
-            f"You have a backup of this file: {clear}restore it at {path}. {kept}",
-            f"An earlier export FILE still has its checkpoint next to it: run {command}. {after} If the command stops "
+            f"You have a backup of this file: {clear}restore it at {path}.{kept}",
+            f"An earlier export FILE still has its checkpoint next to it: run {command}.{after} If the command stops "
             "at another file, follow its message. Restore a damaged file from a backup, and do not move a file with "
             "decisions away.",
         ]
     elif result.source_path.suffix.lower() == ".csv":
-        steps, after = decision_steps(result.source_path)
+        steps, after = ((), "") if lost else decision_steps(result.source_path)
         copy = f"{clear}copy its checkpoint {adjacent_file(Path('EARLIER'), kind)} to {path}"
         ways = [
-            f"{before}. {kept} {_right_identity(result, kind)}",
-            f"This CSV continues an export EARLIER under another name: {', then '.join((*steps, copy))}. {after} "
-            f"{_right_identity(result, kind)}",
+            f"{before}.{kept} {_right_identity(result, kind)}",
+            f"This CSV continues an export EARLIER under another name: {', then '.join((*steps, copy))}."
+            f"{after and f' {after}'} {_right_identity(result, kind)}",
             _other_place(result, "checkpoint", f"--{kind}"),
         ]
     else:
         # A stream would refuse an unusable file that still lies next to the input.
         first = (f"rename {path} to {FREE_NAME}",) if unusable else ()
         profile = result.profile_path or "PROFILE"
-        ways = [f"{before}. {kept}", *take_over_package(result.source_path, profile, kind, "FILE", before=first)]
+        taken_over = take_over_package(result.source_path, profile, kind, "FILE", before=first, decisions_are_back=lost)
+        ways = [f"{before}.{kept}", *taken_over]
     if unusable:
         # An older or newer file is not damaged, and a copy of it would not fit either.
         ways.insert(1, f"Another version of this tool wrote {path}: keep the file and use that version.")
@@ -1177,35 +1335,38 @@ def checkpoint_advice(result: PrincipalPartExportResult, kind: CheckpointKind) -
         ways.append(damaged_other(kind))
     if kind == "checkpoint":
         ways[:0] = _notes_on_streams(result)
+    if lost:
+        ways.insert(0, lost_decisions_advice(result, written=True))
     return one_way_per_line(
         f"{problem}. From its checkpoint, `generate` knows which {cards} you already exported. Find your case:", *ways
     )
 
 
-def _misplaced_decisions(result: PrincipalPartExportResult, path: Path | None, what: str, *, written: bool) -> str:
-    """The way back for decisions at the place of a checkpoint if --approve-scope was given; ``what`` names them.
-
-    ``written`` says that the run already wrote the verb CSV and its state.
-    """
+def _misplaced_decisions(result: PrincipalPartExportResult, path: Path | None, what: str) -> str:
+    """The way back for decisions at the place of a checkpoint if --approve-scope was given; ``what`` names them."""
     identity, verbs, decisions = result.manifest_path, result.checkpoint_path, result.decisions_path
-    rename = f"rename {path} to {decisions} if there is still no file of that name"
+    usual = adjacent_file(result.source_path, "nominal-checkpoint")
+    # The place of the decisions is free after the renaming; a file at the other place can be the right one.
+    if path == verbs:
+        nominal = None if result.nominal is None else result.nominal.checkpoint_path
+        verbs_missing, nominal_missing = True, nominal is not None and not os.path.lexists(nominal)
+    else:
+        nominal = usual
+        verbs_missing, nominal_missing = verbs is None or not verbs.exists(), path == usual or not usual.exists()
+    verb = f" and the verb checkpoint {verbs}" if verbs_missing else ""
+    nouns = f" and, if there was one, {nominal}" if nominal_missing else ""
     fits = "The decisions count only with the identity file of the export that they belong to"
-    if not written:
-        # The place of the decisions is free after the renaming; a file at the other place can be the right one.
-        if path == verbs:
-            nominal = None if result.nominal is None else result.nominal.checkpoint_path
-            verbs_missing, nominal_missing = True, nominal is not None and not os.path.lexists(nominal)
-        else:
-            nominal = path
-            verbs_missing, nominal_missing = verbs is None or not verbs.exists(), True
-        verb = f" and the verb checkpoint {verbs}" if verbs_missing else ""
-        nouns = f" and, if there was one, {nominal}" if nominal_missing else ""
-        return f"{what}. {fits}. So {rename}, restore {identity}{verb}{nouns} from a backup, then {_again(result)}."
-    return (
-        f"{what}. {fits}, but this run wrote files for a new source scope. So first {_undo_new_scope(result)}, and "
-        f"{rename}. Then restore {identity}, the verb checkpoint {verbs} and the nominal checkpoint {path} from a "
-        f"backup, and {_again(result)}. Do not import the verb CSV of this run."
-    )
+    back, free = f"restore {identity}{verb}{nouns} from a backup", free_link(decisions)
+    if path not in (verbs, usual):
+        # An option names it, so it can belong to another deck.
+        option = "--nominal-checkpoint"
+        return (
+            f"{what}, and this deck has no decisions at {decisions}. If it holds those of this deck: {fits}. So {free}"
+            f"copy {path} to {decisions}, {back}, then {_again(result, option)}. Otherwise leave out {option} "
+            "or name another file with it, then repeat the command."
+        )
+    rename = f"{free}rename {path} to {decisions} if there is still no file of that name"
+    return f"{what}. {fits}. So {rename}, {back}, then {_again(result)}."
 
 
 def _notes_on_streams(result: PrincipalPartExportResult) -> list[str]:
@@ -1505,6 +1666,8 @@ def deterministic_csv_bytes(result: PrincipalPartExportResult) -> bytes:
             "--manifest. Otherwise settle each review with --approve-reuse, --approve-allocation or "
             f"--approve-removal{keep}."
         )
+    if result.nominal is not None and result.nominal.misplaced_decisions:
+        raise NotedExportError(result.nominal.misplaced_decisions)
     if result.checkpoint_pending and not result.fresh_import_approved:
         raise NotedExportError(checkpoint_advice(result, "checkpoint"))
 
@@ -1959,11 +2122,13 @@ def reject_checkpoint_options(
     nominal_checkpoint: Path | None,
     *,
     approve_new_scope: bool,
+    decisions_first: bool,
 ) -> None:
     """Refuse before a run reads the deck what it would refuse after that, with the same checks.
 
     ``nominal_checkpoint`` is given only if the run may replace it. One that does not fit only withholds the
-    nominal CSV, so the run itself reports it.
+    nominal CSV, so the run itself reports it. With ``decisions_first``, decisions lie at a wrong place, and the run
+    names them before a verb checkpoint that does not fit.
     """
     scope = committed_scope(source, manifest)
     options: dict[CheckpointKind, Path | None] = {"checkpoint": checkpoint, "nominal-checkpoint": nominal_checkpoint}
@@ -1976,7 +2141,7 @@ def reject_checkpoint_options(
             _, refusal = _find_checkpoint(kind, source, option, stream, scope, profile)
         if refusal is None:
             _reject_other_checkpoint(source, option, kind)
-        elif kind == "checkpoint":
+        elif kind == "checkpoint" and not decisions_first:
             raise refusal
 
 
@@ -2147,6 +2312,9 @@ __all__ = [
     "PrincipalPartExportError",
     "PrincipalPartExportResult",
     "checkpoint_advice",
+    "lacks_decisions",
+    "lost_decisions_advice",
+    "misplaced_decisions",
     "default_nominal_output",
     "committed_scope",
     "deterministic_csv_bytes",

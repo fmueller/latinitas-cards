@@ -60,6 +60,7 @@ _Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 LINE_BREAK = "\0"
 FREE_NAME = "a name that no file has yet"
 FREE_NAMES = "names that no file has yet"
+RECORDED_DECISIONS = "is a file with recorded decisions, not a nominal checkpoint"
 
 
 class StreamError(ValueError):
@@ -224,23 +225,37 @@ def in_one_line(message: str) -> str:
 
 
 def take_over_package(
-    source: Path, profile: Path | str, kind: StateKind, checkpoint: Path | str, *, before: tuple[str, ...] = ()
+    source: Path,
+    profile: Path | str,
+    kind: StateKind,
+    checkpoint: Path | str,
+    *,
+    before: tuple[str, ...] = (),
+    decisions_are_back: bool = False,
 ) -> tuple[str, str]:
-    """The ways to continue an earlier export of a package in a new stream; ``before`` are steps for both."""
+    """The ways to continue an earlier export of a package in a new stream; ``before`` are steps for both.
+
+    ``decisions_are_back`` says that an earlier step of the message has put them next to the source.
+    """
 
     def confirm(file: Path | str, *options: object) -> str:
         return "run " + streams_command("confirm", "--input", file, "--profile", profile, *options)
 
     earlier = (confirm("EARLIER", "--new", "NAME", "--adopt-state"), confirm(source, "--continue", "NAME"))
-    steps, after = decision_steps(source)
+    steps, after = ((), "") if decisions_are_back else decision_steps(source)
     copy = confirm(source, "--new", "NAME", f"--{kind}", checkpoint, "--adopt-state")
     return (
         "This is a later export under a new name, and the earlier file EARLIER is still there, with its other files "
         f"next to it: {', then '.join((*before, *earlier))}. NAME is a name that you choose. This also keeps your "
         "decisions.",
         f"You only have a copy of the checkpoint of an earlier export EARLIER, {checkpoint}: "
-        f"{', then '.join((*before, *steps, copy))}. {after}",
+        f"{', then '.join((*before, *steps, copy))}. {after}".rstrip(),
     )
+
+
+def free_link(place: Path) -> str:
+    """The step before a file can get to a place where a link leads nowhere."""
+    return f"rename the link {place} to {FREE_NAME}, then " if os.path.islink(place) and not place.exists() else ""
 
 
 def damaged_other(kind: CheckpointKind) -> str:
@@ -961,7 +976,7 @@ def _unconfirmed(
     ``same`` are the streams that have the identity settings of the profile, ``kinds`` the state files that this
     profile uses, and ``named`` the checkpoints that count instead of those next to the input.
     """
-    from .state_files import misplaced_state, other_state
+    from .state_files import DECISIONS_PLACE, holds_decisions, misplaced_state, other_state
 
     def names(streams: Collection[Stream]) -> str:
         return ", ".join(f'"{stream.record.name}"' for stream in streams)
@@ -971,13 +986,17 @@ def _unconfirmed(
         return streams_command("confirm", "--input", file, "--profile", profile_path, *identity, *options)
 
     problem = f"{source} is not confirmed for any stream of this profile ({names(own)})"
+    claims = sidecar_path(source)
     places: dict[CheckpointKind, Path] = {kind: adjacent_file(source, kind) for kind in KINDS if kind != "claims"}
     for checkpoint, place in places.items():
         # A file that cannot be opened is reported by the command that reads it.
         with suppress(OutputRefused):
-            if (found := misplaced_state(place, checkpoint, sidecar_path(source))) is not None:
+            if (found := misplaced_state(place, checkpoint, claims)) is not None:
                 what, name = found
-                again = f"{what}. Rename it to {name}, then repeat the command: it then says how to go on."
+                rename = f"Rename it to {name}"
+                if (free := free_link(claims)) and holds_decisions(place):
+                    rename = f"First {free}rename {place} to {claims}, {DECISIONS_PLACE}"
+                again = f"{what}. {rename}, then repeat the command: it then says how to go on."
                 return StreamError("source_stream_unconfirmed", f"{problem}. {again}")
     taken: dict[CheckpointKind, Path] = {}
     missing = ""
@@ -1179,18 +1198,31 @@ def _damage(stream: Stream, kind: StateKind) -> StreamError | None:
     return None
 
 
-def stored_problem(stream: Stream, kind: StateKind) -> StreamError | None:
-    """Why the stream's file cannot be used, and the ways on."""
+def stored_problem(stream: Stream, kind: StateKind, source: Path | None = None) -> StreamError | None:
+    """Why the stream's file cannot be used, and the ways on.
+
+    Decisions at the place of the nominal checkpoint come first, because the commands would set them aside. With a
+    ``source``, the place next to it counts too.
+    """
+    from .state_files import holds_decisions
+
     problem = _damage(stream, kind)
     if problem is None:
         return None
+    first, claims = "", stream.file("claims")
+    places = (stream.file("nominal-checkpoint"), source and adjacent_file(source, "nominal-checkpoint"))
+    if not os.path.lexists(claims) and (place := next((p for p in places if p and holds_decisions(p)), None)):
+        first = (
+            f"The file {place} {RECORDED_DECISIONS}. If they are those of this stream, copy it to {claims}, then "
+            "repeat the command. Otherwise: "
+        )
     # Another damaged file would stop a command that names only this one.
     named = [k for k in KINDS if k == kind or (os.path.lexists(stream.file(k)) and _damage(stream, k) is not None)]
     combined = " The two options can be combined, each with its own files." if len(named) > 1 else ""
     return StreamError(
         problem.code,
-        f"{problem.message} To copy good files, run {stream.confirm_command('FILE', '--replace-state', *named)}. FILE "
-        "is the export that they lie next to, usually the adopted original. To continue without them, run "
+        f"{first}{problem.message} To copy good files, run {stream.confirm_command('FILE', '--replace-state', *named)}."
+        " FILE is the export that they lie next to, usually the adopted original. To continue without them, run "
         f"{stream.confirm_command('FILE', '--without-state', *named)}. FILE is then any export of this stream."
         f"{combined}",
         problem.path,
@@ -1250,8 +1282,7 @@ def decision_file(source: Path, stream: Stream | None) -> Path:
     if stream is None:
         return sidecar_path(source)
     _reject_unlisted(stream, source, "claims", "review_state_conflict")
-    problem = stored_problem(stream, "claims")
-    if problem is not None:
+    if (problem := stored_problem(stream, "claims", source)) is not None:
         raise problem
     return stream.file("claims")
 
@@ -1273,6 +1304,7 @@ def stream_files(profile_path: Path) -> Collection[Path]:
 __all__ = [
     "KINDS",
     "FREE_NAME",
+    "RECORDED_DECISIONS",
     "LINE_BREAK",
     "ConfirmedSource",
     "MigratedFile",
@@ -1284,6 +1316,7 @@ __all__ = [
     "StreamRecord",
     "adjacent_file",
     "damaged_other",
+    "free_link",
     "decision_steps",
     "in_one_line",
     "one_way_per_line",

@@ -447,7 +447,7 @@ def test_a_wrong_nominal_checkpoint_without_approval_withholds_only_the_nominal_
     assert invoke(*common, "--approve-scope", "--approve-fresh-nominal-import")[0] == 0
     shutil.copy(f"{source}.latinitas-cards.json", wrong)
     kept, verbs = wrong.read_bytes(), output.read_bytes()
-    decisions = tmp_path / "decisions.json"
+    decisions, own = tmp_path / "decisions.json", Path(f"{source}.claims.json")
     shutil.copy(CONTRACTS / "claim-decisions.json", decisions)
     for target, reason in (
         (wrong, "isaverbcheckpoint"),
@@ -455,6 +455,11 @@ def test_a_wrong_nominal_checkpoint_without_approval_withholds_only_the_nominal_
         (tmp_path / "missing.csv.claims.json", "reservedforthistool'sownfiles"),
     ):
         output.unlink()
+        own.unlink(missing_ok=True)
+        if target == decisions:
+            # Without a decision file of its own, the run would stop, because these could be the missing ones.
+            assert invoke(*common, "--nominal-checkpoint", target)[0] == 2 and not output.exists()
+            own.write_text('{"version": 1, "decisions": []}')
         code, shown = invoke(*common, "--nominal-checkpoint", target)
         assert code == 0 and "Nominaloutput:withheld" in shown and output.read_bytes() == verbs, shown
         # No approval can help, so none is offered.

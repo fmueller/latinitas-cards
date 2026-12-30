@@ -21,10 +21,12 @@ from .preview_export import committed_scope, prepare_principal_part_export, reje
 from .profile import DeckProfile, load_profile
 from .review_adapters import principal_assessments, principal_review
 from .source_streams import (
+    FREE_NAME,
     KINDS,
     PENDING_FILE,
     STREAM_FILE,
     STREAMS_LOCK,
+    CheckpointKind,
     ConfirmedSource,
     Disposition,
     MigratedFile,
@@ -42,6 +44,7 @@ from .source_streams import (
     file_lock,
     file_sha256,
     flush_directory,
+    free_link,
     identity_config_sha256,
     load_stream,
     manifest_option,
@@ -58,6 +61,7 @@ from .source_streams import (
     streams_command,
 )
 from .sources import read_source_records
+from .state_files import DECISIONS_PLACE, holds_decisions, other_state
 
 _UNFINISHED = ".new-"
 
@@ -187,6 +191,45 @@ def _validated(kind: StateKind, path: Path, payload: bytes, scope: str, stream_i
         raise StreamError("checkpoint_stream_mismatch", f"{path} belongs to another stream ({named}).", path)
 
 
+def _misplaced_decisions(
+    request: Request, kind: CheckpointKind, path: Path, target: Stream | None, effects: Mapping[StateKind, str]
+) -> StreamError:
+    """Decisions where a checkpoint was expected; a file named by an option can belong to another deck.
+
+    They must not replace decisions that count: those that the stream has, or those that this command copies.
+    """
+    place, own = adjacent_file(request.source, "claims"), None if target is None else target.file("claims")
+    by_option = kind in request.checkpoints
+    counting = None
+    if effects.get("claims", "ignored") not in ("ignored", "unchanged"):
+        counting = place
+    elif target is not None and own is not None and own.exists():
+        if (problem := stored_problem(target, "claims")) is not None:
+            return problem
+        counting = own
+    leave_out = f"leave out --{kind} or name another file with it"
+    if counting is not None:
+        unused = leave_out if by_option else f"choose --ignore-adjacent-state {kind} to leave this file unused"
+        way = f"The decisions in {counting} count, so {unused}, then repeat the command."
+    elif own is not None and place.exists():
+        # The learner chose that the file at the usual place does not count.
+        way = f"If they are those of this stream, {free_link(own)}copy {path} to {own}, then repeat the command."
+    else:
+        first, step = free_link(place), "copy" if by_option else "rename"
+        named = kind in request.choices.named
+        again = f", but choose about claims instead of {kind}" if named else ""
+        if place.exists():
+            first = f"rename {place} to {FREE_NAME}, then "
+            again = " without --ignore-adjacent-state claims"
+            if named:
+                again = f", but choose --adopt-state for claims and nothing for {kind}"
+        way = (
+            f"If it holds those of this deck, {first}{step} {path} to {place}, {DECISIONS_PLACE}, then repeat the "
+            f"command{again}.{f' In any case {leave_out}.' if by_option else ''}"
+        )
+    return StreamError("checkpoint_corrupt", f"The file {path} {other_state(path, kind)}. {way}", path)
+
+
 def _lost_rejections(gone: bytes, kept: bytes) -> str:
     """How many rejections only the first decision file has."""
 
@@ -279,14 +322,22 @@ def make_plan(request: Request) -> Plan:
         if effect == "unchanged":
             continue
         path, payload = paths[kind], adjacent[kind]
+        # A learner who ignores decisions at the place of a checkpoint must hear what stops counting.
+        said: StateKind = "claims" if effect == "ignored" and holds_decisions(path) else kind
         if effect != "ignored":
+            if kind != "claims" and holds_decisions(path):
+                raise _misplaced_decisions(request, kind, path, target, effects)
             _validated(kind, path, payload, key.scope, stream_id)
             copied.add(kind)
             if stored.get(kind) != payload:
                 files[directory / f"{kind}.json"] = payload
                 files |= _kept(directory, kind, stored.get(kind))
         had_file = target is not None and kind in target.record.holds
-        if text := _notice(kind, effect, path, payload, stored.get(kind), had_file=had_file):
+        old = stored.get(said)
+        if said != kind and effects.get("claims", "ignored") not in ("ignored", "unchanged"):
+            # This command copies other decisions, and those count then.
+            old = adjacent["claims"]
+        if text := _notice(said, effect, path, payload, old, had_file=had_file):
             notices.append(text)
         entry = MigratedFile.model_validate(
             {"name": path.name, "sha256": hashes[kind], "kind": kind, "disposition": effect}
@@ -304,6 +355,10 @@ def make_plan(request: Request) -> Plan:
     if any(kind in copied for kind in request.checkpoints) and "claims" not in (*adjacent, *stored):
         notices.append(_no_decisions(request, undecided))
     files |= _left_out(target, choices, copied, stored, notices)
+    set_aside = directory / "nominal-checkpoint.json"
+    if set_aside in files and "claims" not in (*stored, *copied) and holds_decisions(set_aside):
+        old = stored["nominal-checkpoint"]
+        notices += filter(None, [_notice("claims", "ignored", set_aside, old, None, had_file=False)])
     _check_kept(target, copied | choices.without)
 
     record = (

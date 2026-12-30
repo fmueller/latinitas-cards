@@ -425,6 +425,10 @@ the journal and from the export, `managed plan` reports an `unresolved conflict`
 example `&quot;` to `"`. The proposal from the CSV then blocks this note. Copy both fields from the note in the
 snapshot into the proposal, and do so for every later plan, because the export always writes them in its own way.
 
+**A moved CSV row changes `Source Location`.** After you insert, remove or sort rows of the source, each later
+`managed plan` lists this field for the moved notes with `supported: false`, because no update writes it. Nothing is
+blocked by it: approve the other operations as usual.
+
 **Avoid decomposed letters.** Anki stores text in composed form (Unicode NFC): one character for `ā`, not `a` and a
 separate macron. `managed capture` refuses the whole note type while a source ID or scope has decomposed letters, and
 `managed observe` never confirms a field that has them. Convert the source deck to composed form before the first

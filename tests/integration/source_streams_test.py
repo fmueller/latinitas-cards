@@ -57,6 +57,7 @@ SAID = ("--confirmed-by", "Synthetic Learner", "--confirm")
 AMARE: Note = ("g1", "Verb", "amāre", "amāre, amō, amāvī, amātum")
 DARE: Note = ("g2", "Verb", "dare", "dare, dō, dedī, datum")
 MONERE: Note = ("g3", "Verb", "monēre", "monēre, moneō, monuī, monitum")
+INSULA: Note = ("g4", "Substantiv", "īnsula", "īnsula, īnsulae f.")
 MONERE_CHANGED: Note = ("g3", "Verb", "monēre", "monēre, moneō, monuī, monitus")
 
 
@@ -1313,8 +1314,10 @@ def test_a_checkpoint_error_names_the_file_and_ways_on_that_work(
         )
     else:
         assert told.startswith(problem)
-    # Every situation has a line of its own, and the most common one comes first.
+    # Every situation has a line of its own, and the most common one comes first after the one of lost decisions.
     lines = told.splitlines()
+    if kind == "nominal-checkpoint":
+        assert lines.pop(1).startswith("- If you had recorded decisions, do not import the verb CSV of this run:")
     (restore,) = (line for line in lines if f"restore {expected} from a backup" in line)
     (approve,) = (line for line in lines if f"add {fresh[kind]}" in line)
     assert lines[0].endswith("Find your case:") and lines[1] == restore
@@ -2107,7 +2110,8 @@ def test_approvals_with_a_new_scope_leave_misplaced_decisions_and_say_what_they_
     shutil.copy(adjacent(source, "claims"), adjacent(later, kind))
     before = files(tmp_path)
     told = generate(later, "--approve-scope", *BOTH, exit_code=2).rpartition("Error: ")[2]
-    assert files(tmp_path) == before and "Do not import" not in told
+    assert generate(later, "--approve-scope", exit_code=2).rpartition("Error: ")[2] == told
+    assert files(tmp_path) == before
     moved = f"rename {adjacent(later, kind)} to {adjacent(later, 'claims')}"
     needed = [f"restore {later}.latinitas.json", *(str(adjacent(later, k)) for k in KINDS[:2])]
     assert told.index(moved) < told.index(needed[0]) < told.rindex(needed[1]) < told.rindex(needed[2])
@@ -2256,32 +2260,509 @@ def test_the_identity_file_of_a_new_scope_goes_with_its_checkpoint(tmp_path: Pat
     assert f"and {adjacent(source, 'checkpoint')} too unless it comes from that export" in told
 
 
-@pytest.mark.parametrize("place", ["checkpoint", "nominal-checkpoint"])
-def test_decisions_at_the_place_of_a_checkpoint_wait_for_the_earlier_identity_file(place: str, tmp_path: Path) -> None:
-    source, _, kept = exported_nouns(tmp_path)
-    later = source.with_name("later.csv")
-    shutil.copy(source, later)
-    shutil.copy(adjacent(source, "claims"), adjacent(later, place))
-    written = place == "nominal-checkpoint"
-    shown = generate(later, "--approve-scope", exit_code=0 if written else 2)
-    told = shown.rpartition("Nominal output: " if written else "Error: ")[2]
-    assert ("Do not import the verb CSV" in told) == written
-    # Every step comes before the run that needs it, and nothing is renamed or restored over a file.
-    aside = f"first rename {later}.latinitas.json and {adjacent(later, 'checkpoint')} to names"
-    moved = f"rename {adjacent(later, place)} to {adjacent(later, 'claims')}"
-    restored = f"restore {later}.latinitas.json"
-    old = f"the verb checkpoint {adjacent(later, 'checkpoint')}"
-    steps = [*([aside] if written else []), moved, restored, old, "repeat the command without --approve-scope"]
-    assert [told.count(step) for step in steps] == [1] * len(steps)
-    assert sorted(steps, key=told.index) == steps
-    if written:
-        for suffix in (".latinitas.json", SUFFIX["checkpoint"]):
-            Path(f"{later}{suffix}").rename(tmp_path / f"aside{suffix}")
-    adjacent(later, place).rename(adjacent(later, "claims"))
-    for suffix in (".latinitas.json", SUFFIX["checkpoint"], SUFFIX["nominal-checkpoint"]):
-        shutil.copy(f"{source}{suffix}", f"{later}{suffix}")
-    generate(later)
+def without_the_rejected_card(folder: Path, source_kind: str) -> tuple[Path, tuple[bytes, ...]]:
+    """A deck with a rejection whose checkpoints do not know the rejected card, and both files of that export."""
+    if source_kind == "package":
+        source = deck(folder, "source.apkg", (AMARE, DARE, INSULA), profile(**GUID, nominal=NOMINAL))
+        record(source, folder / "profile.json", {"dedī": "withheld"})
+    else:
+        source, _, _ = exported_nouns(folder, by_row=source_kind == "rows")
+        for kind in KINDS[:2]:
+            adjacent(source, kind).unlink()
+    generate(source, *BOTH)
+    return source, exports(folder)
+
+
+def exported_again(source: Path, *options: object) -> tuple[bytes, ...]:
+    """Both files of a new export; one that the run withholds would only be the old file."""
+    for name in ("out.csv", "out.nominal.csv"):
+        source.with_name(name).unlink(missing_ok=True)
+    generate(source, *options)
+    return exports(source.parent)
+
+
+SOURCES = ("ids", "rows", "package")
+KINDS_IN_ORDER: tuple[Any, ...] = ("claims", "checkpoint", "nominal-checkpoint")
+
+
+@pytest.mark.parametrize("source_kind", SOURCES)
+def test_decisions_at_the_nominal_place_stop_every_run_until_they_are_back(source_kind: str, tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, source_kind)
+    claims, nominal = adjacent(source, "claims"), adjacent(source, "nominal-checkpoint")
+    evidence = nominal.read_bytes()
+    claims.replace(nominal)
+    before = files(tmp_path)
+    for approvals in ((), BOTH[:1], BOTH[1:], BOTH):
+        shown = generate(source, *approvals, exit_code=2).rpartition("Error: ")[2]
+        assert f"The file {nominal} is a file with recorded decisions" in shown and f"{claims}, " in shown
+        assert "ename it to" in shown and "the place for decisions" in shown and files(tmp_path) == before
+    shown = generate(source, "--nominal-checkpoint", nominal, exit_code=2)
+    assert "Then repeat the command without --nominal-checkpoint" in shown
+    arguments = ("preview", "--input", source, "--profile", tmp_path / "profile.json")
+    assert f"no file {claims}, rename it to that" in cli(*arguments)
+    report = CliRunner().invoke(app, [*map(str, arguments), "--json"])
+    assert json.loads(report.stdout) and "`generate` would write nothing. The file" in report.stderr
+    claims.symlink_to("gone.json")
+    for approvals in ((), BOTH):
+        shown = generate(source, *approvals, exit_code=2)
+        assert f"rename the link {claims} to a name that no file has yet, then rename {nominal} to that" in shown
+    claims.unlink()
+    # Decisions at both places: those at their own place count, and only the nominal CSV waits.
+    shutil.copy(nominal, claims)
+    assert "withheld, no file was written" in generate(source) and exports(tmp_path)[0] == kept[0]
+    nominal.write_bytes(evidence)
+    assert exported_again(source) == kept
+
+
+@pytest.mark.parametrize("new_scope", [False, True])
+def test_decisions_named_as_nominal_checkpoint_are_copied_and_never_moved(new_scope: bool, tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "ids")
+    named, identity = tmp_path / "decisions.json", Path(f"{source}.latinitas.json")
+    adjacent(source, "claims").rename(named)
+    identity_bytes = identity.read_bytes()
+    if new_scope:
+        identity.unlink()
+    before = files(tmp_path)
+    options = ("--nominal-checkpoint", named, *(("--approve-scope",) if new_scope else ()))
+    shown = generate(source, *options, exit_code=2).rpartition("Error: ")[2]
+    assert files(tmp_path) == before and "rename" not in shown
+    assert re.search(rf"If it holds those of this deck.* copy \S+ to {adjacent(source, 'claims')}\b", shown)
+    assert "leave out --nominal-checkpoint" in shown and (f"restore {identity} from a backup" in shown) == new_scope
+    shutil.copy(named, adjacent(source, "claims"))
+    identity.write_bytes(identity_bytes)
+    assert exported_again(source) == kept
+
+
+@pytest.mark.parametrize("place", ["beside", "stream", "stream with an option"])
+def test_decisions_at_the_nominal_place_of_a_stream_reach_it_as_advised(place: str, tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    claims, beside = adjacent(source, "claims"), adjacent(source, "nominal-checkpoint")
+    decisions, evidence = claims.read_bytes(), beside.read_bytes()
+    claims.unlink()
+    if place == "beside":
+        beside.unlink()
+    confirm(source, "--new", "Schule", "--adopt-state")
+    wrong, step = beside, "rename"
+    options: tuple[object, ...] = ()
+    if place != "beside":
+        wrong, step = stream_file(tmp_path, "nominal-checkpoint.json"), "copy"
+    if place == "stream with an option":
+        own = tmp_path / "own.json"
+        own.write_text(json.dumps(json.loads(evidence) | {"source_stream": stream_directory(tmp_path).name}))
+        options = ("--nominal-checkpoint", own)
+    wrong.write_bytes(decisions)
+    before = files(tmp_path)
+    shown = generate(source, *options, exit_code=2).rpartition("Error: ")[2]
+    assert files(tmp_path) == before
+    assert f"If there is still no file {claims}, {step} it to that" in shown
+    (shutil.move if step == "rename" else shutil.copy)(wrong, claims)
+    follow(commands(shown)[0])
+    generate(source, *options)
+    assert (
+        exports(tmp_path)[0] == kept[0]
+        and label(source, tmp_path / "profile.json", "dedī")["review_status"] == "withheld"
+    )
+
+
+def test_a_stream_keeps_the_choice_to_ignore_a_file_next_to_the_input(tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    claims, beside = adjacent(source, "claims"), adjacent(source, "nominal-checkpoint")
+    decisions = claims.read_bytes()
+    confirm(
+        source,
+        "--new",
+        "Schule",
+        "--adopt-state",
+        "checkpoint",
+        "nominal-checkpoint",
+        "--ignore-adjacent-state",
+        "claims",
+    )
+    stored, held = stream_directory(tmp_path) / "claims.json", stream_file(tmp_path, "nominal-checkpoint.json")
+    verbs = stream_file(tmp_path, "checkpoint.json")
+    evidence, verb_evidence = held.read_bytes(), verbs.read_bytes()
+    beside.write_bytes(decisions)
+    confirm(source, "--continue", "Schule", "--ignore-adjacent-state", "nominal-checkpoint")
+    assert "Nominal output: " in generate(source)
+    # At the place of the stream itself, nobody ignored them, and the ignored file stays where it is.
+    held.write_bytes(decisions)
+    shown = generate(source, exit_code=2).rpartition("Error: ")[2]
+    assert f"If there is still no file {stored}, copy it to that" in shown and not commands(shown)
+    shutil.copy(held, stored)
+    held.write_bytes(evidence)
+    verbs.write_bytes(verb_evidence)
+    assert exported_again(source) == kept and claims.read_bytes() == decisions
+
+
+@pytest.mark.parametrize("source_kind", SOURCES)
+@pytest.mark.parametrize("renamed", [False, True])
+@pytest.mark.parametrize("first", ["generate", "preview"])
+def test_lost_decisions_come_back_with_both_checkpoints(
+    first: str, renamed: bool, source_kind: str, tmp_path: Path
+) -> None:
+    source, kept = without_the_rejected_card(tmp_path, source_kind)
+    earlier = {kind: adjacent(source, kind).read_bytes() for kind in KINDS}
+    current = source.with_stem("later") if renamed else source
+    claims, verbs, nominal = (adjacent(current, kind) for kind in ("claims", "checkpoint", "nominal-checkpoint"))
+    if renamed:
+        for suffix in ("", ".latinitas.json", SUFFIX["checkpoint"]):
+            if Path(f"{source}{suffix}").exists():
+                shutil.copy(f"{source}{suffix}", f"{current}{suffix}")
+    else:
+        claims.unlink()
+        nominal.unlink()
+    if first == "generate":
+        shown = generate(current).rpartition("Nominal output: ")[2]
+        assert exports(tmp_path)[0] != kept[0]
+    else:
+        before = files(tmp_path)
+        arguments = ("preview", "--input", str(current), "--profile", str(tmp_path / "profile.json"))
+        shown = cli(*arguments)
+        assert files(tmp_path) == before
+    (way,) = (line for line in shown.splitlines() if "Only then see to the nominal checkpoint" in line)
+    assert "does not know cards that you exported after EARLIER" in way
+    copies = dict(re.findall(r"EARLIER(\S+) to (\S+?)[,.]? ", way))
+    assert copies == {SUFFIX["claims"]: str(claims), SUFFIX["checkpoint"]: str(verbs)}
+    if first == "generate":
+        assert "do not import the verb CSV of this run" in way
+        assert way.index(f"rename {verbs} to a name") < way.index(f"put {claims} and the verb checkpoint {verbs} of")
+        verbs.rename(tmp_path / "aside.json")
+    else:
+        # Before a run, the verb checkpoint can be newer than that of the earlier export, so it stays.
+        assert way.index(f"put {claims} back from a backup before you run") < way.index("has already run without it")
+        assert way.index("has already run without it") < way.index(f"rename {verbs} to a name")
+        assert "only if `generate` has already run, EARLIER.latinitas-cards.json" in way
+        assert way in CliRunner().invoke(app, [*arguments, "--json"]).stderr
+        del copies[SUFFIX["checkpoint"]]
+    for suffix, target in copies.items():
+        assert not Path(target).exists()
+        Path(target).write_bytes(earlier["claims" if suffix == SUFFIX["claims"] else "checkpoint"])
+    shown = generate(current)
+    assert exports(tmp_path)[0] == kept[0] and "If you had recorded decisions, " not in shown
+    assert str(nominal) in shown.rpartition("Nominal output: ")[2]
+    nominal.write_bytes(earlier["nominal-checkpoint"])
+    assert exported_again(current) == kept
+
+
+def test_lost_decisions_come_back_to_the_files_that_options_name(tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "ids")
+    state = {"manifest": ".latinitas.json", "checkpoint": SUFFIX["checkpoint"]}
+    options = [part for name in state for part in (f"--{name}", str(tmp_path / f"{name}.json"))]
+    for name, suffix in state.items():
+        Path(f"{source}{suffix}").rename(tmp_path / f"{name}.json")
+    claims, verbs, nominal = adjacent(source, "claims"), tmp_path / "checkpoint.json", tmp_path / "nominal.json"
+    backup = {claims: claims.read_bytes(), verbs: verbs.read_bytes()}
+    evidence = adjacent(source, "nominal-checkpoint").read_bytes()
+    for path in (claims, adjacent(source, "nominal-checkpoint")):
+        path.unlink()
+    options += ["--nominal-checkpoint", str(nominal)]
+    (way,) = (line for line in generate(source, *options).splitlines() if line.startswith("- If you had recorded"))
+    assert f"first rename {verbs} to a name" in way and "only a backup has the right one" in way
+    named = re.search(r"then put (\S+) and the verb checkpoint (\S+) of", way)
+    assert named and {Path(path) for path in named.groups()} == set(backup)
+    verbs.unlink()
+    for path, content in backup.items():
+        path.write_bytes(content)
+    nominal.write_bytes(evidence)
+    assert exported_again(source, *options) == kept
+
+
+def test_no_later_step_copies_over_decisions_that_are_back(tmp_path: Path) -> None:
+    source, _ = without_the_rejected_card(tmp_path, "package")
+    adjacent(source, "claims").unlink()
+    copy = adjacent(source, "nominal-checkpoint").rename(tmp_path / "copy.json")
+    for options in ((), ("--nominal-checkpoint", copy)):
+        shown = generate(source, *options).rpartition("Nominal output: ")[2]
+        assert shown.count("EARLIER.claims.json") == 1
+        assert "copy the decision file" not in generate(source, *options)
+        assert shown.index("If you had recorded decisions, ") < shown.index("You only have a copy of the checkpoint")
+
+
+@pytest.mark.parametrize("beside", [False, True])
+def test_a_stream_finds_its_lost_decisions_at_the_nominal_place(beside: bool, tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    confirm(source, "--new", "Schule", "--adopt-state")
+    claims, nominal = (stream_file(tmp_path, f"{kind}.json") for kind in ("claims", "nominal-checkpoint"))
+    if beside:
+        nominal = adjacent(source, "nominal-checkpoint")
+    claims.replace(nominal)
+    shown = generate(source, exit_code=2)
+    assert "review_state_lost" in shown and f"copy it to {claims}, then repeat the command" in shown
+    assert shown.index(f"copy it to {claims}") < shown.index("--without-state")
+    shutil.copy(nominal, claims)
+    generate(source)
     assert exports(tmp_path) == kept
+
+
+def test_a_stream_without_decisions_names_them_before_its_own_commands(tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    backup = {kind: adjacent(source, kind).read_bytes() for kind in KINDS}
+    adjacent(source, "claims").unlink()
+    confirm(source, "--new", "Schule", "--adopt-state")
+    stream_file(tmp_path, "nominal-checkpoint.json").write_text("{")
+    for shown in (cli("preview", "--input", source, "--profile", tmp_path / "profile.json"), generate(source)):
+        assert shown.index("first follow the end of the output") < shown.index("--replace-state")
+    (way,) = (line for line in shown.splitlines() if line.startswith("- If you had recorded decisions"))
+    earlier = tmp_path / "earlier.apkg"
+    shutil.copy(source, earlier)
+    for kind, content in backup.items():
+        adjacent(earlier, kind).write_bytes(content)
+    follow(commands(way)[0], FILE=earlier)
+    assert exported_again(source) == kept
+
+
+def in_a_stream_without_decisions(tmp_path: Path, source_kind: str = "package") -> tuple[Path, Any, bytes]:
+    """A stream that never held decisions; those of its last good export have no place yet."""
+    source, kept = without_the_rejected_card(tmp_path, source_kind)
+    decisions = adjacent(source, "claims").read_bytes()
+    adjacent(source, "claims").unlink()
+    confirm(source, "--new", "Schule", "--adopt-state")
+    return source, kept, decisions
+
+
+@pytest.mark.parametrize("damage", ["lost", "damaged"])
+def test_a_verb_checkpoint_of_a_stream_does_not_hide_misplaced_decisions(damage: str, tmp_path: Path) -> None:
+    source, kept, decisions = in_a_stream_without_decisions(tmp_path)
+    claims, verbs, nominal = (stream_directory(tmp_path) / f"{kind}.json" for kind in KINDS_IN_ORDER)
+    nominal.write_bytes(decisions)
+    verbs.unlink() if damage == "lost" else verbs.write_text("{")
+    before = files(tmp_path)
+    shown = generate(source, *BOTH, exit_code=2)
+    assert files(tmp_path) == before
+    copied = f"The file {nominal} is a file with recorded decisions, not a nominal checkpoint. If they are those"
+    assert shown.index(copied) < shown.index(f"copy it to {claims}, then repeat") < shown.index("--replace-state")
+    shutil.copy(nominal, claims)
+    shown = generate(source, exit_code=2)
+    assert "recorded decisions" not in shown
+    follow(commands(shown)[0], FILE=source)
+    assert exported_again(source) == kept
+
+
+def test_a_later_export_does_not_replace_decisions_in_the_stream(tmp_path: Path) -> None:
+    source, kept, decisions = in_a_stream_without_decisions(tmp_path)
+    claims, nominal = (stream_directory(tmp_path) / f"{kind}.json" for kind in ("claims", "nominal-checkpoint"))
+    nominal.write_bytes(decisions)
+    later = deck(tmp_path, "later.apkg", (INSULA, DARE, AMARE), profile(**GUID, nominal=NOMINAL))
+    shown = confirm(later, "--continue", "Schule", exit_code=1)
+    assert shown.index(f"copy it to {claims}, then repeat the command") < shown.index("--replace-state")
+    # Who runs a command without that step is told what stops counting.
+    before = files(tmp_path)
+    asked = cli("streams", *(source if part == "FILE" else part for part in commands(shown)[0]), *SAID)
+    assert f"The decisions in {nominal} do not count" in asked and "1 rejection(s)" in asked
+    for path, content in before.items():
+        (tmp_path / path).write_bytes(content)
+    shutil.copy(nominal, claims)
+    follow(commands(confirm(later, "--continue", "Schule", exit_code=1))[0], FILE=source)
+    confirm(later, "--continue", "Schule")
+    generate(later)
+    assert label(later, tmp_path / "profile.json", "dedī")["review_status"] == "withheld"
+    assert exported_again(source) == kept
+
+
+def test_an_unlisted_verb_checkpoint_does_not_hide_misplaced_decisions(tmp_path: Path) -> None:
+    source, kept, decisions = in_a_stream_without_decisions(tmp_path)
+    claims, verbs, nominal = (adjacent(source, kind) for kind in KINDS_IN_ORDER)
+    nominal.write_bytes(decisions)
+    verbs.write_text(verbs.read_text() + "\n")
+    before = files(tmp_path)
+    shown = generate(source, exit_code=2).rpartition("Error: ")[2]
+    assert files(tmp_path) == before
+    assert f"If there is still no file {claims}, rename it to that" in shown and "--adopt-state claims" in shown
+    # Who ignores the file instead is told what stops counting.
+    ignored = confirm(
+        source, "--continue", "Schule", "--ignore-adjacent-state", "nominal-checkpoint", "--replace-state", "checkpoint"
+    )
+    assert f"The decisions in {nominal} do not count" in ignored and "1 rejection(s)" in ignored
+    nominal.rename(claims)
+    follow(commands(shown)[0])
+    assert exported_again(source) == kept
+
+
+def test_a_named_verb_checkpoint_does_not_hide_misplaced_decisions(tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    claims, verbs, nominal = (adjacent(source, kind) for kind in KINDS_IN_ORDER)
+    copy, evidence = verbs.rename(tmp_path / "copy.json"), nominal.read_bytes()
+    claims.replace(nominal)
+    shown = generate(source, "--checkpoint", copy, exit_code=2)
+    assert f"If there is still no file {claims}, rename it to that" in shown
+    # The command for a new stream meets the same file.
+    shown = confirm(source, "--new", "Schule", "--checkpoint", copy, "--adopt-state", exit_code=1)
+    assert f"rename {nominal} to {claims}, the place for decisions, then repeat the command." in shown
+    kinds = ("--adopt-state", "checkpoint", "nominal-checkpoint")
+    shown = confirm(source, "--new", "Schule", "--checkpoint", copy, *kinds, exit_code=1)
+    assert "repeat the command, but choose about claims instead of nominal-checkpoint" in shown
+    named = confirm(source, "--new", "Schule", "--nominal-checkpoint", nominal, "--adopt-state", exit_code=1)
+    assert f"copy {nominal} to {claims}" in named and "leave out --nominal-checkpoint" in named
+    nominal.rename(claims)
+    shown = generate(source, "--checkpoint", copy, exit_code=2)
+    nominal.write_bytes(evidence)
+    follow(commands(shown)[-1], NAME="Schule")
+    assert exported_again(source) == kept
+
+
+def test_decisions_at_a_wrong_place_do_not_replace_those_of_the_stream(tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    claims, nominal = adjacent(source, "claims"), adjacent(source, "nominal-checkpoint")
+    confirm(source, "--new", "Schule", "--adopt-state")
+    claims.unlink()
+    older = '{"version": 1, "decisions": []}'
+    nominal.write_text(older)
+    counting = f"The decisions in {stream_file(tmp_path, 'claims.json')} count, so"
+    for choice in (("--replace-state",), ("--replace-state", "nominal-checkpoint")):
+        shown = confirm(source, "--continue", "Schule", *choice, exit_code=1)
+        assert f"{counting} choose --ignore-adjacent-state nominal-checkpoint" in shown and "rename" not in shown
+    option = ("--nominal-checkpoint", nominal.rename(tmp_path / "older.json"), "--replace-state", "nominal-checkpoint")
+    assert f"{counting} leave out --nominal-checkpoint" in confirm(source, "--continue", "Schule", *option, exit_code=1)
+    nominal.write_text(older)
+    confirm(source, "--continue", "Schule", "--ignore-adjacent-state", "nominal-checkpoint")
+    assert exported_again(source) == kept
+
+
+@pytest.mark.parametrize("known", [False, True])
+def test_ignored_decisions_are_not_said_to_count(known: bool, tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    claims, nominal = adjacent(source, "claims"), adjacent(source, "nominal-checkpoint")
+    evidence = nominal.read_bytes()
+    ignore = ("--ignore-adjacent-state", "claims")
+    decisions = claims.read_bytes()
+    claims.write_text('{"version": 1, "decisions": []}')
+    if known:
+        confirm(source, "--new", "Schule", "--adopt-state", "checkpoint", "nominal-checkpoint", *ignore)
+        nominal.write_bytes(decisions)
+        own = stream_directory(tmp_path) / "claims.json"
+        shown = confirm(source, "--continue", "Schule", "--replace-state", exit_code=1)
+        assert f"copy {nominal} to {own}, then repeat the command" in shown
+        shutil.copy(nominal, own)
+        shown = confirm(source, "--continue", "Schule", "--replace-state", exit_code=1)
+        assert f"The decisions in {own} count, so choose --ignore-adjacent-state nominal-checkpoint" in shown
+        confirm(source, "--continue", "Schule", "--ignore-adjacent-state", "nominal-checkpoint")
+    else:
+        nominal.write_bytes(decisions)
+        shown = confirm(source, "--new", "Schule", "--adopt-state", *ignore, exit_code=1)
+        assert f"rename {claims} to a name that no file has yet, then rename {nominal} to {claims}, " in shown
+        assert "then repeat the command without --ignore-adjacent-state claims" in shown
+        kinds = ("--adopt-state", "checkpoint", "nominal-checkpoint")
+        shown = confirm(source, "--new", "Schule", *kinds, *ignore, exit_code=1)
+        assert "but choose --adopt-state for claims and nothing for nominal-checkpoint" in shown
+        claims.unlink()
+        nominal.rename(claims)
+        nominal.write_bytes(evidence)
+        confirm(source, "--new", "Schule", "--adopt-state")
+    assert exported_again(source) == kept
+
+
+def test_decisions_that_a_command_copies_count_before_those_at_a_wrong_place(tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    claims, nominal = adjacent(source, "claims"), adjacent(source, "nominal-checkpoint")
+    evidence = nominal.read_bytes()
+    nominal.write_text('{"version": 1, "decisions": []}')
+    shown = confirm(source, "--new", "Schule", "--adopt-state", exit_code=1)
+    assert f"The decisions in {claims} count, so choose --ignore-adjacent-state nominal-checkpoint" in shown
+    assert "rename" not in shown
+    # A copy of the decisions that the command takes over loses nothing.
+    nominal.write_bytes(claims.read_bytes())
+    ignore = ("--ignore-adjacent-state", "nominal-checkpoint")
+    assert "0 rejection(s)" in confirm(source, "--new", "Schule", "--adopt-state", *ignore)
+    nominal.write_bytes(evidence)
+    confirm(source, "--continue", "Schule", "--adopt-state", "nominal-checkpoint")
+    assert exported_again(source) == kept
+
+
+def test_an_unusable_decision_file_of_a_stream_is_not_said_to_count(tmp_path: Path) -> None:
+    source, kept, decisions = in_a_stream_without_decisions(tmp_path)
+    claims, nominal = adjacent(source, "claims"), adjacent(source, "nominal-checkpoint")
+    own = stream_directory(tmp_path) / "claims.json"
+    nominal.write_bytes(decisions)
+    own.write_text("{")
+    shown = confirm(source, "--continue", "Schule", "--replace-state", exit_code=1)
+    assert f"{own} cannot be read as a decision file" in shown and " count, so" not in shown
+    own.unlink()
+    own.symlink_to("gone.json")
+    shown = confirm(source, "--continue", "Schule", "--replace-state", exit_code=1)
+    assert f"rename {nominal} to {claims}, the place for decisions, then repeat the command." in shown
+    nominal.rename(claims)
+    confirm(source, "--continue", "Schule", "--replace-state")
+    assert exported_again(source) == kept
+
+
+def test_a_valid_nominal_checkpoint_next_to_the_input_replaces_decisions_in_the_stream(tmp_path: Path) -> None:
+    source, kept, decisions = in_a_stream_without_decisions(tmp_path)
+    beside = adjacent(source, "nominal-checkpoint")
+    beside.write_text(beside.read_text() + "\n")
+    stream_file(tmp_path, "nominal-checkpoint.json").write_bytes(decisions)
+    shown = generate(source, exit_code=2)
+    adjacent(source, "claims").write_bytes(decisions)
+    follow(commands(shown)[-1])
+    assert exported_again(source) == kept
+
+
+def test_a_broken_link_at_the_place_of_the_decisions_is_moved_first(tmp_path: Path) -> None:
+    source, _, decisions = in_a_stream_without_decisions(tmp_path)
+    later = deck(tmp_path, "later.apkg", (INSULA, DARE, AMARE), profile(**GUID, nominal=NOMINAL))
+    claims, nominal = adjacent(later, "claims"), adjacent(later, "nominal-checkpoint")
+    nominal.write_bytes(decisions)
+    claims.symlink_to("gone.json")
+    link = f"rename the link {claims} to a name that no file has yet, then"
+    assert f"First {link} rename {nominal} to {claims}, the place for decisions" in generate(later, exit_code=2)
+    shown = confirm(later, "--continue", "Schule", "--replace-state", exit_code=1)
+    assert f"{link} rename {nominal} to {claims}, the place for decisions" in shown
+
+
+@pytest.mark.parametrize("option", ["--manifest", "--checkpoint", "stream"])
+def test_misplaced_decisions_stop_a_csv_with_options_or_in_a_stream(option: str, tmp_path: Path) -> None:
+    options: tuple[object, ...] = ()
+    if option == "stream":
+        source, kept, decisions = in_a_stream_without_decisions(tmp_path, "ids")
+        adjacent(source, "nominal-checkpoint").write_bytes(decisions)
+    else:
+        source, kept = without_the_rejected_card(tmp_path, "ids")
+        suffix = ".latinitas.json" if option == "--manifest" else SUFFIX["checkpoint"]
+        options = (option, Path(f"{source}{suffix}").rename(tmp_path / "named.json"))
+        adjacent(source, "claims").replace(adjacent(source, "nominal-checkpoint"))
+    before = files(tmp_path)
+    shown = generate(source, *options, exit_code=2)
+    assert files(tmp_path) == before
+    adjacent(source, "nominal-checkpoint").rename(adjacent(source, "claims"))
+    if option == "stream":
+        follow(commands(shown)[-1])
+    generate(source, *options)
+    assert exports(tmp_path)[0] == kept[0]
+
+
+def test_only_a_deck_without_a_decision_file_is_asked_about_decisions(tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "ids")
+    arguments = ("preview", "--input", source, "--profile", tmp_path / "profile.json")
+    adjacent(source, "nominal-checkpoint").unlink()
+    for shown in (generate(source), cli(*arguments)):
+        assert "If you had recorded decisions, " not in shown and "do not import" not in shown
+    # A first export has no decisions to miss.
+    first = tmp_path / "first"
+    first.mkdir()
+    new = deck(first, "new.apkg", (AMARE, INSULA), profile(**GUID, nominal=NOMINAL))
+    assert "recorded decisions" not in generate(new, *BOTH)
+    assert exports(tmp_path) == kept
+    adjacent(source, "claims").unlink()
+    adjacent(source, "checkpoint").unlink()
+    # Without the verb checkpoint, no run writes the verb CSV, and its own advice names the decisions.
+    assert "If you had recorded decisions, " not in cli(*arguments)
+
+
+@pytest.mark.parametrize("option", [False, True])
+def test_an_earlier_export_brings_lost_decisions_into_a_stream(option: bool, tmp_path: Path) -> None:
+    source, kept = without_the_rejected_card(tmp_path, "package")
+    later = source.with_stem("later")
+    for suffix in ("", SUFFIX["checkpoint"]):
+        shutil.copy(f"{source}{suffix}", f"{later}{suffix}")
+    confirm(later, "--new", "Schule", "--adopt-state")
+    own = tmp_path / "own.json"
+    if option:
+        held = json.loads(stream_file(tmp_path, "checkpoint.json").read_text())
+        own.write_text(json.dumps(held | {"source_stream": stream_directory(tmp_path).name}))
+    shown = generate(later, *(("--checkpoint", own) if option else ())).rpartition("Nominal output: ")[2]
+    (way,) = (line for line in shown.splitlines() if "If you had recorded decisions, " in line)
+    assert ("Then leave out --checkpoint." in way) == option
+    follow(commands(way)[0], FILE=source)
+    assert exported_again(later) == kept
 
 
 def test_a_verb_checkpoint_as_nominal_checkpoint_is_named_and_stays_in_place(tmp_path: Path) -> None:
