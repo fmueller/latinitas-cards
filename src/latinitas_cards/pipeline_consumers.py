@@ -1684,6 +1684,8 @@ def export(
 
 def _agents_accept(card: Rendered) -> DelegatedCard | None:
     """The delegated side of a card that a delegated decision accepts, and no person or policy."""
+    if card.claims.delegated is None:
+        return None
     assessment = card.claims.assess()
     return card.claims.delegated if assessment.eligible and assessment.origin == ORIGIN else None
 
