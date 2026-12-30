@@ -44,7 +44,7 @@ This repository uses versioned specs under `specs/`.
   lexical cards, cited morphology/calibration, individual review sheets, parsing/skip
   reports, stable checkpoint/review continuity and CLI/profile setup improvements.
   Later requests add meaning presentation, delegated review and approved card additions.
-  Tasks T-206–T-217, T-284, T-285, T-287 and T-290–T-315 deliver it. The maintainer approved
+  Tasks T-206–T-217, T-284, T-285, T-287 and T-290–T-316 deliver it. The maintainer approved
   the shared contracts in T-207 on 2026-12-24. In T-291 on 2026-12-27 the maintainer recorded
   calibration as not evaluable and approved the reference for suggestions. None of these
   decisions authorizes publication.
