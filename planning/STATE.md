@@ -1,14 +1,14 @@
 ---
 schema_version: 1
-updated_at: "2026-12-30T01:35:58Z"
+updated_at: "2026-12-30T02:53:18Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
 current_task_title: ""
 status_summary: idle
 blockers: []
-next_action: Select the next eligible task
-last_verification_result: pass for T-312-suggest-meaning-field-and-correct-import-help at 2026-12-30T01:35:58Z
+next_action: 'Start task T-216-accept-deck-follow-up-workflows-with-linguistic: Accept deck follow-up workflows with linguistic and native evidence'
+last_verification_result: pass for T-296-accept-offline-workflows-and-linguistic-evidence at 2026-12-30T02:53:18Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -34,11 +34,11 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-312-suggest-meaning-field-and-correct-import-help at 2026-12-30T01:35:58Z
+- pass for T-296-accept-offline-workflows-and-linguistic-evidence at 2026-12-30T02:53:18Z
 
 ## Next Action
 
-- Select the next eligible task
+- Start task T-216-accept-deck-follow-up-workflows-with-linguistic: Accept deck follow-up workflows with linguistic and native evidence
 
 ## Relevant Artifacts
 

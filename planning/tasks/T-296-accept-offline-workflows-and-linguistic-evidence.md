@@ -15,7 +15,7 @@ dependencies:
     - T-306-read-newer-anki-packages-and-refuse-damaged
     - T-307-keep-deck-decisions-when-rows-move
     - T-308-protect-state-files-from-every-output
-updated_at: "2026-12-29T07:25:47Z"
+updated_at: "2026-12-30T02:53:18Z"
 ---
 
 # T-296-accept-offline-workflows-and-linguistic-evidence Accept offline workflows and linguistic evidence
@@ -60,36 +60,31 @@ evidence and permission requirements.
 
 ## Implementation Notes
 
-Accepted offline on candidate `a1456d35786eae81ca075642ea4c8ad410d9c860` on 2026-12-29. An agent that implemented
+Accepted offline on candidate `dced413993b233424f1e820ded0ab995d2d475cc` on 2026-12-30. An agent that implemented
 none of these features ran the checks. It changed no program code and committed no scripts, tests or fixtures.
 
 ### History
 
 The first run, on `7653eeeab5d92d1e6c40b03724d39bbe7da65152`, found one defect that broke FR-5: without a source
-stream, the error about a missing or unusable verb checkpoint named no file. T-213 fixed it. The spec makes earlier
-evidence invalid after a change to package code, so the whole set ran again on the new candidate. The seven checks
-that had failed now pass. No other verdict changed.
-
-An independent check then found acceptance clauses that this note called passed without a recorded scenario on the new
-candidate. Each sentence of FR-1 to FR-11 was compared with the records, and 146 checks were added. They found no
-defect. The code has not changed since `a1456d3`.
+stream, the error about a missing or unusable verb checkpoint named no file. T-213 fixed it, and the set passed on
+`a1456d35786eae81ca075642ea4c8ad410d9c860` with 598 checks. T-309 to T-312 then changed package code, which makes that
+evidence invalid under the spec. The whole set ran again on the candidate above, with new scenarios for these tasks.
 
 ### How it was checked
 
 - Real commands of the checked-out candidate, v0.4.0 and v0.5.0 from PyPI, and synthetic decks as CSV and as `.apkg`
   and `.colpkg` in both formats, exported with `anki` 26.9.3. Expected results come from the spec and the contract.
-- 598 checks; the last run of each passes. Some failed at first because of mistakes in the check scripts. In the first
-  452, six did: five looked for a message on stderr that is printed on stdout, and one used wrong arguments. Their
-  expected values stayed the same. Of those added later, 24 did. Eighteen were script mistakes. Two had a wrong
-  expected value: a card that was already exported is not written again, and an approval for another collection is
-  refused as stale, not with the text of `managed plan`. Four assumed that newer packages cannot be read without
-  `anki`; one check that they are read replaces them.
-- One early check of preview against CSV was replaced, because it looked for card fronts, which `preview` does not
-  print. The new one compares every field that `preview` prints, and the number of cards per note.
-- FR-11, managed updates and pipeline inputs use the synthetic captures and fixtures of `tests/`.
+- 821 checks; the last run of each passes, and no defect was found. The 598 earlier checks passed at once and no
+  expected value changed. Only the parser of the printed commands changed: they now start with `latinitas-cards`.
+- Of the 223 new checks, 21 failed at first because of the check scripts, not the program. Four of these had a wrong
+  expected value. Two expected `inspect` to name the set of backs, but contract section 12 asks for `current`. One took
+  a column as not recognized that `setup` recognizes. One expected the verb checkpoint in the advice although it was
+  still in its place; two other checks now cover the clause.
+- FR-11, managed updates of Meaning and pipeline inputs use the synthetic captures and fixtures of `tests/`. T-309 uses
+  collections that Anki's library wrote and imported into.
 - Cards were rendered in Chromium with the reviewer stylesheets of Anki 26.9.3, not in Anki.
 - `uv run ruff check` and `uv run mypy` passed. Evidence for pytest is the green build of the candidate,
-  <https://github.com/fmueller/latinitas-cards/actions/runs/52459755163>, as the maintainer's loop asked; the suite
+  <https://github.com/fmueller/latinitas-cards/actions/runs/52655910685>, as the maintainer's loop asked; the suite
   was not run again here.
 
 ### Clauses
@@ -108,10 +103,14 @@ defect. The code has not changed since `a1456d3`.
 | FR-4 private counts | 115/100 and 65/24/2/6/2/1, and the 215 notes | Not evaluable: the snapshot is not available |
 | FR-5 | Rename, foreign collection, conflicts, lost and damaged state, moved profile, kills during a write | Pass |
 | FR-5 errors | Every error about a missing, damaged or foreign checkpoint names the file. The printed steps were followed literally for restored, copied and renamed CSV files and packages: same IDs, and recorded rejections still count | Pass |
+| FR-5 advice and refusals, T-310 | The printed steps for a wrong or misplaced checkpoint, `--approve-scope`, a missing identity file and an unconfirmed stream were followed literally for CSV files. The ways back to an earlier export return its IDs and the rejection. An approval stops before any write if decisions, managed state, a mandate or an identity file lie at a checkpoint's place. Unknown recipes are refused in new scopes; a stored mandate with one still counts | Pass |
 | FR-6 | Markdown, JSON and docs agree; six CSS cases; `preview` and `inspect` of a CSV report the comparison as unavailable, with the reason and the next step | Pass offline |
 | FR-7, FR-8 | Saved terminology equals the override; suffix warning before writing | Pass |
-| FR-9 presentation | Four Meaning combinations on verb and nominal cards; preview equals CSV. Rendered in German and English, light and dark: fronts with Meaning shown and hidden, backs inline and as disclosure. A hidden Meaning is neither in the markup nor in the accessibility tree. Enter and Space toggle the disclosure and do not reach the page; `3` does | Pass in Chromium |
+| Setup, help and identity file, T-312 | Terminal sessions for a CSV and a package: Enter keeps the recognized meaning field and gives the same profile as `--non-interactive`, `-` saves none. The identity file of another CSV is refused by six kinds of path with no file changed, and the printed copy step works. Eight other cases write the same files as `a1456d3` | Pass |
+| FR-9 presentation | Four Meaning combinations on verb and nominal cards; preview equals CSV. Rendered in German and English, light and dark: fronts with Meaning shown and hidden, backs inline and as disclosure. A hidden Meaning is neither in the markup nor in the accessibility tree. Enter and Space toggle the disclosure and do not reach the page | Pass in Chromium |
+| FR-9 review keys, T-311 | Verb and nominal cards, two languages, light and dark: `1` to `4` reach the page with one press, with the focus by Tab or click and the control open or closed. Other keys, also Shift or Ctrl alone, release the focus. A held key toggles once; Tab and Shift+Tab pass the control; text, paste and drop are refused. Fronts, inline backs, CSS and the text of the acceptance panel are unchanged. Earlier development backs are reported as different or `custom`; after the change by hand they are recognized | Pass in Chromium and with Anki's library |
 | FR-9 updates | Hiding Meaning through `managed` with synthetic captures: seven incompatible destinations refused at planning and at emission, six stale approvals refused before writing, each with the next step; switch to the disclosure backs and back | Pass offline; the update in Anki belongs to T-216 |
+| Managed updates for every source ID, T-309 | IDs and a scope with `&`, `<`, `>` and quotes, verb and nominal notes, CSV and package, in collections written by Anki's library: capture, adopt, plan, approve, emit, import, observe and reconcile, with added cards. `a&amp;b` in place of `a&b` is refused. Stored files of `a1456d3` stay valid | Pass through Anki's library |
 | FR-10 pipeline | Objection, blind review, two against one, extension, expiry, revocation, reauthorization; another source inventory; missing and damaged mandate; unknown origin; changed criteria; human refusal | Pass |
 | FR-10 authored | Correction and recheck, revocation | Pass |
 | FR-10 curated refusal | An authored batch with a synthetic `curated/1` item: refused with `human_approval_required`, although the mandate names it; the ordinary card of the batch is accepted. The same item in a pipeline batch is withheld as `projection_changed`, because a pipeline run has no such card | Pass |
@@ -121,14 +120,12 @@ defect. The code has not changed since `a1456d3`.
 | T-299 to T-304, T-306, T-307 | Each case compared with v0.5.0 | Pass |
 | T-308 | 128 pairs of a command and a state file refused, files unchanged; the same commands write a fresh file | Pass |
 
-All seven named output changes occur as described. No eighth one was found, but change 1 has an effect that the spec
-does not mention. If v0.5.0 accepted a lone `-` and the other context forms are rejected, the completion card of the
-remaining form disappears too, because it has no context form left. For `esse, sum, fuī, -` with `esse` and `fuī`
-rejected, v0.5.0 exports the completion card of `sum` and the candidate does not; the recognition card stays. The
-maintainer has been asked whether change 1 should say so.
+All seven named output changes occur as described, and no eighth one was found. The lost completion card of `sum`,
+which the previous run reported, is now part of change 1 in the spec.
 
-In 1,860 random decks the exit codes equal those of v0.5.0, and every differing note falls under change 1 or 6.
-Authored, split, form-parsing, phrase and pipeline samples were equal too.
+In 1,860 random decks the exit codes equal those of v0.5.0, and each of the 746 differing notes falls under change 1
+(492) or change 6 (254). Apart from generated IDs and hashes, the CSV files equal those of `a1456d3`. Authored, split,
+form-parsing, phrase and pipeline samples were equal too.
 
 The text `preview` names no file for a missing verb checkpoint of a CSV. This does not break FR-5: it is a notice of
 a read-only command that exits 0, the v0.4.0 goldens fix it, and `generate` and the report forms name the file.
@@ -155,10 +152,22 @@ Doubtful, but not blocking:
 - `fīliīs` and `deīs` are possible too; Lewis and Short has `diis` for `dea`. `meus` occurs as a vocative in Vergil.
 - `tue` as the vocative of `tuus` is built as in v0.5.0. No source was found that confirms it.
 
+No code that builds or explains Latin forms has changed since `a1456d3`, so these judgments were not repeated.
+
 ### Not evaluable here
 
 - The private v0.4.0 counts and cards accepted through calibration, as in the table.
 - Automatic acceptance on the final code. T-298 decides it.
-- Native import, note and card IDs, scheduling and display in Anki. T-216 owns them, also the update of Meaning and
-  layout for FR-9 and the added cards for FR-11.
+- Grading and the other shortcuts of the reviewer in Anki, its import dialog, and display and scheduling there. T-216
+  owns them, also the update of Meaning and layout for FR-9 and the added cards for FR-11. The browser shows only that
+  a key reaches the page.
+
+### Limits
+
+- Not every alternative that a message prints was followed. For an unconfirmed CSV, the way for an earlier export that is
+  in no stream was only read.
+- "The stream changed meanwhile" was checked at the function that raises it. No command was made to hit the race.
+- Text from an input method was simulated by inserting text without a key event.
+- Another letter case of the identity file's name was not tried, because this disk distinguishes case.
 - 2026-12-29T07:25:47Z: verification pass
+- 2026-12-30T02:53:18Z: verification pass
