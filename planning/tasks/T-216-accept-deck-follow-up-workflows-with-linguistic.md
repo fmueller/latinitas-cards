@@ -13,6 +13,7 @@ dependencies:
     - T-312-suggest-meaning-field-and-correct-import-help
     - T-313-keep-rejected-cards-out-when-nominal-state-is
     - T-314-say-when-decisions-of-a-stream-do-not-count
+    - T-315-inspect-whole-collection-exports
 updated_at: "2026-12-22T00:40:00Z"
 ---
 

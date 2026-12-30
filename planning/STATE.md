@@ -1,13 +1,13 @@
 ---
 schema_version: 1
-updated_at: "2026-12-30T17:26:19Z"
+updated_at: "2026-12-30T19:07:38Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
 current_task_title: ""
 status_summary: idle
 blockers: []
-next_action: Select the next eligible task
+next_action: 'Start task T-315-inspect-whole-collection-exports: Inspect whole-collection exports'
 last_verification_result: pass for T-314-say-when-decisions-of-a-stream-do-not-count at 2026-12-30T17:26:19Z
 relevant_artifacts: []
 continuation_notes:
@@ -38,7 +38,7 @@ continuation_notes:
 
 ## Next Action
 
-- Select the next eligible task
+- Start task T-315-inspect-whole-collection-exports: Inspect whole-collection exports
 
 ## Relevant Artifacts
 
@@ -50,7 +50,7 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 6
+- todo: 7
 - in_progress: 0
 - completed: 307
 - blocked: 0
