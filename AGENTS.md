@@ -87,9 +87,9 @@ The v0.5.1 loop follows the approved spec and its design/acceptance prerequisite
 T-207 records the maintainer's approval of the exact shared contracts drafted in T-206
 (`docs/v0.5.1-contract-proposal.md`); changing them needs a new maintainer decision.
 T-291 records the maintainer's decision on `docs/v0.5.1-calibration-plan.md`: cited
-suggestions are approved, calibration is not evaluable and stays off. T-298 needs the maintainer's authorization of exact
-policy digests. Only the maintainer decides these. Activation does not authorize
-publication, and v0.5.1 has no publication task yet.
+suggestions are approved, calibration is not evaluable and stays off. T-298 records the
+maintainer's authorization of 2026-12-31 for exact policy digests. Only the maintainer
+decides these. Activation does not authorize publication, and v0.5.1 has no publication task yet.
 Preserve v0.4.0's Fixed Contracts and exclusions for existing workflows;
 German deck-first output stays byte-identical to the T-154 characterization goldens.
 

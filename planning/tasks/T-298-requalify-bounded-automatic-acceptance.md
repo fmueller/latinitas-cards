@@ -1,12 +1,12 @@
 ---
 id: T-298-requalify-bounded-automatic-acceptance
 title: Requalify bounded automatic acceptance
-status: blocked
+status: in_progress
 priority: medium
 spec_ref: specs/v0.5.1.md#delivery-and-acceptance-plan
 dependencies:
     - T-216-accept-deck-follow-up-workflows-with-linguistic
-updated_at: "2026-12-31T19:23:00Z"
+updated_at: "2026-12-31T21:00:38Z"
 ---
 
 # T-298-requalify-bounded-automatic-acceptance Requalify bounded automatic acceptance
@@ -49,8 +49,8 @@ evidence and permission requirements.
 
 ## Implementation Notes
 
-Part one, prepared on 2026-12-31. **No record is installed.** The maintainer has not authorized any
-digest, so the nine cards stay withheld.
+**The nine cards are accepted automatically again.** The maintainer approved the exact digests and the new IDs on
+2026-12-31, and commit `f4178ed` installs the records. The task stays open until CI on that commit is green.
 
 ### Result
 
@@ -59,7 +59,7 @@ digest, so the nine cards stay withheld.
   <https://github.com/fmueller/latinitas-cards/actions/runs/52832456764>. The kit commit `5315dcd` changes only
   the acceptance kit, its test and its guide.
 - Without new records the candidate withholds all ten cases with `stale_evidence` and exports nothing.
-- With the prepared records in a disposable installed copy, a fresh ordinary run exports exactly the nine cards.
+- With a package built from `f4178ed`, a fresh ordinary run exports exactly the nine cards.
   E10 (`magnīs`) stays refused with `unsupported_policy_scope`, as in v0.5.0. A repeated export returns the same
   receipt; a new export of one card per policy wrote the same bytes.
 - For each of the nine cards one value in the commitment differs from v0.5.0: the digest of the presentation
@@ -69,7 +69,7 @@ digest, so the nine cards stay withheld.
 - Unrelated output: 15 commands on synthetic decks and delegated decisions gave the same output with and without the
   new records, except for the time, ID and path of one new export receipt.
 
-### Records for authorization
+### Authorized records
 
 | Policy ID, revision 1 | Policy SHA-256 | Cards |
 | --- | --- | --- |
@@ -82,66 +82,84 @@ digest, so the nine cards stay withheld.
   `8938201c0d60c97758cb7ba8615a2ca46ae3f8f952ff36cf3d014a4b98b367b6`.
 - Against the v0.5.0 records, the ID and the digests for checker, comparison, versions, criteria and members differ.
   Scope, support registry and the contract text in the criteria are the same. The four existing records stay as they are.
-- **The records have new IDs with revision `1`. The acceptance text above asks for new revisions**, so the maintainer
-  decides on this together with the digests. `deck_evidence.py` always looks a policy up with revision `1`, so a
-  profile with revision `2` stops every phrase run with `unknown_policy`. Changing that lookup would change the package
-  digest and make T-296 and T-216 stale. It has to change before anyone raises a policy revision; no task exists for it.
-- The authorization fills `approved_by` and `approved_at` in each of the three records. That changes the authorization
-  digests and the bytes of `acceptance_registry.py`, but no value above. `approved_by` identifies the dated maintainer
-  instruction and the coordinator's binding. `approved_at` is UTC and ends in `Z`: any other form makes the package
-  refuse every pipeline profile.
-- **Before installing, search the file for `PENDING` and `TEST ONLY`.** The package refuses the unfinished time, but it
-  accepts any text as the name.
+- **The records have new IDs with revision `1`; the acceptance text above asked for new revisions.** The maintainer
+  approved this. `deck_evidence.py` always looks a policy up with revision `1`, so revision `2` stops runs of profiles
+  that have phrase recipes, with `unknown_policy`. Profiles with only form recipes, such as those of the nine cards,
+  do not reach that lookup and also work with revision `2`. This was run for E01–E05; for the others it follows from
+  the code. Changing the lookup would change the package digest and make T-296 and T-216 stale. It
+  has to change before anyone raises the revision of a policy that phrase profiles name; no task exists for it.
+- The bound evaluation report says that every profile policy is looked up under revision `1`. That sentence is too broad
+  for the same reason. The report stays as it is, because the authorized records contain its digest.
+- Authorization: the maintainer wrote on 2026-12-31 at 20:59:16 UTC "I approve the three fingerprints and the new names,
+  install them", in answer to a question that listed the three policy digests and the implementation digest.
+  `approved_by` names this instruction and the coordinator's binding. It claims no personal review of cards or Latin.
+- `acceptance_registry.py` is the only changed file of the package. Its change only adds lines; the four existing records
+  are byte-identical. The new records differ from the reviewed proposal only in `approved_by` and `approved_at`.
 
 ### Refusals
 
-| Change | Card | Result |
+Run with the package built from `f4178ed`. E01 is a noun, E07 a verb, E09 the adjective.
+
+| Change | Cards | Result |
 | --- | --- | --- |
-| Records withdrawn | E01, E07, E09 | `policy_withdrawn`, 0 cards exported |
-| A comment added to one package file | E01, E07, E09 | `binding_mismatch`, 0 cards exported; exported again after restoring the file |
-| Source file changed after the run | E01 | The command stops and names the changed file |
-| Source changed without a new input binding | E01 | The run stops with `stale phrase input binding` |
-| The card's own source record changed, with a new binding | E01 | `unsupported_policy_scope` |
-| Objective evidence changed; target changed | E01; E09 | `unsupported_policy_scope` |
-| Stored decision, analysis, analysis digest or a cited artifact changed; cited artifact missing | E01 | `stale_evidence`, and the export stops |
+| Records withdrawn, in a disposable copy | E01, E07, E09 | `policy_withdrawn`, 0 cards exported |
+| A comment added to one package file, in a disposable copy | E01, E07, E09 | `binding_mismatch`, 0 cards exported; exported again after restoring the file |
+| Source file changed after the run | E01, E07, E09 | The command stops and names the changed file |
+| Source changed without a new input binding | E07 | The run stops with `stale phrase input binding` |
+| The card's own source record changed, with a new binding | E01, E07, E09 | `unsupported_policy_scope` |
+| Objective evidence changed | E01, E07, E09 | `unsupported_policy_scope` |
+| Target changed: number, number, gender | E01, E07, E09 | `unsupported_policy_scope` |
 | Presentation changed | E07 | `unsupported_policy_scope` |
 | Macron removed from the cue in the source, with a new binding | E01 | `unsupported_policy_scope` |
-| Model file changed or missing | E01 | The run stops and names the file |
-| Profile names the v0.5.0 policy | E01 | `stale_evidence` |
+| Stored decision, analysis or a cited artifact changed; cited artifact missing | E01, E07, E09 | `stale_evidence`, and the export stops |
+| Model file changed; missing | E07; E09 | The run stops and names the file |
+| `--analysis-config` file of v0.5.0 | E09 | The run stops: the configuration does not match |
+| Profile names the v0.5.0 policy | E01, E07, E09 | `stale_evidence` |
 
-The unchanged card was exported as a control for each kind of change. After a new row for another word, the existing
-run stops as well. With a new binding and a new run the card is accepted again, because the commitment covers only the
-card's own source record, as in v0.5.0. Artifacts and stage records of intermediate stages that the decision does not
-cite can change without effect on the card.
-
-For the first two rows, a run that was already exported refuses a further export until it is reconciled. With its saved
-selection removed, the export writes a CSV without cards.
+The unchanged E01, E07 and E09 were exported as controls. For the first two rows, a run that was already exported
+refuses a further export until it is reconciled. With its saved selection removed, the export writes a CSV without cards.
+After a new row for another word, the existing run stops as well. With a new binding and a new run each of the three cards
+is accepted again, because the commitment covers only the card's own source record, as in v0.5.0. Artifacts and stage records of
+intermediate stages that the decision does not cite can change without effect on the card.
 
 ### What users must know
 
-- A saved profile that names a v0.5.0 policy still loads, but its cards stay withheld. **The report then advises to
-  resume or rerun, which does not help.** The user has to replace `policy.id` and `policy.sha256` in the profile and
-  start a new run. Reviews belong to their run and do not carry over.
+T-217 owns the guide, the release notes and these steps:
+
+- A saved profile that names a v0.5.0 policy still loads, but its cards stay withheld with `stale_evidence`. **The report
+  then advises to resume or rerun, which does not help.** The user has to:
+  1. replace `policy.id` and `policy.sha256` in the profile with the values of the table above;
+     `policy.version` stays `1`;
+  2. run `pipeline confirm-layout --installed` again if the profile has a new path;
+  3. start a new run. Reviews belong to their run and do not carry over.
 - A saved `--analysis-config` file from v0.5.0 is refused, because it contains the old package digest. Leave the option
-  out or create the file again. A profile saved under a new path needs `pipeline confirm-layout --installed` again.
+  out, or create the file again.
 - Going back: v0.5.0 refuses a profile that names a `v051-…` policy with `unknown_policy`. Put the
   old `policy.id` and `policy.sha256` back and start a new run.
-- If the maintainer refuses, the nine cards stay withheld and T-217 gets that as a limitation. Human and delegated
-  review do not depend on these records.
+- Human and delegated review do not depend on these records.
+- Documents that T-217 has to correct: `docs/agent-cli-contract.md:487` names only `v050-disabled` as installed, and
+  `docs/provider-boundary.md:6` has the same gap. `docs/grammar-pipeline.md:9-14`,
+  `docs/v0.5.0-workflows.md:3-7` and `docs/pipeline-export-handoff.md:68-70` send readers to the v0.5.0 digests.
 
-### Native rehearsal
+### Native import
 
-Scripts operated the import dialog and the reviewer of Anki Desktop 26.09.3 for N1–N4 of the kit, with the nine CSV
-files and test records. `nine` printed `PASS`. Front and back of all nine cards were compared with the guide's table in
-the light and the dark theme, from pictures, and match. The panel is closed until it is clicked. For the opened panel
-only that it opens and does not overflow was checked, because its text is private.
+N1–N4 of the kit ran in Anki Desktop 26.09.3 with a new kit whose candidate is `f4178ed` and with the nine CSV files of
+the fresh run above. Scripts operated the import dialog and the reviewer.
+
+- N1–N3: each import added one new note and updated none. `nine` printed `PASS`.
+- N4: front and back of all nine cards match the guide's table in the light and the dark theme, compared by script and
+  from pictures. No front shows the answer or the panel. The panel is closed until it is clicked. For the opened panel
+  only that it opens and does not overflow was checked, because its text is private.
+
+### Checks
+
+- Ruff and mypy passed. The 34 test files that read the registry, list its policies, compute the package digest or scan
+  the package sources passed: 1550 tests, none skipped. No test had to change. In this loop CI replaces the local full suite.
+- Independent review of the registry commit: no blocking finding. It recomputed all digests, and only the nine
+  commitments gain authority. The coordinator's own fresh run and refusal checks before the authorization agreed.
 
 ### Still open
 
-- Before the authorization: an independent repeat of the export and refusal checks, which the coordinator arranges. The
-  independent contract review of the prepared records is done and found no blocking defect.
-- The maintainer's authorization of the implementation digest and the three policy digests above, with the new IDs.
-- After it: install the records; repeat the fresh run, the comparison of unrelated output, the refusals and N1–N4;
-  run ruff, mypy and the tests that read the registry. In this loop CI replaces the local full suite, so it must be
-  green on that commit. Hand the user notice to T-217.
-- 2026-12-31T19:23:00Z: Waits for the maintainer's authorization of implementation digest 0ab98ed6c576f1ec7765615ea6cce5be36c9793d953732f7cc5d56e159c76cea and policy digests 868b7b7cb2d5971f30e7f55e37427a7d9e1db5d9a2ebe29aaabb3c1043599e32, 0c2ff5edd68bc095057e820fd031ba0f976e22c0ebb7cf5830570a1a1f71c20b and f0bae867562611863a5c45634daa027a8c40b6f30d687fa580fb460b89e5c4ef under the new IDs v051-bounded-de-20261231-*
+**CI on `f4178ed` is pending**: <https://github.com/fmueller/latinitas-cards/actions/runs/53044311048>. The task is
+completed only after that build is green.
+
