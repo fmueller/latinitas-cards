@@ -95,6 +95,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
   whole note stops exporting, and `--approve-fresh-import` does not release it. To
   release it, accept the claim with its current value as `--value` and your own
   `--evidence`.
+- **v0.5.0 refuses a profile that uses a new setting, and cannot export or hand off a pipeline run that exported a
+  card with a delegated review.** `docs/upgrade-v0.5.1.md` lists what to copy before you upgrade and how to go back.
 - **A lone `-` is never a form.** You can no longer accept it, and an earlier acceptance is
   ignored and reported.
 - If you exported cards that show `-`, their whole note stops exporting, also with
@@ -232,7 +234,11 @@ Notable user-facing changes to Latinitas Cards are documented here.
   So does the comparison of its note types in `inspect` and `preview`, unless `anki` 26.9.3 is installed.
 - New cards for existing notes are checked with the import API of Anki 26.9.3, not with its import dialog.
   Taking cards away stays unsupported.
-- The keys of the control that hides the meaning were tried only in Anki Desktop 26.09.3 on Linux.
+- `velle`, `nōlle`, `mālle` and `posse` make no cards. The skip report lists them as `not_a_verb_entry`.
+- The keys of the control that hides the meaning were tried only in Anki Desktop 26.09.3 on Linux. While it has the
+  focus, a key typed with Shift may have to be pressed again, such as `@`, or `1` to `4` on a French keyboard.
+- While *Warum diese Antwort?* on a pipeline card has the focus, also after a click, Anki ignores `1` to `4`. Press
+  Escape first.
 - The review sheet suggests splits and explanations only for regular verbs like `laudāre`. No suggestion counts
   until you decide on it, and accepting one accepts no other. The program never accepts these suggestions by itself,
   because no qualified judge has tested them on independent examples.

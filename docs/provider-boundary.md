@@ -2,8 +2,9 @@
 
 `latinitas_cards.providers` is the provider-only API for later pipeline integration.
 It does not register a CLI command, select source material, render cards, create
-acceptance decisions or enable policies. Production still ships only
-`v050-disabled`, revision `1`. T-190 owns semantic acceptance and T-193 owns
+acceptance decisions or enable policies. The package also installs a few policies that
+accept [exact recorded cards](upgrade-v0.5.1.md#pipeline-profiles-that-name-an-automatic-policy);
+none of them uses a provider. T-190 owns semantic acceptance and T-193 owns
 orchestration. Existing offline commands do not import or invoke this API.
 
 ## Configuration and disclosure

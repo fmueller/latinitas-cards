@@ -1,13 +1,13 @@
 ---
 id: T-217-audit-deck-follow-up-compatibility-and-release
 title: Audit deck follow-up compatibility and release readiness
-status: todo
+status: in_progress
 priority: medium
 spec_ref: specs/v0.5.1.md#delivery-and-acceptance-plan
 dependencies:
     - T-298-requalify-bounded-automatic-acceptance
     - T-204-check-v0-5-0-release-readiness-without-publication
-updated_at: "2026-12-22T23:45:00Z"
+updated_at: "2026-12-31T22:39:02Z"
 ---
 
 # T-217-audit-deck-follow-up-compatibility-and-release Audit deck follow-up compatibility and release readiness

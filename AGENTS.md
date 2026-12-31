@@ -17,12 +17,26 @@ Current command set:
 - `validate`: validate corpus/input integrity
 - `setup`: inspect a source and confirm a reusable deck profile
 - `reference-setup`: print the note type to create in Anki by hand
-- `authored {validate,preview,export,review-request,record-delegated}`: import authored JSONL notes
-- `managed {plan,approve,emit,observe,reconcile}`: offline managed CSV update handoff
-- `delegation {create,extend,revoke,show,reauthorize}`: mandates for delegated agent review
-- `form-parsing {preview,export}`: reviewed contextual form-parsing exercises
+- `claims {list,record,export-review,import-review,archive-stale,inspect}`: review claims, one by one or
+  in a spreadsheet, and check exported cards
 - `streams {confirm,list,recover}`: one checkpoint and decision file for several exports of a collection
-- `corpus-cards profile validate`: validate a corpus-generation profile
+- `authored {validate,preview,export,review-request,record-delegated}`: import authored JSONL notes
+- `managed {capture,adopt,plan,approve,emit,observe,reconcile}`: offline managed CSV update handoff,
+  including approved cards for disabled slots
+- `form-parsing {preview,export}`: reviewed contextual form-parsing exercises
+- `phrases {inspect,select,generate,recipes,preview,export,plan}`: reviewed phrase exercises
+- `pipeline {validate,adapt,run,resume,stage,cancel,reconcile-call,campaign,report,preview,export,handoff}`:
+  grammar cards from an evidence store
+- `pipeline {review-packet,review,review-request,record-delegated}`: human and delegated review of those cards
+- `pipeline {migration-plan,confirm-layout}`: optional answer layout with acceptance details
+- `delegation {create,extend,revoke,show,reauthorize}`: mandates for delegated agent review
+- `curated {validate,preview,review,export}`: curated cards that always need a person's approval
+- `corpus {normalize,validate,show,config}`: normalized corpora
+- `annotations {segment,inspect,plan,approve,apply,import-translations}`: corpus annotation sidecars
+- `policy validate`: validate an annotation routing policy
+- `corpus-cards {select,deselect,preview,export,inspect,plan}` and `corpus-cards profile validate`: cards
+  from reviewed corpus annotations
+- `terminology upgrade`: upgrade a legacy profile without terminology
 
 ## Architecture
 

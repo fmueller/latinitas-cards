@@ -437,6 +437,33 @@ corpus `--value`, `--evidence` or `--selected-sense` exits 3. Invalid batch
 items still exit 1 and Click usage errors exit 2. All other legacy commands
 retain their APIs, output and exit behavior; there is no envelope retrofit.
 
+### Commands added in v0.5.1 (not envelope commands)
+
+These commands do not emit `latinitas-cli-result` either. With `--json`, the `claims`,
+`streams`, `delegation` and delegated `authored` and `pipeline` commands print one JSON object
+on stdout. If they fail, that object has `diagnostics` with `code`, `item` and `message`, and the
+exit code is 1. Usage errors exit 2 without JSON. Notices may appear on stderr in both cases.
+
+| Command | JSON result and exit codes |
+| --- | --- |
+| `claims export-review SOURCE --out SHEET` | `exported`, `suggested`, `without_suggestion`. Writes the [review sheet](reviewed-claim-cli.md); an existing file is refused with exit 1. It contains open claims, with `--all` also decided ones |
+| `claims import-review SOURCE --sheet SHEET` | `recorded`, `accepted`, `rejected`, `blank`, `stale_rejections`. Any faulty row exits 1 with a diagnostic for it and records nothing. Repeating an imported sheet is a no-op |
+| `claims archive-stale SOURCE` | Without `--entry` or `--all` it only lists `entries`. Stale rejections must be named with `--entry` |
+| `streams confirm`, `list`, `recover` | `confirm` returns `status`, `stream_id`, `directory`, `state` and `notices`. It writes nothing without a terminal or `--confirm` (exit 2), or while a state file next to the input needs a choice (`state_choice_required`, exit 1). See [source streams](source-streams.md) for the codes |
+| `delegation create`, `extend` | The scope and the statement go to stderr. Without a terminal, pass `--confirm-statement`; otherwise the command exits 2. **Only the person named in `--commissioned-by` may confirm**, so an agent must not pass the option without that person's explicit instruction for this scope |
+| `delegation revoke`, `show`, `reauthorize` | No confirmation. A revocation cannot be undone |
+| `pipeline review-request`, `authored review-request` | Reads only. Give the reviewer the value of `packet` and nothing else |
+| `pipeline record-delegated`, `authored record-delegated` | One result per card with `state` and `reason`. A withheld card is a result and exits 0. A card with `state: not_stored` exits 1. The [codes](delegated-review.md#what-the-codes-mean) are not a closed list |
+| `authored preview --delegated`, `authored export --delegated` | Show or write only what delegated review accepts; without the option both work as before |
+| `preview --profile FILE --json` | A `latinitas-skip-report`, with one entry in `notes` for each source note. A source or profile that cannot be used gives JSON with `status: error` and `message` on **stderr** and exit 2. A path that does not exist is a usage error without JSON |
+| `preview --profile FILE --report-csv PATH` or `--report-table` | The same report as CSV or text. Each excludes `--json` |
+| `reference-setup --format json` | A `latinitas-reference-setup` with fields, templates and CSS. `--out` refuses an existing file with exit 2 |
+
+`setup` has new options for parsing, noun and adjective cards, terminology and presentation. They
+follow the prompt rules above. `generate` and `preview` accept `--checkpoint` and
+`--nominal-checkpoint`; `generate` writes a second CSV, `*.nominal.csv` or `--nominal-output`, for
+decks with noun and adjective cards.
+
 ## Writers and schemas
 
 New writers reject direct, symlink and hard-link aliases to protected paths.
@@ -465,9 +492,9 @@ See [development workflows](v0.5.0-workflows.md) for runnable inputs and
 | --- | --- |
 | `pipeline validate/adapt/preview/export/handoff` | `--json` selects JSON; default is readable key/value output. Callback input/filesystem failures emit `diagnostics` with `code`, `item`, `message`, exit 1. There is no `ok`/`exit_code` envelope. |
 | `pipeline run/resume/stage/cancel/reconcile-call` | Same JSON option; execution problems can be reported inside a successful callback. Inspect status, stages, processing outcomes and `complete`, not exit 0 alone. `run`, `resume` and executing `stage` write `report.json` and `review.md`, return their pair state as `review`, and without `--json` print only counts and both paths. |
-| `pipeline report` | Reads saved execution JSON and the `review.md` pair state without writing; `outcome_report` wraps `schema_version: 5` (historical 1/2 equal the profile version, 3 lacks review fields, 4 lacks actionable review context; all stay readable), strict `record` and `details`. Card outcomes add `review` (captured assertions, binding, versions, available bound analyzer comparisons and full digest) and fixed `guidance`; non-card work has null values. Pair freshness does not establish current-card freshness. Readable mode prints the short counts and both paths, then groups reasons. Historical snapshots without outcomes stay legacy (notice and both paths only), not invented v1 records. |
+| `pipeline report` | Reads saved execution JSON and the `review.md` pair state without writing; `outcome_report` wraps `schema_version: 7` (historical 1/2 equal the profile version, 3 lacks review fields, 4 lacks actionable review context, 5 lacks the CLTK resolution, 6 lacks adaptive chains; all stay readable), strict `record` and `details`. Card outcomes add `review` (captured assertions, binding, versions, available bound analyzer comparisons and full digest) and fixed `guidance`; non-card work has null values. Pair freshness does not establish current-card freshness. Readable mode prints the short counts and both paths, then groups reasons. Historical snapshots without outcomes stay legacy (notice and both paths only), not invented v1 records. |
 | `pipeline review-packet` | Reads one current card: `latinitas-human-review-packet` v2 leads with rendered prompt/answer and fixed `guidance`, then complete `review` context, `run_id` (the run directory's export-receipt ID, not the `pipeline report` `run_id`), binding, every assertion, `current` state, `reviewed_sha256`, an inert `evidence_template` and a `requires` note. Writes nothing, including to saved v1 packets. Recommendations are not decisions or acceptance evidence. |
-| `pipeline review` | Records one person's whole-card `accepted`/`withheld` decision. Requires `--reviewed-sha256`, `--decision`, `--evidence` (strict `latinitas-human-review-evidence` v1), `--reviewer`, `--reason` and `--attest-human-review`. Agents may prepare the evidence file; they must not pass the attestation flag or choose the decision, reviewer or reason without the user's explicit authorization for that exact `reviewed_sha256`. Identity is self-asserted and the flag is procedural; the tool cannot verify who passed it. Success includes `origin: human`, `prepared_by` and `report` (`not_refreshed` when the report write fails after recording). Refusals use stable message prefixes such as `attestation_required`, `stale_review`, `invalid_evidence`, `evidence_mismatch`, `unknown_card`, `review_exists` and `review_not_recordable`. Orchestrated runs refresh `report.json`/`review.md` through the `select` stage, which writes no other decision. |
+| `pipeline review` | Records one person's whole-card `accepted`/`withheld` decision. Requires `--reviewed-sha256`, `--decision`, `--evidence` (strict `latinitas-human-review-evidence` v1 or v2, as in the packet), `--reviewer`, `--reason` and `--attest-human-review`. Agents may prepare the evidence file; they must not pass the attestation flag or choose the decision, reviewer or reason without the user's explicit authorization for that exact `reviewed_sha256`. Identity is self-asserted and the flag is procedural; the tool cannot verify who passed it. Success includes `origin: human`, `prepared_by` and `report` (`not_refreshed` when the report write fails after recording). Refusals use stable message prefixes such as `attestation_required`, `stale_review`, `invalid_evidence`, `evidence_mismatch`, `unknown_card`, `review_exists` and `review_not_recordable`. Orchestrated runs refresh `report.json`/`review.md` through the `select` stage, which writes no other decision. |
 | `pipeline migration-plan/confirm-layout` | Same JSON option; migration is data, confirmation an explicit installation attestation, neither an Anki write or verification. |
 | `curated validate` | Text validation summary; not export authorization. |
 | `curated preview/export` | JSON on stdout without `--json`; failures use escaped `Curated input error:` on stderr and exit 1, not structured envelope diagnostics. |
@@ -478,21 +505,26 @@ Authoritative version sources (package version is independent of document versio
 
 | Data | Version and source |
 | --- | --- |
-| Deck profile | Existing `DeckProfile` in `profile.py`; do not upgrade a historical profile implicitly. |
-| Pipeline profile | `latinitas-pipeline-profile` v1, `pipeline_profile.PipelineProfile`; hashes bind deck profile and input bytes, resolved recipes must match preset/overrides. |
+| Deck profile | Existing `DeckProfile` in `profile.py`; do not upgrade a historical profile implicitly. v0.5.0 refuses a profile that contains a setting of v0.5.1 ([list](upgrade-v0.5.1.md#what-v050-does-with-files-from-v051)). |
+| Decision file | `<source>.claims.json`, `claim_sidecar`. Deck decisions: v1; v3 once entries are archived; v4 with the first decision recorded by v0.5.1, whose entries name their note, role, kind and row. Phrase and form-parsing decisions stay v1, corpus decisions v2. A reader refuses a version it does not know and changes nothing. |
+| Skip report | `latinitas-skip-report` v1, `skip_report`; the CSV names the same format and version in each row. |
+| Source stream | `latinitas-source-stream` v1, `source_streams.StreamRecord`, stored as `stream.json` in `<profile>.streams/`. |
+| Reference setup | `latinitas-reference-setup` v1, `reference_templates`; `layout` and `css_version` in it are the versions of the note type. |
+| Delegated review | `latinitas-review-mandate`, `latinitas-mandate-revocation`, `latinitas-card-projection`, `latinitas-checking-policy` and `latinitas-review-packet`, all v1, in `delegation_records`. |
+| Pipeline profile | `latinitas-pipeline-profile` v1 to v4, `pipeline_profile.PipelineProfile`; hashes bind deck profile and input bytes, resolved recipes must match preset/overrides. |
 | Phrase inputs | Legacy v1 unchanged; explicit v2 adds binding, role evidence and `v050-support/1`, `phrase_inputs.PhraseInputV2`. |
 | Explicit objectives | `latinitas-grammar-objectives` v1, `pipeline_consumers.Objectives`; not approval or provider response. |
-| Acceptance/stages | `latinitas-acceptance`/`latinitas-stage` v1, `acceptance_records.Acceptance`/`Stage`; binding and version validity precede semantic eligibility. |
-| Whole-card review | Evidence file `latinitas-human-review-evidence` v1 and provenance stage `latinitas-human-review-provenance` v1, `human_review.ReviewEvidence`/`ReviewProvenance`. Decisions stay `latinitas-acceptance` v1 with reason `human-review-1-accepted` or `human-review-1-withheld`; only those, and any decision carrying a provenance-format stage, require the provenance stage. Stored per run, content and implementation versions. |
-| Policy/support | `acceptance_registry.POLICY_REGISTRY`, `AUTHORIZATION_HISTORY`, `SUPPORT_REGISTRY`; installed policy `v050-disabled` revision `1`, empty scope; support `v050-support/1`. No run file registers authority. |
-| Report | `latinitas-pipeline-report` v1/v2 (equals the profile version), `pipeline_reporting.PipelineReport`; wrapper `Reporting` writes schema_version 3, which adds the `contract_violation` reason; it is not another CLI envelope. |
-| Receipt | `latinitas-export-receipt` v1, `export_receipts.ExportReceipt`; selection receipts are separate `pipeline_batches.Receipt` v1. Card identity is `(note_id, card_key)`, not card_key alone. |
+| Acceptance/stages | `latinitas-acceptance`/`latinitas-stage` v1, `acceptance_records.Acceptance`/`Stage`. A delegated decision is `latinitas-acceptance` v2, `delegation_records.DelegatedAcceptance`, always with `origin: agent-delegated`; the reader of one version refuses the other. Binding and version validity precede semantic eligibility. |
+| Whole-card review | Evidence file `latinitas-human-review-evidence` v1, or v2 with `analysis_sha256` if the card has a CLTK analysis; use the version in the packet's `evidence_template`. Provenance stage `latinitas-human-review-provenance` v1, `human_review.ReviewEvidence`/`AnalysisReviewEvidence`/`ReviewProvenance`. Decisions stay `latinitas-acceptance` v1 with reason `human-review-1-accepted` or `human-review-1-withheld`; only those, and any decision carrying a provenance-format stage, require the provenance stage. Stored per run, content and implementation versions. |
+| Policy/support | `acceptance_registry.POLICY_REGISTRY`, `AUTHORIZATION_HISTORY`, `SUPPORT_REGISTRY`; installed policies are `v050-disabled` revision `1` with an empty scope, which accepts nothing, the three `v051-bounded-de-20261231-…` policies, and the three `v050-bounded-de-20261204-…` policies, which match only the v0.5.0 code. An enabled policy accepts exactly the cards recorded with it; see [saved profiles](upgrade-v0.5.1.md#pipeline-profiles-that-name-an-automatic-policy). Support `v050-support/1`. No run file registers authority. |
+| Report | `latinitas-pipeline-report` v1 to v4 (equals the profile version), `pipeline_reporting.PipelineReport`; wrapper `Reporting` writes schema_version 7; it is not another CLI envelope. |
+| Receipt | `latinitas-export-receipt` v1, `export_receipts.ExportReceipt`. Pipeline runs that exported a card with a delegated review and delegated authored exports write v2, `ExportReceiptV2`, in which each card names its mandate or `null`. Selection receipts are separate `pipeline_batches.Receipt` v1. Card identity is `(note_id, card_key)`, not card_key alone. |
 | Curated | `latinitas-curated`, `latinitas-curated-permission`, `latinitas-curated-approval`, `latinitas-curated-recipes`, all v1; models `curated.CuratedInput/Permission/Approval`, `curated_cards.RecipePlan`. |
 | Layout | Grammar defaults to `grammar-v1` v1; curated defaults to `curated-v1` (`curated_cards.TEMPLATE_SHA256`). Both support explicit family-specific `acceptance-1` v1 with exact digest; this is not a profile schema upgrade or installed template migration. |
 
 `json_schemas.SCHEMAS` is the authoritative **published schema registry**. Its
 exporter currently includes the curated formats but not the pipeline profile,
-acceptance, stages, objectives, report or receipt models. Obtain those schemas
+acceptance, stages, objectives, report, receipt, stream or delegation models. Obtain those schemas
 from the named model's `model_json_schema()`, not a guessed committed filename.
 The disposable runner writes both registry schemas and the profile/report/wrapper
 schemas to its own `schemas/` directory without extending the published registry.

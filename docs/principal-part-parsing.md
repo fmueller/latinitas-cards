@@ -45,7 +45,8 @@ present or infinitive ending, and supplied `present_infinitive`, `present_1s`, a
 `perfect_1s` forms must match their role's endings. Comparisons ignore macrons and
 case. Infinitives allow `-re`, `-rī`, `-ī`, and `esse`; present forms allow `-ō`,
 `-or`, and `sum`; perfect forms allow `-ī` and `sum` (including deponent phrases).
-Failures withhold the whole entry as `not_a_verb_entry`. These are plausibility
+Failures withhold the whole entry as `not_a_verb_entry`. `velle`, `nōlle`, `mālle` and
+`posse` have other endings, so these verbs are skipped with this code too. These are plausibility
 checks, not dictionary verification. An optional `include_source_tag` profile value
 also requires an exact source-tag match and is shown for confirmation during setup.
 

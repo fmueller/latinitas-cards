@@ -39,6 +39,16 @@ current unresolved actions differ or affect rows in the old CSV. Distinct
 specific causes are retained in deterministic JSON-array text in `reason`;
 missing current coverage does not erase a known invalidation cause.
 
+### Reasons that name no fault of the card
+
+| `reason` | Meaning | What to do |
+| --- | --- | --- |
+| `current_eligibility_unavailable` | You exported this card, but today's run has no result for it, for example because its note or its recipe is no longer read. This does not show that the card is wrong. If another cause is known, only that one is listed | Bring the source note, the recipe or the limit back and run `pipeline handoff` again. If you left the card out on purpose, decide in Anki whether to keep it |
+| `legacy_receipt_missing_acceptance_commitments` | An early development version exported this card, and its receipt does not say why the card was accepted. So the program cannot tell whether that still holds, and it lists the card in every handoff of this run | Compare the card in Anki with its source by hand |
+| `binding_mismatch` | The decision was made for another version of the program, its inputs or its models. After an upgrade this affects every human review | Review the card again |
+
+The reasons of delegated reviews are explained in [their guide](delegated-review.md#what-the-codes-mean).
+
 ## Manual destination workflow
 
 1. Back up the collection or use a disposable collection. Separately confirm the
@@ -65,11 +75,12 @@ The shared receipt ledger also accepts separately assessed curated approval IDs
 and invalidation reasons. Exact rule/mnemonic/rendered-approval checking belongs
 to the curated consumer; a generic human decision cannot approve curated content.
 Synthetic ledger/automatic-policy fixtures are engineering controls, not semantic
-evaluation or policy enablement. Only the exact German E01–E09 identities have
-[finite automatic authority](v0.5.0-bounded-acceptance.md); E10 magnīs and wider
-automatic scope remain withheld. The [native receipt](v050-t201-native-receipt.md)
-records the bounded import/manual-resolution evidence without granting direct reimport,
-automatic retirement, wider collection qualification or publication permission.
+evaluation or policy enablement. Only the exact German cards recorded with an installed
+policy have automatic authority. After an upgrade from v0.5.0,
+[a saved profile needs the new policy](upgrade-v0.5.1.md#pipeline-profiles-that-name-an-automatic-policy).
+The [native receipt](v050-t201-native-receipt.md) records the bounded
+import/manual-resolution evidence without granting direct reimport, automatic
+retirement, wider collection qualification or publication permission.
 
 ## Opt-in acceptance answers
 

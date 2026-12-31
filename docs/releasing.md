@@ -6,6 +6,14 @@ this document does not assert current PyPI availability. T-038 stays blocked unt
 all other v0.3.0 tasks are complete and the maintainer authorizes publication.
 Later releases reuse this workflow; no v0.2.x native acceptance gate is reopened.
 
+## v0.5.1 preparation boundary
+
+The package metadata says `0.5.1` before publication. That does not authorize a tag, a release
+workflow, an upload or a deployment, and v0.5.1 has no publication task yet. The changelog stays
+under `Unreleased` until the maintainer sets a date. The [release record](release-v0.5.1.md) has the
+limits that the release notes need, and T-217 has the audit and the hashes of the tested files.
+Files that the release workflow builds later need their own verification, as below.
+
 ## v0.5.0 preparation boundary
 
 T-204 prepares the December 4 bounded German candidate; T-205 remains the

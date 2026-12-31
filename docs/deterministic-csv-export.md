@@ -141,7 +141,9 @@ wrote it. **These cases are not protected:**
   before the keys that identify it
 - a damaged or unfitting checkpoint at its usual place beside the deck, also one for the other kind of
   cards, if you approve a fresh import with `--approve-fresh-import` or `--approve-fresh-nominal-import`.
-  Decisions and all other state in that place stop the run instead.
+  Decisions and all other state in that place stop the run instead. For a deck without noun and adjective
+  cards, `generate` does not look at the place of the nominal checkpoint: it leaves a file there as it is
+  and does not tell you that your decisions lie there and do not count.
 - a hard link to a file that has no such content, such as a lock or `pending.json` of a stream
 - a mandate folder that you link to under another name, if you name its real path. `pipeline export`
   and `authored export` recognize it if they use that directory.

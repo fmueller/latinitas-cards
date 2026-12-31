@@ -13,13 +13,16 @@ repeatable UTF-8 Anki text-import CSVs without modifying source decks or texts.
 > **This version:** 0.5.0. See
 > [publication status and limits](https://github.com/fmueller/latinitas-cards/blob/main/docs/release-v0.5.0.md)
 > for the release record and compatibility boundaries.
+> If you come from v0.5.0, read [what to copy before you upgrade](https://github.com/fmueller/latinitas-cards/blob/main/docs/upgrade-v0.5.1.md) first.
 > Start with the [corpus-first walkthrough](https://github.com/fmueller/latinitas-cards/blob/main/docs/corpus-first-cards.md)
 > or the [deck-first quick start](#quick-start).
 
-For v0.5.0, see the [pipeline and curated workflows](https://github.com/fmueller/latinitas-cards/blob/main/docs/v0.5.0-workflows.md)
+For grammar cards from an evidence store, see the [pipeline and curated workflows](https://github.com/fmueller/latinitas-cards/blob/main/docs/v0.5.0-workflows.md)
 for disposable offline examples, resumable stages, exact curated approvals and
 CSV/manual handoffs. Automatic export requires accepted evidence for the exact
-card; unsupported or unresolved claims remain withheld. This is not general
+card; unsupported or unresolved claims remain withheld. You can also
+[ask agents to review the cards](https://github.com/fmueller/latinitas-cards/blob/main/docs/delegated-review.md) of a scope that you name.
+[Who accepts a card](#who-accepts-a-card) compares the ways. None of them is general
 linguistic validation. Anki import, template replacement and installed-card
 invalidation remain explicit manual operations. Broader language, hosted-provider
 and native-client support must not be inferred from offline checks.
@@ -264,6 +267,7 @@ rules, the card counts and the note type to create in Anki.
 Generation also requires plausible verb endings for the lemma and the configured
 infinitive, present first-person and perfect first-person roles. Non-verb entries
 are withheld as `not_a_verb_entry`; matching the role count alone is not enough.
+`velle`, `nōlle`, `mālle` and `posse` are skipped with this reason too.
 Parenthetical notes remain in source evidence but never become forms or alternatives.
 For a mixed deck with explicit word-class tags, add `--include-source-tag Verb`
 during `setup` and confirm the proposal. The saved `include_source_tag` requires an
@@ -283,6 +287,40 @@ Each row gives the outcome, the main reason, other reasons, the refused or separ
 whether usage notes, compound pipes and deponent layouts changed the outcome. The
 [parser guide](https://github.com/fmueller/latinitas-cards/blob/main/docs/principal-part-parsing.md)
 explains the columns.
+
+### Reviewing claims
+
+Some cards wait until you accept a claim, such as the perfect passive participle of a verb. You can
+decide in a spreadsheet:
+
+```bash
+latinitas-cards claims export-review source.csv --profile .latinitas/profile.json --out review.csv
+latinitas-cards claims import-review source.csv --profile .latinitas/profile.json --sheet review.csv
+```
+
+Between the two commands, write `accept` or `reject` and your name into the rows you have checked, and
+leave the others empty. The import records all your decisions or, if a row has a problem, none. For regular verbs like
+`laudāre` the sheet suggests splits and explanations with their evidence. A suggestion does not count until you
+accept it. `claims list` and `claims record` do the same for single claims, and `claims archive-stale` removes
+decisions that no longer fit. **Back up the decision file `<source>.claims.json`**; without it, rejected cards come back.
+See the [claim guide](https://github.com/fmueller/latinitas-cards/blob/main/docs/reviewed-claim-cli.md).
+
+If you export the same collection from Anki under a new file name, record that with
+[`streams confirm`](https://github.com/fmueller/latinitas-cards/blob/main/docs/source-streams.md). Your decisions and the checkpoint then stay with
+the collection.
+
+### Who accepts a card
+
+| Way | Who decides | What it covers |
+| --- | --- | --- |
+| `claims`, `pipeline review` | You | The claim or the card that you checked |
+| [Delegated review](https://github.com/fmueller/latinitas-cards/blob/main/docs/delegated-review.md) | Agents that you ask, within a scope that you name | Pipeline and authored cards, each checked by an independent reviewer and marked `agent-delegated` |
+| Automatic policy | The program | Only the exact pipeline cards that an installed policy records |
+
+Settings for the look of the cards, such as `--meaning-front` or `--withheld-analysis`, accept nothing.
+Accepting a card changes nothing in Anki: you import every file yourself.
+
+### Preparing the import
 
 Prepare the generated note type, fields, template, and HTML import setting before the
 first import; the note type keeps a user-owned `Personal Notes` field that generated CSVs
@@ -352,8 +390,8 @@ Backup recoverability, snapshot freshness and the edit-free interval are operato
 attestations: a nonempty backup/hash is not restoration proof, and the tool enforces
 no snapshot age bound or collection lock. Emission is supported offline handoff,
 not automated collection application or proof of a successful native import.
-Only content fields and tags can be updated; adding, retiring, or reactivating cards is
-not supported. Capture/adoption are not apply approval. Proposals and the plan/handoff/
+Content fields and tags can be updated, and missing cards can be added as described above. Creating
+notes and retiring or reactivating cards is not supported. Capture/adoption are not apply approval. Proposals and the plan/handoff/
 observation envelopes remain explicit JSON; the runnable fixture demonstrates their
 construction, and the format and full checklist are in
 [destination snapshots and file transport](https://github.com/fmueller/latinitas-cards/blob/main/docs/destination-snapshots-and-file-transport.md).
@@ -577,6 +615,9 @@ re-extraction preserves keys and skip decisions and reports new/changed/missing 
 ## Documentation
 
 - [Corpus-first cards: reviewed inputs, ranking, selection and export](https://github.com/fmueller/latinitas-cards/blob/main/docs/corpus-first-cards.md)
+- [Upgrading to v0.5.1 and going back](https://github.com/fmueller/latinitas-cards/blob/main/docs/upgrade-v0.5.1.md)
+- [v0.5.1 release record and limits](https://github.com/fmueller/latinitas-cards/blob/main/docs/release-v0.5.1.md)
+- [v0.5.0 publication record](https://github.com/fmueller/latinitas-cards/blob/main/docs/release-v0.5.0.md)
 - [v0.4.0 readiness, native acceptance, publication status and limits](https://github.com/fmueller/latinitas-cards/blob/main/docs/release-v0.4.0.md)
 - [Corpus citations and source provenance](https://github.com/fmueller/latinitas-cards/blob/main/docs/corpus-first-cards.md#citations-and-source-provenance)
 - [Normalized corpus formats and supported TEI subset](https://github.com/fmueller/latinitas-cards/blob/main/docs/normalized-corpus.md)
@@ -602,6 +643,11 @@ re-extraction preserves keys and skip decisions and reports new/changed/missing 
 - [Managed CSV Desktop dialog verification](https://github.com/fmueller/latinitas-cards/blob/main/docs/managed-csv-desktop-verification.md)
 - [Claim review policy](https://github.com/fmueller/latinitas-cards/blob/main/docs/claim-review-policy.md)
 - [Reviewed claim CLI and offline checks](https://github.com/fmueller/latinitas-cards/blob/main/docs/reviewed-claim-cli.md)
+- [Delegated agent review of pipeline cards](https://github.com/fmueller/latinitas-cards/blob/main/docs/delegated-review.md)
+- [Delegated agent review of authored cards](https://github.com/fmueller/latinitas-cards/blob/main/docs/delegated-authored-review.md)
+- [Pipeline and curated workflows](https://github.com/fmueller/latinitas-cards/blob/main/docs/v0.5.0-workflows.md)
+- [Pipeline export receipts and manual resolution](https://github.com/fmueller/latinitas-cards/blob/main/docs/pipeline-export-handoff.md)
+- [Closed-backup capture, adoption and added cards](https://github.com/fmueller/latinitas-cards/blob/main/docs/managed-capture-and-adoption.md)
 - [Contextual form parsing](https://github.com/fmueller/latinitas-cards/blob/main/docs/contextual-form-parsing.md)
 - [Morphology native verification](https://github.com/fmueller/latinitas-cards/blob/main/docs/morphology-native-verification.md)
 - [Third-party notices](https://github.com/fmueller/latinitas-cards/blob/main/THIRD_PARTY_NOTICES.md)

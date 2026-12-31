@@ -6,19 +6,20 @@ The [native receipt](v050-t201-native-receipt.md) records the bounded German Lin
 Desktop checkpoint; broader scenarios in the [native kit](native-v050-acceptance.md)
 are not all executed.
 
-**Current boundary, December 4:** [finite acceptance](v0.5.0-bounded-acceptance.md)
-enables only exact E01–E09 identities through three revision-1 policies. E10 magnīs
-and wider automatic scope remain withheld. Earlier implementation receipts below
-describe their dated disabled-policy checkpoints, not a rollback of this finite
-activation. They do not qualify whole recipes, decks, hosted, English or phrase
-output. The broader protected study is deferred; final readiness remains separate.
+**What is accepted automatically:** three installed policies, whose names start with `v051-bounded-de-`,
+accept the exact German cards recorded with them and nothing else. They replace the
+[policies of v0.5.0](v0.5.0-bounded-acceptance.md), which no longer accept a card in v0.5.1. If your
+profile names one of those, [change it](upgrade-v0.5.1.md#pipeline-profiles-that-name-an-automatic-policy).
+Every other card needs a human or a [delegated](delegated-review.md) review. Earlier implementation
+receipts below describe their dated disabled-policy checkpoints. They do not qualify whole recipes,
+decks, hosted, English or phrase output. The broader protected study is deferred.
 
 `pipeline` is an opt-in consumer of the shared evidence store. Preview/export and
 reporting are offline; orchestration requires explicitly configured providers and
 qualified token accounting before dispatch. No production deployment is qualified
 yet. It does not install analyzer resources, approve a policy, install templates,
-or modify Anki. The installed `v050-disabled` revision 1 policy remains disabled:
-all-pass automatic analyses alone cannot enable ordinary learning CSV output.
+or modify Anki. With the `v050-disabled` policy, and for every card that an enabled policy does
+not record, all-pass automatic analyses alone cannot enable ordinary learning CSV output.
 Bound, complete human review is separate authority. Generic curated claims are
 not supported by this consumer.
 
@@ -289,14 +290,14 @@ stage's own answer and allowlisted validation feedback. Custom routes never corr
 stage never restarts in the run.
 
 Schema-valid output is not correct Latin, and agreement between the stages is not
-acceptance: `authorizes_acceptance` stays false and the installed policy stays
-disabled. Code maps answers onto the card's assertions. Translation readings and role
-tables answer the translation/roles claims; wording not on the finite reviewed
-meaning projection stays unresolved. Recognition and cloze compare only the target
-component of the rule-proven construction, not the whole phrase. Explanations,
-rendered sides and the recognition contribution are never model-checked. They keep
-their rule checks or whole-card human review. Analyzer readings in the evidence
-registry are shared hypotheses of both stages, not independent corroboration.
+acceptance: `authorizes_acceptance` stays false, and no installed policy changes. Code
+maps answers onto the card's assertions. Translation readings and role tables answer
+the translation/roles claims; wording not on the finite reviewed meaning projection
+stays unresolved. Recognition and cloze compare only the target component of the
+rule-proven construction, not the whole phrase. Explanations, rendered sides and the
+recognition contribution are never model-checked. They keep their rule checks or
+whole-card human review. Analyzer readings in the evidence registry are shared
+hypotheses of both stages, not independent corroboration.
 
 Reuse and invalidation are offline. `pipeline report` and `review-packet` only read.
 `resume` reuses an exact completed stage without a send or charge. The stage identity
@@ -463,7 +464,7 @@ selection/eligibility snapshot requires `--reconcile-receipt RECEIPT_ID`, not
 `--after-receipt`. Reconciliation carries forward previously emitted pairs,
 separates retained from now-ineligible pairs, and selects only the remainder.
 This is local selection history, not an installed-card retirement or destination
-handoff. No source edit or batch can enable the disabled automatic policy.
+handoff. No source edit or batch can enable an automatic policy.
 
 Complete application analyses can be placed in `run/analyses/` and projected
 through `pipeline stage decide --run run`. This consumes strict current bindings,

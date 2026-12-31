@@ -1,13 +1,13 @@
 ---
 schema_version: 1
-updated_at: "2026-12-31T22:34:56Z"
+updated_at: "2026-12-31T22:39:02Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
-current_task: ""
-current_task_title: ""
-status_summary: idle
+current_task: T-217-audit-deck-follow-up-compatibility-and-release
+current_task_title: Audit deck follow-up compatibility and release readiness
+status_summary: in_progress
 blockers: []
-next_action: Select the next eligible task
+next_action: Implement T-217-audit-deck-follow-up-compatibility-and-release and run targeted tests
 last_verification_result: pass for T-298-requalify-bounded-automatic-acceptance at 2026-12-31T22:34:56Z
 relevant_artifacts: []
 continuation_notes:
@@ -22,11 +22,12 @@ continuation_notes:
 
 ## Current Focus
 
-- Task: none
+- Task: `T-217-audit-deck-follow-up-compatibility-and-release`
+- Title: Audit deck follow-up compatibility and release readiness
 
 ## Status
 
-- idle
+- in_progress
 
 ## Blockers
 
@@ -38,7 +39,7 @@ continuation_notes:
 
 ## Next Action
 
-- Select the next eligible task
+- Implement T-217-audit-deck-follow-up-compatibility-and-release and run targeted tests
 
 ## Relevant Artifacts
 
@@ -50,8 +51,8 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 4
-- in_progress: 0
+- todo: 3
+- in_progress: 1
 - completed: 311
 - blocked: 0
 - cancelled: 0
