@@ -275,7 +275,7 @@ def test_release_candidate_managed_updates_preserve_user_owned_notes() -> None:
     assert changed.personal_notes == "Review this next week"
 
 
-def test_v050_candidate_metadata_preserves_v040_publication_and_audit_snapshot() -> None:
+def test_v051_candidate_metadata_preserves_earlier_publications_and_audit_snapshot() -> None:
     with (ROOT / "pyproject.toml").open("rb") as project_file:
         project = tomllib.load(project_file)
     with (ROOT / "uv.lock").open("rb") as lock_file:
@@ -286,8 +286,8 @@ def test_v050_candidate_metadata_preserves_v040_publication_and_audit_snapshot()
     audit = (ROOT / "docs" / "license-compatibility-audit.md").read_text(encoding="utf-8")
     notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
 
-    assert project["project"]["version"] == "0.5.0"
-    assert next(package["version"] for package in lock["package"] if package["name"] == "latinitas-cards") == "0.5.0"
+    assert project["project"]["version"] == "0.5.1"
+    assert next(package["version"] for package in lock["package"] if package["name"] == "latinitas-cards") == "0.5.1"
     assert re.search(r"^## \[0\.5\.0\] - \d{4}-\d{2}-\d{2}$", changelog, flags=re.MULTILINE)
     assert changelog.index("## [Unreleased]") < changelog.index("## [0.5.0]") < changelog.index("## [0.4.0]")
     assert "compare/v0.5.0...HEAD" in changelog
@@ -305,11 +305,11 @@ def test_v050_candidate_metadata_preserves_v040_publication_and_audit_snapshot()
     assert changelog.index("## [Unreleased]") < changelog.index("## [0.2.1]")
     assert "## [0.1.1] - 2026-10-04" in changelog
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "git clone --branch v0.5.0 --depth 1" in readme
-    assert "**This version:** 0.5.0" in readme
+    assert "git clone --branch v0.5.1 --depth 1" in readme
+    assert "**This version:** 0.5.1" in readme
     assert (
         "[publication status and limits]"
-        "(https://github.com/fmueller/latinitas-cards/blob/main/docs/release-v0.5.0.md)" in readme
+        "(https://github.com/fmueller/latinitas-cards/blob/main/docs/release-v0.5.1.md)" in readme
     )
     quick_start = readme.split("## Quick start\n", 1)[1].split("## ", 1)[0]
     assert 'source="/path/to/your/latin-deck.apkg"' in quick_start
