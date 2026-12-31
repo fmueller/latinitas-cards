@@ -100,8 +100,8 @@ The evidence is the logs, pictures and collections with the name of the step, in
 | FR-10: eligibility gives no right to import or edit | A3, P3, P4 | The revocation says that nothing was applied; a file without the card changes nothing | As expected; Anki says "The file you selected is empty." | Pass |
 | Task, FR-11: PPP cards on a reviewed note with own CSS and backs | S4, S5 | Exactly two new cards; other cards, the suspended one, history, CSS and backs stay | As expected; both show the learner's layout | Pass |
 | Task, FR-11: refusal of stale and unapproved additions | S1–S3 | No card without approval; the stale approval is refused, no file | As expected | Pass |
-| T-309: managed updates for IDs with HTML characters | M1, W1, W2, S2 and S4 with `--special-guid` | The note made from the source note with the GUID `kit&<>"` is updated like the others | As expected; in S4 it gets the two cards. In J6, M7 and C2 it was captured and planned, and stayed unchanged | Pass |
-| FR-3, FR-5, T-313 to T-315: decisions, streams and `.colpkg` through Anki | Own journey, below | The rejected card stays away; IDs, schedules and history stay | As expected in three rounds | Pass |
+| T-309: managed updates for IDs with HTML characters, on one verb note | M1, W1, W2, S2 and S4 with `--special-guid` | The note made from the source note with the GUID `kit&<>"` is updated like the others | As expected; in S4 it gets the two cards. In J6, M7 and C2 it was captured and planned, and stayed unchanged | Pass |
+| FR-3, FR-5, T-315: decisions, streams and `.colpkg` through Anki | Own journey, below | The rejected card stays away; IDs, schedules and history stay | As expected in three rounds | Pass |
 | Older checks | `check-managed-capture.py`, `check-managed-desktop.py` | The capture check passes; six cases `observed`, `tag-unmapped` `skipped; unresolved` | As expected | Pass |
 | The kit can fail | Copies of a finished case with one change each | `FAIL` with the difference | A changed interval, a changed due date, a deleted card, a deleted review and a lifted suspension each gave `FAIL`; the unchanged copy gave `PASS` | Pass |
 | Task: calibration withdrawal | None | | T-291 found calibration not evaluable and T-293 kept it disabled | Not applicable |
@@ -154,6 +154,8 @@ step was repeated with a new copy or a new kit.
 ### Limits
 
 - Synthetic decks cannot show how many cards a real collection yields.
+- W1 and W2 update verbs only. The own journey loses no state, so it does not show T-313 and T-314; T-296 and the release
+  QA cover them.
 - Keys typed with Shift can be lost on the Meaning control if the digit follows at once, and the control then has no focus.
   The lost key stored no review. In the first attempt the script then pressed Enter, which graded `re|ferre` with 3.
   `docs/reference-note-type.md` describes both.
@@ -165,6 +167,15 @@ step was repeated with a new copy or a new kit.
 One independent reviewer compared this note with the evidence. It raised four blocking and two smaller points, and two
 more on the corrections; the note was corrected, and the other keys of T-311 were run. The guide needed no correction.
 The kit has no step for all review keys of T-311; the scripts for it are in the archive.
+
+### Independent check
+
+A second agent accepted this result on 2026-12-31 without a required fix. It judged the 28 kept steps again; 27 passed,
+and the failed first attempt of D3 failed again. In Anki it repeated `css-custom`, P1 to P3 and P5, D3 with `show-2`,
+S1 to S4 and M3 with kits of its own, and a third graded card made the kit print `FAIL`. It also updated nominal notes
+whose IDs contain `&amp;`, `'`, `"`, `<` and `>`, and updated nominal notes to `neutral`; both worked. It corrected the
+two rows on T-309 and on streams, and the limit on W1 and W2. In C4 the kit reports a false `FAIL` if the styling is
+pasted without its last line break.
 
 ### Evidence
 
