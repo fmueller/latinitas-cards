@@ -178,9 +178,10 @@ Notable user-facing changes to Latinitas Cards are documented here.
   the run needed it.
 - **A fresh-import approval no longer replaces recorded decisions** that lie at the place of a checkpoint, nor managed
   state, a mandate or an identity file there. `generate` stops before it writes and says which file to rename.
-- **`generate` no longer exports rejected cards if your decision file lies at the place of the nominal checkpoint.** It
-  stops before it writes and says where the file belongs, as does `streams confirm`. If both files are missing, a run
-  without a nominal approval warns you and shows how to bring them back together with the verb checkpoint.
+- **For decks with noun and adjective cards, `generate` no longer exports rejected cards if your decision file lies at the
+  place of the nominal checkpoint.** It stops before it writes and says where the file belongs, as does `streams confirm`.
+  If both files are missing, a run without a nominal approval warns you and shows how to bring them back together with
+  the verb checkpoint. For a deck without these cards, `generate` still does not notice a decision file at that place.
 - **Rejections of a source stream no longer stop counting without a message.** If its `claims.json` is a link whose
   target is gone, commands stop with `review_state_lost`; if its `stream-…` or the `*.streams` directory is such a
   link, with `stream_corrupt`. If decisions that no longer count lie next to an export, `streams confirm`, `preview` and
