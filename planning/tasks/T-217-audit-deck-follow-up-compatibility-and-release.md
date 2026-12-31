@@ -56,3 +56,139 @@ with a digest check and one fresh ordinary export.
 Unavailable native/reference evidence blocks readiness; report failed/not-evaluable.
 
 ## Implementation Notes
+
+**Ready for the remaining checks, not yet accepted.** The audit found no blocking defect in the program. The task stays
+open until the build of the final commit is green, an independent check and a last export with private inputs are done,
+and the maintainer accepts readiness.
+
+### Candidate and files
+
+- Version 0.5.1, built from the clean commit `6ca6dd84efb5d07898af5bd0e5ac13d2ea90c629` with `scripts/check-dist.sh`. Later
+  commits of this task change only this note, which no package contains.
+- Implementation digest `0ab98ed6c576f1ec7765615ea6cce5be36c9793d953732f7cc5d56e159c76cea`, computed in the checkout and in
+  both installed wheels. All 428 installed package files equal the checkout.
+- Since `04f8ea6`, the candidate of T-296 and T-216, `src/` differs only by the 43 lines of T-298 in
+  `acceptance_registry.py`.
+
+| File | SHA-256 |
+| --- | --- |
+| `latinitas_cards-0.5.1-py3-none-any.whl` | `545d056c0a7660f75f88951a4925669845826d50cee6f25fa2d1d004591cc1b3` |
+| `latinitas_cards-0.5.1.tar.gz` | `03d62b0b4470258675119bce4e0f5f6034964aa1cab898101debfed5ca86c255` |
+
+The wheel has 435 files and the source archive 440: the package, its public references, the licenses and the metadata. A search
+for private paths, keys and thread links found only the approval text in the policy records, which v0.5.0 has in the
+same form. A second build gives other hashes, so files that a release workflow builds need their own check.
+
+Both files install in fresh Python 3.13.5 and 3.14.7 environments outside the checkout. With the wheel, the scripts for
+the deck, spreadsheet, stream, pipeline and delegation guides and for upgrade and going back ran in both. Their
+results agree with each other and with the checkout, apart from random IDs, digests and times.
+
+### Clauses, tasks and evidence
+
+"T-296" and "T-216" mean the clause tables in those notes, both for `04f8ea6`. Every task named here is completed, but
+the evidence is what the last two columns name.
+
+| Clause | Tasks | Offline evidence | Native evidence, or why there is none |
+| --- | --- | --- | --- |
+| Shared contracts | T-206, T-207 | Payloads compared with approved commit `f0216bf`; later changes below | None needed |
+| FR-1 nouns and adjectives | T-209, T-305 | T-296 FR-1 | T-216 J1–J7 |
+| FR-2 suggestions | T-211 | T-296 FR-2 suggestions | Not rendered on cards until accepted |
+| FR-2 calibration | T-290, T-291, T-293 | Not evaluable; stays off. A limit of the release | Not applicable |
+| FR-2 withheld analysis | T-212 | T-296 | T-216 D1, D2, W1, W2 |
+| FR-3 review sheet | T-210 | T-296 FR-3 | T-216 own journey |
+| FR-4 parsing and skip reports | T-208, T-292, T-302, T-303 | T-296 FR-4 | T-216 D1, D2 |
+| FR-4 private counts | T-296 | **Not evaluable**: the private snapshot is not available | None |
+| FR-5 checkpoints and streams | T-213, T-307, T-310, T-313, T-314 | T-296 FR-5 | T-216 own journey; T-313 and T-314 offline only |
+| FR-6 reference setup, styling, packages | T-214, T-306, T-315 | T-296 FR-6 | T-216 J1–J7, C1–C4 |
+| FR-7, FR-8 setup clarity | T-215, T-304, T-312 | T-296 FR-7, FR-8 and setup | None needed; no card changes |
+| FR-9 meaning | T-284, T-294, T-311 | T-296 FR-9 | T-216 D3, M1–M9 and the key checks |
+| FR-10 delegated review | T-285, T-295, T-316 | T-296 FR-10 and D3 | T-216 A1–A4, P1–P5 |
+| FR-11 added cards | T-287, T-309 | T-296 FR-11 and T-309 | T-216 S1–S5 |
+| Older defects | T-299, T-300, T-301, T-308 | T-296, each compared with v0.5.0 | None needed |
+| Automatic acceptance on the final code | T-298 | T-298 on `f4178ed`: fresh export and refusals | T-298, native import |
+| Offline, native, readiness | T-296, T-297, T-216, T-217 | Those notes and this one | As above |
+| Exclusions | All | No new command writes to Anki, downloads a dictionary or accepts everything at once | None needed |
+
+Read backwards, each delivery row of the spec and each task from T-206 to T-217, T-284, T-285, T-287 and T-290 to T-316
+appears above. `taskrail coverage` reports 11 of 11 areas; that is structure, not acceptance. Builds
+[52832456764](https://github.com/fmueller/latinitas-cards/actions/runs/52832456764) for `04f8ea6` and
+[53044311048](https://github.com/fmueller/latinitas-cards/actions/runs/53044311048) for `f4178ed` are green.
+
+Gaps in the evidence:
+
+- The private counts and calibration, as in the table.
+- The repository has no record of the last release QA round. Only the coordinator reported it.
+- The contract changed after `f0216bf`. Commits or notes record the maintainer's approval for T-213, T-295, T-305, T-306,
+  T-307 and T-311. For the wording in `368ae69` (T-305) and `0ee43a2` (Shift keys, T-311) no separate approval was
+  found; both say that they change no rule.
+- An agent, not a human expert, judged the Latin.
+- Automatic acceptance could not be repeated here, because it needs private inputs and CLTK. The other thread's export
+  covers it.
+
+### What stayed the same
+
+- `schema` values, option names and commands agree with the contract and its examples.
+- The ten verb card slots, their ordinals and the registry digest `b1e7709e…` are equal in v0.4.0, v0.5.0 and both wheels.
+- No golden CSV changed since v0.5.0. Since v0.4.0 only the two phrase CSVs did, in T-218 for v0.5.0. The printed goldens
+  gained the notices of FR-6, FR-7, FR-9 and FR-4.
+- One v0.4.0 deck with a decision and a checkpoint, copied to v0.5.0 and v0.5.1, gives byte-equal CSV files and
+  checkpoints. Against v0.4.0 itself both drop `velle`, `nōlle`, `mālle` and `posse`, which is a change of v0.5.0.
+- The golden, identity, template and transition tests, which include drift refusal, pass (67).
+
+### Upgrade and going back
+
+Tried with v0.5.0 from PyPI and the wheel, on synthetic data. A refused file is never changed. The user's version is
+`docs/upgrade-v0.5.1.md`.
+
+| File | Result |
+| --- | --- |
+| v0.5.0 profile, decisions, checkpoint in v0.5.1 | Work; CSV bytes equal; the files stay as they are |
+| The same files back in v0.5.0, no new decision | Work; CSV bytes equal |
+| Decision file after a new decision (version 4) or an archived entry (version 3), in v0.5.0 | `preview` and `generate` exit 2, `claims` exits 1: `unsupported_version: deck claims require version 1` |
+| The copy from before the upgrade put back | CSV bytes equal the old export; newer decisions are missing |
+| The refused file deleted instead | Exit 0 without a message; **decisions are lost and rejected cards return** |
+| Profile saved by v0.5.1 without new settings, or with `--terminology user` or `--meaning-front show` | Works in v0.5.0 |
+| Profile with a new setting | Exit 2: `Profile validation failed: KEY: Extra inputs are not permitted`; `KEY` is `presentation`, `principal_parts.usage_notes`, `principal_parts.compound_pipes`, `principal_parts.deponent_layouts` or `nominal` |
+| The same profile with the settings turned off in v0.5.1 | Bytes equal the v0.5.0 profile |
+| Source stream or nominal checkpoint in v0.5.0 | Ignored without a message; rejections stored only in the stream return |
+| v0.5.0 pipeline run in v0.5.1 | Human reviews are withheld with `binding_mismatch`; reading changes nothing, and v0.5.0 accepts them again |
+| Run that v0.5.1 resumed or started, in v0.5.0 | `binding_mismatch` |
+| Run with a delegated receipt, in v0.5.0 | `export` and `handoff` exit 1: `validation errors for ExportReceipt` |
+| Profile with a v0.5.0 policy in v0.5.1 | Loads; cards withheld with `stale_evidence` |
+| Profile with a `v051-` policy in v0.5.0 | Exit 1: `unknown_policy: requested policy tuple is not installed` |
+| Managed state in v0.5.0 | Works for the published look and a CSV; own CSS or backs: `unknown schema/template/style layout`; package source: `missing text evidence` |
+
+The managed row was tried with the checkout, whose package files equal the wheel. Managed updates of nominal notes and a
+state with added cards were not tried in v0.5.0.
+
+### Findings in package code
+
+The code was left alone. None is a new defect that blocks the release.
+
+| Finding | Shortest reproduction | v0.5.0 | For users |
+| --- | --- | --- | --- |
+| The advice for `stale_evidence` is to resume or rerun, which does not help after the upgrade | `pipeline report` for a profile with a `v050-bounded-…` policy | Same text, but the case is new | Medium; the upgrade guide has the steps |
+| `inspect` tells owners of the backs of development versions that they may keep them | `inspect` on a package with such backs | No such check | Low; those backs were never released, and the guide corrects it |
+| A lost `<source>.claims.json` goes unnoticed without a stream | Reject a card, delete the file, `generate`: exit 0, the card returns | Same | Medium; documented with the advice to back up |
+| A decision file at the place of the nominal checkpoint goes unnoticed in a deck without nominal cards | Rename `d.csv.claims.json` to `d.csv.latinitas-nominal-cards.json`, `generate`: exit 0, the rejected card returns | Same; it has no such place | Low; no guide promises otherwise |
+| A renamed principal-parts column gives an empty CSV and exit 0 | Rename the column in the source, `generate` | Same, byte for byte | Low; each note is reported as `missing_principal_parts_field`, and the cards return with the old name |
+| Runs with phrase recipes look policies up only at revision 1 | From the T-298 note | Same | None now; every installed policy has revision 1 |
+
+### Documents
+
+- The upgrade guide and the release record are new. README, the command list in AGENTS.md, the CLI contract, the changelog
+  and the workflow guides now name every visible addition.
+- Statements that automatic acceptance is off, or that named only v0.5.0 policies, are corrected. The two unexplained
+  handoff reasons, the `Source Location` entry in later plans and the backup of the decision file are documented.
+- The changelog stays under `[Unreleased]`, as `docs/releasing.md` asks, because there is no date.
+- All guide commands ran on synthetic data except the phrase `select`, `recipes` and `export` walkthrough, the curated review
+  and export walkthrough and the stages that need a hosted provider.
+
+### Checks and limits
+
+- Ruff, mypy, `taskrail validate`, `git diff --check` and the tests that read a changed file passed, with the release tests
+  and `tests/integration/cli_test.py`. The full suite was not run here; the build of the final commit is its evidence.
+- An independent reviewer read the document changes twice. Its findings are corrected.
+- Failed first attempts came from the audit scripts, not the program: an empty policy digest, a source copy without Git, a
+  missing confirmation option, missing example files, separate deck scopes in one comparison and a time limit that was too short.
+- Native evidence covers one Linux client with synthetic decks. AnkiMobile, AnkiDroid, sync, Windows and macOS were not tried.
