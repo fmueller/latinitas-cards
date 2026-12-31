@@ -123,6 +123,17 @@ def test_an_unapproved_style_or_setting_is_reported(change: State) -> None:
 
 
 @pytest.mark.parametrize(
+    ("css", "accepted"), [(".new {}\n", True), (".new {}", True), (".new {} ", False), (".new {", False)]
+)
+def test_a_pasted_style_may_lose_only_its_last_line_break(css: str, accepted: bool) -> None:
+    before, after = state(), state()
+    after["types"]["Verbs"]["css"] = css
+    change = KIT["Change"](layout={"Verbs": {"css": ".new {}\n"}})
+    found = KIT["compare"](before["tables"], after["tables"], before["types"], after["types"], change)
+    assert (found == []) is accepted
+
+
+@pytest.mark.parametrize(
     ("reviewed", "changed", "accepted"),
     [(10, {"due": 4010}, True), (11, {"due": 4010}, False), (10, {"flags": 0}, False), (11, {"queue": -1}, False)],
 )
@@ -474,11 +485,26 @@ def edited(field: str, old: str, new: str) -> Callable[[State], None]:
         edited("Grammar2Prompt", "Bilde", '<i title="laudant">Bilde</i>'),
         edited("Grammar2Prompt", "Bilde", "Bilde LAUDANT"),
         edited("Grammar2Prompt", "Bilde", "Bilde lauda-nt"),
+        edited("Grammar2Prompt", "laudāre", "amāre"),
+        edited("Grammar2Prompt", "3. Person", "2. Person"),
+        edited("Grammar2Prompt", "Aktiv", "Aktiv<br>loben"),
         edited("Grammar2Answer", "laudant", "laudat"),
+        edited("Grammar2Answer", "laudant", "laudant<br>Stamm/Basis: laud"),
+        edited("Grammar2Answer", "</section>", "</section><br>Stamm/Basis: laud"),
+        edited("Grammar2Answer", "</section>", "</section>Stamm/Basis: laud<section></section>"),
         edited("Grammar2Answer", "Automatisch geprüft", "Von Agenten im Auftrag geprüft"),
         edited("Grammar2Answer", "</small>", "</small>Menschlich geprüft"),
         edited("Tags", "automatic", "human"),
         edited("Tags", "automatic", "automatic latinitas::acceptance::human"),
+        edited("Tags", "automatic", "automatic Latinitas::Acceptance::Human"),
+        edited("Evidence Summary", "", "Von Hand geprüft"),
+        edited("Evidence Summary", "", "Hand<b>geprüft</b>"),
+        edited("Evidence Summary", "", "Von&nbsp;Hand kontrolliert"),
+        edited("Evidence Summary", "", "agent_reviewed"),
+        edited("Acceptance Data", '"automatic"', '"agent-delegated"'),
+        edited("Acceptance Data", "verb_production", "noun_declension"),
+        lambda nine: nine["values"]["laudant"].update({"Acceptance Data": ""}),
+        lambda nine: nine["values"]["laudant"].update({"Acceptance Data": '{"cards": [], "version": 1}'}),
         lambda nine: nine["types"]["Grammar"].update(css=""),
         lambda nine: nine["types"]["Grammar"]["templates"][2].update(back="{{Grammar2Prompt}}"),
         lambda nine: nine["values"].pop("laudant"),
@@ -489,10 +515,13 @@ def edited(field: str, old: str, new: str) -> Callable[[State], None]:
 def test_the_nine_cards_refuse_a_wrong_result(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: Callable[[State], None] | None
 ) -> None:
-    recipes = sorted(set(KIT["NINE"].values()))
+    recipes = sorted({recipe for recipe, _, _ in KIT["NINE"].values()})
     fields = [
         "LatinitasID",
+        "CardKey",
         *(f"Grammar{i}{part}" for i in range(3) for part in ("Prompt", "Answer")),
+        "Acceptance Data",
+        "Evidence Summary",
         "Personal Notes",
     ]
     templates = [
@@ -501,12 +530,16 @@ def test_the_nine_cards_refuse_a_wrong_result(
     ]
     types = {"Grammar": {"id": 7, "fields": fields, "templates": templates, "css": ".card {}"}}
     nine: State = {"types": copy.deepcopy(types), "values": {}, "cards": []}
-    for index, (form, recipe) in enumerate(KIT["NINE"].items()):
+    for index, (form, (recipe, cue, features)) in enumerate(KIT["NINE"].items()):
         slot = f"Grammar{recipes.index(recipe)}"
+        key = f"{recipe}:standalone"
+        panel = '<section class="acceptance-panel"><small>Automatisch geprüft</small></section>'
         nine["values"][form] = dict.fromkeys(fields, "") | {
             "LatinitasID": f"n{index}",
-            f"{slot}Prompt": "Bilde",
-            f"{slot}Answer": f"{form}<br><small>Automatisch geprüft</small>",
+            "CardKey": key,
+            f"{slot}Prompt": f"<div>Bilde die lateinische Form: {cue}<br>{features}</div>",
+            f"{slot}Answer": f"<div>{form}{panel}</div>",
+            "Acceptance Data": json.dumps({"cards": [{"acceptance": "automatic", "card_key": key}], "version": 1}),
             "Tags": "latinitas::acceptance::automatic",
         }
         nine["cards"].append({"nid": index, "did": 3, "ord": recipes.index(recipe)} | dict.fromkeys(KIT["NEW_CARD"], 0))
@@ -539,3 +572,9 @@ def test_the_nine_cards_refuse_a_wrong_result(
         KIT["nine"](tmp_path, [file])
     assert stopped.value.code == (1 if change else 0)
     assert bool(json.loads((tmp_path / "nine/report.json").read_text())["problems"]) is bool(change)
+
+
+def test_a_reported_claim_is_visible_in_its_message() -> None:
+    message = KIT["claimed"]("human|geprüft", "x" * 400 + " Von Hand geprüft " + "y" * 400)
+    assert "Von Hand geprüft" in message and len(message) < 200
+    assert KIT["claimed"](KIT["HUMAN_CLAIM"], "Kartendarstellung: ungeprüft; unreviewed") == ""

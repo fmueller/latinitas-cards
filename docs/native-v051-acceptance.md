@@ -175,7 +175,7 @@ File > Export, *Anki Collection Package*, without media.
 | C1 | Export to `$KIT/CASE/before.colpkg`, close, `latinitas-cards inspect --input "$KIT/CASE/before.colpkg" > "$KIT/CASE/before.txt"`. Keep both files | For both note types: `recognized_old`, version 2 or 3, current is 4; for `css-custom`: `custom_or_unknown` |
 | C2 | **Update** `CASE import` | 9 operations; only `dīcere` changes, as in J6. The CSS in Anki stays byte for byte |
 | C3 | **Look** at the answers of `dīcere` and `pars` | Text is readable, no markup is visible |
-| C4 | **Layout** `CASE styled`: paste the styling of `$KIT/setup/verb-inline.md` into both note types. Export to `after.colpkg` and inspect it as in C1, into `after.txt`. Keep both files | Only the CSS differs; `inspect` says `current` for both |
+| C4 | **Layout** `CASE styled`: paste the styling of `$KIT/setup/verb-inline.md` into both note types. Export to `after.colpkg` and inspect it as in C1, into `after.txt`. Keep both files | Only the CSS differs; the last line break of the styling may be missing. `inspect` says `current` for both |
 
 For `css-custom`, C4 is a deliberate replacement of the learner's styling. No command does it.
 
@@ -261,12 +261,19 @@ fresh ordinary run, one or several; do not copy private inputs into the reposito
 | --- | --- | --- |
 | N1 | `kit nine-start "$KIT" FILES` | An empty collection. Its note type has the printed `acceptance-1` fields, card types and CSS, and the name and deck that the files give |
 | N2 | **Import** each file into `nine` | Anki adds each note once and updates none |
-| N3 | `kit nine "$KIT" FILES` | Nine notes with one new card each: `īnsulās`, `dominās`, `amīcās`, `viās`, `silvās`, `puellās` as noun forms, `amās`, `laudant` as verb forms and `bonam` as an adjective form. No front contains its answer. Each answer says *Automatisch geprüft*, no front does. `latinitas::acceptance::automatic` is the only tag for the origin, and nothing claims a human review. The note type is the same as in N1. `magnīs` (E10) is absent |
-| N4 | **Look** at front and back of all nine cards in the light and the dark theme (Tools > Preferences > Appearance) | No answer and no acceptance panel on a front: read each front before you turn the card. On the back the panel is closed; a click on *Warum diese Antwort?* opens it. The answer equals the form in N3 |
+| N3 | `kit nine "$KIT" FILES` | Nine notes with one new card each: `īnsulās`, `dominās`, `amīcās`, `viās`, `silvās`, `puellās` as noun forms, `amās`, `laudant` as verb forms and `bonam` as an adjective form. Each front asks for the cue and features in the table below, and each answer is only the form. No front contains its answer. Each answer says *Automatisch geprüft*, no front does. `latinitas::acceptance::automatic` is the only tag for the origin in any letter case, Acceptance Data names one automatic card, and nothing claims a human review. The note type is the same as in N1. `magnīs` (E10) is absent |
+| N4 | **Look** at front and back of all nine cards in the light and the dark theme (Tools > Preferences > Appearance) | No answer and no acceptance panel on a front: read each front before you turn the card. On the back the panel is closed; a click on *Warum diese Antwort?* opens it. Compare cue, features and answer of every card with the table below, not with the CSV, and record that you did |
 
-To try the commands without the real files, use `$KIT/nine/stand-in.csv`. Its nine rows are marked `STAND-IN`;
-they are no evidence for T-298. This uses up the case: delete `$KIT/nine/base` and
-`$KIT/nine/start.anki2` before you repeat N1 with the real files.
+| Cue after *Bilde die lateinische Form:* | Features on the front | Answer |
+| --- | --- | --- |
+| `īnsula`, `domina`, `amīca`, `via`, `silva`, `puella` | Kasus: Akkusativ; Numerus: Plural; Genus: Femininum | `īnsulās`, `dominās`, `amīcās`, `viās`, `silvās`, `puellās` |
+| `amāre` | Numerus: Singular; Person: 2. Person; Tempus: Präsens; Modus: Indikativ; Genus verbi: Aktiv | `amās` |
+| `laudāre` | Numerus: Plural; Person: 3. Person; Tempus: Präsens; Modus: Indikativ; Genus verbi: Aktiv | `laudant` |
+| `bonus` | Kasus: Akkusativ; Numerus: Singular; Genus: Femininum | `bonam` |
+
+To try the commands without the real files, use `$KIT/nine/stand-in.csv`. Its nine rows have these texts, but the ID
+and the text under *Warum diese Antwort?* say `STAND-IN`; they are no evidence for T-298.
+This uses up the case: delete `$KIT/nine/base` and `$KIT/nine/start.anki2` before you repeat N1 with the real files.
 
 ## Known problems
 

@@ -233,10 +233,27 @@ DISPLAY = {
     "show-5": ("en", "neutral", "show", "disclosure"),
     "show-6": ("en", "hide", "hide", "disclosure"),
 }
+PRODUCTION = "Bilde die lateinische Form: "
+PLURAL = "Kasus: Akkusativ; Numerus: Plural; Genus: Femininum"
+# form -> (recipe, cue, features). The cues and features of the cohort are public in v0.5.0-reference-coverage-plan.md.
 NINE = {
-    **dict.fromkeys(("īnsulās", "dominās", "amīcās", "viās", "silvās", "puellās"), "noun_declension"),
-    **dict.fromkeys(("amās", "laudant"), "verb_production"),
-    "bonam": "adjective_declension",
+    "īnsulās": ("noun_declension", "īnsula", PLURAL),
+    "dominās": ("noun_declension", "domina", PLURAL),
+    "amīcās": ("noun_declension", "amīca", PLURAL),
+    "viās": ("noun_declension", "via", PLURAL),
+    "silvās": ("noun_declension", "silva", PLURAL),
+    "puellās": ("noun_declension", "puella", PLURAL),
+    "amās": (
+        "verb_production",
+        "amāre",
+        "Numerus: Singular; Person: 2. Person; Tempus: Präsens; Modus: Indikativ; Genus verbi: Aktiv",
+    ),
+    "laudant": (
+        "verb_production",
+        "laudāre",
+        "Numerus: Plural; Person: 3. Person; Tempus: Präsens; Modus: Indikativ; Genus verbi: Aktiv",
+    ),
+    "bonam": ("adjective_declension", "bonus", "Kasus: Akkusativ; Numerus: Singular; Genus: Femininum"),
 }
 
 
@@ -747,17 +764,18 @@ def nine_cards(kit: Path) -> None:
         writer = csv.DictWriter(stream, columns, restval="", lineterminator="\n")
         stream.write("#columns:")
         writer.writeheader()
-        for form, recipe in NINE.items():
+        for form, (recipe, cue, features) in NINE.items():
             slot = f"Grammar{ordinals[recipe]}"
-            answer = f'<div class="morphology-v1">{form}<br>STAND-IN, keine echte Karte</div>'
-            panel = "<details><summary>Warum diese Antwort?</summary><p>STAND-IN</p></details>"
-            answer += f'<section class="acceptance-panel"><small>Automatisch geprüft</small>{panel}</section>'
+            key = f"{recipe}:standalone"
+            why = "<details><summary>Warum diese Antwort?</summary><p>STAND-IN, keine echte Karte</p></details>"
+            panel = f'<section class="acceptance-panel"><small>Automatisch geprüft</small>{why}</section>'
             row = {
                 "LatinitasID": f"stand-in-{form}",
-                "CardKey": f"{recipe}:standalone",
+                "CardKey": key,
                 f"{slot}Enabled": "1",
-                f"{slot}Prompt": f"STAND-IN {recipe}",
-                f"{slot}Answer": answer,
+                f"{slot}Prompt": f"<div>{PRODUCTION}{cue}<br>{features}</div>",
+                f"{slot}Answer": f"<div>{form}{panel}</div>",
+                "Acceptance Data": json.dumps({"cards": [{"acceptance": "automatic", "card_key": key}], "version": 1}),
                 "Tags": "latinitas::acceptance::automatic",
             }
             writer.writerow(row)
@@ -956,7 +974,10 @@ def compare(before: Tables, after: Tables, old_types: Json, new_types: Json, cha
     for name, entry in old_types.items():
         want = change.layout.get(name, {})
         current = new_types.get(name, {})
-        if current.get("css") != want.get("css", entry["css"]):
+        styles = [entry["css"]]
+        if "css" in want:  # text that is pasted into Anki may lose its last line break
+            styles = [want["css"], want["css"].removesuffix("\n")]
+        if current.get("css") not in styles:
             problems.append(f"{name}: unexpected styling")
         backs = want.get("backs", [t["back"] for t in entry["templates"]])
         texts = [{**t, "back": back} for t, back in zip(entry["templates"], backs, strict=True)]
@@ -999,6 +1020,15 @@ def replaced(old: str, new: str) -> Test:
 
 def short(value: str | None) -> str:
     return "nothing" if value is None else repr(visible(value)[:160])
+
+
+def claimed(pattern: str, markup: str) -> str:
+    """The first match of the pattern with the text around it; markup inside a word does not hide it."""
+    for text in (re.sub(r"<[^>]+>", "", markup), markup):
+        text = html.unescape(text)
+        if match := re.search(pattern, text, re.IGNORECASE):
+            return repr(text[max(0, match.start() - 60) : match.end() + 60])
+    return ""
 
 
 def asked(kind: str, ordinal: int) -> tuple[bool, int]:
@@ -1478,9 +1508,9 @@ def delegated_problems(case: str, types: dict[str, Json], notes: dict[int, Json]
             problems.append(f"the front contains the answer {answer}")
         texts = {**entry["values"], "front template": template["front"], "back template": template["back"]}
         problems += [
-            f"{name} claims a review: {short(text)}"
+            f"{name} claims a review: {claim}"
             for name, text in texts.items()
-            if re.search("mensch|human|geprüft|reviewed", html.unescape(text), re.IGNORECASE)
+            if (claim := claimed("mensch|human|geprüft|reviewed", text))
         ]
     return problems
 
@@ -1711,11 +1741,29 @@ def revoke(kit: Path, case: str) -> None:
 # --- The nine automatic cards of T-298 ------------------------------------------
 
 
+# `ungeprüft` and `unreviewed` claim nothing.
+HUMAN_CLAIM = r"mensch|human|von\s*hand|(?<!un)geprüft|(?<!un)reviewed"
+
+
 def leaked(form: str, front: str) -> bool:
     """Whether a front contains the form, also in capitals, in an attribute, or split by markup, hyphens or spaces."""
     text = unicodedata.normalize("NFC", html.unescape(f"{front} {re.sub(r'<[^>]+>', ' ', front)}"))
     split = r"[\W_]*".join(map(re.escape, form))
     return re.search(rf"\b{split}\b", text, re.IGNORECASE) is not None
+
+
+def learning_lines(markup: str) -> list[str]:
+    """The lines of a card side without its acceptance panel, but with any text after the panel."""
+    text = re.sub(r'<section class="acceptance-panel".*?</section>', "", markup, flags=re.DOTALL)
+    return [line.strip() for line in visible_lines(text) if line.strip()]
+
+
+def origins_in_data(text: str) -> object:
+    """Card key and origin of each card in Acceptance Data, or the text itself if it has another shape."""
+    try:
+        return [(card["card_key"], card["acceptance"]) for card in json.loads(text)["cards"]]
+    except (ValueError, KeyError, TypeError):
+        return text
 
 
 def nine(kit: Path, files: list[Path]) -> None:
@@ -1731,13 +1779,13 @@ def nine(kit: Path, files: list[Path]) -> None:
     if types != note_types(kit / "nine/start.anki2"):
         problems.append("a note type differs from the start: fields, card types, styling or settings")
     for entry in notes.values():
-        origins = [tag for tag in entry["row"]["tags"].split() if tag.startswith("latinitas::acceptance::")]
+        origins = [tag for tag in entry["row"]["tags"].split() if tag.casefold().startswith("latinitas::acceptance::")]
         if origins != [automatic]:
             problems.append(f"{entry['label']}: the origin tags are {origins}, not only {automatic}")
         problems += [
-            f"{entry['label']}: {name} claims a human review: {short(text)}"
+            f"{entry['label']}: {name} claims a human review: {claim}"
             for name, text in entry["values"].items()
-            if re.search("mensch|human", html.unescape(text), re.IGNORECASE)
+            if (claim := claimed(HUMAN_CLAIM, text.replace("Automatisch geprüft", "")))
         ]
     found = {}
     deck = header(files[0], "deck")
@@ -1749,8 +1797,19 @@ def nine(kit: Path, files: list[Path]) -> None:
         template = types[kind]["templates"][card["ord"]]
         front = filled(template["front"], entry["values"])
         answer = filled(template["back"], entry["values"], front)
-        form = visible(re.split(r"<br|</div>|<section", answer)[0]).strip()
+        asks = learning_lines(front)
+        lines = learning_lines(answer)
+        form = lines[0] if lines else ""
         found[form] = template["name"]
+        if form in NINE:
+            recipe, cue, features = NINE[form]
+            if asks != (want := [PRODUCTION + cue, features]):
+                problems.append(f"{form}: the front says {asks}, want {want}")
+            if lines != [form]:
+                problems.append(f"{form}: the answer says {lines}, want only the form")
+            origin = origins_in_data(entry["values"]["Acceptance Data"])
+            if origin != [(f"{recipe}:standalone", "automatic")]:
+                problems.append(f"{form}: Acceptance Data names {origin!r}, not one automatic card of {recipe}")
         if leaked(form, front):
             problems.append(f"{entry['label']}: the front contains the answer {form}")
         if "acceptance-panel" in front or "Automatisch geprüft" in front:
@@ -1761,8 +1820,9 @@ def nine(kit: Path, files: list[Path]) -> None:
             problems.append(f"{entry['label']}: the card is not new")
         if deck_names(tables).get(card["did"]) != deck:
             problems.append(f"{entry['label']}: the card is not in the deck {deck}")
-    if found != NINE:
-        problems.append(f"answers and recipes are {found}, expected {NINE}")
+    recipes = {form: recipe for form, (recipe, _, _) in NINE.items()}
+    if found != recipes:
+        problems.append(f"answers and recipes are {found}, expected {recipes}")
     report = {"files": {str(f): digest(f) for f in files}, "problems": problems, "collection": digest(current)}
     write(kit / "nine/report.json", report)
     conclude("nine automatic cards", problems)
