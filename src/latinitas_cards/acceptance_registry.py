@@ -51,6 +51,49 @@ POLICY_REGISTRY = (
     ':"adjective_declension"}],"support_registry_sha256":"d3f72931d12d56810fe22f6f833849e5ef710979a4fba29'
     '94c6e8bd935c20442","version":2,"versions_sha256":"d8939f69b7389c6e166eb32285ece4c7654d12893bb843a08e'
     'b3c5366fc620d4"},"state":"enabled"}',
+    '{"authorization":{"action":"enable","approved_at":"2026-12-31T20:59:16Z","approved_by":"maintainer:f'
+    "mezza:2026-12-31T20:59:16Z T-298 approval of exact digests and new IDs; coordinator:T-01a2a44a-a72c-"
+    '759d-9d58-ce95d886744a:2026-12-31T20:59:43Z","evaluation_report_sha256":"d4593f8633533cf7524571c2c20'
+    'b493336575e463e758d1b30aa83b1a32f9255","format":"latinitas-policy-authorization","policy_sha256":"0c'
+    '2ff5edd68bc095057e820fd031ba0f976e22c0ebb7cf5830570a1a1f71c20b","supersedes":null,"version":1},"poli'
+    'cy":{"checker_sha256":"0ab98ed6c576f1ec7765615ea6cce5be36c9793d953732f7cc5d56e159c76cea","comparison'
+    '_sha256":"0ab98ed6c576f1ec7765615ea6cce5be36c9793d953732f7cc5d56e159c76cea","criteria_sha256":"89382'
+    '01c0d60c97758cb7ba8615a2ca46ae3f8f952ff36cf3d014a4b98b367b6","format":"latinitas-automatic-policy","'
+    'id":"v051-bounded-de-20261231-verb_production","members":["717490a92f95fcff90f38640987f9979ed254badb'
+    '70c77afda8c531898828b21","fcf85f24ffb3581ff290f67250bb34e9f0c0ef2864cad2180ad96a4df8ab071d"],"revisi'
+    'on":"1","scope":[{"claim_class":"label","language":"de","material":"source-form/1","recipe":"verb_pr'
+    'oduction"}],"support_registry_sha256":"d3f72931d12d56810fe22f6f833849e5ef710979a4fba2994c6e8bd935c20'
+    '442","version":2,"versions_sha256":"240410e79f4289fefe2ad5a81ec9fce0af4d429367ad70da2ec77a4708d42ae2'
+    '"},"state":"enabled"}',
+    '{"authorization":{"action":"enable","approved_at":"2026-12-31T20:59:16Z","approved_by":"maintainer:f'
+    "mezza:2026-12-31T20:59:16Z T-298 approval of exact digests and new IDs; coordinator:T-01a2a44a-a72c-"
+    '759d-9d58-ce95d886744a:2026-12-31T20:59:43Z","evaluation_report_sha256":"d4593f8633533cf7524571c2c20'
+    'b493336575e463e758d1b30aa83b1a32f9255","format":"latinitas-policy-authorization","policy_sha256":"86'
+    '8b7b7cb2d5971f30e7f55e37427a7d9e1db5d9a2ebe29aaabb3c1043599e32","supersedes":null,"version":1},"poli'
+    'cy":{"checker_sha256":"0ab98ed6c576f1ec7765615ea6cce5be36c9793d953732f7cc5d56e159c76cea","comparison'
+    '_sha256":"0ab98ed6c576f1ec7765615ea6cce5be36c9793d953732f7cc5d56e159c76cea","criteria_sha256":"89382'
+    '01c0d60c97758cb7ba8615a2ca46ae3f8f952ff36cf3d014a4b98b367b6","format":"latinitas-automatic-policy","'
+    'id":"v051-bounded-de-20261231-noun_declension","members":["0c326864b19266b6ca829804db36803aae54cdde4'
+    '34455b14bca246d038a0907","3293324f6b392d41c8bf371ed60a0f1793f1c4e0aa3979942f2ccce7c3cbff18","487e702'
+    '50ecaed0ba915fc1e00aa1afdfea06505524725efa677c355adf1f34c","5b21ce96f9fdd94f9c090d13c9f24d5afb8a0502'
+    '6ab7dab076c6c7f29307bb9a","5ccc5d1057c326505d8cf1ae1aa919381564fa96093a23f85395a6ba5da35146","72070e'
+    'cefd993f2fac584c30a4105f64e35304a74ba559d04940c3a595d97a5b"],"revision":"1","scope":[{"claim_class":'
+    '"label","language":"de","material":"source-form/1","recipe":"noun_declension"}],"support_registry_sh'
+    'a256":"d3f72931d12d56810fe22f6f833849e5ef710979a4fba2994c6e8bd935c20442","version":2,"versions_sha25'
+    '6":"f961253870e8cf431abfac88f3b40f7473705315fac1eb314ec1918fdfb8d486"},"state":"enabled"}',
+    '{"authorization":{"action":"enable","approved_at":"2026-12-31T20:59:16Z","approved_by":"maintainer:f'
+    "mezza:2026-12-31T20:59:16Z T-298 approval of exact digests and new IDs; coordinator:T-01a2a44a-a72c-"
+    '759d-9d58-ce95d886744a:2026-12-31T20:59:43Z","evaluation_report_sha256":"d4593f8633533cf7524571c2c20'
+    'b493336575e463e758d1b30aa83b1a32f9255","format":"latinitas-policy-authorization","policy_sha256":"f0'
+    'bae867562611863a5c45634daa027a8c40b6f30d687fa580fb460b89e5c4ef","supersedes":null,"version":1},"poli'
+    'cy":{"checker_sha256":"0ab98ed6c576f1ec7765615ea6cce5be36c9793d953732f7cc5d56e159c76cea","comparison'
+    '_sha256":"0ab98ed6c576f1ec7765615ea6cce5be36c9793d953732f7cc5d56e159c76cea","criteria_sha256":"89382'
+    '01c0d60c97758cb7ba8615a2ca46ae3f8f952ff36cf3d014a4b98b367b6","format":"latinitas-automatic-policy","'
+    'id":"v051-bounded-de-20261231-adjective_declension","members":["5afc14b4891c98a5eb5ad35421dd92a240e2'
+    '9582990761b769a4e0d50a782999"],"revision":"1","scope":[{"claim_class":"label","language":"de","mater'
+    'ial":"source-form/1","recipe":"adjective_declension"}],"support_registry_sha256":"d3f72931d12d56810f'
+    'e22f6f833849e5ef710979a4fba2994c6e8bd935c20442","version":2,"versions_sha256":"4db83d855e4eb8e092c46'
+    '0a4aef8d2c9100169e627c238b99bb43d72fff1e1c0"},"state":"enabled"}',
 )
 
 AUTHORIZATION_HISTORY: tuple[str, ...] = ()
