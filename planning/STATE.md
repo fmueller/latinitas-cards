@@ -1,14 +1,14 @@
 ---
 schema_version: 1
-updated_at: "2026-12-31T21:00:38Z"
+updated_at: "2026-12-31T22:34:56Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
-current_task: T-298-requalify-bounded-automatic-acceptance
-current_task_title: Requalify bounded automatic acceptance
-status_summary: in_progress
+current_task: ""
+current_task_title: ""
+status_summary: idle
 blockers: []
-next_action: Implement T-298-requalify-bounded-automatic-acceptance and run targeted tests
-last_verification_result: pass for T-216-accept-deck-follow-up-workflows-with-linguistic at 2026-12-31T01:48:22Z
+next_action: Select the next eligible task
+last_verification_result: pass for T-298-requalify-bounded-automatic-acceptance at 2026-12-31T22:34:56Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -22,12 +22,11 @@ continuation_notes:
 
 ## Current Focus
 
-- Task: `T-298-requalify-bounded-automatic-acceptance`
-- Title: Requalify bounded automatic acceptance
+- Task: none
 
 ## Status
 
-- in_progress
+- idle
 
 ## Blockers
 
@@ -35,11 +34,11 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-216-accept-deck-follow-up-workflows-with-linguistic at 2026-12-31T01:48:22Z
+- pass for T-298-requalify-bounded-automatic-acceptance at 2026-12-31T22:34:56Z
 
 ## Next Action
 
-- Implement T-298-requalify-bounded-automatic-acceptance and run targeted tests
+- Select the next eligible task
 
 ## Relevant Artifacts
 
@@ -52,7 +51,7 @@ continuation_notes:
 ## Task Counts
 
 - todo: 4
-- in_progress: 1
-- completed: 310
+- in_progress: 0
+- completed: 311
 - blocked: 0
 - cancelled: 0

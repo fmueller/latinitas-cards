@@ -1,12 +1,12 @@
 ---
 id: T-298-requalify-bounded-automatic-acceptance
 title: Requalify bounded automatic acceptance
-status: in_progress
+status: completed
 priority: medium
 spec_ref: specs/v0.5.1.md#delivery-and-acceptance-plan
 dependencies:
     - T-216-accept-deck-follow-up-workflows-with-linguistic
-updated_at: "2026-12-31T21:00:38Z"
+updated_at: "2026-12-31T22:34:56Z"
 ---
 
 # T-298-requalify-bounded-automatic-acceptance Requalify bounded automatic acceptance
@@ -50,7 +50,7 @@ evidence and permission requirements.
 ## Implementation Notes
 
 **The nine cards are accepted automatically again.** The maintainer approved the exact digests and the new IDs on
-2026-12-31, and commit `f4178ed` installs the records. The task stays open until CI on that commit is green.
+2026-12-31, and commit `f4178ed` installs the records. CI on that commit is green.
 
 ### Result
 
@@ -154,12 +154,9 @@ the fresh run above. Scripts operated the import dialog and the reviewer.
 ### Checks
 
 - Ruff and mypy passed. The 34 test files that read the registry, list its policies, compute the package digest or scan
-  the package sources passed: 1550 tests, none skipped. No test had to change. In this loop CI replaces the local full suite.
+  the package sources passed: 1550 tests, none skipped. No test had to change.
+- CI on `f4178ed` is green in every job on the first attempt:
+  <https://github.com/fmueller/latinitas-cards/actions/runs/53044311048>. In this loop it replaces the local full suite.
 - Independent review of the registry commit: no blocking finding. It recomputed all digests, and only the nine
   commitments gain authority. The coordinator's own fresh run and refusal checks before the authorization agreed.
-
-### Still open
-
-**CI on `f4178ed` is pending**: <https://github.com/fmueller/latinitas-cards/actions/runs/53044311048>. The task is
-completed only after that build is green.
-
+- 2026-12-31T22:34:56Z: verification pass
