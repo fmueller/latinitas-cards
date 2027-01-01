@@ -57,15 +57,33 @@ Unavailable native/reference evidence blocks readiness; report failed/not-evalua
 
 ## Implementation Notes
 
-**Ready for the remaining checks, not yet accepted.** The audit found no blocking defect in the program. The task stays
-open until the build of the final commit is green, an independent check and a last export with private inputs are done,
-and the maintainer accepts readiness.
+**The maintainer accepted v0.5.1 as ready on 2027-01-01.** The audit found no blocking defect in the program. The task stays
+open until the build of the last text commit is green. Readiness permits no merge, tag or publication.
+
+### Readiness decision
+
+On 2027-01-01T10:26:05Z Felix answered the three open questions: "Yes to all three, and plan all seven fixes". The
+coordinator passed on his answer. It means:
+
+1. The contract wordings in `368ae69` and `0ee43a2` are approved.
+2. The changelog and the release record may say that saved profiles with an automatic approval from v0.5.0 need the new one.
+3. v0.5.1 is accepted as ready, with the known limits and the package findings below. Fixes for all seven findings are
+   planned in tasks of their own, outside this task.
+
+The coordinator reported the evidence for the last conditions:
+
+- The final independent recheck of `c6445b5` found nothing that must be fixed. The last text commit
+  makes two steps for going back clearer, as the coordinator asked.
+- The [build of `c6445b5`](https://github.com/fmueller/latinitas-cards/actions/runs/53071823027) is green in every job.
+- The final export with private inputs was accepted on the wheel `545d056c…`. It holds for `d32e4a86…`, because all 428
+  package files are equal. SHA-256 of its public log archive:
+  `933f05fba2378860102349a729afc8af46b1bd9d260d3b0fcaf6c7b36bbc9101`.
 
 ### Candidate and files
 
 - Version 0.5.1, built from the clean commit `10f699e98b3440d5d9d22491b56fb07c300d4fa9` with `scripts/check-dist.sh`. Later
-  commits of this task change only this note and `docs/upgrade-v0.5.1.md`. No package contains a file from `docs/` or
-  `planning/`, so the files below stay valid.
+  commits of this task change only this note, `docs/upgrade-v0.5.1.md`, `docs/release-v0.5.1.md` and `CHANGELOG.md`. No
+  package contains the changelog or a file from `docs/` or `planning/`, so the files below stay valid.
 - An earlier build from `6ca6dd84efb5d07898af5bd0e5ac13d2ea90c629` has older guides and an older README. All 428 files under
   `latinitas_cards/` are equal byte for byte in both wheels and in both source archives; only the README, the metadata that
   contains it and the list of checksums differ. Results of the earlier wheel therefore hold for the new one.
@@ -128,8 +146,8 @@ Gaps in the evidence:
 - The private counts and calibration, as in the table.
 - The repository has no record of the last release QA round. Only the coordinator reported it.
 - The contract changed after `f0216bf`. Commits or notes record the maintainer's approval for T-213, T-295, T-305, T-306,
-  T-307 and T-311. For the wording in `368ae69` (T-305) and `0ee43a2` (Shift keys, T-311) no separate approval was
-  found; both say that they change no rule.
+  T-307 and T-311. The wording in `368ae69` (T-305) and `0ee43a2` (Shift keys, T-311) had no separate approval until
+  the readiness decision above.
 - An agent, not a human expert, judged the Latin.
 - Automatic acceptance could not be repeated here, because it needs private inputs and CLTK. The other thread's export
   covers it.

@@ -130,8 +130,9 @@ each deck in a folder of its own. Do not export between steps 6 and 9.
    under `diagnostics` give the causes:
 
    - Rows moved after you rejected a card with v0.5.0. v0.5.1 exports the card again. Put the rows back in their old
-     order, with new rows at the end, or reject the card again. The message does not name the card. If you do not
-     remember it, put the rows back: the list then shows it.
+     order, with new rows at the end, or reject the card again. The message does not name the card. A rejection made
+     with v0.5.0 gives this same message for every cause. Putting the rows back shows the card in the list only if moved
+     rows were the cause.
    - The text of the note or a setting changed. Reject the card again if you still do not want it.
    - A new setting makes v0.5.1 skip the note. Do nothing here; step 5 deals with these rejections. If you rejected the
      card with v0.5.0, the message is the same as for moved rows.
@@ -172,17 +173,22 @@ each deck in a folder of its own. Do not export between steps 6 and 9.
    latinitas-cards claims list source.csv --profile profile.json --json > decisions2.json
    ```
 
-   **Look at `stale_rejections` in this list too.** If it is not 0, go through the `stale` messages:
+   **Look at `stale_rejections` in this list too.** If it is not 0, go through the `stale` messages. **Skip every
+   message that says `It accepted`**, because it is not about a rejection. Messages about decisions from v0.5.0 do not
+   say which kind they are. `claims archive-stale source.csv --profile profile.json` shows the `status` of an entry
+   under the digest that the message gives after `entry`; skip it if the status is `accepted`. If the entry is not
+   there, a setting leaves its note out, so do nothing. Without `--all` or `--entry` this command changes nothing.
 
    - The message says that the note is skipped now. Do nothing.
    - It says that no note has this identity now. If you removed the note, do nothing. Otherwise reject the card again
      now, unless you already did so in step 1.
    - It names a note and gives another cause. Search `decisions.json` for `"identity": "ID"`, with the ID from the
-     message (`latinitas-v2-…`) in place of `ID`. If you find it, do nothing. If not, v0.5.1 skipped the note in step 1 and
-     **neither list has this rejection**. Reject the card again now. Do not search for the ID alone, because messages in
-     the file contain it too.
-   - It names no note. You rejected the card with v0.5.0. If you did not already reject it again in step 1, put the
-     rows back. If that does not help, or you changed the text of the note, reject the card again now.
+     message (`latinitas-v2-…`) in place of `ID`. If you find it, do nothing. If not, v0.5.1 skipped the note in step 1
+     and **neither list has this rejection**. Reject the card again now. Do not search for the ID alone, because
+     messages in the file contain it too.
+   - It names no note, and the `status` is `withheld`. You rejected the card with v0.5.0. If you did not
+     already reject it again in step 1, put the rows back. If that does not help, or you changed the text of the note,
+     reject the card again now.
 
    If you changed something, repeat this step once. The number and the messages stay after you reject a card again, so
    do that only once for each message.

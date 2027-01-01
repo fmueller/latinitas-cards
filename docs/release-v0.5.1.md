@@ -14,6 +14,7 @@ published version. The [v0.5.0 record](release-v0.5.0.md) covers the release bef
 - Profiles, decisions, checkpoints and pipeline runs of v0.5.0 can be read. An unchanged profile exports the
   same notes and cards except in the cases that the changelog lists under "Changed".
 - Human reviews of pipeline cards must be made again after the upgrade.
+- Saved profiles that name an automatic approval from v0.5.0 need the new one; see [the guide](upgrade-v0.5.1.md).
 - Note IDs, card keys and the order of the card templates for verbs do not change. Noun and adjective cards use a
   note type of their own.
 - Python 3.13 and 3.14 on Linux and macOS.

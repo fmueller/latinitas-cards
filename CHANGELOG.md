@@ -139,6 +139,7 @@ Notable user-facing changes to Latinitas Cards are documented here.
 - A new run can export the new form after a new review, but it does not list the old card. Its row has the same
   `LatinitasID`, so do not import it over the old note; see `docs/pipeline-export-handoff.md`.
 - Human `pipeline review` decisions must be renewed after this upgrade.
+- Saved profiles that name an automatic approval from v0.5.0 need the new one; see [the guide](docs/upgrade-v0.5.1.md).
 - `claims inspect` accepts packages with any published set of card backs.
 
 ### Fixed
