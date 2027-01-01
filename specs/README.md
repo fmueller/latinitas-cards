@@ -48,7 +48,9 @@ This repository uses versioned specs under `specs/`.
   the shared contracts in T-207 on 2026-12-24. In T-291 on 2026-12-27 the maintainer recorded
   calibration as not evaluable and approved the reference for suggestions. None of these
   decisions authorizes publication.
-- `specs/v0.5.5.md` is planned and inactive, after v0.5.1 and before v0.6.0. It reuses
+- `specs/v0.5.2.md` is planned and inactive, a small maintenance release between v0.5.1 and v0.5.5. It
+  fixes only the seven weaknesses that the v0.5.1 readiness audit left open (T-317–T-323).
+- `specs/v0.5.5.md` is planned and inactive, after v0.5.2 and before v0.6.0. It reuses
   that pipeline for corpus sentence functions and constructions, both deck-driven examples
   and reading-driven exercises, and optional syntax presentation. Its required morphology
   matrix completes noun declensions, adjective gender/agreement/comparison and related forms
@@ -80,9 +82,10 @@ This repository uses versioned specs under `specs/`.
 6. `specs/v0.4.0.md`
 7. `specs/v0.5.0.md`
 8. `specs/v0.5.1.md` (active)
-9. `specs/v0.5.5.md`
-10. `specs/v0.6.0.md`
-11. `specs/v0.7.0.md`
-12. `specs/v0.8.0.md`
-13. `specs/v0.9.0.md`
-14. `specs/v1.0.0.md`
+9. `specs/v0.5.2.md`
+10. `specs/v0.5.5.md`
+11. `specs/v0.6.0.md`
+12. `specs/v0.7.0.md`
+13. `specs/v0.8.0.md`
+14. `specs/v0.9.0.md`
+15. `specs/v1.0.0.md`

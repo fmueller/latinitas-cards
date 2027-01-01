@@ -1,13 +1,13 @@
 ---
 schema_version: 1
-updated_at: "2027-01-01T11:32:45Z"
+updated_at: "2027-01-01T11:33:41Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
 current_task_title: ""
 status_summary: idle
 blockers: []
-next_action: Select the next eligible task
+next_action: No active-spec task is ready
 last_verification_result: pass for T-217-audit-deck-follow-up-compatibility-and-release at 2027-01-01T11:32:45Z
 relevant_artifacts: []
 continuation_notes:
@@ -38,7 +38,7 @@ continuation_notes:
 
 ## Next Action
 
-- Select the next eligible task
+- No active-spec task is ready
 
 ## Relevant Artifacts
 
@@ -50,7 +50,7 @@ continuation_notes:
 
 ## Task Counts
 
-- todo: 3
+- todo: 10
 - in_progress: 0
 - completed: 312
 - blocked: 0
