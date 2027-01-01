@@ -64,7 +64,8 @@ and the maintainer accepts readiness.
 ### Candidate and files
 
 - Version 0.5.1, built from the clean commit `10f699e98b3440d5d9d22491b56fb07c300d4fa9` with `scripts/check-dist.sh`. Later
-  commits of this task change only this note, which no package contains.
+  commits of this task change only this note and `docs/upgrade-v0.5.1.md`. No package contains a file from `docs/` or
+  `planning/`, so the files below stay valid.
 - An earlier build from `6ca6dd84efb5d07898af5bd0e5ac13d2ea90c629` has older guides and an older README. All 428 files under
   `latinitas_cards/` are equal byte for byte in both wheels and in both source archives; only the README, the metadata that
   contains it and the list of checksums differ. Results of the earlier wheel therefore hold for the new one.
@@ -178,12 +179,26 @@ come back.
 | Decisions beside the source, with a copy from before the upgrade | None |
 | Source stream with a renamed CSV export | None |
 | No decision file before the upgrade | None |
-| Also: a stream with a renamed package; the copied profile instead of the settings; rows moved since the upgrade (`stale`); a copy that contradicts a newer decision (`conflict`) | None |
+| Stream with a renamed package; package without a stream; the copied profile instead of the settings | None |
+| Rows moved since the upgrade, so that the copy no longer fits (`stale`), for decisions made with v0.5.1 | None |
+| A copy that contradicts a newer decision (`conflict`) | None of those that counted. The case tells the stream to ignore the decision file beside the source, so the two rejections in that file did not count in v0.5.1 either |
+| A card rejected with v0.5.0, then a row inserted above it. `stale_rejections` is 2, and v0.5.1 exports the card again with exit 0. The card is rejected again, or the rows are put back | None |
+| `iussī + AcI` rejected, `--usage-notes` turned on, `iussī` accepted | None; the acceptance is printed |
+| `ab\|sūmptum` accepted with `--compound-pipes`, `laudāvī` rejected. An acceptance that v0.5.0 cannot take would stop the whole batch with `invalid` | None; the acceptance is printed |
+| A rejected note that v0.5.1 skips for its missing word class; the same with a row inserted above it | None, if the rows are put back or the card is rejected again in step 5. Without that, both cards return, so step 5 now asks for it |
+| A rejection on a note that v0.5.1 skips in step 1 and that is stale for another reason in step 5: `iussī` with `--usage-notes`, `ab\|sūmptum` with `--compound-pipes` (twice), a corrected note (rejected with v0.5.1 and with v0.5.0) | None, if the card is rejected again in step 5. Neither list has this rejection. Without step 5 the cards return in three cases; in the two with `ab\|sūmptum` only the rejection is lost, because that form has no card |
+| A card rejected with v0.5.1, then the ID of its note changed | None, if the card is rejected again, as steps 1 and 5 ask. Without that, it returns |
+
+The deck of most cases also has nouns and adjectives. The transfer script also ran on 14,904 combinations of the three lists
+for one claim and on 20,000 random pairs of notes: every rejection is recorded or printed, and every recorded acceptance
+has its own value, sense, evidence and reason. That test does not show what v0.5.0 takes; the cases above do.
 
 Accepted suggestions, an own translation and an acceptance in place of an older rejection are kept with their text and
-evidence. Not kept: decisions on nouns, adjectives and deponents, for which v0.5.0 has no cards; decisions on notes that it
-skips because of usage text or `|`; an acceptance whose form differs there; the names of earlier reviewers, which are only
-in the renamed file. If the copy had to be renamed, decisions on notes with cut markup must be made again.
+evidence. Not kept, but printed by the script: decisions on nouns and adjectives; decisions on deponents if the profile has
+four roles (with three roles v0.5.0 makes these cards, and a rejection of `loquor` was kept); decisions on notes that v0.5.0
+skips because of usage text or `|`; an acceptance whose form v0.5.0 reads differently or not at all, or that the other list
+contradicts. Only the renamed file has the names of earlier reviewers and the reasons for rejected claims without a suggestion.
+If the copy had to be renamed, decisions on notes with cut markup must be made again.
 
 **Pipeline cards, with six exported cards.** In the old run a new review in v0.5.1 gives `accepted` for all six, but `handoff`
 lists all six as `acceptance_or_rendering_changed`, and `export --reconcile-receipt` writes none. A new run with new reviews
@@ -201,7 +216,7 @@ The code was left alone. None is a new defect that blocks the release.
 | A lost `<source>.claims.json` goes unnoticed without a stream | Reject a card, delete the file, `generate`: exit 0, the card returns | Same | Medium; documented with the advice to back up |
 | A decision file at the place of the nominal checkpoint goes unnoticed in a deck without nominal cards | Rename `d.csv.claims.json` to `d.csv.latinitas-nominal-cards.json`, `generate`: exit 0, the rejected card returns | Same; it has no such place | Low; no guide promises otherwise |
 | A renamed principal-parts column gives an empty CSV and exit 0 | Rename the column in the source, `generate` | Same, byte for byte | Low; each note is reported as `missing_principal_parts_field`, and the cards return with the old name |
-| If a new setting makes a note skipped, `claims list` neither shows its decisions nor reports them as stale | Reject `iubeō` in `iubēre, iubeō, iussī, iussum + Akk. foo`, turn `--usage-notes` on, `claims list --json`: no decision, no diagnostic | No such setting | Low; the note makes no cards then, and the decision counts again when the setting is off. It matters for going back, and the guide has a second list for it |
+| If `--usage-notes` makes a note skipped, `claims list` neither shows its decisions nor reports them as stale | Reject `iubeō` in `iubēre, iubeō, iussī, iussum + Akk. foo`, turn `--usage-notes` on, `claims list --json`: no decision, no diagnostic | No such setting | Low; the note makes no cards then, and the decision counts again when the setting is off. It matters for going back, and the guide has a second list for it |
 | Runs with phrase recipes look policies up only at revision 1 | From the T-298 note | Same | None now; every installed policy has revision 1 |
 
 ### Documents
@@ -218,8 +233,9 @@ The code was left alone. None is a new defect that blocks the release.
 
 - Ruff, mypy, `taskrail validate`, `git diff --check` and the tests that read a changed file passed, with the release tests
   and `tests/integration/cli_test.py`. The full suite was not run here; the build of the final commit is its evidence.
-- An independent reviewer read the document changes three times. Its findings are corrected. The coordinator's independent
-  check of `ff045ff` found three errors in the guides and smaller gaps; each was reproduced and corrected.
+- An independent reviewer read the document changes six times. Its findings are corrected. The coordinator's independent
+  checks of `ff045ff` and `73d15d3` found errors in the guides, the second one rarer cases of going back; each was
+  reproduced and corrected.
 - Failed first attempts came from the audit scripts, not the program: an empty policy digest, a source copy without Git, a
   missing confirmation option, missing example files, separate deck scopes in one comparison and a time limit that was too short.
 - Native evidence covers one Linux client with synthetic decks. AnkiMobile, AnkiDroid, sync, Windows and macOS were not tried.

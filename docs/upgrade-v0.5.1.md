@@ -126,6 +126,23 @@ each deck in a folder of its own. Do not export between steps 6 and 9.
    is empty** and `diagnostics` names `source_scope_unconfirmed`, this file is missing. Do not go on with an
    empty list.
 
+   **If `stale_rejections` in the list is not 0**, this list lacks some of your rejections. The `stale` messages
+   under `diagnostics` give the causes:
+
+   - Rows moved after you rejected a card with v0.5.0. v0.5.1 exports the card again. Put the rows back in their old
+     order, with new rows at the end, or reject the card again. The message does not name the card. If you do not
+     remember it, put the rows back: the list then shows it.
+   - The text of the note or a setting changed. Reject the card again if you still do not want it.
+   - A new setting makes v0.5.1 skip the note. Do nothing here; step 5 deals with these rejections. If you rejected the
+     card with v0.5.0, the message is the same as for moved rows.
+   - No note has this identity now. If you removed the note, do nothing. If its ID or the identity file changed, reject
+     the card again.
+
+   If you changed something, repeat this step. If you reject a card again, the number stays as it is, because the old
+   entry remains in the file.
+
+   **Do not repeat this step after step 4.** It would replace `decisions.json` with a list that lacks decisions.
+
 2. If the source belongs to a [source stream](source-streams.md), copy the checkpoint of the stream next to
    the source. `streams list` shows the ID of the stream. If a checkpoint is already there, rename it first:
 
@@ -149,11 +166,26 @@ each deck in a folder of its own. Do not export between steps 6 and 9.
    ```
 
 5. **Save a second list**, now with the profile for v0.5.0. A new setting can make v0.5.1 skip a whole note. Your
-   decisions on such a note are not in the first list, and nothing reports them:
+   decisions on such a note are not in the first list, and v0.5.1 does not always report them:
 
    ```bash
    latinitas-cards claims list source.csv --profile profile.json --json > decisions2.json
    ```
+
+   **Look at `stale_rejections` in this list too.** If it is not 0, go through the `stale` messages:
+
+   - The message says that the note is skipped now. Do nothing.
+   - It says that no note has this identity now. If you removed the note, do nothing. Otherwise reject the card again
+     now, unless you already did so in step 1.
+   - It names a note and gives another cause. Search `decisions.json` for `"identity": "ID"`, with the ID from the
+     message (`latinitas-v2-…`) in place of `ID`. If you find it, do nothing. If not, v0.5.1 skipped the note in step 1 and
+     **neither list has this rejection**. Reject the card again now. Do not search for the ID alone, because messages in
+     the file contain it too.
+   - It names no note. You rejected the card with v0.5.0. If you did not already reject it again in step 1, put the
+     rows back. If that does not help, or you changed the text of the note, reject the card again now.
+
+   If you changed something, repeat this step once. The number and the messages stay after you reject a card again, so
+   do that only once for each message.
 
 6. If `<source>.claims.json` exists, **rename it and keep it**, for example as `<source>.claims.v051.json`. Then put
    the copy from before the upgrade in its place. If you have no copy, because you had made no decisions
@@ -182,26 +214,36 @@ each deck in a folder of its own. Do not export between steps 6 and 9.
 
 
    first, second, current = claims("decisions.json"), claims("decisions2.json"), claims("v050.json")
-   batch = []
+   batch, lost = [], set()
    for key in first | second:
-       old = first.get(key)
-       if old is None or old["review_status"] == "open":
-           old = second.get(key, old)
-       if old["review_status"] == "open":
-           continue
-       accepted = old["review_status"] == "accepted"
-       status = "accepted" if accepted else "withheld"
+       found = [c for c in (first.get(key), second.get(key)) if c and c["review_status"] != "open"]
+       rejected = [c for c in found if c["review_status"] != "accepted"]
+       status = "withheld" if rejected else "accepted"
        new = current.get(key)
-       if new is None or (accepted and new["form"] != old["form"]):
-           print("Not transferred:", status, old["kind"], old["feature"], old["form"])
+       # v0.5.0 takes no acceptance for a role whose form it cannot read; its label then has no value.
+       label = current.get((*key[:2], "label"))
+       readable = label is not None and label["value"] is not None
+       if new is None:
+           usable = []
+       else:
+           # A rejection in either list counts more than an acceptance.
+           usable = rejected or [c for c in found if readable and c["form"] == new["form"]]
+       for c in found:
+           if c not in usable:
+               word = "accepted" if c["review_status"] == "accepted" else "rejected"
+               lost.add(f"Not transferred: {word} {c['kind']} {c['feature']} {c['form']!r} (note {key[0]})")
+       if not usable:
            continue
+       old = usable[0]
        same_value = all(new[k] == old[k] for k in ("value", "selected_sense"))
-       if new["review_status"] == status and (same_value or not accepted):
+       if new["review_status"] == status and (same_value or rejected):
            continue
        entry = {"fingerprint": new["fingerprint"], "status": status, "reviewer": REVIEWER, "reason": old["reason"]}
-       if accepted and not (same_value and new["review_status"] == "open"):
+       if not rejected and not (same_value and new["review_status"] == "open"):
            entry |= {k: old[k] for k in ("value", "evidence", "selected_sense")}
        batch.append(entry)
+   for line in sorted(lost):
+       print(line)
    with open("batch.json", "w", encoding="utf-8") as file:
        json.dump(batch, file, ensure_ascii=False, indent=2)
    print(len(batch), "decisions to record")
@@ -216,24 +258,30 @@ each deck in a folder of its own. Do not export between steps 6 and 9.
 
    The command records all decisions or none. If it reports `conflict` or `stale`, **nothing was recorded**: the
    copy from step 6 contradicts a newer decision, or its entries no longer fit, for example because rows moved.
-   Rename the copy too, and repeat step 8.
+   Rename the copy too, and repeat step 8. If it reports `invalid`, nothing was recorded either, and the message
+   names the cause. `item` is the position of the entry in `batch.json`, counted from 0. Delete that entry, run only
+   the second command again, and then decide on this claim by hand.
 
    To record a single decision by hand, use `--fingerprint` from the new list with `--status withheld` or
    `accepted`. **An accepted suggestion for a split or an explanation also needs `--value` and
    `--evidence`**, because v0.5.0 makes no suggestions. A translation needs `--selected-sense` too. The script
    takes all of them from the lists.
 
-9. Export, and compare the CSV with your last one before you import it. Every card that you rejected must
-   be missing.
+9. Export, and compare the CSV with your last one before you import it. Every card whose rejection is in one of
+   the lists must be missing.
 
 10. For pipeline cards, put the old `policy.id` and `policy.sha256` back, and use the copied run directory at its
     old path. For a policy, start a new run.
 
-**Some things cannot be kept.** v0.5.0 makes no cards for nouns, adjectives and three-part deponent entries, and it
-skips some verbs with usage text or `|` in their forms. The script lists decisions on them as not transferred. It
-also lists an acceptance if the form is another one in v0.5.0; check such a form and decide again. The list does
-not contain who made a decision, so all get the name in the script. The renamed file still has the old names.
-Keep it and the lists, in case you upgrade again.
+**Some things cannot be kept.** v0.5.0 makes no cards for nouns and adjectives. If your profile has four roles, it
+makes none for three-part deponent entries either. It skips some verbs with usage text or `|` in their forms. The
+script lists decisions on all of these as not transferred. It also lists an acceptance if v0.5.0 reads the form
+differently or not at all, or if the other list has a rejection of the same claim. Check such a form and decide again.
+
+The lists do not contain who made a decision, so all get the name in the script. They also lack your reason if you
+rejected a claim for which the program had no suggestion, such as a translation or a form that it could not read. The
+new entry then has a standard sentence. The renamed file still has both. Keep it and the lists, in case you upgrade
+again.
 
 **If you had to rename the copy in step 8**, decide again on notes whose markup is cut by a separator, as in
 `amāre;<b>amō</b>; …`. v0.5.1 never reads these notes, so neither list has decisions on them, and v0.5.0 makes
