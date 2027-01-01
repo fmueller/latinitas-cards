@@ -1,13 +1,13 @@
 ---
 id: T-217-audit-deck-follow-up-compatibility-and-release
 title: Audit deck follow-up compatibility and release readiness
-status: in_progress
+status: completed
 priority: medium
 spec_ref: specs/v0.5.1.md#delivery-and-acceptance-plan
 dependencies:
     - T-298-requalify-bounded-automatic-acceptance
     - T-204-check-v0-5-0-release-readiness-without-publication
-updated_at: "2026-12-31T22:39:02Z"
+updated_at: "2027-01-01T11:32:45Z"
 ---
 
 # T-217-audit-deck-follow-up-compatibility-and-release Audit deck follow-up compatibility and release readiness
@@ -57,8 +57,8 @@ Unavailable native/reference evidence blocks readiness; report failed/not-evalua
 
 ## Implementation Notes
 
-**The maintainer accepted v0.5.1 as ready on 2027-01-01.** The audit found no blocking defect in the program. The task stays
-open until the build of the last text commit is green. Readiness permits no merge, tag or publication.
+**The maintainer accepted v0.5.1 as ready on 2027-01-01.** The audit found no blocking defect in the program. The
+build of the last text commit is green, so the task is complete. Readiness permits no merge, tag or publication.
 
 ### Readiness decision
 
@@ -75,6 +75,9 @@ The coordinator reported the evidence for the last conditions:
 - The final independent recheck of `c6445b5` found nothing that must be fixed. Commit `482c9f3`
   makes two steps for going back clearer, as the coordinator asked.
 - The [build of `c6445b5`](https://github.com/fmueller/latinitas-cards/actions/runs/53071823027) is green in every job.
+- The [build of `092e54a`](https://github.com/fmueller/latinitas-cards/actions/runs/53127521147), the last text commit, is green
+  in all 13 jobs on the first attempt. It ran the full test suite. Later commits of this task change only this note and
+  `planning/STATE.md`.
 - The final export with private inputs was accepted on the wheel `545d056c…`. It holds for `d32e4a86…`, because all 428
   package files are equal. SHA-256 of its public log archive:
   `933f05fba2378860102349a729afc8af46b1bd9d260d3b0fcaf6c7b36bbc9101`.
@@ -258,3 +261,4 @@ The code was left alone. None is a new defect that blocks the release.
 - Failed first attempts came from the audit scripts, not the program: an empty policy digest, a source copy without Git, a
   missing confirmation option, missing example files, separate deck scopes in one comparison and a time limit that was too short.
 - Native evidence covers one Linux client with synthetic decks. AnkiMobile, AnkiDroid, sync, Windows and macOS were not tried.
+- 2027-01-01T11:32:45Z: verification pass
