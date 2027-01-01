@@ -301,8 +301,9 @@ latinitas-cards claims import-review source.csv --profile .latinitas/profile.jso
 Between the two commands, write `accept` or `reject` and your name into the rows you have checked, and
 leave the others empty. The import records all your decisions or, if a row has a problem, none. For regular verbs like
 `laudāre` the sheet suggests splits and explanations with their evidence. A suggestion does not count until you
-accept it. `claims list` and `claims record` do the same for single claims, and `claims archive-stale` removes
-decisions that no longer fit. **Back up the decision file `<source>.claims.json`**; without it, rejected cards come back.
+accept it. `claims list` and `claims record` do the same for single claims. `claims archive-stale` lists decisions
+that no longer fit, and changes nothing until you choose some with `--entry` or `--all`. Those are archived and never
+count again. **Back up the decision file `<source>.claims.json`**; without it, rejected cards come back.
 See the [claim guide](https://github.com/fmueller/latinitas-cards/blob/main/docs/reviewed-claim-cli.md).
 
 If you export the same collection from Anki under a new file name, record that with

@@ -99,6 +99,8 @@ Notable user-facing changes to Latinitas Cards are documented here.
   card with a delegated review.** `docs/upgrade-v0.5.1.md` lists what to copy before you upgrade and how to go back.
 - **A lone `-` is never a form.** You can no longer accept it, and an earlier acceptance is
   ignored and reported.
+- If `-` was the only approved form beside another one, the completion card of that other form disappears
+  too, because it has no context left. Its recognition card stays.
 - If you exported cards that show `-`, their whole note stops exporting, also with
   `--approve-fresh-import`.
 - **A note makes no cards while a separator cuts its markup open and changes its visible text**, as

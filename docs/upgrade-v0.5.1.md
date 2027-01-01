@@ -15,7 +15,7 @@ Copy these files while no command is running:
 | --- | --- |
 | Your deck profile and pipeline profiles | v0.5.0 refuses a profile that uses a new setting |
 | `<source>.claims.json` | v0.5.0 refuses the file after your first new decision or archived entry |
-| `<source>.latinitas.json` and `<source>.latinitas-cards.json` | They hold the note IDs and the checkpoint of the last export |
+| `<source>.latinitas.json` and `<source>.latinitas-cards.json` | They hold the note IDs and the checkpoint of the last export. If you export a CSV with `--manifest ids.json`, copy that file instead of `<source>.latinitas.json` |
 | Every pipeline run directory, with the CSV files it exported | `pipeline resume`, `stage` and `run` write into the run |
 | The state files (`--state`) of managed updates, with their snapshots | They belong to the state of your collection at that time |
 
@@ -29,8 +29,13 @@ no approval option is needed. The changelog names the few cases in which an unch
 gives other cards.
 
 **Human reviews of pipeline cards must be made again**, because `pipeline review` binds a decision to the
-program version. The cards are withheld with `binding_mismatch` until then. If the run exported cards
-before, `pipeline handoff` lists them. That does not mean that they are wrong.
+program version. The cards are withheld with `binding_mismatch` until then. That does not mean that they are wrong.
+
+**A new review releases a card only if the run has not exported it yet.** An exported card stays out of every later
+CSV of its run, and `pipeline handoff` keeps listing it, after the new review as `acceptance_or_rendering_changed`.
+If the card is in Anki and you still agree with it, you need no new CSV. If you want one, start a new run and
+review the cards there. Its rows have the same `LatinitasID` as your notes, so **do not simply import them over these
+notes**: follow the [manual workflow](pipeline-export-handoff.md#manual-destination-workflow).
 
 **[Delegated reviews](delegated-review.md)** are new in v0.5.1. They stay valid when you upgrade
 later, unless the new version changes the review rules or the references.
@@ -102,8 +107,39 @@ A refused file is not changed, and v0.5.0 writes no output then.
 
 ## Going back to v0.5.0
 
-1. **If you have no copy of your profile, turn the new settings off while v0.5.1 is still installed.** This
-   gives a profile that v0.5.0 reads:
+**Keep v0.5.1 installed until step 7.** Only v0.5.1 can read your newer decisions, so save them first. If
+several decks use the profile, do steps 1, 2, 5, 6, 8 and 9 for the latest export of each, and keep the lists of
+each deck in a folder of its own. Do not export between steps 6 and 9.
+
+1. **Save your decisions before you change any setting.** Use the profile as it is now:
+
+   ```bash
+   latinitas-cards claims list source.csv --profile profile.json --json > decisions.json
+   ```
+
+   The list has the decisions that count now, also those stored in a source stream. You need it from before
+   step 4, because a decision can stop counting when you turn a setting off: without `--usage-notes`, a
+   rejection of `dictum` is stale, because the form is then `dictum + Dat.`
+
+   If you export a CSV with `--manifest ids.json`, copy that file to `<source>.latinitas.json` first; the `claims`
+   commands look only there. If another file is already at that place, rename it before. **If `claims` in the list
+   is empty** and `diagnostics` names `source_scope_unconfirmed`, this file is missing. Do not go on with an
+   empty list.
+
+2. If the source belongs to a [source stream](source-streams.md), copy the checkpoint of the stream next to
+   the source. `streams list` shows the ID of the stream. If a checkpoint is already there, rename it first:
+
+   ```bash
+   cp profile.json.streams/STREAM_ID/checkpoint.json source.csv.latinitas-cards.json
+   ```
+
+   Without a stream, leave the checkpoint next to the source as it is.
+
+3. If a plan for a managed update is still open, finish it with `managed observe` or `managed reconcile`. Keep the
+   current state file: an older copy no longer matches the collection after an import.
+
+4. Put the copy of your profile back. If you have none, turn the new settings off while v0.5.1 is still
+   installed. This gives a profile that v0.5.0 reads:
 
    ```bash
    latinitas-cards setup --input source.csv --profile profile.json --reconfigure \
@@ -112,17 +148,96 @@ A refused file is not changed, and v0.5.0 writes no output then.
      --non-interactive --confirm
    ```
 
-2. If a plan for a managed update is still open, finish it with `managed observe` or `managed reconcile`. Keep the
-   current state file: an older copy no longer matches the collection after an import.
-3. Install the old version, for example with `uv tool install latinitas-cards==0.5.0`, and put the copy of
-   your profile back.
-4. Restore the copy of `<source>.claims.json`. **Do not just delete the refused file:** then no decision
-   counts, and rejected cards come back with the next export.
-5. Make every decision that is newer than the copy again, above all your rejections. If you used a source
-   stream, this includes the decisions stored there.
-6. For pipeline cards, put the old `policy.id` and `policy.sha256` back, and use the copied run directory at its
-   old path. For a policy, start a new run.
-7. Compare the next CSV with your last export before you import it.
+5. **Save a second list**, now with the profile for v0.5.0. A new setting can make v0.5.1 skip a whole note. Your
+   decisions on such a note are not in the first list, and nothing reports them:
+
+   ```bash
+   latinitas-cards claims list source.csv --profile profile.json --json > decisions2.json
+   ```
+
+6. If `<source>.claims.json` exists, **rename it and keep it**, for example as `<source>.claims.v051.json`. Then put
+   the copy from before the upgrade in its place. If you have no copy, because you had made no decisions
+   or used another file name then, leave the place empty. Step 8 records the decisions again.
+
+7. Install the old version, for example with `uv tool install latinitas-cards==0.5.0`.
+
+8. Record your decisions again. v0.5.0 gives some claims another fingerprint, so list them once more:
+
+   ```bash
+   latinitas-cards claims list source.csv --profile profile.json --json > v050.json
+   ```
+
+   Save this script as `transfer.py` next to the three lists and put your name into it. It
+   compares them by note, role and kind:
+
+   ```python
+   import json
+
+   REVIEWER = "Your name"
+
+
+   def claims(path):
+       with open(path, encoding="utf-8") as file:
+           return {(c["identity"], c["feature"], c["kind"]): c for c in json.load(file)["claims"]}
+
+
+   first, second, current = claims("decisions.json"), claims("decisions2.json"), claims("v050.json")
+   batch = []
+   for key in first | second:
+       old = first.get(key)
+       if old is None or old["review_status"] == "open":
+           old = second.get(key, old)
+       if old["review_status"] == "open":
+           continue
+       accepted = old["review_status"] == "accepted"
+       status = "accepted" if accepted else "withheld"
+       new = current.get(key)
+       if new is None or (accepted and new["form"] != old["form"]):
+           print("Not transferred:", status, old["kind"], old["feature"], old["form"])
+           continue
+       same_value = all(new[k] == old[k] for k in ("value", "selected_sense"))
+       if new["review_status"] == status and (same_value or not accepted):
+           continue
+       entry = {"fingerprint": new["fingerprint"], "status": status, "reviewer": REVIEWER, "reason": old["reason"]}
+       if accepted and not (same_value and new["review_status"] == "open"):
+           entry |= {k: old[k] for k in ("value", "evidence", "selected_sense")}
+       batch.append(entry)
+   with open("batch.json", "w", encoding="utf-8") as file:
+       json.dump(batch, file, ensure_ascii=False, indent=2)
+   print(len(batch), "decisions to record")
+   ```
+
+   Run it, look through `batch.json`, and record the decisions. If there are none to record, skip the last command:
+
+   ```bash
+   python3 transfer.py
+   latinitas-cards claims record source.csv --profile profile.json --batch batch.json
+   ```
+
+   The command records all decisions or none. If it reports `conflict` or `stale`, **nothing was recorded**: the
+   copy from step 6 contradicts a newer decision, or its entries no longer fit, for example because rows moved.
+   Rename the copy too, and repeat step 8.
+
+   To record a single decision by hand, use `--fingerprint` from the new list with `--status withheld` or
+   `accepted`. **An accepted suggestion for a split or an explanation also needs `--value` and
+   `--evidence`**, because v0.5.0 makes no suggestions. A translation needs `--selected-sense` too. The script
+   takes all of them from the lists.
+
+9. Export, and compare the CSV with your last one before you import it. Every card that you rejected must
+   be missing.
+
+10. For pipeline cards, put the old `policy.id` and `policy.sha256` back, and use the copied run directory at its
+    old path. For a policy, start a new run.
+
+**Some things cannot be kept.** v0.5.0 makes no cards for nouns, adjectives and three-part deponent entries, and it
+skips some verbs with usage text or `|` in their forms. The script lists decisions on them as not transferred. It
+also lists an acceptance if the form is another one in v0.5.0; check such a form and decide again. The list does
+not contain who made a decision, so all get the name in the script. The renamed file still has the old names.
+Keep it and the lists, in case you upgrade again.
+
+**If you had to rename the copy in step 8**, decide again on notes whose markup is cut by a separator, as in
+`amāre;<b>amō</b>; …`. v0.5.1 never reads these notes, so neither list has decisions on them, and v0.5.0 makes
+cards from them again.
 
 Your notes in Anki are not changed by any of these steps. If you replaced card backs or added cards with
 v0.5.1, they stay in the collection. To undo that too, restore the backup of the collection; this also

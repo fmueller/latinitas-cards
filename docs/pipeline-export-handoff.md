@@ -43,9 +43,13 @@ missing current coverage does not erase a known invalidation cause.
 
 | `reason` | Meaning | What to do |
 | --- | --- | --- |
-| `current_eligibility_unavailable` | You exported this card, but today's run has no result for it, for example because its note or its recipe is no longer read. This does not show that the card is wrong. If another cause is known, only that one is listed | Bring the source note, the recipe or the limit back and run `pipeline handoff` again. If you left the card out on purpose, decide in Anki whether to keep it |
+| `current_eligibility_unavailable` | You exported this card, but today's run has no result for it, for example because its note or its recipe is no longer read. This does not show that the card is wrong. If another cause is known, only that one is listed | Bring the source note, the recipe or the limit back **before you export again**, and run `pipeline handoff`: the entry is then gone. After an export without the card, the entry stays in this run, also when the card is back. Then, or if you left the card out on purpose, decide in Anki whether to keep it |
 | `legacy_receipt_missing_acceptance_commitments` | An early development version exported this card, and its receipt does not say why the card was accepted. So the program cannot tell whether that still holds, and it lists the card in every handoff of this run | Compare the card in Anki with its source by hand |
-| `binding_mismatch` | The decision was made for another version of the program, its inputs or its models. After an upgrade this affects every human review | Review the card again |
+| `binding_mismatch` | The decision was made for another version of the program, its inputs or its models. After an upgrade this affects every human review | If you still agree with the card, leave it in Anki. A new review does not clear the entry: its reason becomes `acceptance_or_rendering_changed`, or a list of both if you exported from this run in between, and this run never exports the card again. For a new CSV, start a new run and review the cards there |
+| `acceptance_or_rendering_changed` | The card is accepted now, but not as exported: its decision, wording or fields differ. A new review after `binding_mismatch` is enough for this | Compare the card in Anki with `pipeline preview`. If only the decision is new, nothing on the card needs to change; with the `acceptance-1` layout, its acceptance details then name the old decision |
+
+The CSV of a new run has the same `LatinitasID` values as the cards you exported before. Do not import it directly over
+these notes; step 4 below says what to check first.
 
 The reasons of delegated reviews are explained in [their guide](delegated-review.md#what-the-codes-mean).
 
