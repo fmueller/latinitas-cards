@@ -63,8 +63,11 @@ and the maintainer accepts readiness.
 
 ### Candidate and files
 
-- Version 0.5.1, built from the clean commit `6ca6dd84efb5d07898af5bd0e5ac13d2ea90c629` with `scripts/check-dist.sh`. Later
+- Version 0.5.1, built from the clean commit `10f699e98b3440d5d9d22491b56fb07c300d4fa9` with `scripts/check-dist.sh`. Later
   commits of this task change only this note, which no package contains.
+- An earlier build from `6ca6dd84efb5d07898af5bd0e5ac13d2ea90c629` has older guides and an older README. All 428 files under
+  `latinitas_cards/` are equal byte for byte in both wheels and in both source archives; only the README, the metadata that
+  contains it and the list of checksums differ. Results of the earlier wheel therefore hold for the new one.
 - Implementation digest `0ab98ed6c576f1ec7765615ea6cce5be36c9793d953732f7cc5d56e159c76cea`, computed in the checkout and in
   both installed wheels. All 428 installed package files equal the checkout.
 - Since `04f8ea6`, the candidate of T-296 and T-216, `src/` differs only by the 43 lines of T-298 in
@@ -72,15 +75,17 @@ and the maintainer accepts readiness.
 
 | File | SHA-256 |
 | --- | --- |
-| `latinitas_cards-0.5.1-py3-none-any.whl` | `545d056c0a7660f75f88951a4925669845826d50cee6f25fa2d1d004591cc1b3` |
-| `latinitas_cards-0.5.1.tar.gz` | `03d62b0b4470258675119bce4e0f5f6034964aa1cab898101debfed5ca86c255` |
+| `latinitas_cards-0.5.1-py3-none-any.whl` | `d32e4a86b1c666b3de28ae5c5419c039c6d4c9ff3cac995a07e7b5ca2aa29c52` |
+| `latinitas_cards-0.5.1.tar.gz` | `503239f0c31c4fc06db5a82cae2ceb7ed18d9910b88027cb7f8366f637897390` |
+| Earlier wheel, `6ca6dd8` | `545d056c0a7660f75f88951a4925669845826d50cee6f25fa2d1d004591cc1b3` |
+| Earlier source archive, `6ca6dd8` | `03d62b0b4470258675119bce4e0f5f6034964aa1cab898101debfed5ca86c255` |
 
 The wheel has 435 files and the source archive 440: the package, its public references, the licenses and the metadata. A search
 for private paths, keys and thread links found only the approval text in the policy records, which v0.5.0 has in the
 same form. A second build gives other hashes, so files that a release workflow builds need their own check.
 
-Both files install in fresh Python 3.13.5 and 3.14.7 environments outside the checkout. With the wheel, the scripts for
-the deck, spreadsheet, stream, pipeline and delegation guides and for upgrade and going back ran in both. Their
+Both files of each build install in fresh Python 3.13.5 and 3.14.7 environments outside the checkout. With the earlier
+wheel, the scripts for the deck, spreadsheet, stream, pipeline and delegation guides and for upgrade and going back ran in both. Their
 results agree with each other and with the checkout, apart from random IDs, digests and times.
 
 ### Clauses, tasks and evidence
@@ -90,6 +95,8 @@ the evidence is what the last two columns name.
 
 | Clause | Tasks | Offline evidence | Native evidence, or why there is none |
 | --- | --- | --- | --- |
+| Rules for every feature (Planning Boundary) | T-206, T-284, T-213, T-209, T-298 | T-296 "Upgrade": five v0.5.0 decisions and the checkpoint survive each new setting, and pipeline bindings stay unchanged. "Contract D3": a changed setting ends the decisions it binds. T-298: one requalification. This note: human reviews are needed again; verb card slots and golden CSVs are unchanged | T-216 J3, J4: verb cards keep their ID and number |
+| The seven output changes | 1: T-208; 2: T-284; 3: T-210, T-307; 4: T-299; 5: T-301; 6: T-302, T-303; 7: T-307 | T-296, text below its table: all seven occur as described, no eighth was found; 1,860 random decks differ only by changes 1 and 6. Change 1 was repeated here: with `-` accepted and `esse` and `fuī` rejected, v0.5.0 exports completion and recognition cards of `sum` and `-`, v0.5.1 only the recognition card of `sum` | None needed |
 | Shared contracts | T-206, T-207 | Payloads compared with approved commit `f0216bf`; later changes below | None needed |
 | FR-1 nouns and adjectives | T-209, T-305 | T-296 FR-1 | T-216 J1–J7 |
 | FR-2 suggestions | T-211 | T-296 FR-2 suggestions | Not rendered on cards until accepted |
@@ -104,7 +111,8 @@ the evidence is what the last two columns name.
 | FR-9 meaning | T-284, T-294, T-311 | T-296 FR-9 | T-216 D3, M1–M9 and the key checks |
 | FR-10 delegated review | T-285, T-295, T-316 | T-296 FR-10 and D3 | T-216 A1–A4, P1–P5 |
 | FR-11 added cards | T-287, T-309 | T-296 FR-11 and T-309 | T-216 S1–S5 |
-| Older defects | T-299, T-300, T-301, T-308 | T-296, each compared with v0.5.0 | None needed |
+| Older defects | T-299, T-300, T-301 | T-296, each compared with v0.5.0 | None needed |
+| State files safe from every output | T-308 | T-296: 128 refused pairs, files unchanged, without a comparison with v0.5.0. The T-308 note compares v0.5.0 only for `split`, with three kinds of state file | None needed |
 | Automatic acceptance on the final code | T-298 | T-298 on `f4178ed`: fresh export and refusals | T-298, native import |
 | Offline, native, readiness | T-296, T-297, T-216, T-217 | Those notes and this one | As above |
 | Exclusions | All | No new command writes to Anki, downloads a dictionary or accepts everything at once | None needed |
@@ -161,6 +169,27 @@ Tried with v0.5.0 from PyPI and the wheel, on synthetic data. A refused file is 
 The managed row was tried with the checkout, whose package files equal the wheel. Managed updates of nominal notes and a
 state with added cards were not tried in v0.5.0.
 
+**Going back, followed literally.** A script reads every command and the transfer script from the guide and runs them, with
+v0.5.1 until step 6 and v0.5.0 from step 8. Each deck also has a run without step 8 as control, in which the rejected cards
+come back.
+
+| Case | Rejected cards that came back |
+| --- | --- |
+| Decisions beside the source, with a copy from before the upgrade | None |
+| Source stream with a renamed CSV export | None |
+| No decision file before the upgrade | None |
+| Also: a stream with a renamed package; the copied profile instead of the settings; rows moved since the upgrade (`stale`); a copy that contradicts a newer decision (`conflict`) | None |
+
+Accepted suggestions, an own translation and an acceptance in place of an older rejection are kept with their text and
+evidence. Not kept: decisions on nouns, adjectives and deponents, for which v0.5.0 has no cards; decisions on notes that it
+skips because of usage text or `|`; an acceptance whose form differs there; the names of earlier reviewers, which are only
+in the renamed file. If the copy had to be renamed, decisions on notes with cut markup must be made again.
+
+**Pipeline cards, with six exported cards.** In the old run a new review in v0.5.1 gives `accepted` for all six, but `handoff`
+lists all six as `acceptance_or_rendering_changed`, and `export --reconcile-receipt` writes none. A new run with new reviews
+writes all six, with the same `LatinitasID` and equal rows. `current_eligibility_unavailable` goes away when the recipe is
+back, unless an export ran without it; then it stays.
+
 ### Findings in package code
 
 The code was left alone. None is a new defect that blocks the release.
@@ -172,6 +201,7 @@ The code was left alone. None is a new defect that blocks the release.
 | A lost `<source>.claims.json` goes unnoticed without a stream | Reject a card, delete the file, `generate`: exit 0, the card returns | Same | Medium; documented with the advice to back up |
 | A decision file at the place of the nominal checkpoint goes unnoticed in a deck without nominal cards | Rename `d.csv.claims.json` to `d.csv.latinitas-nominal-cards.json`, `generate`: exit 0, the rejected card returns | Same; it has no such place | Low; no guide promises otherwise |
 | A renamed principal-parts column gives an empty CSV and exit 0 | Rename the column in the source, `generate` | Same, byte for byte | Low; each note is reported as `missing_principal_parts_field`, and the cards return with the old name |
+| If a new setting makes a note skipped, `claims list` neither shows its decisions nor reports them as stale | Reject `iubeō` in `iubēre, iubeō, iussī, iussum + Akk. foo`, turn `--usage-notes` on, `claims list --json`: no decision, no diagnostic | No such setting | Low; the note makes no cards then, and the decision counts again when the setting is off. It matters for going back, and the guide has a second list for it |
 | Runs with phrase recipes look policies up only at revision 1 | From the T-298 note | Same | None now; every installed policy has revision 1 |
 
 ### Documents
@@ -188,7 +218,8 @@ The code was left alone. None is a new defect that blocks the release.
 
 - Ruff, mypy, `taskrail validate`, `git diff --check` and the tests that read a changed file passed, with the release tests
   and `tests/integration/cli_test.py`. The full suite was not run here; the build of the final commit is its evidence.
-- An independent reviewer read the document changes twice. Its findings are corrected.
+- An independent reviewer read the document changes three times. Its findings are corrected. The coordinator's independent
+  check of `ff045ff` found three errors in the guides and smaller gaps; each was reproduced and corrected.
 - Failed first attempts came from the audit scripts, not the program: an empty policy digest, a source copy without Git, a
   missing confirmation option, missing example files, separate deck scopes in one comparison and a time limit that was too short.
 - Native evidence covers one Linux client with synthetic decks. AnkiMobile, AnkiDroid, sync, Windows and macOS were not tried.
