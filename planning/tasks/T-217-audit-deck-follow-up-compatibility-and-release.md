@@ -72,7 +72,7 @@ coordinator passed on his answer. It means:
 
 The coordinator reported the evidence for the last conditions:
 
-- The final independent recheck of `c6445b5` found nothing that must be fixed. The last text commit
+- The final independent recheck of `c6445b5` found nothing that must be fixed. Commit `482c9f3`
   makes two steps for going back clearer, as the coordinator asked.
 - The [build of `c6445b5`](https://github.com/fmueller/latinitas-cards/actions/runs/53071823027) is green in every job.
 - The final export with private inputs was accepted on the wheel `545d056c…`. It holds for `d32e4a86…`, because all 428
@@ -205,6 +205,7 @@ come back.
 | `ab\|sūmptum` accepted with `--compound-pipes`, `laudāvī` rejected. An acceptance that v0.5.0 cannot take would stop the whole batch with `invalid` | None; the acceptance is printed |
 | A rejected note that v0.5.1 skips for its missing word class; the same with a row inserted above it | None, if the rows are put back or the card is rejected again in step 5. Without that, both cards return, so step 5 now asks for it |
 | A rejection on a note that v0.5.1 skips in step 1 and that is stale for another reason in step 5: `iussī` with `--usage-notes`, `ab\|sūmptum` with `--compound-pipes` (twice), a corrected note (rejected with v0.5.1 and with v0.5.0) | None, if the card is rejected again in step 5. Neither list has this rejection. Without step 5 the cards return in three cases; in the two with `ab\|sūmptum` only the rejection is lost, because that form has no card |
+| `amāvī` rejected with v0.5.0 in `amāre;<b>amō</b>; amāvī; amātum` with the separator `; `, then `amātum` changed to `amatum`. v0.5.1 has no claim for a note with cut markup, so step 8 has nothing to record and reports no `stale` | None, if the copy is renamed in step 8 all the same and the card is rejected with v0.5.0, as step 5 now says; an older rejection of `audiō` is kept too. With the steps of `482c9f3` the Perfect card returns |
 | A card rejected with v0.5.1, then the ID of its note changed | None, if the card is rejected again, as steps 1 and 5 ask. Without that, it returns |
 
 The deck of most cases also has nouns and adjectives. The transfer script also ran on 14,904 combinations of the three lists

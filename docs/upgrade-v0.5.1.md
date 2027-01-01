@@ -176,8 +176,10 @@ each deck in a folder of its own. Do not export between steps 6 and 9.
    **Look at `stale_rejections` in this list too.** If it is not 0, go through the `stale` messages. **Skip every
    message that says `It accepted`**, because it is not about a rejection. Messages about decisions from v0.5.0 do not
    say which kind they are. `claims archive-stale source.csv --profile profile.json` shows the `status` of an entry
-   under the digest that the message gives after `entry`; skip it if the status is `accepted`. If the entry is not
-   there, a setting leaves its note out, so do nothing. Without `--all` or `--entry` this command changes nothing.
+   under the digest that the message gives after `entry`; skip it if the status is `accepted`. If the command lists
+   entries and this one is not there, a setting leaves its note out, so do nothing. If the command stops with an error
+   and lists nothing, for example because a row has no ID, fix the error first. Without `--all` or `--entry` this
+   command changes nothing.
 
    - The message says that the note is skipped now. Do nothing.
    - It says that no note has this identity now. If you removed the note, do nothing. Otherwise reject the card again
@@ -188,7 +190,9 @@ each deck in a folder of its own. Do not export between steps 6 and 9.
      messages in the file contain it too.
    - It names no note, and the `status` is `withheld`. You rejected the card with v0.5.0. If you did not
      already reject it again in step 1, put the rows back. If that does not help, or you changed the text of the note,
-     reject the card again now.
+     reject the card again now. If v0.5.1 has no claim for the card because a separator cuts the markup of its note,
+     you cannot reject it now. In step 8, **rename the copy too, even if there is nothing to record**, and repeat
+     step 8. Then reject the card with v0.5.0. If neither version makes cards for the note, do nothing.
 
    If you changed something, repeat this step once. The number and the messages stay after you reject a card again, so
    do that only once for each message.
@@ -289,7 +293,7 @@ rejected a claim for which the program had no suggestion, such as a translation 
 new entry then has a standard sentence. The renamed file still has both. Keep it and the lists, in case you upgrade
 again.
 
-**If you had to rename the copy in step 8**, decide again on notes whose markup is cut by a separator, as in
+**If you renamed the copy in step 8**, decide again on notes whose markup is cut by a separator, as in
 `amāre;<b>amō</b>; …`. v0.5.1 never reads these notes, so neither list has decisions on them, and v0.5.0 makes
 cards from them again.
 
