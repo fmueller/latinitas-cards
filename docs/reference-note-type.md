@@ -88,14 +88,9 @@ retained update reimport after manual CSS setup and fresh binding evidence; it m
 not add notes or reset slots. Linguistic changes also require renewed claim review;
 linguistic acceptance never substitutes for managed write approval.
 
-Auto native acceptance is **pending**, not inherited from the fixed-mode checks
-below. The v0.2.1 release gate requires actual Linux Anki Desktop import-dialog
-and reviewer interaction using the [current native checklist](morphology-native-verification.md#current-required-native-desktop-checks).
-AnkiMobile remains unverified for this behavior and is outside this release gate;
-this is not a Mobile compatibility claim. The maintainer's
-[2026-10-13 release-gate decision](morphology-native-verification.md#maintainer-release-gate-decision--2026-10-13)
-is distinct from the earlier
-[2026-10-11 implementation-only deferral](morphology-native-verification.md#maintainer-deferral-of-the-implementation-loop-gate--2026-10-11).
+`auto` was accepted on 2026-10-14 in Anki Desktop 26.09.3 on Linux with synthetic cards; see the
+[native replay](morphology-native-verification.md#accepted-fresh-native-replay-3--2026-10-14).
+It is unverified in AnkiMobile.
 
 Browser renders are **not native Anki proof**. The maintainer reported native acceptance
 passed on 2026-10-06 for Anki Desktop 26.09.2 and AnkiMobile 25.09 with the synthetic
@@ -809,9 +804,9 @@ notes or explicitly suspend affected cards in a backed-up manual workflow. Detai
 > source parent are part of the exported set — inheritance is not preservation
 > of destination edits. Before the first import and before every reimport:
 > **back up the collection** (and export the destination tags you care about),
-> or **defer the import**. v0.1.0 performs no destination-aware tag merging; a
-> destination-aware update workflow is planned for v0.2.0 and does not exist
-> today.
+> or **defer the import**. A CSV import does no destination-aware tag merging.
+> [Managed updates](managed-capture-and-adoption.md) put the tags that you
+> added in Anki into the file, so that the import keeps them.
 
 The tag-replacement mechanism was first observed with a native Anki Desktop 26.09.3
 collection for the earlier per-exercise model through Anki's import backend (see

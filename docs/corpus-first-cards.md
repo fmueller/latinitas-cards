@@ -1,9 +1,7 @@
 # Corpus-first cards
 
-The active v0.4.0 implementation generates cards from normalized Latin corpora,
-not from a vocabulary deck. It is not a release-readiness declaration. Native
-acceptance and the final release review still have separate gates; publication
-requires the maintainer. The released v0.3.0 package does not have `corpus-cards`.
+`corpus-cards` makes cards from Latin texts, not from a vocabulary deck. You normalize a
+text, review its annotations and then choose what becomes a card.
 Run these examples from a current checkout after `uv sync --locked --dev`.
 
 ## Profiles and recipes
@@ -314,11 +312,11 @@ Corpus profiles accept primary target languages `de` and `en`, including regiona
 tags. Fixed prompts use English for `en`; terminology uses English in `user` mode
 and Latin in `latin` mode. Reference translations must match the target primary
 subtag. The tool trusts the declared language; it cannot detect mistranslated text.
-See [deck language behavior](../README.md#card-language) for deck-first profiles.
+See [deck language behavior](deck-settings.md#card-language) for deck-first profiles.
 
 A **deck profile language switch stales claims**, because every deck claim fingerprint
 binds the language. Re-review all claims, not just translations. The
-[card language](../README.md#card-language) section lists the settings that decisions
+[settings guide](deck-settings.md#which-decisions-stay-valid) lists the settings that decisions
 survive.
 
 Corpus annotation claims bind annotation content, anchor and provenance, not the

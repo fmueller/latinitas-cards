@@ -1,14 +1,14 @@
 ---
 schema_version: 1
-updated_at: "2027-01-01T11:33:41Z"
+updated_at: "2027-01-02T09:59:53Z"
 active_spec_version: v0.5.1
 active_spec_path: specs/v0.5.1.md
 current_task: ""
 current_task_title: ""
 status_summary: idle
 blockers: []
-next_action: No active-spec task is ready
-last_verification_result: pass for T-217-audit-deck-follow-up-compatibility-and-release at 2027-01-01T11:32:45Z
+next_action: Select the next eligible task
+last_verification_result: pass for T-324-shorten-v051-user-documents at 2027-01-02T09:59:53Z
 relevant_artifacts: []
 continuation_notes:
     - Retrofitted onto an existing repo before its first release; specs/v0.1.0.md is the active spec and records both the pipeline built so far and the work left to cut 0.1.0.
@@ -34,11 +34,11 @@ continuation_notes:
 
 ## Last Verification
 
-- pass for T-217-audit-deck-follow-up-compatibility-and-release at 2027-01-01T11:32:45Z
+- pass for T-324-shorten-v051-user-documents at 2027-01-02T09:59:53Z
 
 ## Next Action
 
-- No active-spec task is ready
+- Select the next eligible task
 
 ## Relevant Artifacts
 
@@ -52,6 +52,6 @@ continuation_notes:
 
 - todo: 10
 - in_progress: 0
-- completed: 312
+- completed: 313
 - blocked: 0
 - cancelled: 0

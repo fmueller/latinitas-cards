@@ -109,7 +109,7 @@ recognition of `fortis`. The first form stays visible as the lemma on recognitio
 
 `Dictionary Form` marks a rejected role. With `setup --withheld-analysis neutral` or `hide`, it leaves the
 role out instead: `ācer, ācris, ācre` without `ācris` reads `ācer, ācre`, which looks like an adjective of
-two terminations. See [withheld analysis](../README.md#withheld-analysis-on-answers).
+two terminations. See [withheld analysis](deck-settings.md#withheld-analysis-on-answers).
 
 If you already exported the note, the whole note leaves the CSV, and `--approve-fresh-nominal-import` does
 not release it while the checkpoint is valid. The same happens if you correct a noun to an adjective or the

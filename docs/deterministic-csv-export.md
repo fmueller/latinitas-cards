@@ -1,7 +1,7 @@
 # Principal-part preview and deterministic CSV export
 
 The confirmed profile workflow uses the existing `preview` and `generate` entry points
-with `--profile` and is the v0.1.0 deck-first path. The legacy USFX corpus path is
+with `--profile`. The legacy USFX corpus path is
 experimental, requires `--usfx`, and cannot be combined with `--profile`.
 The profile path never writes the source CSV/APKG/COLPKG or a profile. For an approved
 ID-less CSV manifest, it persists the manifest at the source-side path described below.
@@ -22,8 +22,8 @@ principal-parts, and provenance values before any output is written, followed by
 entry, object, exported-note, card, zero-eligible-note, skipped, and ambiguous counts.
 Structured skip and manifest-review reasons identify the source row and
 failed assumption. `generate` renders that same preview first and writes only after the result
-is safe to export. The structured result is internal in v0.1.0; it is not a stable JSON CLI
-format.
+is safe to export. For one row per source note, use
+`--report-table`, `--report-csv` or `--json` with `preview`.
 
 One CSV row is one coherent learning object (one note with zero or more eligible cards), not
 one exercise: do not confuse a row count with a card count. Both initial recipes render as
@@ -88,8 +88,8 @@ uv run latinitas-cards generate \
 
 When the effective profile's generated note type matches a declared legacy
 note type, the run is rejected outright before any output, identity state, or
-checkpoint is written. Latinitas cannot detect your destination's note types
-in v0.1.0; the guard covers exactly the note types you declare. A declaration
+checkpoint is written. This command cannot detect your destination's
+note types; the guard covers exactly the note types you declare. A declaration
 protects you only when it matches the generated note type exactly apart from
 leading/trailing whitespace (the comparison is case-sensitive and interior
 spacing matters), so copy the name from your destination inventory rather
@@ -205,8 +205,8 @@ manifest through the same recovery boundary and records exported state only: the
 scope, note family/schema, and template-slot registry it is bound to, each exported
 object's `LatinitasID` with its eligible card keys, and the fingerprint of the committed
 CSV. It is evidence about what Latinitas exported, never proof that a destination
-collection imported it or still contains those cards; the destination-aware baseline is
-v0.2.0 work. Package sources commit the checkpoint without an identity manifest; their
+collection imported it or still contains those cards; [managed updates](managed-capture-and-adoption.md)
+record that separately. Package sources commit the checkpoint without an identity manifest; their
 globally scoped GUID identities keep one shared binding.
 
 Because a package source keeps no local record that could prove a first export, a missing

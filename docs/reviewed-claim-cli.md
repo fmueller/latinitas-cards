@@ -389,8 +389,8 @@ Fingerprints bind form, context, alternatives, evidence, extraction and the
 linguistic profile. The `morphology` and `presentation` settings are excluded.
 Principal-part decisions also survive changes of recipes, source-tag filter,
 `pipe_alternatives` and `trailing_poet_hint` that leave the claimed form unchanged, and
-new decisions survive another generated note type, deck or tags. The README lists the
-[limits for v0.5.0 decisions](../README.md#card-language). `claims record` accepts every
+new decisions survive another generated note type, deck or tags. The settings guide lists the
+[limits for v0.5.0 decisions](deck-settings.md#which-decisions-stay-valid). `claims record` accepts every
 fingerprint under which such a claim is current. Note identities and frozen slot ordinals do not change with decisions.
 Withheld/missing linguistic values never become asserted card content. Existing
 source-role and export/checkpoint gates remain in force.

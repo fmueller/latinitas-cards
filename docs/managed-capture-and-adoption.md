@@ -441,7 +441,7 @@ text back; capture again before you open the note in the editor.
 
 ## Executable sanitized walkthrough
 
-From the checkout, run the README recipe:
+From the checkout, run the whole sequence on a disposable collection:
 
 ```bash
 work=$(mktemp -d)

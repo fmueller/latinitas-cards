@@ -1,10 +1,8 @@
 # Maintainer PyPI release runbook
 
-This is a procedure for the maintainer, not authorization to execute it. The first
-PyPI release is planned for v0.3.0, only after the T-038 maintainer release gate;
-this document does not assert current PyPI availability. T-038 stays blocked until
-all other v0.3.0 tasks are complete and the maintainer authorizes publication.
-Later releases reuse this workflow; no v0.2.x native acceptance gate is reopened.
+This is a procedure for the maintainer, not authorization to execute it. It was written
+for v0.3.0, the first PyPI release, whose maintainer release gate was T-038. Later
+releases reuse it with a release task of their own in place of T-038.
 
 ## v0.5.1 preparation boundary
 
@@ -14,30 +12,9 @@ under `Unreleased` until the maintainer sets a date. The [release record](releas
 limits that the release notes need, and T-217 has the audit and the hashes of the tested files.
 Files that the release workflow builds later need their own verification, as below.
 
-## v0.5.0 preparation boundary
-
-T-204 prepares the December 4 bounded German candidate; T-205 remains the
-separate blocked maintainer publication gate. The candidate metadata may say
-`0.5.0` before publication. This does not assert that version is on PyPI or
-authorize a tag, release workflow, environment approval, upload or deployment.
-Keep the changelog under `Unreleased` until the authorized release date is known.
-
-Require the [readiness receipt](v050-t204-release-readiness.md), exact-candidate
-coordinator acceptance, full ordered local checks, distribution smoke checks and
-exact-head Build/applicable CodeQL evidence before any publication decision.
-Historical 0.4.0 wheels are not 0.5.0 artifacts. Local candidate hashes identify
-the tested files only; the later release workflow's separately built files need
-their own verification and published-file hash comparison below.
-
-The release scope is nine exact private-source German identities, not their
-recipes or a whole deck. magnīs and unsupported inputs remain withheld; wider
-linguistic/native/hosted qualification stays deferred. Preserve every limitation
-in the readiness receipt and current bounded/native receipts in release notes.
-Readiness acceptance is not a human linguistic decision or publication approval.
-
 ## Prerequisites (maintainer-owned)
 
-- Confirm the PyPI project `latinitas-cards` and its pending Trusted Publisher:
+- Confirm the PyPI project `latinitas-cards` and its Trusted Publisher:
   owner `fmueller`, repository `latinitas-cards`, workflow `release.yml`,
   environment `pypi`. Use Trusted Publishing, not credentials in the repository.
 - Confirm GitHub environment `pypi` has a required reviewer and tag-only deployment
@@ -45,7 +22,7 @@ Readiness acceptance is not a human linguistic decision or publication approval.
 - Confirm Vulgate descriptor values and whether `data/lat-clementine.usfx.xml`
   derives from the eBible.org latVUC file. Record the confirmed provenance and
   descriptor values in `docs/license-compatibility-audit.md`.
-- Confirm all other v0.3.0 work is complete before unblocking T-038. Confirm Build
+- Confirm all other work of the version is complete before unblocking its release task. Confirm Build
   (`build.yml`) and CodeQL, where enabled in repository settings, are green for
   the exact candidate commit. Confirm version/changelog readiness, including the
   matching `pyproject.toml` version and release notes.
@@ -81,7 +58,7 @@ or attempt publication to discover whether configuration is correct.
    user-facing notes. Record its URL and the PyPI version URL.
 9. Make a follow-up evidence commit recording the candidate/tag, workflow results,
    environment approval, file-hash comparison, release URLs and remaining limitations.
-   Complete T-038 only with the required maintainer evidence, not merely a green build.
+   Complete the release task only with the required maintainer evidence, not merely a green build.
 
 ## Prohibitions and failure handling
 

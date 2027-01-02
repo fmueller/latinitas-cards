@@ -4,247 +4,94 @@ Notable user-facing changes to Latinitas Cards are documented here.
 
 ## [Unreleased]
 
+**Before you upgrade, read [the upgrade guide](docs/upgrade-v0.5.1.md).** It lists the files to copy and the way back
+to v0.5.0.
+
 ### Added
 
-- `delegation create` lets you ask agents to review pipeline cards within a named scope.
-  `pipeline review-request` prints the exact input for a reviewer and `pipeline
-  record-delegated` stores the answers. Accepted cards can be exported and are marked as
-  `agent-delegated`, never as human or automatic. A scope with an unknown recipe name is refused.
-  See `docs/delegated-review.md`.
-- **Agents can also review authored cards.** `authored review-request` and `authored record-delegated`
-  work like the pipeline commands. With `--delegated`, `authored preview` shows the review state of each
-  card and `authored export` writes only accepted ones. Both list what needs manual work in Anki. See
-  `docs/delegated-authored-review.md`.
-- `delegation extend`, `revoke`, `show` and `reauthorize` manage these mandates. These
-  commands never contact a model or change Anki.
-- `--meaning-front hide` in `setup`, `preview` and `generate` leaves the source meaning
-  out of completion and recognition fronts. Answers still show it.
-- `--meaning-back disclosure` in the same commands asks for card backs that hide the meaning
-  behind a control. Replace the ten backs in Anki by hand; see `docs/reference-note-type.md`.
-- `setup --withheld-analysis neutral` or `hide` shortens cards whose analysis still waits for
-  review, and leaves withheld forms out of the forms field. It accepts nothing and adds no card.
-- `setup --terminology user` saves German or English grammatical terms for answers; `latin` returns to Latin.
-  Interactive setup asks. `--terminology` in `preview` and `generate` still overrides it for one run.
-- `managed capture` names the card backs it found on stderr, and `managed plan` reports
-  backs that differ from the profile. Content updates work with any backs.
-- `setup --usage-notes` separates usage text such as `+ Dat.` from the forms, so these notes
-  can make cards. A note with text that no rule recognizes, or with `-` beside a form as in
-  `- / fuī`, is skipped and the text is named. It makes no cards until you correct its text.
-- `setup --compound-pipes` reads `|` inside a word, as in `ab|sūmere`, as a compound marker.
-- `setup --deponent-layouts` reads three-part deponent and semi-deponent entries such as
-  `loquī, loquor, locūtus sum`. They make cards once you accept their verb class.
-- `setup` also gets `--pipe-alternatives` and `--trailing-poet-hint`.
-- Before saving, `setup` lists notes that usage notes, compound pipes or deponent layouts would
-  skip, and rejections that would stop counting, also for a new profile next to an existing
-  decision file. See `docs/principal-part-parsing.md`.
-- `preview --json`, `--report-table` and `--report-csv PATH` show what became of every source
-  note: productive, fully skipped or out of scope, with the reasons, the refused or separated
-  text and whether the new parsing settings changed the result. The normal preview now says
-  how many notes it leaves out.
-- **Cards for nouns and adjectives** in a CSV file of their own, once `setup` knows your word-class tags
-  or field. Notes without a word class are then skipped. See `docs/nominal-cards.md`.
-- **Review claims in a spreadsheet** with `claims export-review` and `claims import-review`, which
-  records all your decisions or, if a row has a problem, none. See `docs/reviewed-claim-cli.md`.
-- **The review sheet suggests splits and explanations for regular verbs like `laudāre`**, with a dictionary entry
-  and grammar sections as evidence. Nothing counts until you accept it. For other verbs, `claims export-review`
-  says why there is no suggestion. See `docs/reviewed-claim-cli.md`.
-- `claims archive-stale` lists stale and duplicate deck decisions and archives those you choose. Stale
-  rejections must be named one by one.
-- **Keep your checkpoint and decisions when you export a collection under a new name.** `streams
-  confirm` records that several files are one collection; `streams list` and `streams recover`
-  show the stored files and undo an interrupted write. See `docs/source-streams.md`.
-- `preview` and `generate` accept `--checkpoint` and `--nominal-checkpoint` for a checkpoint
-  stored elsewhere. A package needs a source stream for them.
-- **`reference-setup` prints the note type to create in Anki**, for verbs or for nouns and adjectives, as
-  instructions or JSON. See `docs/reference-note-type.md`.
-- `inspect` and `preview --profile` tell you whether the card templates and styling in a package are the published ones,
-  an older published styling or your own. They see only that file, not your installed collection.
-- **Add missing cards to notes you already study**, such as the two PPP cards of a verb whose PPP you
-  accepted later. `managed plan` lists each new card, and you approve each one. Existing cards keep their
-  schedule and reviews. v0.5.0 refuses such plans. See `docs/managed-capture-and-adoption.md`.
-- `managed emit` refuses an update if the target deck does not exist in Anki, because its result could not be
-  confirmed. `managed plan` warns about it, and also says what to do if you studied since the journal's last
-  capture.
-- `setup --reconfigure --no-include-source-tag` removes a saved source-tag filter.
-- Commands that report stale deck, phrase or form-parsing decisions now count stale
-  rejections separately; such rejections do not withhold cards. `preview` and `generate`
-  also count matching decisions that v0.5.0 would treat as stale.
+- **Cards for nouns and adjectives**, once `setup` knows your word-class tags or field. See `docs/nominal-cards.md`.
+- **Review in a spreadsheet** with `claims export-review` and `claims import-review`. For regular verbs like
+  `laudāre`, the sheet suggests splits and explanations with their sources. See `docs/reviewed-claim-cli.md`.
+- **More verb entries can make cards.** `setup` can read usage text such as `+ Dat.` (`--usage-notes`), `|` inside a
+  word (`--compound-pipes`) and deponents such as `loquī, loquor, locūtus sum` (`--deponent-layouts`).
+- **See what became of every note** with `preview --report-table`, `--report-csv` or `--json`.
+- **Choose what cards show.** `setup` can hide the meaning (`--meaning-front`, `--meaning-back`), shorten answers that
+  wait for review (`--withheld-analysis`) and save German or English terms (`--terminology`). See `docs/deck-settings.md`.
+- **Keep checkpoint and decisions when you export a collection under a new name** with `streams confirm`. See
+  `docs/source-streams.md`.
+- **Add missing cards to notes you already study** with managed updates. You approve each new card, and existing cards
+  keep their schedule. See `docs/managed-capture-and-adoption.md`.
+- **Let agents review pipeline and authored cards** within a scope that you name with `delegation create`. Accepted
+  cards are marked `agent-delegated`. See `docs/delegated-review.md` and `docs/delegated-authored-review.md`.
+- `reference-setup` prints the note type to create in Anki. `inspect` and `preview` say whether the templates in a
+  package are the published ones.
+- `claims archive-stale` archives old decisions that you choose. `setup --no-include-source-tag` removes a tag filter.
 
 ### Changed
 
-- **Decisions on a CSV deck survive inserted, removed and sorted rows** while the note keeps its ID and its text.
-  This holds for new decisions; those from v0.5.0 still depend on the row. A returning rejection can hold back a
-  note that you already exported.
-- **v0.5.0 cannot read a deck's decision file after your first new decision or archived entry.** Keep a copy of
-  `<source>.claims.json` if you may go back. Make decisions that are newer than the copy again in v0.5.0;
-  otherwise it can leave their notes out of the export or bring rejected cards back.
-- **Stale decisions no longer block new ones** in deck, phrase and form-parsing files, nor phrase
-  selection and generation. They stay in the file and are still reported.
-- `setup` and `terminology upgrade` warn before saving a profile under a suffix other than `.json`,
-  because profiles are JSON. Existing files with other names still load.
-- `preview`, `generate` and `form-parsing` name the source of the terminology: `source: profile` or
-  `source: override` replaces `override: …`.
-- `setup --reconfigure` keeps every saved value that still fits the source and shows
-  where a new proposal differs. It used to reset language, roles, deck, tags and recipes.
-- Principal-part decisions stay valid when you change recipes, the source-tag filter,
-  `pipe_alternatives` or `trailing_poet_hint` and the form stays the same. New decisions
-  also survive another generated note type, deck or tags. Decisions from v0.5.0 can still
-  become stale when you replace or remove a tag filter, or change deck, tags or note type.
-- **Decisions that v0.5.0 ignored can count again.** Accepted cards return and rejected
-  ones are withheld. If a returning rejection covers a card you already exported, its
-  whole note stops exporting, and `--approve-fresh-import` does not release it. To
-  release it, accept the claim with its current value as `--value` and your own
-  `--evidence`.
-- **v0.5.0 refuses a profile that uses a new setting, and cannot export or hand off a pipeline run that exported a
-  card with a delegated review.** `docs/upgrade-v0.5.1.md` lists what to copy before you upgrade and how to go back.
-- **A lone `-` is never a form.** You can no longer accept it, and an earlier acceptance is
-  ignored and reported.
-- If `-` was the only approved form beside another one, the completion card of that other form disappears
-  too, because it has no context left. Its recognition card stays.
-- If you exported cards that show `-`, their whole note stops exporting, also with
-  `--approve-fresh-import`.
-- **A note makes no cards while a separator cuts its markup open and changes its visible text**, as
-  `; ` does in `amāre;<b>amō</b>; …`, which gave the form `b>amō`. To get cards again, replace
-  a reference that is cut with its character, or `&nbsp;` with a space, and write the whole
-  separator, including its spaces, outside tags and character references.
-- After you correct such a note, make every decision on it again. Its earlier rejections no longer
-  count, so rejected forms can get their cards back.
-- If you exported cards of such a note, the whole note stops exporting, and an earlier acceptance on
-  it becomes stale; see `docs/principal-part-parsing.md`.
-- A rejection keeps withholding its role when a new parsing setting changes the form, until
-  you decide on the new form. An acceptance of the old form becomes stale. A rejection
-  recorded with usage notes, compound pipes or `pipe_alternatives` on can stop counting when
-  you change one of these again; `setup` warns first.
-- If two decisions match one principal-part claim, a rejection now wins, and two
-  acceptances with different values both stop counting.
-- **Form-parsing cards can be withheld after the upgrade.** A rejection in the input or the
-  decision file now wins over an acceptance of the same claim. To release a card, accept the
-  claim with `claims record --value` and new `--evidence`, or correct a rejection in the input.
-- For such inputs, a rejected optional feature disappears from the answer, and a rejected
-  alternative no longer blocks an accepted one. `claims record` can refuse an acceptance, and
-  `claims inspect --check` can exit 1, also for a stale rejection in the input. See
-  `docs/contextual-form-parsing.md`.
-- A malformed second entry for a form-parsing proposal now stops `form-parsing export` for
-  the whole input if it is a rejection or that proposal is rejected. The message names the
-  entry.
-- A new decision can store another claim fingerprint in the hidden review data. Cards,
-  visible text and identities do not change.
-- **Pipeline cards now answer `mī`, `fīliābus` and `deābus`** instead of `mee`, `fīliīs` and `deīs`, without a
-  stem line. Caveats that you wrote for these cells stay on the card, and explanations too unless the pipeline
-  profile has version 3 or 4. Check that they still fit.
-- v0.5.0 ignored forms that your phrase input lists for such a cell. The card now uses one, such as `filiis`. If
-  only `meus`, or a `deis` that your source fields lack, is listed, the card disappears; `preview` says why.
-- A card accepted with an old form needs a new review. If you exported it, correct or suspend the old card in Anki
-  by hand. Its run lists it in `pipeline handoff` and no longer exports the note.
-- A new run can export the new form after a new review, but it does not list the old card. Its row has the same
-  `LatinitasID`, so do not import it over the old note; see `docs/pipeline-export-handoff.md`.
+What you have to do:
+
 - Human `pipeline review` decisions must be renewed after this upgrade.
 - Saved profiles that name an automatic approval from v0.5.0 need the new one; see [the guide](docs/upgrade-v0.5.1.md).
-- `claims inspect` accepts packages with any published set of card backs.
+- Copy `<source>.claims.json` if you may go back. v0.5.0 cannot read it after your first new decision or archived entry,
+  and it refuses profiles that use new settings.
+
+An unchanged profile exports the same notes and cards, except in these seven cases:
+
+- **A lone `-` is never a form.** Cards that showed it disappear, and so does a completion card that had only `-` as
+  context.
+- **Decisions that v0.5.0 ignored can count again**, so accepted cards return and rejected ones are withheld. If two
+  decisions match, a rejection wins, and two acceptances with different values both stop counting.
+- **A rejection in form parsing wins over an acceptance**, also if it is in the input. Cards can be withheld, return or
+  lose an optional feature. See `docs/contextual-form-parsing.md`.
+- **Pipeline cards answer `mī`, `fīliābus` and `deābus`** instead of `mee`, `fīliīs` and `deīs`. They need a new review.
+  Correct or suspend exported cards in Anki by hand; see `docs/grammar-pipeline.md` and `docs/pipeline-export-handoff.md`.
+- **A note makes no cards if a separator cuts its markup open and changes its visible text**, as `; ` does in
+  `amāre;<b>amō</b>; …`. After you correct it, decide again on all its forms. See `docs/principal-part-parsing.md`.
+- **New decisions on a CSV deck survive inserted, removed and sorted rows.** Those from v0.5.0 still depend on the row.
+- New decisions can change the hidden review data of a card, but not its text or ID.
+
+If a `-`, a returning rejection or cut markup withholds a card that you already exported, its whole note stops
+exporting, also with `--approve-fresh-import`.
+
+Other changes:
+
+- `setup --reconfigure` keeps your saved values. It used to reset language, roles, deck, tags and recipes.
+- Decisions on principal parts stay valid when you change recipes or the tag filter and the form stays the same. Stale
+  decisions no longer block new ones.
+- `preview`, `generate` and `form-parsing` print `source: profile` or `source: override` for the terminology, instead of
+  `override: …`.
 
 ### Fixed
 
-- **Managed updates work if a source ID contains `&`, `<`, `>` or quotes.** One such note used to stop them for its
-  whole note type. `claims inspect --artifact` no longer reports such an ID in a new export as changed.
-- **Source decks exported in Anki's newer file format work without "Support older Anki versions"**, for example in
-  `setup`, `preview`, `generate` and `split`. The same deck gives the same notes, cards and CSV files in both formats,
-  and your decisions keep counting.
-- A damaged package gives one message with the name of the file. `inspect`, `split`, and `preview`, `generate` and
-  `validate` with `--usfx` used to end with a traceback, and `inspect` now exits 2. `preview --profile --json` reports
-  a source or profile that it cannot use as JSON on standard error, as `setup` does.
-- `inspect` shows control characters and markup in names and field values as plain text. Such a deck could change the
-  terminal or stop the command.
-- A package whose collection unpacks to more than 512 MiB is refused. A crafted file could use up the memory.
-  Packages compressed with bzip2 or LZMA are refused too; Anki does not write them.
-- `split --output-format apkg` and `generate --usfx` keep an existing package when they cannot write the new one,
-  except in a folder where they may not create files. They and `split` to CSV refuse the source deck as output, which
-  they used to destroy. Both package commands replace an existing output, so another hard link to it keeps the old
-  content.
-- `setup` keeps a symbolic link given as `--profile` and saves to the profile behind it. It used to replace the
-  link, so the profile kept its old values and rejections in its source streams stopped counting.
-- Line breaks in a source cell no longer stop `setup` with "principal-part separators must not be empty". Forms on
-  separate lines still cannot be separated; before saving, `setup` warns about a field that may hold some.
-- When `generate` cannot use a checkpoint or an identity file, the message names the file, says whether it is missing or
-  cannot be used, and gives the safe step before the approval. It used to say only "Checkpoint unusable". For a file
-  of another kind, such as a verb checkpoint given as `--nominal-checkpoint`, it says what the file is.
-- If the identity file of a CSV is missing, `preview` and the `claims` commands name it and tell you to restore it first.
-  The `claims` commands used to send you to `--approve-scope`, which gives every card a new ID. `claims list` and
-  `claims inspect` showed an empty deck without a reason, and `claims inspect --check` could pass; now it fails.
-- `preview` names the checkpoint that an export waits for, also with `--json`, `--report-csv` and `--report-table`, where
-  the message goes to the error output. Only the text preview does not name a missing verb checkpoint of a CSV.
-- Errors about a missing or unusable checkpoint or identity file have a line for each situation, the most common first.
-  They say what an approval really costs: a fresh import keeps the IDs, but `generate` can no longer notice missing cards.
-- If `generate --approve-scope` withholds the nominal CSV, the message says which new files to rename before you restore
-  those of an earlier export.
-- For an export under a new name, `generate` now shows the way that also keeps your decisions. Its earlier advice took over
-  only the checkpoint, so rejected cards came back without a message. For a copied CSV it says which file to copy.
-- The steps in these messages work when you follow them as printed, also with `--approve-scope` or a file named by an
-  option. Printed `streams` commands can be pasted and contain `--manifest`, `--checkpoint` or `--nominal-checkpoint` if
-  the run needed it.
-- **A fresh-import approval no longer replaces recorded decisions** that lie at the place of a checkpoint, nor managed
-  state, a mandate or an identity file there. `generate` stops before it writes and says which file to rename.
-- **For decks with noun and adjective cards, `generate` no longer exports rejected cards if your decision file lies at the
-  place of the nominal checkpoint.** It stops before it writes and says where the file belongs, as does `streams confirm`.
-  If both files are missing, a run without a nominal approval warns you and shows how to bring them back together with
-  the verb checkpoint. For a deck without these cards, `generate` still does not notice a decision file at that place.
-- **Rejections of a source stream no longer stop counting without a message.** If its `claims.json` is a link whose
-  target is gone, commands stop with `review_state_lost`; if its `stream-…` or the `*.streams` directory is such a
-  link, with `stream_corrupt`. If decisions that no longer count lie next to an export, `streams confirm`, `preview` and
-  `generate` say so and how to bring them back.
-- **`generate --approve-scope` no longer replaces the older identity file beside another CSV**, such as
-  `a.csv.latinitas.json` beside `a.csv`, if `--manifest` names it. It stops before it writes and says how to use a copy.
-- **A new interactive `setup` suggests the meaning field that it recognized.** Enter keeps it and `-` saves none. Enter
-  used to save a profile without a meaning, so the cards had none. Control characters in field names are shown as text.
-- The help of `generate --approve-fresh-import` no longer says that all cards get new scheduling. The option starts a
-  new checkpoint and changes no ID.
-- Messages about a damaged decision file name the file and the next step, also for one that cannot be opened.
-- **No command replaces recorded decisions or another state file because you named it as an output.** `split`,
-  `annotate`, `cloze`, `generate`, `preview --report-csv`, `authored export`, `phrases`, `corpus normalize` and
-  `corpus-cards select --report` used to overwrite decisions, checkpoints, managed state, mandates and review records
-  without a message. They now stop, whatever the file is called and whichever deck it belongs to, and also refuse
-  names and folders that are reserved for such files. See `docs/deterministic-csv-export.md#files-that-no-output-replaces`.
-- Commands refuse a new output path that leads into a source stream; `split` or `pipeline export` could damage or
-  lock one. Directory names ending in `.streams` are reserved for source streams.
-  All commands also refuse the folder with the mandates for delegated review, and `setup` saves no profile below a
-  `*.streams` directory.
-- With position-specific separators such as `; `, one entry like `ōdī&nbsp;(Perf.)` no longer
-  stops `setup`, `preview` and `generate` for the whole deck. Only that entry is skipped.
-- An entry such as `dedī (selten<br>Perf.)<div>poet.</div>` no longer stops the whole deck with
-  `trailing_poet_hint`. Only that note is skipped, and it makes no cards until you correct its text.
-- `pipeline resume` reuses the matching reconciled export and its manual handoffs
-  instead of writing duplicate cards or failing on the existing CSV.
-- When `managed capture` refuses a note, it names the note and the cause. If a field changed in Anki, `managed plan`
-  names the field and tells you to run `managed reconcile`. If only quotes in the source fields differ, it names the note
-  and says which fields to copy from the snapshot.
-- `managed capture` keeps your own CSS and card backs, such as left alignment or a
-  collapsible meaning, and observation fails if an import replaced them. Changed
-  fields, template names, ordinals or fronts are still rejected.
-- **`claims inspect` reads whole-collection exports (`.colpkg`)** made with "Support older Anki versions". It used to
-  find no card in them, because Anki adds its own cloze note types even if you never use them. If a package has cloze
-  notes, it now says so in plain words and still shows your other cards; `--check` still fails.
-- `managed capture` reads Anki 26.x collections with newer SQLite, empty custom-study
-  decks and review logs of deleted cards, and binds notes from `.apkg`/`.colpkg`
-  sources with an empty source scope.
-- A meaning that contains only spaces now counts as no meaning. It used to stop `claims`
-  for the whole deck, and `preview` and `generate` once a decision file existed.
-- `corpus-cards export` no longer leaves a new CSV behind when it reports an error.
+- **Decks exported in Anki's newer file format work** without "Support older Anki versions". Damaged packages give a
+  clear message, and packages that unpack to more than 512 MiB are refused.
+- **No command overwrites your decisions, checkpoints or other state files** because you named one as an output. `split`
+  and `generate --usfx` also no longer destroy the source deck.
+- Messages about a missing or unusable checkpoint, identity file or decision file name the file and the safe next step.
+- One unusual entry, or a meaning of only spaces, no longer stops commands for the whole deck.
+- `setup` accepts line breaks in source cells, saves through a symbolic link, and keeps the meaning field that it
+  recognized when you press Enter.
+- Managed updates keep your own CSS and card backs, accept source IDs with `&`, `<`, `>` or quotes, and read Anki 26.x
+  collections. Refusals name the note and the cause, and `managed emit` refuses a missing target deck.
+- `claims inspect` reads whole-collection exports (`.colpkg`) and every published set of card backs.
+- `pipeline resume` no longer writes duplicate cards or fails on an existing CSV, and `corpus-cards export` leaves no
+  new CSV behind after an error.
+- `inspect` shows control characters in a deck as text, so they can no longer change your terminal.
 
 ### Limitations
 
-- Noun and adjective entries must spell out every form. Abbreviated endings such as `bonus, -a, -um`
-  are skipped, and so are some correct entries, such as `Iuppiter, Iovis m.`.
-- For a package of generated cards, `claims inspect` needs an export with "Support older Anki versions" turned on.
-  So does the comparison of its note types in `inspect` and `preview`, unless `anki` 26.9.3 is installed.
-- New cards for existing notes are checked with the import API of Anki 26.9.3, not with its import dialog.
-  Taking cards away stays unsupported.
-- `velle`, `nōlle`, `mālle` and `posse` make no cards. The skip report lists them as `not_a_verb_entry`.
+- The program never accepts a suggested split or explanation by itself, because no qualified judge has tested the
+  suggestions on independent examples.
+- Noun and adjective entries must spell out every form; `bonus, -a, -um` is skipped. Some correct entries are skipped
+  too, such as `Iuppiter, Iovis m.`.
+- `velle`, `nōlle`, `mālle` and `posse` make no cards.
+- `claims inspect` needs a package of generated cards exported with "Support older Anki versions".
+- Managed updates can add cards but not take them away. Adding was checked with the import API of Anki 26.9.3, not with
+  its import dialog.
 - The keys of the control that hides the meaning were tried only in Anki Desktop 26.09.3 on Linux. While it has the
-  focus, a key typed with Shift may have to be pressed again, such as `@`, or `1` to `4` on a French keyboard.
-- While *Warum diese Antwort?* on a pipeline card has the focus, also after a click, Anki ignores `1` to `4`. Press
-  Escape first.
-- The review sheet suggests splits and explanations only for regular verbs like `laudāre`. No suggestion counts
-  until you decide on it, and accepting one accepts no other. The program never accepts these suggestions by itself,
-  because no qualified judge has tested them on independent examples.
+  focus, a key typed with Shift may need a second press, such as `1` to `4` on a French keyboard.
+- While *Warum diese Antwort?* on a pipeline card has the focus, Anki ignores `1` to `4`. Press Escape first.
 
 ## [0.5.0] - 2026-12-05
 
